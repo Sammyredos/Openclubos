@@ -371,7 +371,7 @@ export function ProfileSubPages({
         <ChevronLeft className="w-5 h-5 stroke-[2.2]" />
       </button>
       <div className="min-w-0">
-        <span className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#2A6B4F] block leading-tight">
+        <span className="font-sans text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#2A6B4F] block leading-tight">
           {eyebrow}
         </span>
         <h1 className="font-serif text-[24px] font-bold text-[#0F3D27] leading-tight mt-0.5 truncate">
@@ -470,9 +470,11 @@ export function ProfileSubPages({
                 <span className="text-[14px] text-[#6E756F] truncate lowercase">
                   {authenticatedPlayer?.email || "—"}
                 </span>
-                <span className="px-2.5 py-0.5 rounded-full bg-[#C3F452] text-[#0F3D27] text-[10px] font-bold uppercase tracking-wider shrink-0">
-                  ✓ VERIFIED
-                </span>
+                {(authenticatedPlayer as any)?.emailVerified !== false && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#C3F452] text-[#0F3D27] text-[10px] font-bold uppercase tracking-wider shrink-0">
+                    ✓ VERIFIED
+                  </span>
+                )}
               </div>
             </div>
 
@@ -527,6 +529,62 @@ export function ProfileSubPages({
                 </div>
               </div>
             </div>
+
+            {/* Editable Handicap Index (Reduce-Only) inside Edit Profile Identity Form */}
+            {(() => {
+              const currentHcpNum = Number(authenticatedPlayer?.handicap ?? 0);
+              const parsedHcp = Number(handicapInput);
+              const hcpTooHigh =
+                handicapInput.trim() !== "" &&
+                Number.isFinite(parsedHcp) &&
+                parsedHcp > currentHcpNum + 0.0001;
+              const hcpInvalid =
+                handicapInput.trim() !== "" &&
+                (!Number.isFinite(parsedHcp) || parsedHcp < 0 || parsedHcp > 54);
+              return (
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label
+                      htmlFor="edit-profile-handicap-input"
+                      className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F]"
+                    >
+                      HANDICAP INDEX
+                    </label>
+                    <span className="text-[10.5px] font-semibold text-[#1B6B46]">
+                      Current: {hcpDisplay} (Reduce only)
+                    </span>
+                  </div>
+                  <input
+                    id="edit-profile-handicap-input"
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    max={currentHcpNum}
+                    value={handicapInput}
+                    onChange={(e) => setHandicapInput(e.target.value)}
+                    placeholder={hcpDisplay}
+                    className={`w-full h-11 rounded-[16px] bg-[#F2EFE9] border px-3.5 text-[14.5px] font-semibold text-[#103725] tabular-nums focus:outline-none ${
+                      hcpTooHigh || hcpInvalid
+                        ? "border-[#C62828] focus:border-[#C62828]"
+                        : "border-[#E6E2D8] focus:border-[#0F3D27]"
+                    }`}
+                  />
+                  {hcpTooHigh ? (
+                    <p className="text-[11.5px] font-semibold text-[#C62828] mt-1.5 leading-snug">
+                      You can only reduce your handicap (max {hcpDisplay}). Increases require attested rounds or a club admin.
+                    </p>
+                  ) : hcpInvalid ? (
+                    <p className="text-[11.5px] font-semibold text-[#C62828] mt-1.5 leading-snug">
+                      Enter a valid handicap between 0.0 and {hcpDisplay}.
+                    </p>
+                  ) : (
+                    <p className="text-[11.5px] text-[#6E756F] mt-1.5 leading-snug">
+                      You may lower your handicap anytime. Changes sync across your profile, leaderboards &amp; club admin.
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
           </section>
 
           {/* Card 2: LOCATION */}
@@ -624,21 +682,22 @@ export function ProfileSubPages({
             </div>
           </section>
 
-          {/* Card 3: OFFICIAL GOLF STATUS (Soft Sage Card) */}
+          {/* Card 3: OFFICIAL GOLF STATUS (Read-Only Confirmation Only) */}
           {(() => {
             const currentHcpNum = Number(authenticatedPlayer?.handicap ?? 0);
             const parsedHcp = Number(handicapInput);
-            const hcpTooHigh =
+            const confirmedHcpDisplay =
               handicapInput.trim() !== "" &&
               Number.isFinite(parsedHcp) &&
-              parsedHcp > currentHcpNum + 0.0001;
-            const hcpInvalid =
-              handicapInput.trim() !== "" &&
-              (!Number.isFinite(parsedHcp) || parsedHcp < 0 || parsedHcp > 54);
+              parsedHcp >= 0 &&
+              parsedHcp <= currentHcpNum + 0.0001
+                ? formatHandicap(parsedHcp, "0.0")
+                : hcpDisplay;
+            const isVerifiedPlayer = Boolean(authenticatedPlayer?.isVerifiedPro);
             return (
               <section className="rounded-[24px] bg-[#E7F2D7] border border-[#D3E6B8] p-5 space-y-3.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#1B6B46]">
+                  <span className="font-sans text-[11px] font-bold uppercase tracking-[0.12em] text-[#1B6B46]">
                     OFFICIAL GOLF STATUS
                   </span>
                   <LockClosedIcon className="w-4 h-4 text-[#1B6B46]" />
@@ -649,48 +708,26 @@ export function ProfileSubPages({
                       CLASSIFICATION
                     </span>
                     <div className="flex items-center gap-1.5 mt-1.5">
-                      <CheckCircleIcon className="w-4 h-4 text-[#1B6B46] shrink-0" />
+                      {isVerifiedPlayer && (
+                        <CheckCircleIcon className="w-4 h-4 text-[#1B6B46] shrink-0" />
+                      )}
                       <span className="text-[15px] font-bold text-[#0F3D27]">
                         {isPro ? "Verified Pro" : "Amateur"}
                       </span>
                     </div>
                   </div>
-                  <div
-                    className={`rounded-[16px] bg-white p-3.5 border ${
-                      hcpTooHigh || hcpInvalid ? "border-[#C62828]" : "border-transparent"
-                    }`}
-                  >
-                    <label
-                      htmlFor="edit-profile-whs-index"
-                      className="text-[10px] font-semibold uppercase tracking-wider text-[#6E756F] block"
-                    >
-                      WHS INDEX (REDUCE ONLY)
-                    </label>
-                    <input
-                      id="edit-profile-whs-index"
-                      type="number"
-                      step="0.1"
-                      min="0"
-                      max={currentHcpNum}
-                      value={handicapInput}
-                      onChange={(e) => setHandicapInput(e.target.value)}
-                      className="w-full font-serif text-[22px] font-bold text-[#0F3D27] leading-none mt-1 tabular-nums bg-transparent focus:outline-none"
-                    />
+                  <div className="rounded-[16px] bg-white p-3.5">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6E756F] block">
+                      WHS INDEX
+                    </span>
+                    <span className="font-serif text-[22px] font-bold text-[#0F3D27] leading-none block mt-1.5 tabular-nums">
+                      {confirmedHcpDisplay}
+                    </span>
                   </div>
                 </div>
-                {hcpTooHigh ? (
-                  <p className="text-[12px] font-semibold text-[#C62828] leading-snug">
-                    You can only lower your handicap (max {hcpDisplay}). Increases require attested rounds or a club admin.
-                  </p>
-                ) : hcpInvalid ? (
-                  <p className="text-[12px] font-semibold text-[#C62828] leading-snug">
-                    Enter a valid handicap between 0.0 and {hcpDisplay}.
-                  </p>
-                ) : (
-                  <p className="text-[12px] text-[#2A6B4F] leading-snug">
-                    You may lower your handicap index anytime. Increases require attested tournament rounds or a club admin.
-                  </p>
-                )}
+                <p className="text-[12px] text-[#2A6B4F] leading-snug">
+                  Confirmation summary. Handicap increases are locked and only update from attested WHS rounds or a club admin.
+                </p>
               </section>
             );
           })()}

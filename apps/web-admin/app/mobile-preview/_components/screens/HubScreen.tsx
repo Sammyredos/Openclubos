@@ -584,10 +584,12 @@ export function HubScreen({ ctx }: { ctx: any }) {
                         </span>
                       )}
                     </div>
-                    {/* Green Check Status Badge (at 5 o'clock) */}
-                    <div className="absolute -bottom-0.5 -right-0.5 w-4.5 h-4.5 rounded-full bg-[#0f3d2e] border-2 border-white flex items-center justify-center shadow-xs">
-                      <Check className="w-2.5 h-2.5 text-white stroke-[2.5]" />
-                    </div>
+                    {/* Green Check Status Badge — shown ONLY for verified players */}
+                    {Boolean(authenticatedPlayer?.isVerifiedPro) && (
+                      <div className="absolute -bottom-0.5 -right-0.5 w-4.5 h-4.5 rounded-full bg-[#0f3d2e] border-2 border-white flex items-center justify-center shadow-xs">
+                        <Check className="w-2.5 h-2.5 text-white stroke-[2.5]" />
+                      </div>
+                    )}
                   </button>
 
                   {/* Sporty Welcome Eyebrow Text */}

@@ -12,6 +12,13 @@ export const DART_CODE_MAP: Record<
       snippet: `// Single-Source Capacitor Mobile Screen: ProfileHubScreen.tsx
 // Accessible from the 5th bottom navigation tab (Profile).`,
     },
+    "saved-tournaments": {
+      path: "apps/web-admin/app/mobile-preview/_components/screens/SavedTournamentsScreen.tsx",
+      summary:
+        "Dedicated Saved Tournaments screen showing PostgreSQL-persisted bookmarked events without All/Ongoing/Completed filter clutter.",
+      snippet: `// Single-Source Capacitor Mobile Screen: SavedTournamentsScreen.tsx
+// Accessible from Profile -> Social & Activity -> Saved Tournaments.`,
+    },
     "player-profile": {
       path: "apps/web-admin/app/mobile-preview/_components/screens/PlayerProfileScreen.tsx",
       summary:

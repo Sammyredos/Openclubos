@@ -208,6 +208,9 @@ const PlayerProfileScreen = dynamic(() =>
 const ProfileHubScreen = dynamic(() =>
   import("./_components/screens/ProfileHubScreen").then((m) => m.ProfileHubScreen),
 );
+const SavedTournamentsScreen = dynamic(() =>
+  import("./_components/screens/SavedTournamentsScreen").then((m) => m.SavedTournamentsScreen),
+);
 const AddFriendsScreen = dynamic(() =>
   import("./_components/screens/AddFriendsScreen").then((m) => m.AddFriendsScreen),
 );
@@ -246,7 +249,7 @@ export default function MobilePreviewPage() {
   const validScreens: ScreenId[] = useMemo(() => [
     "splash", "landing", "scoring", "play-golf", "attestation", "hub", "my-rounds", "leaderboard", "handicap-tracker", "pro-coaching",
     "login", "verify", "register", "forgot-password", "check-inbox",
-    "reset-password", "player-scorecard", "player-profile", "profile-hub", "add-friends", "sync-contacts",
+    "reset-password", "player-scorecard", "player-profile", "profile-hub", "saved-tournaments", "add-friends", "sync-contacts",
     "notifications", "tournaments", "tournament-filter", "tournament-details", "checkout-summary", "my-friends", "chat",
     "offline", "not-found", "error-state", "session-expired", "maintenance", "update-required"
   ], []);
@@ -819,7 +822,7 @@ export default function MobilePreviewPage() {
     if (urlScreen === "pro-coaching") return "booking";
     return "home";
   });
-  const [tournamentFilter, setTournamentFilter] = useState<"All" | "Ongoing" | "Upcoming" | "Completed" | "Saved">("All");
+  const [tournamentFilter, setTournamentFilter] = useState<"All" | "Ongoing" | "Upcoming" | "Completed">("All");
   const [tournamentSearchQuery, setTournamentSearchQuery] = useState("");
   const [showTournamentFilterModal, setShowTournamentFilterModal] = useState(false);
   const [tournamentFormatFilter, setTournamentFormatFilter] = useState<string>("All");
@@ -1768,6 +1771,7 @@ export default function MobilePreviewPage() {
           status: me.status || "ACTIVE",
           isPro: Boolean(me.isPro),
           isVerifiedPro: Boolean(me.isVerifiedPro),
+          emailVerified: Boolean(me.emailVerified),
           classification: me.classification || undefined,
           preferredTees: me.preferredTees || undefined,
           favouriteFormat: me.favouriteFormat || undefined,
@@ -9392,6 +9396,14 @@ export default function MobilePreviewPage() {
       },
       syncPlayerProfile: (updated: any) => {
         if (!updated || typeof updated !== "object") return;
+        if (updated.handicap !== undefined && updated.handicap !== null) {
+          const nextHcp = Number(updated.handicap);
+          if (Number.isFinite(nextHcp)) {
+            setHandicapProfile((prev: any) =>
+              prev ? { ...prev, handicapIndex: nextHcp } : prev,
+            );
+          }
+        }
         setAuthenticatedPlayer((prev) => {
           const nextFirst = updated.firstName ?? prev?.firstName ?? "";
           const nextLast = updated.lastName ?? prev?.lastName ?? "";
@@ -9858,6 +9870,7 @@ export default function MobilePreviewPage() {
         {targetScreen === "player-scorecard" && <PlayerScorecardScreen ctx={screenCtx} />}
         {targetScreen === "player-profile" && <PlayerProfileScreen ctx={screenCtx} />}
         {targetScreen === "profile-hub" && <ProfileHubScreen ctx={screenCtx} />}
+        {targetScreen === "saved-tournaments" && <SavedTournamentsScreen ctx={screenCtx} />}
         {targetScreen === "add-friends" && <AddFriendsScreen ctx={screenCtx} />}
         {targetScreen === "sync-contacts" && <SyncContactsScreen ctx={screenCtx} />}
         {targetScreen === "my-friends" && <MyFriendsScreen ctx={screenCtx} />}

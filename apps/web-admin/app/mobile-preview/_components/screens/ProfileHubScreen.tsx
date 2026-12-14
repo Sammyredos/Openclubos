@@ -418,9 +418,9 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
 
         {/* 3. Section 1: GOLF IDENTITY */}
         <section className="space-y-2.5">
-          <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#12412A] px-1">
+          <p className="font-sans text-[11px] font-bold uppercase tracking-[0.14em] text-[#12412A] px-1">
             GOLF IDENTITY
-          </h3>
+          </p>
           <div className="rounded-[22px] bg-white border border-[#E8E4DC] overflow-hidden divide-y divide-[#F0EDE6] shadow-[0_2px_10px_rgba(18,65,42,0.03)]">
             {renderSettingRow({
               icon: <UserIcon className="w-[18px] h-[18px]" />,
@@ -451,9 +451,9 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
 
         {/* 4. Section 2: SOCIAL & ACTIVITY */}
         <section className="space-y-2.5">
-          <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#12412A] px-1">
+          <p className="font-sans text-[11px] font-bold uppercase tracking-[0.14em] text-[#12412A] px-1">
             SOCIAL &amp; ACTIVITY
-          </h3>
+          </p>
           <div className="rounded-[22px] bg-white border border-[#E8E4DC] overflow-hidden divide-y divide-[#F0EDE6] shadow-[0_2px_10px_rgba(18,65,42,0.03)]">
             {renderSettingRow({
               icon: <UsersIcon className="w-[18px] h-[18px]" />,
@@ -476,10 +476,7 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
                   ? `${savedTournamentsCount} bookmarked event${savedTournamentsCount === 1 ? "" : "s"}`
                   : "View your bookmarked tournaments",
               badgeCount: savedTournamentsCount,
-              onClick: () => {
-                setTournamentFilter?.("Saved");
-                switchScreen("tournaments");
-              },
+              onClick: () => switchScreen("saved-tournaments"),
             })}
             {renderSettingRow({
               icon: <AcademicCapIcon className="w-[18px] h-[18px]" />,
@@ -494,9 +491,9 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
 
         {/* 5. Section 3: PREFERENCES & SECURITY */}
         <section className="space-y-2.5">
-          <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#12412A] px-1">
+          <p className="font-sans text-[11px] font-bold uppercase tracking-[0.14em] text-[#12412A] px-1">
             PREFERENCES &amp; SECURITY
-          </h3>
+          </p>
           <div className="rounded-[22px] bg-white border border-[#E8E4DC] overflow-hidden divide-y divide-[#F0EDE6] shadow-[0_2px_10px_rgba(18,65,42,0.03)]">
             {renderSettingRow({
               icon: <BellIcon className="w-[18px] h-[18px]" />,
@@ -552,9 +549,9 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
 
         {/* 6. Section 4: SUPPORT & LEGAL */}
         <section className="space-y-2.5">
-          <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#12412A] px-1">
+          <p className="font-sans text-[11px] font-bold uppercase tracking-[0.14em] text-[#12412A] px-1">
             SUPPORT &amp; LEGAL
-          </h3>
+          </p>
           <div className="rounded-[22px] bg-white border border-[#E8E4DC] overflow-hidden divide-y divide-[#F0EDE6] shadow-[0_2px_10px_rgba(18,65,42,0.03)]">
             {renderSettingRow({
               icon: <QuestionMarkCircleIcon className="w-[18px] h-[18px]" />,
