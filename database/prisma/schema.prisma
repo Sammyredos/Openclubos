@@ -838,10 +838,14 @@ model ProCoachingApplication {
   clubName        String?
   proTourId       String?
   experienceYears Int?
-  specialties     String[]             @default([])
-  bio             String
-  certifications  String?
-  status          ProApplicationStatus @default(PENDING)
+  specialties        String[]             @default([])
+  bio                String
+  certifications     String?
+  idDocumentUrl      String?
+  idDocumentName     String?
+  proCertificateUrl  String?
+  proCertificateName String?
+  status             ProApplicationStatus @default(PENDING)
   reviewNotes     String?
   reviewedById    String?
   reviewedAt      DateTime?

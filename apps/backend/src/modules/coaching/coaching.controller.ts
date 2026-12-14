@@ -334,6 +334,10 @@ export class CoachingController {
       specialties?: string[];
       bio: string;
       certifications?: string;
+      idDocumentUrl?: string;
+      idDocumentName?: string;
+      proCertificateUrl?: string;
+      proCertificateName?: string;
     },
   ) {
     return this.coachingService.submitProApplication(req.user.id, body);
@@ -343,6 +347,12 @@ export class CoachingController {
   @Get('admin/applications')
   listAdminProApplications(@Req() req: any, @Query('status') status?: string) {
     return this.coachingService.listAdminProApplications(req.user, status);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('admin/applications/:id')
+  getAdminProApplicationById(@Req() req: any, @Param('id') id: string) {
+    return this.coachingService.getAdminProApplicationById(req.user, id);
   }
 
   @UseGuards(JwtAuthGuard)

@@ -16,6 +16,7 @@ import { PrismaService } from '../../common/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { EmailService } from '../email/email.service';
 import { buildCourseLogoUrl, getCoursesDataVersion } from '../courses/courses.service';
+import { optimizeImageDataUri } from '../../common/utils/image-optimizer.util';
 
 export interface CoachingActor {
   id: string;
@@ -2143,6 +2144,10 @@ export class CoachingService {
       specialties?: string[];
       bio: string;
       certifications?: string;
+      idDocumentUrl?: string;
+      idDocumentName?: string;
+      proCertificateUrl?: string;
+      proCertificateName?: string;
     },
   ) {
     const user = await this.prisma.user.findUnique({
@@ -2152,11 +2157,20 @@ export class CoachingService {
         firstName: true,
         lastName: true,
         email: true,
+        isPro: true,
+        classification: true,
         isVerifiedPro: true,
         club: { select: { name: true } },
       },
     });
     if (!user) throw new NotFoundException('User not found');
+    const isProfessionalAccount =
+      Boolean(user.isPro) || user.classification === PlayerClassification.PROFESSIONAL;
+    if (!isProfessionalAccount) {
+      throw new ForbiddenException(
+        'Only players classified as Professional can apply for Pro Coaching Mode.',
+      );
+    }
     if (user.isVerifiedPro) {
       throw new BadRequestException('Your account is already approved as a Verified Club Pro.');
     }
@@ -2165,6 +2179,25 @@ export class CoachingService {
     if (bio.length < 15) {
       throw new BadRequestException('Please provide a brief coaching bio (at least 15 characters).');
     }
+
+    const rawIdDoc = String(dto.idDocumentUrl || '').trim();
+    const rawCertDoc = String(dto.proCertificateUrl || '').trim();
+    if (!rawIdDoc) {
+      throw new BadRequestException('Please upload a valid Means of Identification.');
+    }
+    if (!rawCertDoc) {
+      throw new BadRequestException('Please upload your Golf Professional Certificate.');
+    }
+    if (rawIdDoc.length > 8_000_000 || rawCertDoc.length > 8_000_000) {
+      throw new BadRequestException('Uploaded documents must be under 5MB each.');
+    }
+
+    const processDoc = async (raw: string): Promise<string> => {
+      if (raw.startsWith('data:image/')) {
+        return (await optimizeImageDataUri(raw, 'banner')) || raw;
+      }
+      return raw;
+    };
 
     const existingPending = await (this.prisma as any).proCoachingApplication.findFirst({
       where: { userId, status: 'PENDING' },
@@ -2175,10 +2208,11 @@ export class CoachingService {
       );
     }
 
-    const experienceYears =
-      dto.experienceYears !== undefined && dto.experienceYears !== null && Number.isFinite(Number(dto.experienceYears))
-        ? Math.max(0, Math.min(60, Math.round(Number(dto.experienceYears))))
-        : null;
+    const [optimizedIdDoc, optimizedCertDoc] = await Promise.all([
+      processDoc(rawIdDoc),
+      processDoc(rawCertDoc),
+    ]);
+
     const specialties = Array.isArray(dto.specialties)
       ? dto.specialties.map((s) => String(s).trim()).filter(Boolean).slice(0, 8)
       : [];
@@ -2188,10 +2222,13 @@ export class CoachingService {
         userId,
         clubName: dto.clubName?.trim() || user.club?.name || null,
         proTourId: dto.proTourId?.trim() || null,
-        experienceYears,
         specialties,
         bio,
         certifications: dto.certifications?.trim() || null,
+        idDocumentUrl: optimizedIdDoc,
+        idDocumentName: dto.idDocumentName?.trim()?.slice(0, 140) || 'Means_of_Identification',
+        proCertificateUrl: optimizedCertDoc,
+        proCertificateName: dto.proCertificateName?.trim()?.slice(0, 140) || 'Golf_Professional_Certificate',
         status: 'PENDING',
       },
     });
@@ -2259,6 +2296,42 @@ export class CoachingService {
       items,
       pendingCount: items.filter((i: any) => i.status === 'PENDING').length,
     };
+  }
+
+  async getAdminProApplicationById(actor: any, applicationId: string) {
+    if (actor?.role !== UserRole.SUPER_ADMIN) {
+      throw new ForbiddenException(
+        'Only Super Administrators can view Pro Coaching applications.',
+      );
+    }
+    const app = await (this.prisma as any).proCoachingApplication.findUnique({
+      where: { id: applicationId },
+      include: {
+        user: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            phone: true,
+            profilePhoto: true,
+            handicap: true,
+            classification: true,
+            isPro: true,
+            isVerifiedPro: true,
+            city: true,
+            state: true,
+            country: true,
+            createdAt: true,
+            club: { select: { id: true, name: true, city: true, state: true } },
+          },
+        },
+      },
+    });
+    if (!app) {
+      throw new NotFoundException('Pro Coaching application not found.');
+    }
+    return app;
   }
 
   async reviewAdminProApplication(

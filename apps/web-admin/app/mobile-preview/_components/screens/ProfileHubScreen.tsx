@@ -190,6 +190,11 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
       ? formatHandicap(authenticatedPlayer.handicap, "0.0")
       : currentHandicap || "0.0";
   const isVerifiedPro = Boolean(authenticatedPlayer?.isVerifiedPro);
+  const isProAccount = Boolean(
+    authenticatedPlayer?.isPro ||
+      authenticatedPlayer?.isVerifiedPro ||
+      String((authenticatedPlayer as any)?.classification || "").toUpperCase() === "PROFESSIONAL",
+  );
   const pendingFriendCount = Array.isArray(incomingFriendRequests)
     ? incomingFriendRequests.length
     : 0;
@@ -538,7 +543,8 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
                 badgeCount: savedTournamentsCount,
                 onClick: () => navigateScreenClean("saved-tournaments"),
               }),
-            matchesQuery("Apply for Coaching Mode", "pro coaching", "verified club pro", "lessons", "coach", "social", "activity") &&
+            isProAccount &&
+              matchesQuery("Apply for Coaching Mode", "pro coaching", "verified club pro", "lessons", "coach", "social", "activity") &&
               renderSettingRow({
                 icon: <AcademicCapIcon className="w-[18px] h-[18px]" />,
                 title: isVerifiedPro ? "Pro Coaching Studio" : "Apply for Coaching Mode",

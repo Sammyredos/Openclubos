@@ -187,11 +187,18 @@ export function ProfileSubPages({
   const [loadingCoachingApp, setLoadingCoachingApp] = useState(false);
   const [submittingCoachingApp, setSubmittingCoachingApp] = useState(false);
   const [appClubName, setAppClubName] = useState("");
+  const [showClubDropdown, setShowClubDropdown] = useState(false);
+  const [appClubSearch, setAppClubSearch] = useState("");
   const [appTourId, setAppTourId] = useState("");
-  const [appExperience, setAppExperience] = useState("5");
   const [appSpecialties, setAppSpecialties] = useState<string[]>(["Swing Mechanics", "Short Game"]);
   const [appCertifications, setAppCertifications] = useState("");
   const [appBio, setAppBio] = useState("");
+  const [idDocUrl, setIdDocUrl] = useState<string>("");
+  const [idDocName, setIdDocName] = useState<string>("");
+  const [certDocUrl, setCertDocUrl] = useState<string>("");
+  const [certDocName, setCertDocName] = useState<string>("");
+  const idDocInputRef = useRef<HTMLInputElement>(null);
+  const certDocInputRef = useRef<HTMLInputElement>(null);
 
   // Hydrate sub-page form states when opened
   useEffect(() => {
@@ -1873,7 +1880,7 @@ export function ProfileSubPages({
     );
   }
 
-  // ── SCREEN 8: APPLY FOR COACHING MODE (DROPS TO SUPER ADMIN ONLY) ──
+  // ── SCREEN 8: APPLY FOR COACHING MODE (PROS ONLY → DROPS TO SUPER ADMIN ONLY) ──
   if (activeSubPage === "apply-coaching") {
     const SPECIALTY_CHIPS = [
       "Swing Mechanics",
@@ -1883,13 +1890,88 @@ export function ProfileSubPages({
       "Junior Coaching",
       "Mental Game",
     ];
+    const isProAccount = Boolean(
+      authenticatedPlayer?.isPro ||
+        authenticatedPlayer?.isVerifiedPro ||
+        String((authenticatedPlayer as any)?.classification || "").toUpperCase() === "PROFESSIONAL",
+    );
     const existingApp = coachingAppStatus?.application;
     const isAlreadyVerified = Boolean(
       coachingAppStatus?.isVerifiedPro || authenticatedPlayer?.isVerifiedPro,
     );
     const isPendingReview = existingApp?.status === "PENDING";
 
+    // Full club list with logos for Affiliated Golf Club dropdown
+    const allClubsWithLogos = (() => {
+      const byName = new Map<string, { name: string; location: string; logo?: string | null }>();
+      if (Array.isArray(coursesList)) {
+        for (const c of coursesList) {
+          const name = String(c?.name || "").trim();
+          if (!name) continue;
+          const loc = [c.city, c.state || c.country].filter(Boolean).join(", ");
+          byName.set(name.toLowerCase(), {
+            name,
+            location: loc || "Golf Club",
+            logo: c.logoUrl || c.clubLogo || c.logo || null,
+          });
+        }
+      }
+      if (Array.isArray(allAvailableHostClubs)) {
+        for (const raw of allAvailableHostClubs) {
+          const name = String(raw || "").trim();
+          if (!name || byName.has(name.toLowerCase())) continue;
+          byName.set(name.toLowerCase(), { name, location: "Golf Club", logo: null });
+        }
+      }
+      const list = Array.from(byName.values()).sort((a, b) => a.name.localeCompare(b.name));
+      const q = appClubSearch.trim().toLowerCase();
+      if (!q) return list;
+      return list.filter(
+        (c) => c.name.toLowerCase().includes(q) || c.location.toLowerCase().includes(q),
+      );
+    })();
+    const selectedClubObj = allClubsWithLogos.find(
+      (c) => c.name.toLowerCase() === appClubName.trim().toLowerCase(),
+    );
+
+    const handleDocFile = (
+      e: React.ChangeEvent<HTMLInputElement>,
+      kind: "id" | "cert",
+    ) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (file.size > 5 * 1024 * 1024) {
+        showToast?.("Document must be under 5MB.", "error", "FILE TOO LARGE");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === "string") {
+          if (kind === "id") {
+            setIdDocUrl(reader.result);
+            setIdDocName(file.name);
+          } else {
+            setCertDocUrl(reader.result);
+            setCertDocName(file.name);
+          }
+        }
+      };
+      reader.readAsDataURL(file);
+    };
+
     const handleSubmitApplication = async () => {
+      if (!appClubName.trim()) {
+        showToast?.("Please select your Affiliated Golf Club.", "error", "CLUB REQUIRED");
+        return;
+      }
+      if (!idDocUrl) {
+        showToast?.("Please upload a valid Means of Identification.", "error", "ID REQUIRED");
+        return;
+      }
+      if (!certDocUrl) {
+        showToast?.("Please upload your Golf Professional Certificate.", "error", "CERTIFICATE REQUIRED");
+        return;
+      }
       if (appBio.trim().length < 15) {
         showToast?.("Please write a short coaching bio (at least 15 characters).", "error", "BIO REQUIRED");
         return;
@@ -1901,12 +1983,15 @@ export function ProfileSubPages({
           (typeof window !== "undefined" ? localStorage.getItem("token") : null);
         const created = await coachingApi.submitProApplication(
           {
-            clubName: appClubName.trim() || undefined,
+            clubName: appClubName.trim(),
             proTourId: appTourId.trim() || undefined,
-            experienceYears: appExperience ? Number(appExperience) : undefined,
             specialties: appSpecialties,
             certifications: appCertifications.trim() || undefined,
             bio: appBio.trim(),
+            idDocumentUrl: idDocUrl,
+            idDocumentName: idDocName || "Means_of_Identification",
+            proCertificateUrl: certDocUrl,
+            proCertificateName: certDocName || "Golf_Professional_Certificate",
           },
           token,
         );
@@ -1915,7 +2000,7 @@ export function ProfileSubPages({
           application: created,
         });
         showToast?.(
-          "Application sent to OpenClubOS Super Admin for verification.",
+          "Application & documents sent to OpenClubOS Super Admin for verification.",
           "success",
           "APPLICATION SENT",
         );
@@ -1931,7 +2016,19 @@ export function ProfileSubPages({
         {renderHeader("SOCIAL & ACTIVITY", "Apply for Coaching Mode")}
 
         <div className="flex-1 overflow-y-auto px-5 pb-8 space-y-5 scrollbar-hide">
-          {loadingCoachingApp ? (
+          {!isProAccount ? (
+            <section className="rounded-[24px] bg-white border border-[#EAE6DF] p-6 space-y-3 shadow-[0_2px_10px_rgba(15,61,39,0.03)] text-center">
+              <div className="w-14 h-14 rounded-[18px] bg-[#C3F452] text-[#0F3D27] flex items-center justify-center mx-auto">
+                <LockClosedIcon className="w-6 h-6" />
+              </div>
+              <h2 className="font-serif text-[21px] font-bold text-[#0F3D27] leading-tight">
+                Professional Golfers Only
+              </h2>
+              <p className="text-[13px] text-[#6E756F] leading-relaxed">
+                Coaching Mode applications are exclusively available to players classified as Professional on OpenClubOS.
+              </p>
+            </section>
+          ) : loadingCoachingApp ? (
             <div className="space-y-4 animate-pulse pt-2">
               <div className="h-32 rounded-[24px] bg-white border border-[#EAE6DF]" />
               <div className="h-48 rounded-[24px] bg-white border border-[#EAE6DF]" />
@@ -1976,13 +2073,13 @@ export function ProfileSubPages({
                   Application Under Review
                 </h2>
                 <p className="text-[13px] text-[#6E756F] mt-1.5 leading-relaxed">
-                  Your Pro Coaching application has been submitted to the OpenClubOS Super Admin team. You&apos;ll receive a notification once verified.
+                  Your Pro Coaching application and verification documents have been submitted to the OpenClubOS Super Admin team. You&apos;ll receive a notification once verified.
                 </p>
               </div>
               <div className="rounded-[16px] bg-[#F4F2EC] p-4 space-y-2 text-[13px]">
                 <div className="flex justify-between gap-2">
-                  <span className="text-[#6E756F]">Club</span>
-                  <span className="font-semibold text-[#0F3D27]">{existingApp.clubName || "Independent"}</span>
+                  <span className="text-[#6E756F]">Affiliated Club</span>
+                  <span className="font-semibold text-[#0F3D27] text-right">{existingApp.clubName || "—"}</span>
                 </div>
                 {existingApp.proTourId && (
                   <div className="flex justify-between gap-2">
@@ -1991,8 +2088,8 @@ export function ProfileSubPages({
                   </div>
                 )}
                 <div className="flex justify-between gap-2">
-                  <span className="text-[#6E756F]">Experience</span>
-                  <span className="font-semibold text-[#0F3D27]">{existingApp.experienceYears ?? 0} yrs</span>
+                  <span className="text-[#6E756F]">Documents</span>
+                  <span className="font-semibold text-[#1B6B46]">ID &amp; Pro Certificate Uploaded</span>
                 </div>
               </div>
             </section>
@@ -2006,7 +2103,7 @@ export function ProfileSubPages({
                   Become a Verified Club Pro
                 </h2>
                 <p className="text-[12.5px] text-white/75 leading-relaxed">
-                  Submit your coaching credentials for OpenClubOS Super Admin verification to offer lessons, manage schedules, and receive payouts.
+                  Submit your club affiliation and official credentials for OpenClubOS Super Admin verification.
                 </p>
               </section>
 
@@ -2023,43 +2120,129 @@ export function ProfileSubPages({
                   COACHING CREDENTIALS
                 </span>
 
-                <div>
+                {/* Affiliated Golf Club Dropdown with Club Logos */}
+                <div className="relative">
                   <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
-                    AFFILIATED GOLF CLUB
+                    AFFILIATED GOLF CLUB *
                   </label>
-                  <input
-                    value={appClubName}
-                    onChange={(e) => setAppClubName(e.target.value)}
-                    placeholder="e.g. Ikoyi Club 1938 Golf Section"
-                    className="w-full h-11 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3.5 text-[14px] text-[#103725] focus:outline-none focus:border-[#0F3D27]"
-                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowClubDropdown((v) => !v)}
+                    className="w-full min-h-[48px] rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3 py-2 flex items-center justify-between gap-2.5 text-left cursor-pointer focus:outline-none focus:border-[#0F3D27]"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      <div className="w-8 h-8 rounded-full bg-white border border-[#0F3D27]/12 overflow-hidden flex items-center justify-center shrink-0">
+                        {selectedClubObj?.logo ? (
+                          <SmartImage
+                            src={selectedClubObj.logo}
+                            alt={selectedClubObj.name}
+                            className="w-full h-full object-cover"
+                            fallback={
+                              <span className="text-[11px] font-bold text-[#0F3D27]">
+                                {getTwoInitials(selectedClubObj.name)}
+                              </span>
+                            }
+                          />
+                        ) : (
+                          <FlagIcon className="w-3.5 h-3.5 text-[#1B6B46]" />
+                        )}
+                      </div>
+                      <span
+                        className={`text-[14px] truncate ${
+                          appClubName ? "font-semibold text-[#103725]" : "text-[#6E756F]"
+                        }`}
+                      >
+                        {appClubName || "Select your affiliated golf club"}
+                      </span>
+                    </div>
+                    {showClubDropdown ? (
+                      <ChevronUp className="w-4 h-4 text-[#6E756F] shrink-0" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-[#6E756F] shrink-0" />
+                    )}
+                  </button>
+
+                  {showClubDropdown && (
+                    <div className="mt-2 rounded-[18px] bg-white border border-[#E6E2D8] shadow-lg overflow-hidden">
+                      <div className="p-2.5 border-b border-[#F0EDE6]">
+                        <div className="relative">
+                          <Search className="w-3.5 h-3.5 text-[#6E756F] absolute left-3 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="text"
+                            value={appClubSearch}
+                            onChange={(e) => setAppClubSearch(e.target.value)}
+                            placeholder="Search golf clubs..."
+                            className="w-full h-9 pl-8 pr-3 rounded-full bg-[#F4F2EC] text-[13px] text-[#103725] focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                      <div className="max-h-56 overflow-y-auto divide-y divide-[#F0EDE6]">
+                        {allClubsWithLogos.length === 0 ? (
+                          <p className="p-3.5 text-[12.5px] text-[#6E756F] text-center">
+                            No matching clubs found.
+                          </p>
+                        ) : (
+                          allClubsWithLogos.map((club) => {
+                            const selected = club.name.toLowerCase() === appClubName.trim().toLowerCase();
+                            return (
+                              <button
+                                key={club.name}
+                                type="button"
+                                onClick={() => {
+                                  setAppClubName(club.name);
+                                  setShowClubDropdown(false);
+                                  setAppClubSearch("");
+                                }}
+                                className={`w-full px-3.5 py-2.5 flex items-center gap-3 text-left cursor-pointer transition-colors ${
+                                  selected ? "bg-[#E7F2D7]/60" : "hover:bg-[#F4F2EC]/60"
+                                }`}
+                              >
+                                <div className="w-9 h-9 rounded-full bg-white border border-[#0F3D27]/12 overflow-hidden flex items-center justify-center shrink-0">
+                                  {club.logo ? (
+                                    <SmartImage
+                                      src={club.logo}
+                                      alt={club.name}
+                                      className="w-full h-full object-cover"
+                                      fallback={
+                                        <span className="text-[11px] font-bold text-[#0F3D27]">
+                                          {getTwoInitials(club.name)}
+                                        </span>
+                                      }
+                                    />
+                                  ) : (
+                                    <span className="text-[11px] font-bold text-[#0F3D27]">
+                                      {getTwoInitials(club.name)}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-[13.5px] font-semibold text-[#103725] truncate">
+                                    {club.name}
+                                  </p>
+                                  <p className="text-[11.5px] text-[#6E756F] truncate">
+                                    {club.location}
+                                  </p>
+                                </div>
+                                {selected && <Check className="w-4 h-4 text-[#1B6B46] shrink-0" />}
+                              </button>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
-                      PGA / TOUR ID
-                    </label>
-                    <input
-                      value={appTourId}
-                      onChange={(e) => setAppTourId(e.target.value)}
-                      placeholder="Optional ID"
-                      className="w-full h-11 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3.5 text-[14px] text-[#103725] focus:outline-none focus:border-[#0F3D27]"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
-                      YEARS EXPERIENCE
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      max="60"
-                      value={appExperience}
-                      onChange={(e) => setAppExperience(e.target.value)}
-                      className="w-full h-11 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3.5 text-[14px] text-[#103725] focus:outline-none focus:border-[#0F3D27]"
-                    />
-                  </div>
+                <div>
+                  <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
+                    PGA / TOUR ID
+                  </label>
+                  <input
+                    value={appTourId}
+                    onChange={(e) => setAppTourId(e.target.value)}
+                    placeholder="Optional PGA or Tour ID"
+                    className="w-full h-11 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3.5 text-[14px] text-[#103725] focus:outline-none focus:border-[#0F3D27]"
+                  />
                 </div>
 
                 <div>
@@ -2107,7 +2290,7 @@ export function ProfileSubPages({
 
                 <div>
                   <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
-                    COACHING BIO &amp; BACKGROUND
+                    COACHING BIO &amp; BACKGROUND *
                   </label>
                   <textarea
                     rows={3}
@@ -2118,11 +2301,118 @@ export function ProfileSubPages({
                   />
                 </div>
               </section>
+
+              {/* Verification Documents Card */}
+              <section className="rounded-[24px] bg-white border border-[#EAE6DF] p-5 space-y-4 shadow-[0_2px_10px_rgba(15,61,39,0.03)]">
+                <span className="font-sans text-[11px] font-bold uppercase tracking-[0.12em] text-[#1B6B46] block">
+                  VERIFICATION DOCUMENTS
+                </span>
+
+                {/* 1. Means of Identification */}
+                <div>
+                  <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
+                    MEANS OF IDENTIFICATION *
+                  </label>
+                  <input
+                    ref={idDocInputRef}
+                    type="file"
+                    accept="image/*,application/pdf"
+                    className="hidden"
+                    onChange={(e) => handleDocFile(e, "id")}
+                  />
+                  {idDocUrl ? (
+                    <div className="rounded-[16px] bg-[#F4F2EC] border border-[#1B6B46]/30 p-3 flex items-center gap-3">
+                      <div className="w-12 h-12 rounded-[12px] bg-white border border-[#E6E2D8] overflow-hidden flex items-center justify-center shrink-0">
+                        {idDocUrl.startsWith("data:image/") ? (
+                          <img src={idDocUrl} alt="ID preview" className="w-full h-full object-cover" />
+                        ) : (
+                          <DocumentTextIcon className="w-6 h-6 text-[#0F3D27]" />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[13px] font-bold text-[#0F3D27] truncate">{idDocName || "ID Uploaded"}</p>
+                        <p className="text-[11px] text-[#1B6B46] font-medium">Ready for Super Admin review</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => idDocInputRef.current?.click()}
+                        className="px-2.5 py-1 rounded-full bg-white border border-[#E6E2D8] text-[11.5px] font-semibold text-[#0F3D27] cursor-pointer shrink-0"
+                      >
+                        Replace
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => idDocInputRef.current?.click()}
+                      className="w-full rounded-[16px] border-[1.5px] border-dashed border-[#0F3D27]/25 bg-[#F4F2EC]/70 hover:bg-[#F4F2EC] px-4 py-4 flex items-center gap-3 text-left cursor-pointer transition-colors"
+                    >
+                      <div className="w-10 h-10 rounded-[12px] bg-[#C3F452] text-[#0F3D27] flex items-center justify-center shrink-0">
+                        <DocumentTextIcon className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[13.5px] font-bold text-[#0F3D27]">Upload Means of Identification</p>
+                        <p className="text-[11.5px] text-[#6E756F] mt-0.5">Passport, National ID or Driver&apos;s License (JPG, PNG, PDF · Max 5MB)</p>
+                      </div>
+                    </button>
+                  )}
+                </div>
+
+                {/* 2. Golf Professional Certificate */}
+                <div>
+                  <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
+                    GOLF PROFESSIONAL CERTIFICATE *
+                  </label>
+                  <input
+                    ref={certDocInputRef}
+                    type="file"
+                    accept="image/*,application/pdf"
+                    className="hidden"
+                    onChange={(e) => handleDocFile(e, "cert")}
+                  />
+                  {certDocUrl ? (
+                    <div className="rounded-[16px] bg-[#F4F2EC] border border-[#1B6B46]/30 p-3 flex items-center gap-3">
+                      <div className="w-12 h-12 rounded-[12px] bg-white border border-[#E6E2D8] overflow-hidden flex items-center justify-center shrink-0">
+                        {certDocUrl.startsWith("data:image/") ? (
+                          <img src={certDocUrl} alt="Certificate preview" className="w-full h-full object-cover" />
+                        ) : (
+                          <DocumentTextIcon className="w-6 h-6 text-[#0F3D27]" />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[13px] font-bold text-[#0F3D27] truncate">{certDocName || "Certificate Uploaded"}</p>
+                        <p className="text-[11px] text-[#1B6B46] font-medium">Ready for Super Admin review</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => certDocInputRef.current?.click()}
+                        className="px-2.5 py-1 rounded-full bg-white border border-[#E6E2D8] text-[11.5px] font-semibold text-[#0F3D27] cursor-pointer shrink-0"
+                      >
+                        Replace
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => certDocInputRef.current?.click()}
+                      className="w-full rounded-[16px] border-[1.5px] border-dashed border-[#0F3D27]/25 bg-[#F4F2EC]/70 hover:bg-[#F4F2EC] px-4 py-4 flex items-center gap-3 text-left cursor-pointer transition-colors"
+                    >
+                      <div className="w-10 h-10 rounded-[12px] bg-[#C3F452] text-[#0F3D27] flex items-center justify-center shrink-0">
+                        <AcademicCapIcon className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[13.5px] font-bold text-[#0F3D27]">Upload Golf Professional Certificate</p>
+                        <p className="text-[11.5px] text-[#6E756F] mt-0.5">PGA / Tour Pro Certificate (JPG, PNG, PDF · Max 5MB)</p>
+                      </div>
+                    </button>
+                  )}
+                </div>
+              </section>
             </>
           )}
         </div>
 
-        {!loadingCoachingApp && !isAlreadyVerified && !isPendingReview && (
+        {isProAccount && !loadingCoachingApp && !isAlreadyVerified && !isPendingReview && (
           <footer className="px-5 py-3.5 bg-[#F4F2EC]/95 backdrop-blur-md border-t border-[#E5E1D8] shrink-0">
             <button
               type="button"

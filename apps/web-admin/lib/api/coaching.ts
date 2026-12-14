@@ -349,6 +349,10 @@ export const coachingApi = {
       specialties?: string[];
       bio: string;
       certifications?: string;
+      idDocumentUrl?: string;
+      idDocumentName?: string;
+      proCertificateUrl?: string;
+      proCertificateName?: string;
     },
     token?: string | null,
   ) =>
@@ -364,6 +368,9 @@ export const coachingApi = {
       `/coaching/admin/applications${qs}`,
     );
   },
+
+  getAdminProApplicationById: (applicationId: string) =>
+    coachingFetch<any>(`/coaching/admin/applications/${applicationId}`),
 
   reviewAdminProApplication: (
     applicationId: string,

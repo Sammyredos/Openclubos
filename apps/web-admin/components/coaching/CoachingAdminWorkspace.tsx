@@ -1302,7 +1302,7 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                 <tr className="bg-[#FAFCFB] border-y border-[#E1EFE5] text-[12px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">
                   <th className="px-6 py-4">Applicant</th>
                   <th className="px-6 py-4">Club &amp; Tour ID</th>
-                  <th className="px-6 py-4">Experience &amp; Specialties</th>
+                  <th className="px-6 py-4">Documents &amp; Specialties</th>
                   <th className="px-6 py-4">Status</th>
                   <th className="px-6 py-4 text-right">Action</th>
                 </tr>
@@ -1342,8 +1342,8 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                           </div>
                         </td>
                         <td className="px-6 py-4">
-                          <div className="text-[13px] font-medium text-[#0F172A]">
-                            {app.experienceYears != null ? `${app.experienceYears} yrs` : "—"}
+                          <div className="text-[12px] font-semibold text-[#009A60]">
+                            {[app.idDocumentUrl, app.proCertificateUrl].filter(Boolean).length} / 2 docs uploaded
                           </div>
                           <div className="flex flex-wrap gap-1 mt-1">
                             {(app.specialties || []).slice(0, 3).map((sp: string) => (
@@ -1371,32 +1371,34 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                           </span>
                         </td>
                         <td className="px-6 py-4 text-right">
-                          {isPending ? (
-                            <div className="inline-flex items-center gap-2">
-                              <button
-                                type="button"
-                                disabled={reviewingAppId === app.id}
-                                onClick={() => void handleReviewApplication(app.id, "APPROVED")}
-                                className="h-8 px-3 rounded-lg bg-[#009A60] hover:bg-[#008754] text-white text-[12px] font-semibold cursor-pointer disabled:opacity-50"
-                              >
-                                {reviewingAppId === app.id ? "..." : "Approve & Verify"}
-                              </button>
-                              <button
-                                type="button"
-                                disabled={reviewingAppId === app.id}
-                                onClick={() => void handleReviewApplication(app.id, "REJECTED")}
-                                className="h-8 px-3 rounded-lg border border-rose-200 bg-rose-50/70 text-rose-600 hover:bg-rose-100 text-[12px] font-semibold cursor-pointer disabled:opacity-50"
-                              >
-                                Decline
-                              </button>
-                            </div>
-                          ) : (
-                            <span className="text-[12px] text-[#94A3B8]">
-                              {app.reviewedAt
-                                ? `Reviewed ${new Date(app.reviewedAt).toLocaleDateString("en-US")}`
-                                : "—"}
-                            </span>
-                          )}
+                          <div className="inline-flex items-center gap-2">
+                            <a
+                              href={`/super-admin/coaching/applications/${app.id}`}
+                              className="h-8 px-3 rounded-lg border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#009A60] text-[12px] font-semibold inline-flex items-center no-underline"
+                            >
+                              Review Docs
+                            </a>
+                            {isPending && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={reviewingAppId === app.id}
+                                  onClick={() => void handleReviewApplication(app.id, "APPROVED")}
+                                  className="h-8 px-3 rounded-lg bg-[#009A60] hover:bg-[#008754] text-white text-[12px] font-semibold cursor-pointer disabled:opacity-50"
+                                >
+                                  {reviewingAppId === app.id ? "..." : "Approve"}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={reviewingAppId === app.id}
+                                  onClick={() => void handleReviewApplication(app.id, "REJECTED")}
+                                  className="h-8 px-3 rounded-lg border border-rose-200 bg-rose-50/70 text-rose-600 hover:bg-rose-100 text-[12px] font-semibold cursor-pointer disabled:opacity-50"
+                                >
+                                  Decline
+                                </button>
+                              </>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
