@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { QrCode, Share2, ChevronRight } from "lucide-react";
+import { QrCode, Share2, ChevronRight, Search, X } from "lucide-react";
 import {
   CameraIcon,
   PencilIcon,
@@ -109,6 +109,7 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
   const [prefs, setPrefs] = useState<PlayerPreferences>(DEFAULT_PLAYER_PREFS);
   const [activeSubPage, setActiveSubPage] = useState<ProfileSubPageId>(null);
   const [savingProfile, setSavingProfile] = useState(false);
+  const [profileSearch, setProfileSearch] = useState("");
 
   // Hydrate preferences from DB fields on authenticatedPlayer (with localStorage fallback)
   useEffect(() => {
@@ -178,6 +179,12 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
     ? incomingFriendRequests.length
     : 0;
   const savedTournamentsCount = Object.values(bookmarkedTournaments || {}).filter(Boolean).length;
+
+  const qSearch = profileSearch.trim().toLowerCase();
+  const matchesQuery = (...terms: string[]) => {
+    if (!qSearch) return true;
+    return terms.join(" ").toLowerCase().includes(qSearch);
+  };
 
   const persistProfilePatch = async (
     payload: Record<string, any>,
@@ -350,9 +357,34 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
         </div>
       </header>
 
+      {/* Pinned Profile Search Bar */}
+      <div className="px-5 pb-3 bg-[#F4F1EA] shrink-0 z-10">
+        <div className="relative">
+          <Search className="w-4 h-4 text-[#12412A]/45 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={profileSearch}
+            onChange={(e) => setProfileSearch(e.target.value)}
+            placeholder="Search profile, handicap, security, club..."
+            className="w-full h-11 pl-10 pr-9 rounded-full bg-white border border-[#E8E4DC] text-[13.5px] text-[#12412A] placeholder:text-[#8A8E88] focus:outline-none focus:border-[#12412A] shadow-2xs"
+          />
+          {profileSearch && (
+            <button
+              type="button"
+              onClick={() => setProfileSearch("")}
+              className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[#EAE6DF] text-[#12412A] flex items-center justify-center cursor-pointer"
+              aria-label="Clear search"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* Scrollable Body */}
       <div className="flex-1 overflow-y-auto px-5 pb-10 space-y-6 scrollbar-hide">
-        {/* 2. Dark Forest Hero Identity Card */}
+        {/* 2. Dark Forest Hero Identity Card (hidden only while actively filtering) */}
+        {!qSearch && (
         <section className="rounded-[24px] bg-gradient-to-b from-[#164830] to-[#12412A] text-white p-5 shadow-[0_12px_28px_rgba(18,65,42,0.18)]">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3.5 min-w-0">
@@ -415,165 +447,215 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
             </button>
           </div>
         </section>
+        )}
 
         {/* 3. Section 1: GOLF IDENTITY */}
-        <section className="space-y-2.5">
-          <p className="font-sans text-[11px] font-bold uppercase tracking-[0.14em] text-[#12412A] px-1">
-            GOLF IDENTITY
-          </p>
-          <div className="rounded-[22px] bg-white border border-[#E8E4DC] overflow-hidden divide-y divide-[#F0EDE6] shadow-[0_2px_10px_rgba(18,65,42,0.03)]">
-            {renderSettingRow({
-              icon: <UserIcon className="w-[18px] h-[18px]" />,
-              title: "Personal & Golf Details",
-              subtitle: "Name, photo, DOB, phone, gender & location",
-              onClick: () => setActiveSubPage("edit-profile"),
-            })}
-            {renderSettingRow({
-              icon: <FlagIcon className="w-[18px] h-[18px]" />,
-              title: "Home Golf Club",
-              subtitle: homeClub,
-              onClick: () => setActiveSubPage("home-club"),
-            })}
-            {renderSettingRow({
-              icon: <ArrowTrendingUpIcon className="w-[18px] h-[18px]" />,
-              title: "Handicap & Rounds",
-              subtitle: "Verified WHS index, scoring history & trend",
-              onClick: () => switchScreen("handicap-tracker"),
-            })}
-            {renderSettingRow({
-              icon: <AdjustmentsHorizontalIcon className="w-[18px] h-[18px]" />,
-              title: "Playing Preferences",
-              subtitle: `${prefs.preferredTees} tees · ${prefs.favouriteFormat} default`,
-              onClick: () => setActiveSubPage("playing-prefs"),
-            })}
-          </div>
-        </section>
+        {(() => {
+          const rows = [
+            matchesQuery("Personal & Golf Details", "edit profile", "name", "photo", "dob", "phone", "gender", "location", "handicap", "golf identity") &&
+              renderSettingRow({
+                icon: <UserIcon className="w-[18px] h-[18px]" />,
+                title: "Personal & Golf Details",
+                subtitle: "Name, photo, DOB, phone, gender, handicap & location",
+                onClick: () => setActiveSubPage("edit-profile"),
+              }),
+            matchesQuery("Home Golf Club", homeClub, "course", "club", "golf identity") &&
+              renderSettingRow({
+                icon: <FlagIcon className="w-[18px] h-[18px]" />,
+                title: "Home Golf Club",
+                subtitle: homeClub,
+                onClick: () => setActiveSubPage("home-club"),
+              }),
+            matchesQuery("Handicap & Rounds", "whs", "index", "scoring", "history", "trend", "golf identity") &&
+              renderSettingRow({
+                icon: <ArrowTrendingUpIcon className="w-[18px] h-[18px]" />,
+                title: "Handicap & Rounds",
+                subtitle: "Verified WHS index, scoring history & trend",
+                onClick: () => switchScreen("handicap-tracker"),
+              }),
+            matchesQuery("Playing Preferences", "tees", "format", "stableford", "stroke play", "yards", "metres", "holes", "golf identity") &&
+              renderSettingRow({
+                icon: <AdjustmentsHorizontalIcon className="w-[18px] h-[18px]" />,
+                title: "Playing Preferences",
+                subtitle: `${prefs.preferredTees} tees · ${prefs.favouriteFormat} default`,
+                onClick: () => setActiveSubPage("playing-prefs"),
+              }),
+          ].filter(Boolean);
+          if (rows.length === 0) return null;
+          return (
+            <section className="space-y-2.5">
+              <p className="font-sans text-[11px] font-bold uppercase tracking-[0.14em] text-[#12412A] px-1">
+                GOLF IDENTITY
+              </p>
+              <div className="rounded-[22px] bg-white border border-[#E8E4DC] overflow-hidden divide-y divide-[#F0EDE6] shadow-[0_2px_10px_rgba(18,65,42,0.03)]">
+                {rows}
+              </div>
+            </section>
+          );
+        })()}
 
         {/* 4. Section 2: SOCIAL & ACTIVITY */}
-        <section className="space-y-2.5">
-          <p className="font-sans text-[11px] font-bold uppercase tracking-[0.14em] text-[#12412A] px-1">
-            SOCIAL &amp; ACTIVITY
-          </p>
-          <div className="rounded-[22px] bg-white border border-[#E8E4DC] overflow-hidden divide-y divide-[#F0EDE6] shadow-[0_2px_10px_rgba(18,65,42,0.03)]">
-            {renderSettingRow({
-              icon: <UsersIcon className="w-[18px] h-[18px]" />,
-              title: "My Friends & Requests",
-              subtitle: "Golf companions & pending invites",
-              badgeCount: pendingFriendCount,
-              onClick: () => switchScreen("my-friends"),
-            })}
-            {renderSettingRow({
-              icon: <CalendarDaysIcon className="w-[18px] h-[18px]" />,
-              title: "My Rounds & Bookings",
-              subtitle: "Tournaments, mini-tours & pro lessons",
-              onClick: () => switchScreen("my-rounds"),
-            })}
-            {renderSettingRow({
-              icon: <BookmarkIcon className="w-[18px] h-[18px]" />,
-              title: "Saved Tournaments",
-              subtitle:
-                savedTournamentsCount > 0
-                  ? `${savedTournamentsCount} bookmarked event${savedTournamentsCount === 1 ? "" : "s"}`
-                  : "View your bookmarked tournaments",
-              badgeCount: savedTournamentsCount,
-              onClick: () => switchScreen("saved-tournaments"),
-            })}
-            {renderSettingRow({
-              icon: <AcademicCapIcon className="w-[18px] h-[18px]" />,
-              title: "Pro Coaching Mode",
-              subtitle: isVerifiedPro
-                ? "Manage coaching services, availability & payouts"
-                : "Apply as a Verified Club Pro",
-              onClick: () => switchScreen("pro-coaching"),
-            })}
-          </div>
-        </section>
+        {(() => {
+          const rows = [
+            matchesQuery("My Friends & Requests", "companions", "invites", "chat", "social", "activity") &&
+              renderSettingRow({
+                icon: <UsersIcon className="w-[18px] h-[18px]" />,
+                title: "My Friends & Requests",
+                subtitle: "Golf companions & pending invites",
+                badgeCount: pendingFriendCount,
+                onClick: () => switchScreen("my-friends"),
+              }),
+            matchesQuery("My Rounds & Bookings", "tournaments", "mini-tours", "lessons", "schedule", "social", "activity") &&
+              renderSettingRow({
+                icon: <CalendarDaysIcon className="w-[18px] h-[18px]" />,
+                title: "My Rounds & Bookings",
+                subtitle: "Tournaments, mini-tours & pro lessons",
+                onClick: () => switchScreen("my-rounds"),
+              }),
+            matchesQuery("Saved Tournaments", "bookmarks", "saved events", "social", "activity") &&
+              renderSettingRow({
+                icon: <BookmarkIcon className="w-[18px] h-[18px]" />,
+                title: "Saved Tournaments",
+                subtitle:
+                  savedTournamentsCount > 0
+                    ? `${savedTournamentsCount} bookmarked event${savedTournamentsCount === 1 ? "" : "s"}`
+                    : "View your bookmarked tournaments",
+                badgeCount: savedTournamentsCount,
+                onClick: () => switchScreen("saved-tournaments"),
+              }),
+            matchesQuery("Apply for Coaching Mode", "pro coaching", "verified club pro", "lessons", "coach", "social", "activity") &&
+              renderSettingRow({
+                icon: <AcademicCapIcon className="w-[18px] h-[18px]" />,
+                title: isVerifiedPro ? "Pro Coaching Studio" : "Apply for Coaching Mode",
+                subtitle: isVerifiedPro
+                  ? "Manage coaching services, availability & payouts"
+                  : "Apply to become a Verified Club Pro",
+                onClick: () =>
+                  isVerifiedPro
+                    ? switchScreen("pro-coaching")
+                    : setActiveSubPage("apply-coaching"),
+              }),
+          ].filter(Boolean);
+          if (rows.length === 0) return null;
+          return (
+            <section className="space-y-2.5">
+              <p className="font-sans text-[11px] font-bold uppercase tracking-[0.14em] text-[#12412A] px-1">
+                SOCIAL &amp; ACTIVITY
+              </p>
+              <div className="rounded-[22px] bg-white border border-[#E8E4DC] overflow-hidden divide-y divide-[#F0EDE6] shadow-[0_2px_10px_rgba(18,65,42,0.03)]">
+                {rows}
+              </div>
+            </section>
+          );
+        })()}
 
         {/* 5. Section 3: PREFERENCES & SECURITY */}
-        <section className="space-y-2.5">
-          <p className="font-sans text-[11px] font-bold uppercase tracking-[0.14em] text-[#12412A] px-1">
-            PREFERENCES &amp; SECURITY
-          </p>
-          <div className="rounded-[22px] bg-white border border-[#E8E4DC] overflow-hidden divide-y divide-[#F0EDE6] shadow-[0_2px_10px_rgba(18,65,42,0.03)]">
-            {renderSettingRow({
-              icon: <BellIcon className="w-[18px] h-[18px]" />,
-              title: "Notifications",
-              subtitle: "Tournament alerts, friend requests & lobby updates",
-              onClick: () => {
-                const next = !prefs.notificationsEnabled;
-                void updatePrefs(
-                  {
-                    notificationsEnabled: next,
-                    notifyTournaments: next,
-                    notifySocial: next,
-                    notifyMiniTours: next,
-                  },
-                  true,
-                );
-                showToast?.(
-                  next ? "Notifications enabled" : "Notifications paused",
-                  "info",
-                  "NOTIFICATIONS",
-                );
-              },
-              rightSlot: (
-                <div
-                  role="switch"
-                  aria-checked={prefs.notificationsEnabled}
-                  className={`w-12 h-6.5 rounded-full p-0.5 transition-colors shrink-0 flex items-center ${
-                    prefs.notificationsEnabled ? "bg-[#12412A] justify-end" : "bg-[#D6D3CB] justify-start"
-                  }`}
-                >
-                  <span
-                    className={`w-5.5 h-5.5 rounded-full transition-all shadow-xs ${
-                      prefs.notificationsEnabled ? "bg-[#C4F255]" : "bg-white"
+        {(() => {
+          const rows = [
+            matchesQuery("Notifications", "alerts", "push", "friend requests", "lobby", "preferences", "security") &&
+              renderSettingRow({
+                icon: <BellIcon className="w-[18px] h-[18px]" />,
+                title: "Notifications",
+                subtitle: "Tournament alerts, friend requests & lobby updates",
+                onClick: () => {
+                  const next = !prefs.notificationsEnabled;
+                  void updatePrefs(
+                    {
+                      notificationsEnabled: next,
+                      notifyTournaments: next,
+                      notifySocial: next,
+                      notifyMiniTours: next,
+                    },
+                    true,
+                  );
+                  showToast?.(
+                    next ? "Notifications enabled" : "Notifications paused",
+                    "info",
+                    "NOTIFICATIONS",
+                  );
+                },
+                rightSlot: (
+                  <div
+                    role="switch"
+                    aria-checked={prefs.notificationsEnabled}
+                    className={`w-12 h-6.5 rounded-full p-0.5 transition-colors shrink-0 flex items-center ${
+                      prefs.notificationsEnabled ? "bg-[#12412A] justify-end" : "bg-[#D6D3CB] justify-start"
                     }`}
-                  />
-                </div>
-              ),
-            })}
-            {renderSettingRow({
-              icon: <ShieldCheckIcon className="w-[18px] h-[18px]" />,
-              title: "Password & Security",
-              subtitle: "Change password & active sessions",
-              onClick: () => setActiveSubPage("password-security"),
-            })}
-            {renderSettingRow({
-              icon: <LockClosedIcon className="w-[18px] h-[18px]" />,
-              title: "Privacy & Visibility",
-              subtitle: "Who can see your live scorecard & add you",
-              onClick: () => setActiveSubPage("privacy"),
-            })}
-          </div>
-        </section>
+                  >
+                    <span
+                      className={`w-5.5 h-5.5 rounded-full transition-all shadow-xs ${
+                        prefs.notificationsEnabled ? "bg-[#C4F255]" : "bg-white"
+                      }`}
+                    />
+                  </div>
+                ),
+              }),
+            matchesQuery("Password & Security", "change password", "active sessions", "devices", "logout", "preferences", "security") &&
+              renderSettingRow({
+                icon: <ShieldCheckIcon className="w-[18px] h-[18px]" />,
+                title: "Password & Security",
+                subtitle: "Change password & active sessions",
+                onClick: () => setActiveSubPage("password-security"),
+              }),
+            matchesQuery("Privacy & Visibility", "live scorecard", "blocked", "unblock", "handicap visibility", "preferences", "security") &&
+              renderSettingRow({
+                icon: <LockClosedIcon className="w-[18px] h-[18px]" />,
+                title: "Privacy & Visibility",
+                subtitle: "Who can see your live scorecard & add you",
+                onClick: () => setActiveSubPage("privacy"),
+              }),
+          ].filter(Boolean);
+          if (rows.length === 0) return null;
+          return (
+            <section className="space-y-2.5">
+              <p className="font-sans text-[11px] font-bold uppercase tracking-[0.14em] text-[#12412A] px-1">
+                PREFERENCES &amp; SECURITY
+              </p>
+              <div className="rounded-[22px] bg-white border border-[#E8E4DC] overflow-hidden divide-y divide-[#F0EDE6] shadow-[0_2px_10px_rgba(18,65,42,0.03)]">
+                {rows}
+              </div>
+            </section>
+          );
+        })()}
 
         {/* 6. Section 4: SUPPORT & LEGAL */}
-        <section className="space-y-2.5">
-          <p className="font-sans text-[11px] font-bold uppercase tracking-[0.14em] text-[#12412A] px-1">
-            SUPPORT &amp; LEGAL
-          </p>
-          <div className="rounded-[22px] bg-white border border-[#E8E4DC] overflow-hidden divide-y divide-[#F0EDE6] shadow-[0_2px_10px_rgba(18,65,42,0.03)]">
-            {renderSettingRow({
-              icon: <QuestionMarkCircleIcon className="w-[18px] h-[18px]" />,
-              title: "Help & Support",
-              subtitle: "FAQs, clubhouse support & report an issue",
-              onClick: () => setActiveSubPage("help"),
-            })}
-            {renderSettingRow({
-              icon: <DocumentTextIcon className="w-[18px] h-[18px]" />,
-              title: "Terms & Privacy Policy",
-              subtitle: "Legal agreements",
-              onClick: () => setActiveSubPage("legal"),
-            })}
-            {renderSettingRow({
-              icon: <TrashIcon className="w-[18px] h-[18px]" />,
-              title: "Delete Account",
-              subtitle: "Permanently remove account & data",
-              danger: true,
-              onClick: () => setActiveSubPage("delete-account"),
-            })}
-          </div>
-        </section>
+        {(() => {
+          const rows = [
+            matchesQuery("Help & Support", "faq", "clubhouse", "contact", "email", "report", "support", "legal") &&
+              renderSettingRow({
+                icon: <QuestionMarkCircleIcon className="w-[18px] h-[18px]" />,
+                title: "Help & Support",
+                subtitle: "FAQs, clubhouse support & report an issue",
+                onClick: () => setActiveSubPage("help"),
+              }),
+            matchesQuery("Terms & Privacy Policy", "legal", "agreements", "support") &&
+              renderSettingRow({
+                icon: <DocumentTextIcon className="w-[18px] h-[18px]" />,
+                title: "Terms & Privacy Policy",
+                subtitle: "Legal agreements",
+                onClick: () => setActiveSubPage("legal"),
+              }),
+            matchesQuery("Delete Account", "remove account", "danger", "support", "legal") &&
+              renderSettingRow({
+                icon: <TrashIcon className="w-[18px] h-[18px]" />,
+                title: "Delete Account",
+                subtitle: "Permanently remove account & data",
+                danger: true,
+                onClick: () => setActiveSubPage("delete-account"),
+              }),
+          ].filter(Boolean);
+          if (rows.length === 0) return null;
+          return (
+            <section className="space-y-2.5">
+              <p className="font-sans text-[11px] font-bold uppercase tracking-[0.14em] text-[#12412A] px-1">
+                SUPPORT &amp; LEGAL
+              </p>
+              <div className="rounded-[22px] bg-white border border-[#E8E4DC] overflow-hidden divide-y divide-[#F0EDE6] shadow-[0_2px_10px_rgba(18,65,42,0.03)]">
+                {rows}
+              </div>
+            </section>
+          );
+        })()}
 
         {/* 7. Sign Out Button & Version Footer */}
         <div className="pt-1 space-y-4">

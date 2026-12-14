@@ -108,6 +108,7 @@ model User {
   miniTournamentEntries     MiniTournamentParticipant[]
   sessions                  UserSession[]
   tournamentBookmarks       TournamentBookmark[]
+  proCoachingApplications   ProCoachingApplication[]
 
   @@index([deletedAt])
   @@index([updatedAt])
@@ -822,6 +823,33 @@ model TournamentBookmark {
   @@unique([userId, tournamentId])
   @@index([userId, createdAt])
   @@index([tournamentId])
+}
+
+enum ProApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model ProCoachingApplication {
+  id              String               @id @default(uuid(7))
+  userId          String
+  user            User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clubName        String?
+  proTourId       String?
+  experienceYears Int?
+  specialties     String[]             @default([])
+  bio             String
+  certifications  String?
+  status          ProApplicationStatus @default(PENDING)
+  reviewNotes     String?
+  reviewedById    String?
+  reviewedAt      DateTime?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  @@index([userId, status])
+  @@index([status, createdAt])
 }
 
 enum FriendshipStatus {

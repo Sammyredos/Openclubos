@@ -199,6 +199,7 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
     getTournamentEligibility,
     submitTournamentRegistration,
     handleJoinTournamentClick,
+    openPlayerProfile,
     isTablet
   } = ctx;
 
@@ -735,7 +736,16 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                             return (
                             <div
                               key={player.id || idx}
-                              className={`w-full rounded-2xl border shadow-2xs p-3.5 flex items-center justify-between gap-3 transition-all ${
+                              onClick={() => openPlayerProfile?.(player)}
+                              role="button"
+                              tabIndex={0}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  openPlayerProfile?.(player);
+                                }
+                              }}
+                              className={`w-full rounded-2xl border shadow-2xs p-3.5 flex items-center justify-between gap-3 transition-all cursor-pointer active:scale-[0.99] ${
                                 isSelf
                                   ? "bg-[#f5faf6] border-[#1f6b4f]/35"
                                   : "bg-white border-[#0f3d2e]/10 hover:border-[#1f6b4f]/35"
@@ -756,10 +766,11 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                                       }
                                     />
                                   </div>
-                                  {/* Status check badge from friend request screen */}
-                                  <div className="w-4 h-4 rounded-full bg-[#0f3d2e] border-2 border-white flex items-center justify-center text-white absolute -bottom-0.5 -right-0.5 shadow-xs">
-                                    <Check className="w-2.5 h-2.5 stroke-[3]" />
-                                  </div>
+                                  {Boolean(player.isVerifiedPro) && (
+                                    <div className="w-4 h-4 rounded-full bg-[#0f3d2e] border-2 border-white flex items-center justify-center text-white absolute -bottom-0.5 -right-0.5 shadow-xs">
+                                      <Check className="w-2.5 h-2.5 stroke-[3]" />
+                                    </div>
+                                  )}
                                 </div>
                                 <div className="min-w-0 flex-1">
                                   <h4 className="text-[14.5px] font-bold text-[#0f3d2e] leading-tight flex items-center gap-2 min-w-0">

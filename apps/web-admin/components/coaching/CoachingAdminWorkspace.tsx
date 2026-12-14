@@ -69,7 +69,7 @@ const PAYOUT_STATUS_OPTIONS = [
   { value: "REJECTED", label: "Rejected" },
 ];
 
-type WorkspaceTab = "pros" | "bookings" | "transactions" | "payouts";
+type WorkspaceTab = "pros" | "applications" | "bookings" | "transactions" | "payouts";
 
 export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWorkspaceProps) {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("pros");
@@ -87,6 +87,11 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<any>(null);
   const [payoutData, setPayoutData] = useState<any>(null);
+  const [applicationsData, setApplicationsData] = useState<{ items: any[]; pendingCount: number }>({
+    items: [],
+    pendingCount: 0,
+  });
+  const [reviewingAppId, setReviewingAppId] = useState<string | null>(null);
 
   // Verify/Revoke Pro modal
   const [verifyTarget, setVerifyTarget] = useState<any>(null);
@@ -115,12 +120,18 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [overviewRes, payoutsRes] = await Promise.all([
+      const [overviewRes, payoutsRes, appsRes] = await Promise.all([
         coachingApi.getAdminOverview(),
         coachingApi.getAdminPayouts().catch(() => null),
+        isSuperAdmin
+          ? coachingApi.getAdminProApplications().catch(() => ({ items: [], pendingCount: 0 }))
+          : Promise.resolve({ items: [], pendingCount: 0 }),
       ]);
       setData(overviewRes);
       setPayoutData(payoutsRes);
+      if (isSuperAdmin && appsRes) {
+        setApplicationsData(appsRes);
+      }
       if (overviewRes?.config) {
         setFeePercent(String(overviewRes.config.platformFeePercent ?? 10));
         setMinRescheduleHours(String(overviewRes.config.rescheduleCutoffHours ?? 24));
@@ -293,21 +304,62 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
     });
   }, [payouts, clubFilter, payoutStatusFilter, search]);
 
+  const filteredApplications = useMemo(() => {
+    const list = applicationsData?.items || [];
+    const q = search.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter((a: any) => {
+      const u = a.user || {};
+      const hay = [
+        u.firstName,
+        u.lastName,
+        u.email,
+        a.clubName,
+        a.proTourId,
+        a.certifications,
+        a.bio,
+        ...(Array.isArray(a.specialties) ? a.specialties : []),
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [applicationsData, search]);
+
   const activeList =
     activeTab === "bookings"
       ? filteredBookings
       : activeTab === "pros"
         ? filteredPros
-        : activeTab === "transactions"
-          ? filteredTransactions
-          : filteredPayouts;
+        : activeTab === "applications"
+          ? filteredApplications
+          : activeTab === "transactions"
+            ? filteredTransactions
+            : filteredPayouts;
   const totalPages = Math.max(1, Math.ceil(activeList.length / itemsPerPage));
   const safePage = Math.min(currentPage, totalPages);
   const startIdx = (safePage - 1) * itemsPerPage;
   const paginatedBookings = filteredBookings.slice(startIdx, startIdx + itemsPerPage);
   const paginatedPros = filteredPros.slice(startIdx, startIdx + itemsPerPage);
+  const paginatedApplications = filteredApplications.slice(startIdx, startIdx + itemsPerPage);
   const paginatedTransactions = filteredTransactions.slice(startIdx, startIdx + itemsPerPage);
   const paginatedPayouts = filteredPayouts.slice(startIdx, startIdx + itemsPerPage);
+
+  const handleReviewApplication = async (
+    applicationId: string,
+    status: "APPROVED" | "REJECTED",
+  ) => {
+    setReviewingAppId(applicationId);
+    try {
+      await coachingApi.reviewAdminProApplication(applicationId, { status });
+      await loadData();
+    } catch (err: any) {
+      alert(err?.message || "Could not review application.");
+    } finally {
+      setReviewingAppId(null);
+    }
+  };
 
   const hasActiveFilters =
     Boolean(search.trim()) ||
@@ -577,6 +629,15 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
             {(
               [
                 { id: "pros", label: "Club Professionals", count: pros.length },
+                ...(isSuperAdmin
+                  ? [
+                      {
+                        id: "applications" as WorkspaceTab,
+                        label: "Pro Applications",
+                        count: applicationsData.pendingCount,
+                      },
+                    ]
+                  : []),
                 { id: "bookings", label: "Coaching Bookings", count: bookings.length },
                 { id: "transactions", label: "Transactions", count: transactions.length },
                 { id: "payouts", label: "Pro Payouts", count: payouts.length },
@@ -1106,7 +1167,7 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                 )}
               </tbody>
             </table>
-          ) : (
+          ) : activeTab === "payouts" ? (
             <table className="w-full text-left border-collapse text-sm whitespace-nowrap">
               <thead>
                 <tr className="text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] bg-[#FAFCFB] border-b border-[#E1EFE5]/70">
@@ -1235,7 +1296,115 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                 )}
               </tbody>
             </table>
-          )}
+          ) : activeTab === "applications" && isSuperAdmin ? (
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-[#FAFCFB] border-y border-[#E1EFE5] text-[12px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">
+                  <th className="px-6 py-4">Applicant</th>
+                  <th className="px-6 py-4">Club &amp; Tour ID</th>
+                  <th className="px-6 py-4">Experience &amp; Specialties</th>
+                  <th className="px-6 py-4">Status</th>
+                  <th className="px-6 py-4 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E1EFE5]/60">
+                {paginatedApplications.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-6 py-12 text-center text-[14px] text-[#64748B]">
+                      No Pro Coaching applications submitted yet.
+                    </td>
+                  </tr>
+                ) : (
+                  paginatedApplications.map((app: any) => {
+                    const u = app.user || {};
+                    const fullName =
+                      `${u.firstName || ""} ${u.lastName || ""}`.trim() || u.email || "Golfer";
+                    const isPending = app.status === "PENDING";
+                    const isApproved = app.status === "APPROVED";
+                    return (
+                      <tr key={app.id} className="hover:bg-[#F8FBF9] transition-colors">
+                        <td className="px-6 py-4">
+                          <div className="font-medium text-[15px] text-[#0F172A]">{fullName}</div>
+                          <div className="text-[12px] text-[#94A3B8]">{u.email}</div>
+                          {app.bio && (
+                            <p className="text-[12px] text-[#64748B] mt-1 line-clamp-2 max-w-xs">
+                              {app.bio}
+                            </p>
+                          )}
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="text-[13px] font-medium text-[#0F172A]">
+                            {app.clubName || u.club?.name || "Independent"}
+                          </div>
+                          <div className="text-[12px] text-[#94A3B8]">
+                            {app.proTourId ? `ID: ${app.proTourId}` : "No Tour ID"}
+                            {app.certifications ? ` · ${app.certifications}` : ""}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="text-[13px] font-medium text-[#0F172A]">
+                            {app.experienceYears != null ? `${app.experienceYears} yrs` : "—"}
+                          </div>
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {(app.specialties || []).slice(0, 3).map((sp: string) => (
+                              <span
+                                key={sp}
+                                className="px-2 py-0.5 rounded-md bg-[#E8F5ED] text-[#009A60] text-[11px] font-medium"
+                              >
+                                {sp}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <span
+                            className={cn(
+                              "px-2.5 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wide inline-flex items-center gap-1.5",
+                              isApproved
+                                ? "bg-[#E8F5ED] text-[#009A60]"
+                                : isPending
+                                  ? "bg-amber-50 text-amber-700"
+                                  : "bg-rose-50 text-rose-600",
+                            )}
+                          >
+                            {app.status}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                          {isPending ? (
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={reviewingAppId === app.id}
+                                onClick={() => void handleReviewApplication(app.id, "APPROVED")}
+                                className="h-8 px-3 rounded-lg bg-[#009A60] hover:bg-[#008754] text-white text-[12px] font-semibold cursor-pointer disabled:opacity-50"
+                              >
+                                {reviewingAppId === app.id ? "..." : "Approve & Verify"}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={reviewingAppId === app.id}
+                                onClick={() => void handleReviewApplication(app.id, "REJECTED")}
+                                className="h-8 px-3 rounded-lg border border-rose-200 bg-rose-50/70 text-rose-600 hover:bg-rose-100 text-[12px] font-semibold cursor-pointer disabled:opacity-50"
+                              >
+                                Decline
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-[12px] text-[#94A3B8]">
+                              {app.reviewedAt
+                                ? `Reviewed ${new Date(app.reviewedAt).toLocaleDateString("en-US")}`
+                                : "—"}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          ) : null}
         </div>
 
         {/* Pagination Footer */}

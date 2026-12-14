@@ -313,4 +313,45 @@ export class CoachingController {
   ) {
     return this.coachingService.updatePlatformConfig(req.user, body);
   }
+
+  // ── Pro Coaching Applications (Player → Super Admin ONLY) ──
+
+  @UseGuards(JwtAuthGuard)
+  @Get('applications/me')
+  getMyProApplication(@Req() req: any) {
+    return this.coachingService.getMyProApplication(req.user.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('applications')
+  submitProApplication(
+    @Req() req: any,
+    @Body()
+    body: {
+      clubName?: string;
+      proTourId?: string;
+      experienceYears?: number;
+      specialties?: string[];
+      bio: string;
+      certifications?: string;
+    },
+  ) {
+    return this.coachingService.submitProApplication(req.user.id, body);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('admin/applications')
+  listAdminProApplications(@Req() req: any, @Query('status') status?: string) {
+    return this.coachingService.listAdminProApplications(req.user, status);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('admin/applications/:id/review')
+  reviewAdminProApplication(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() body: { status: 'APPROVED' | 'REJECTED'; reviewNotes?: string },
+  ) {
+    return this.coachingService.reviewAdminProApplication(req.user, id, body);
+  }
 }

@@ -336,4 +336,41 @@ export const coachingApi = {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),
+
+  // Pro Coaching Applications (Player → Super Admin ONLY)
+  getMyProApplication: (token?: string | null) =>
+    coachingFetch<any>(`/coaching/applications/me`, {}, token),
+
+  submitProApplication: (
+    payload: {
+      clubName?: string;
+      proTourId?: string;
+      experienceYears?: number;
+      specialties?: string[];
+      bio: string;
+      certifications?: string;
+    },
+    token?: string | null,
+  ) =>
+    coachingFetch<any>(
+      `/coaching/applications`,
+      { method: "POST", body: JSON.stringify(payload) },
+      token,
+    ),
+
+  getAdminProApplications: (status?: string) => {
+    const qs = status && status !== "ALL" ? `?status=${encodeURIComponent(status)}` : "";
+    return coachingFetch<{ items: any[]; pendingCount: number }>(
+      `/coaching/admin/applications${qs}`,
+    );
+  },
+
+  reviewAdminProApplication: (
+    applicationId: string,
+    payload: { status: "APPROVED" | "REJECTED"; reviewNotes?: string },
+  ) =>
+    coachingFetch<any>(`/coaching/admin/applications/${applicationId}/review`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
 };

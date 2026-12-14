@@ -2102,4 +2102,234 @@ export class CoachingService {
       return updated;
     });
   }
+
+  // ── 5. PRO COACHING APPLICATIONS (PLAYER SUBMIT → SUPER ADMIN ONLY REVIEW) ──
+
+  async getMyProApplication(userId: string) {
+    const [user, latest] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          isPro: true,
+          isVerifiedPro: true,
+          proTourId: true,
+          proBio: true,
+          proSpecialties: true,
+          proExperienceYears: true,
+          club: { select: { name: true } },
+        },
+      }),
+      (this.prisma as any).proCoachingApplication.findFirst({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+      }),
+    ]);
+
+    return {
+      isVerifiedPro: Boolean(user?.isVerifiedPro),
+      isPro: Boolean(user?.isPro),
+      clubName: user?.club?.name || null,
+      application: latest || null,
+    };
+  }
+
+  async submitProApplication(
+    userId: string,
+    dto: {
+      clubName?: string;
+      proTourId?: string;
+      experienceYears?: number;
+      specialties?: string[];
+      bio: string;
+      certifications?: string;
+    },
+  ) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        isVerifiedPro: true,
+        club: { select: { name: true } },
+      },
+    });
+    if (!user) throw new NotFoundException('User not found');
+    if (user.isVerifiedPro) {
+      throw new BadRequestException('Your account is already approved as a Verified Club Pro.');
+    }
+
+    const bio = String(dto.bio || '').trim();
+    if (bio.length < 15) {
+      throw new BadRequestException('Please provide a brief coaching bio (at least 15 characters).');
+    }
+
+    const existingPending = await (this.prisma as any).proCoachingApplication.findFirst({
+      where: { userId, status: 'PENDING' },
+    });
+    if (existingPending) {
+      throw new BadRequestException(
+        'You already have a pending Pro Coaching application under Super Admin review.',
+      );
+    }
+
+    const experienceYears =
+      dto.experienceYears !== undefined && dto.experienceYears !== null && Number.isFinite(Number(dto.experienceYears))
+        ? Math.max(0, Math.min(60, Math.round(Number(dto.experienceYears))))
+        : null;
+    const specialties = Array.isArray(dto.specialties)
+      ? dto.specialties.map((s) => String(s).trim()).filter(Boolean).slice(0, 8)
+      : [];
+
+    const created = await (this.prisma as any).proCoachingApplication.create({
+      data: {
+        userId,
+        clubName: dto.clubName?.trim() || user.club?.name || null,
+        proTourId: dto.proTourId?.trim() || null,
+        experienceYears,
+        specialties,
+        bio,
+        certifications: dto.certifications?.trim() || null,
+        status: 'PENDING',
+      },
+    });
+
+    // Notify Super Admins ONLY
+    try {
+      const superAdmins = await this.prisma.user.findMany({
+        where: { role: UserRole.SUPER_ADMIN, deletedAt: null },
+        select: { id: true },
+      });
+      const applicantName =
+        `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email;
+      await Promise.all(
+        superAdmins.map((admin) =>
+          this.notifications.createNotification({
+            userId: admin.id,
+            title: 'New Pro Coaching Application',
+            body: `${applicantName} applied for Verified Pro Coaching Mode${created.clubName ? ` (${created.clubName})` : ''}.`,
+            type: 'SYSTEM' as any,
+            data: {
+              type: 'PRO_COACHING_APPLICATION',
+              applicationId: created.id,
+              applicantUserId: user.id,
+            },
+          }),
+        ),
+      );
+    } catch {
+      // Non-blocking
+    }
+
+    return created;
+  }
+
+  async listAdminProApplications(actor: any, status?: string) {
+    if (actor?.role !== UserRole.SUPER_ADMIN) {
+      throw new ForbiddenException(
+        'Only Super Administrators can view Pro Coaching applications.',
+      );
+    }
+    const where: any = {};
+    if (status && ['PENDING', 'APPROVED', 'REJECTED'].includes(status.toUpperCase())) {
+      where.status = status.toUpperCase();
+    }
+    const items = await (this.prisma as any).proCoachingApplication.findMany({
+      where,
+      orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+      include: {
+        user: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            phone: true,
+            profilePhoto: true,
+            handicap: true,
+            isVerifiedPro: true,
+            club: { select: { id: true, name: true } },
+          },
+        },
+      },
+    });
+    return {
+      items,
+      pendingCount: items.filter((i: any) => i.status === 'PENDING').length,
+    };
+  }
+
+  async reviewAdminProApplication(
+    actor: any,
+    applicationId: string,
+    dto: { status: 'APPROVED' | 'REJECTED'; reviewNotes?: string },
+  ) {
+    if (actor?.role !== UserRole.SUPER_ADMIN) {
+      throw new ForbiddenException(
+        'Only Super Administrators can review Pro Coaching applications.',
+      );
+    }
+    const existing = await (this.prisma as any).proCoachingApplication.findUnique({
+      where: { id: applicationId },
+      include: {
+        user: {
+          select: { id: true, firstName: true, lastName: true, email: true, updatedAt: true },
+        },
+      },
+    });
+    if (!existing) {
+      throw new NotFoundException('Pro Coaching application not found.');
+    }
+
+    const updated = await (this.prisma as any).proCoachingApplication.update({
+      where: { id: applicationId },
+      data: {
+        status: dto.status,
+        reviewNotes: dto.reviewNotes?.trim() || null,
+        reviewedById: actor.id,
+        reviewedAt: new Date(),
+      },
+    });
+
+    if (dto.status === 'APPROVED') {
+      await this.prisma.user.update({
+        where: { id: existing.userId },
+        data: {
+          isVerifiedPro: true,
+          isPro: true,
+          proBio: existing.bio,
+          proSpecialties: existing.specialties || [],
+          proExperienceYears: existing.experienceYears,
+          proTourId: existing.proTourId || undefined,
+          updatedAt: existing.user.updatedAt,
+        },
+      });
+    }
+
+    try {
+      await this.notifications.createNotification({
+        userId: existing.userId,
+        title:
+          dto.status === 'APPROVED'
+            ? 'Pro Coaching Mode Approved!'
+            : 'Pro Coaching Application Update',
+        body:
+          dto.status === 'APPROVED'
+            ? 'Congratulations! Your Verified Club Pro application has been approved. You can now open Coaching Studio and accept bookings.'
+            : `Your Pro Coaching application was not approved at this time.${dto.reviewNotes ? ` Note: ${dto.reviewNotes}` : ''}`,
+        type: 'SYSTEM' as any,
+        data: {
+          type: 'PRO_COACHING_APPLICATION_REVIEW',
+          applicationId: updated.id,
+          status: dto.status,
+        },
+      });
+    } catch {
+      // Non-blocking
+    }
+
+    return updated;
+  }
 }

@@ -202,6 +202,7 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
     handleCancelSentFriendRequest,
     handleUnblockUser,
     handleSendFriendRequest,
+    openPlayerProfile,
     isTablet
   } = ctx;
 
@@ -666,9 +667,18 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                       return (
                         <div
                           key={player.id}
-                          className="w-full bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-3.5 flex items-center justify-between gap-3 transition-all hover:border-slate-300"
+                          onClick={() => openPlayerProfile?.(player)}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              openPlayerProfile?.(player);
+                            }
+                          }}
+                          className="w-full bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-3.5 flex items-center justify-between gap-3 transition-all hover:border-[#1f6b4f]/35 active:scale-[0.99] cursor-pointer"
                         >
-                          {/* Left: Avatar with Green Check Badge */}
+                          {/* Left: Avatar with Verified Check Badge (Verified Players Only) */}
                           <div className="flex items-center gap-3 min-w-0 flex-1">
                             <div className="relative shrink-0">
                               {player.avatar || player.profilePhoto ? (
@@ -688,10 +698,11 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                               >
                                 {getTwoInitials(player.name)}
                               </div>
-                              {/* Status check badge */}
-                              <div className="w-4 h-4 rounded-full bg-[#0f3d2e] border-2 border-white flex items-center justify-center text-white absolute -bottom-0.5 -right-0.5 shadow-xs">
-                                <Check className="w-2.5 h-2.5 stroke-[3]" />
-                              </div>
+                              {Boolean((player as any).isVerifiedPro) && (
+                                <div className="w-4 h-4 rounded-full bg-[#0f3d2e] border-2 border-white flex items-center justify-center text-white absolute -bottom-0.5 -right-0.5 shadow-xs">
+                                  <Check className="w-2.5 h-2.5 stroke-[3]" />
+                                </div>
+                              )}
                             </div>
 
                             <div className="min-w-0 flex-1">
@@ -713,7 +724,7 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                           </div>
 
                           {/* Right Action Button: Authenticated Interactive States */}
-                          <div className="shrink-0">
+                          <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
                             {isConnected ? (
                               /* Accepted Friend State: circular 3-dots action button */
                               <div className="flex items-center shrink-0">

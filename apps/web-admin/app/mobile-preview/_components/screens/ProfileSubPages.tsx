@@ -32,7 +32,10 @@ import {
   DocumentTextIcon,
   TrashIcon,
   CheckCircleIcon,
+  AcademicCapIcon,
+  ClockIcon,
 } from "@heroicons/react/24/solid";
+import { coachingApi } from "@/lib/api/coaching";
 import { Country, State } from "country-state-city";
 import { getNigerianStates, getNigerianLGAs } from "@/lib/nigerian-states-lgas";
 import { formatHandicap } from "@/lib/utils";
@@ -45,6 +48,7 @@ export type ProfileSubPageId =
   | "edit-profile"
   | "home-club"
   | "playing-prefs"
+  | "apply-coaching"
   | "password-security"
   | "privacy"
   | "help"
@@ -178,6 +182,17 @@ export function ProfileSubPages({
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deletingAccount, setDeletingAccount] = useState(false);
 
+  // Screen 8: Apply for Coaching Mode state
+  const [coachingAppStatus, setCoachingAppStatus] = useState<any>(null);
+  const [loadingCoachingApp, setLoadingCoachingApp] = useState(false);
+  const [submittingCoachingApp, setSubmittingCoachingApp] = useState(false);
+  const [appClubName, setAppClubName] = useState("");
+  const [appTourId, setAppTourId] = useState("");
+  const [appExperience, setAppExperience] = useState("5");
+  const [appSpecialties, setAppSpecialties] = useState<string[]>(["Swing Mechanics", "Short Game"]);
+  const [appCertifications, setAppCertifications] = useState("");
+  const [appBio, setAppBio] = useState("");
+
   // Hydrate sub-page form states when opened
   useEffect(() => {
     if (!activeSubPage) return;
@@ -231,8 +246,39 @@ export function ProfileSubPages({
       setConfirmPassword("");
     } else if (activeSubPage === "delete-account") {
       setDeleteConfirmText("");
+    } else if (activeSubPage === "apply-coaching") {
+      setAppClubName(
+        authenticatedPlayer?.club && !/^independent/i.test(authenticatedPlayer.club)
+          ? authenticatedPlayer.club
+          : "",
+      );
+      setAppTourId((authenticatedPlayer as any)?.proTourId || "");
     }
   }, [activeSubPage, authenticatedPlayer, prefs]);
+
+  // Load existing Pro Coaching application status when opening Apply for Coaching Mode
+  useEffect(() => {
+    if (activeSubPage !== "apply-coaching") return;
+    let active = true;
+    const loadApp = async () => {
+      setLoadingCoachingApp(true);
+      try {
+        const token =
+          (typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null) ||
+          (typeof window !== "undefined" ? localStorage.getItem("token") : null);
+        const res = await coachingApi.getMyProApplication(token);
+        if (active) setCoachingAppStatus(res);
+      } catch {
+        // fallback handled cleanly
+      } finally {
+        if (active) setLoadingCoachingApp(false);
+      }
+    };
+    void loadApp();
+    return () => {
+      active = false;
+    };
+  }, [activeSubPage, getInMemoryMobileToken]);
 
   // Fetch real active device sessions when opening Password & Security screen
   useEffect(() => {
@@ -1823,6 +1869,271 @@ export function ProfileSubPages({
             </section>
           )}
         </div>
+      </div>
+    );
+  }
+
+  // ── SCREEN 8: APPLY FOR COACHING MODE (DROPS TO SUPER ADMIN ONLY) ──
+  if (activeSubPage === "apply-coaching") {
+    const SPECIALTY_CHIPS = [
+      "Swing Mechanics",
+      "Short Game",
+      "Putting",
+      "Course Management",
+      "Junior Coaching",
+      "Mental Game",
+    ];
+    const existingApp = coachingAppStatus?.application;
+    const isAlreadyVerified = Boolean(
+      coachingAppStatus?.isVerifiedPro || authenticatedPlayer?.isVerifiedPro,
+    );
+    const isPendingReview = existingApp?.status === "PENDING";
+
+    const handleSubmitApplication = async () => {
+      if (appBio.trim().length < 15) {
+        showToast?.("Please write a short coaching bio (at least 15 characters).", "error", "BIO REQUIRED");
+        return;
+      }
+      setSubmittingCoachingApp(true);
+      try {
+        const token =
+          (typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null) ||
+          (typeof window !== "undefined" ? localStorage.getItem("token") : null);
+        const created = await coachingApi.submitProApplication(
+          {
+            clubName: appClubName.trim() || undefined,
+            proTourId: appTourId.trim() || undefined,
+            experienceYears: appExperience ? Number(appExperience) : undefined,
+            specialties: appSpecialties,
+            certifications: appCertifications.trim() || undefined,
+            bio: appBio.trim(),
+          },
+          token,
+        );
+        setCoachingAppStatus({
+          isVerifiedPro: false,
+          application: created,
+        });
+        showToast?.(
+          "Application sent to OpenClubOS Super Admin for verification.",
+          "success",
+          "APPLICATION SENT",
+        );
+      } catch (err: any) {
+        showToast?.(err?.message || "Could not submit application.", "error", "ERROR");
+      } finally {
+        setSubmittingCoachingApp(false);
+      }
+    };
+
+    return (
+      <div className="absolute inset-0 z-40 bg-[#F4F2EC] text-[#103725] flex flex-col overflow-hidden">
+        {renderHeader("SOCIAL & ACTIVITY", "Apply for Coaching Mode")}
+
+        <div className="flex-1 overflow-y-auto px-5 pb-8 space-y-5 scrollbar-hide">
+          {loadingCoachingApp ? (
+            <div className="space-y-4 animate-pulse pt-2">
+              <div className="h-32 rounded-[24px] bg-white border border-[#EAE6DF]" />
+              <div className="h-48 rounded-[24px] bg-white border border-[#EAE6DF]" />
+            </div>
+          ) : isAlreadyVerified ? (
+            <section className="rounded-[24px] bg-[#0F3D27] text-white p-6 space-y-4 shadow-[0_12px_28px_rgba(15,61,39,0.18)]">
+              <div className="w-12 h-12 rounded-[16px] bg-[#C3F452] text-[#0F3D27] flex items-center justify-center">
+                <AcademicCapIcon className="w-6 h-6" />
+              </div>
+              <div>
+                <span className="font-sans text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#C3F452] block">
+                  VERIFIED CLUB PRO
+                </span>
+                <h2 className="font-serif text-[22px] font-bold text-white leading-tight mt-1">
+                  Coaching Mode Is Active
+                </h2>
+                <p className="text-[13px] text-white/75 mt-1.5 leading-relaxed">
+                  Your account has been approved by OpenClubOS Super Admin. Open Coaching Studio to manage lessons, availability, and payouts.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  switchScreen("pro-coaching");
+                }}
+                className="w-full h-12 rounded-full bg-[#C3F452] text-[#0F3D27] text-[14.5px] font-bold cursor-pointer active:scale-[0.98] transition-all"
+              >
+                Open Coaching Studio →
+              </button>
+            </section>
+          ) : isPendingReview ? (
+            <section className="rounded-[24px] bg-white border border-[#EAE6DF] p-6 space-y-4 shadow-[0_2px_10px_rgba(15,61,39,0.03)]">
+              <div className="w-12 h-12 rounded-[16px] bg-[#C3F452] text-[#0F3D27] flex items-center justify-center">
+                <ClockIcon className="w-6 h-6" />
+              </div>
+              <div>
+                <span className="font-sans text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1B6B46] block">
+                  SUPER ADMIN REVIEW
+                </span>
+                <h2 className="font-serif text-[22px] font-bold text-[#0F3D27] leading-tight mt-1">
+                  Application Under Review
+                </h2>
+                <p className="text-[13px] text-[#6E756F] mt-1.5 leading-relaxed">
+                  Your Pro Coaching application has been submitted to the OpenClubOS Super Admin team. You&apos;ll receive a notification once verified.
+                </p>
+              </div>
+              <div className="rounded-[16px] bg-[#F4F2EC] p-4 space-y-2 text-[13px]">
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#6E756F]">Club</span>
+                  <span className="font-semibold text-[#0F3D27]">{existingApp.clubName || "Independent"}</span>
+                </div>
+                {existingApp.proTourId && (
+                  <div className="flex justify-between gap-2">
+                    <span className="text-[#6E756F]">PGA / Tour ID</span>
+                    <span className="font-semibold text-[#0F3D27]">{existingApp.proTourId}</span>
+                  </div>
+                )}
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#6E756F]">Experience</span>
+                  <span className="font-semibold text-[#0F3D27]">{existingApp.experienceYears ?? 0} yrs</span>
+                </div>
+              </div>
+            </section>
+          ) : (
+            <>
+              <section className="rounded-[24px] bg-[#0F3D27] text-white p-5 space-y-2.5 shadow-[0_10px_24px_rgba(15,61,39,0.16)]">
+                <div className="w-11 h-11 rounded-[14px] bg-[#C3F452] text-[#0F3D27] flex items-center justify-center">
+                  <AcademicCapIcon className="w-5.5 h-5.5" />
+                </div>
+                <h2 className="font-serif text-[21px] font-bold text-white leading-tight">
+                  Become a Verified Club Pro
+                </h2>
+                <p className="text-[12.5px] text-white/75 leading-relaxed">
+                  Submit your coaching credentials for OpenClubOS Super Admin verification to offer lessons, manage schedules, and receive payouts.
+                </p>
+              </section>
+
+              {existingApp?.status === "REJECTED" && (
+                <div className="rounded-[18px] bg-[#FBE7E7] border border-[#C62828]/30 p-4 text-[12.5px] text-[#C62828]">
+                  <p className="font-bold">Previous application was not approved</p>
+                  {existingApp.reviewNotes && <p className="mt-1">{existingApp.reviewNotes}</p>}
+                  <p className="mt-1">You can update your credentials below and reapply.</p>
+                </div>
+              )}
+
+              <section className="rounded-[24px] bg-white border border-[#EAE6DF] p-5 space-y-4 shadow-[0_2px_10px_rgba(15,61,39,0.03)]">
+                <span className="font-sans text-[11px] font-bold uppercase tracking-[0.12em] text-[#1B6B46] block">
+                  COACHING CREDENTIALS
+                </span>
+
+                <div>
+                  <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
+                    AFFILIATED GOLF CLUB
+                  </label>
+                  <input
+                    value={appClubName}
+                    onChange={(e) => setAppClubName(e.target.value)}
+                    placeholder="e.g. Ikoyi Club 1938 Golf Section"
+                    className="w-full h-11 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3.5 text-[14px] text-[#103725] focus:outline-none focus:border-[#0F3D27]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
+                      PGA / TOUR ID
+                    </label>
+                    <input
+                      value={appTourId}
+                      onChange={(e) => setAppTourId(e.target.value)}
+                      placeholder="Optional ID"
+                      className="w-full h-11 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3.5 text-[14px] text-[#103725] focus:outline-none focus:border-[#0F3D27]"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
+                      YEARS EXPERIENCE
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="60"
+                      value={appExperience}
+                      onChange={(e) => setAppExperience(e.target.value)}
+                      className="w-full h-11 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3.5 text-[14px] text-[#103725] focus:outline-none focus:border-[#0F3D27]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
+                    CERTIFICATIONS
+                  </label>
+                  <input
+                    value={appCertifications}
+                    onChange={(e) => setAppCertifications(e.target.value)}
+                    placeholder="e.g. PGA Class A, TPI Level 1"
+                    className="w-full h-11 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3.5 text-[14px] text-[#103725] focus:outline-none focus:border-[#0F3D27]"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-2">
+                    COACHING SPECIALTIES
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {SPECIALTY_CHIPS.map((chip) => {
+                      const active = appSpecialties.includes(chip);
+                      return (
+                        <button
+                          key={chip}
+                          type="button"
+                          onClick={() =>
+                            setAppSpecialties((prev) =>
+                              prev.includes(chip)
+                                ? prev.filter((x) => x !== chip)
+                                : [...prev, chip],
+                            )
+                          }
+                          className={`px-3 py-1.5 rounded-full text-[12px] font-semibold transition-all cursor-pointer ${
+                            active
+                              ? "bg-[#0F3D27] text-white"
+                              : "bg-[#F2EFE9] text-[#6E756F] border border-[#E6E2D8]"
+                          }`}
+                        >
+                          {chip}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
+                    COACHING BIO &amp; BACKGROUND
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={appBio}
+                    onChange={(e) => setAppBio(e.target.value)}
+                    placeholder="Tell players and Super Admin about your coaching philosophy, tournament experience, and teaching focus..."
+                    className="w-full rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3.5 py-2.5 text-[14px] text-[#103725] focus:outline-none focus:border-[#0F3D27] resize-none"
+                  />
+                </div>
+              </section>
+            </>
+          )}
+        </div>
+
+        {!loadingCoachingApp && !isAlreadyVerified && !isPendingReview && (
+          <footer className="px-5 py-3.5 bg-[#F4F2EC]/95 backdrop-blur-md border-t border-[#E5E1D8] shrink-0">
+            <button
+              type="button"
+              disabled={submittingCoachingApp}
+              onClick={handleSubmitApplication}
+              className="w-full h-[52px] rounded-full bg-[#0F3D27] hover:bg-[#164830] text-white text-[15px] font-bold cursor-pointer active:scale-[0.98] transition-all disabled:opacity-60"
+            >
+              {submittingCoachingApp ? "Submitting Application..." : "Submit Application"}
+            </button>
+          </footer>
+        )}
       </div>
     );
   }
