@@ -4486,58 +4486,60 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
 
   // ── SCREEN 1: BOOK A PRO — SELECT GOLF CLUB (DEFAULT) ──
   return (
-    <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full min-h-0 overflow-hidden">
-      {/* Static Pinned Header + Search Bar (stays fixed while clubs scroll underneath) */}
-      <div className="shrink-0 bg-[#f5f1e6] z-10 pb-3 border-b border-[#0f3d2e]/6">
-        <header className="flex items-center justify-between px-4 pt-5 pb-3 gap-2">
-          <button
-            type="button"
-            onClick={() => (typeof goBack === "function" ? goBack("hub") : switchScreen("hub"))}
-            className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer shrink-0"
-            aria-label="Back"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
-          <div className="text-center min-w-0">
-            <h1
-              className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-tight"
-              style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+    <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full min-h-0 overflow-hidden font-sans">
+      {/* Unified Pinned Top-Tab Header + Search Bar (no back button on root bottom-nav tab) */}
+      <div className="w-full shrink-0 z-20 bg-[#f5f1e6]/95 backdrop-blur-md">
+        <div className="w-full px-5 pt-5 pb-3 space-y-3.5">
+          <div className="flex items-end justify-between gap-3">
+            <div className="min-w-0">
+              <span className="block text-[11px] font-semibold uppercase tracking-[0.2em] text-[#1f6b4f] mb-1">
+                PRO COACHING
+              </span>
+              <h1
+                className="font-serif text-[30px] font-bold text-[#0f3d2e] leading-none tracking-tight text-left"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                Book a Pro
+              </h1>
+            </div>
+            <button
+              type="button"
+              onClick={openMyLessons}
+              className="inline-flex items-center gap-1.5 h-10 bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-medium pl-2.5 pr-3.5 rounded-full cursor-pointer active:scale-95 transition-all shrink-0"
             >
-              Book a Pro
-            </h1>
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] mt-0.5">
-              SELECT GOLF CLUB
-            </p>
+              <span className="w-[18px] h-[18px] rounded-full bg-[#c9f26b] grid place-items-center shrink-0">
+                <CalendarDaysIcon className="w-3 h-3 text-[#0f3d2e]" />
+              </span>
+              <span>My Lessons</span>
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={openMyLessons}
-            className="inline-flex items-center gap-1.5 h-9 bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-medium pl-2 pr-3 rounded-full cursor-pointer active:scale-95 transition-all shrink-0"
-          >
-            <span className="w-[18px] h-[18px] rounded-full bg-[#c9f26b] grid place-items-center shrink-0">
-              <CalendarDaysIcon className="w-3 h-3 text-[#0f3d2e]" />
-            </span>
-            <span>My Lessons</span>
-          </button>
-        </header>
 
-        {/* Pinned Search Input */}
-        <div className="px-4 pt-1">
+          {/* Unified Search Input Bar */}
           <div className="relative">
-            <Search className="w-4 h-4 text-[#0f3d2e]/40 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[#0f3d2e]/45 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={clubSearch}
               onChange={(e) => setClubSearch(e.target.value)}
               placeholder="Search golf clubs or cities..."
-              className="w-full h-12 pl-11 pr-4 rounded-full bg-white border border-[#0f3d2e]/10 text-[13.5px] text-[#0f3d2e] placeholder:text-[#0f3d2e]/40 focus:outline-none focus:border-[#1f6b4f]"
+              className="w-full h-11 pl-10 pr-9 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/12 text-[13.5px] font-medium text-[#0f3d2e] placeholder:text-[#0f3d2e]/45 focus:outline-none focus:border-[#1f6b4f] shadow-2xs transition-all"
             />
+            {clubSearch && (
+              <button
+                type="button"
+                onClick={() => setClubSearch("")}
+                className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[#EAE6DF] text-[#0f3d2e] flex items-center justify-center cursor-pointer"
+                aria-label="Clear search"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
           </div>
         </div>
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide pb-8">
-      <div className="px-4 mt-4 space-y-5">
+      <div className="px-5 pt-2 space-y-5">
         {/* Verified Pro Studio Shortcut (ONLY shown to Verified Club Pros) */}
         {isVerifiedPro && (
           <button

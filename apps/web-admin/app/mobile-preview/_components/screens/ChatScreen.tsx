@@ -273,14 +273,14 @@ export function ChatScreen({ ctx }: { ctx: any }) {
             id: dbAcceptedFriends[0].id,
             name: dbAcceptedFriends[0].name,
             avatar: dbAcceptedFriends[0].avatar || "",
-            club: dbAcceptedFriends[0].club || "Metropolitan Golf Club",
-            hcp: dbAcceptedFriends[0].hcp || "12.4",
+            club: dbAcceptedFriends[0].club || "",
+            hcp: dbAcceptedFriends[0].hcp ?? "",
           } : golfCompetitors.length > 0 ? {
             id: golfCompetitors[0].id,
             name: golfCompetitors[0].name,
             avatar: golfCompetitors[0].avatar || "",
-            club: golfCompetitors[0].club || "Metropolitan Golf Club",
-            hcp: golfCompetitors[0].hcp || "12.4",
+            club: golfCompetitors[0].club || "",
+            hcp: golfCompetitors[0].hcp ?? "",
           } : null);
 
           if (!activeFriend) {

@@ -6919,7 +6919,7 @@ export default function MobilePreviewPage() {
 
             const rawCity = (t.course?.city || t.club?.city || t.location || "").trim();
             const rawState = (t.course?.state || t.club?.state || "").trim();
-            let formattedCity = "Lagos, Nigeria";
+            let formattedCity = "";
             if (/eti[\s-]?osa/i.test(rawCity) || /lagos/i.test(rawCity) || /lagos/i.test(rawState)) {
               formattedCity = "Lagos, Nigeria";
             } else if (/abuja/i.test(rawCity) || /fct/i.test(rawState)) {
@@ -6927,7 +6927,9 @@ export default function MobilePreviewPage() {
             } else if (rawCity && rawCity.toLowerCase() !== "california, usa" && rawCity.toLowerCase() !== "california") {
               formattedCity = rawState && !rawCity.toLowerCase().includes(rawState.toLowerCase())
                 ? `${rawCity}, ${rawState}`
-                : `${rawCity}, Nigeria`;
+                : rawCity;
+            } else if (rawState) {
+              formattedCity = rawState;
             }
 
             const rawBanner = t.bannerUrl && !t.bannerUrl.startsWith("data:image") ? t.bannerUrl : null;

@@ -284,6 +284,17 @@ export class SuperAdminDashboardService {
       };
     }
 
+    const uptimeSec = Math.floor(process.uptime());
+    const uDays = Math.floor(uptimeSec / 86400);
+    const uHours = Math.floor((uptimeSec % 86400) / 3600);
+    const uMins = Math.floor((uptimeSec % 3600) / 60);
+    const formattedUptime =
+      uDays > 0
+        ? `${uDays}d ${uHours}h ${uMins}m`
+        : uHours > 0
+          ? `${uHours}h ${uMins}m`
+          : `${uMins}m ${uptimeSec % 60}s`;
+
     return {
       ...resultData,
       systemHealth: {
@@ -291,7 +302,7 @@ export class SuperAdminDashboardService {
         database: 'Operational',
         redis: 'Operational',
         workers: 'Operational',
-        uptime: '99.99%',
+        uptime: formattedUptime,
         latency: `${Math.round(performance.now() - startExecution)}ms`,
       },
     };

@@ -243,7 +243,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
             venue: t.venue,
             courseName: t.courseName || t.venue || t.organizerClub || "OpenClub Championship Course",
             club: t.courseName || t.venue || t.organizerClub || "OpenClub Golf Course",
-            city: t.organizerCity || "Lagos, Nigeria",
+            city: t.organizerCity || "",
             clubLogo: t.clubLogo || null,
             category: t.status === "LIVE" ? "Ongoing" : t.status === "COMPLETED" ? "Completed" : "Upcoming",
             fee: t.entryFee || "Free",
@@ -368,12 +368,12 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
 
         return (
           <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] min-h-0 relative select-none font-sans">
-            {/* FIXED TOP SECTION: Editorial Discover Header + Search Bar */}
+            {/* FIXED TOP SECTION: Unified Editorial Discover Header + Search Bar */}
             <div className="w-full shrink-0 z-20 bg-[#f5f1e6]/95 backdrop-blur-md">
-              <div className="w-full px-5 pt-4 pb-3 space-y-3.5">
+              <div className="w-full px-5 pt-5 pb-3 space-y-3.5">
                 {/* Editorial Top Header */}
-                <div className="flex items-end justify-between">
-                  <div>
+                <div className="flex items-end justify-between gap-3">
+                  <div className="min-w-0">
                     <span className="block text-[11px] font-semibold uppercase tracking-[0.2em] text-[#1f6b4f] mb-1">
                       DISCOVER
                     </span>
@@ -387,20 +387,20 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                   <button
                     type="button"
                     onClick={() => switchScreen("tournament-filter")}
-                    className="h-11 w-11 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e] hover:bg-white shadow-2xs transition-all cursor-pointer relative shrink-0"
+                    className="h-10 w-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e] hover:bg-white shadow-2xs transition-all cursor-pointer relative shrink-0"
                     title="Tournament Filter"
                     aria-label="Tournament Filter"
                   >
-                    <SlidersHorizontal className="h-5 w-5 text-[#0f3d2e]" />
+                    <SlidersHorizontal className="h-[18px] w-[18px] text-[#0f3d2e]" />
                     {isCustomFilterActive && (
                       <span className="w-2.5 h-2.5 rounded-full bg-[#c9f26b] border border-[#0f3d2e] absolute top-0.5 right-0.5" />
                     )}
                   </button>
                 </div>
 
-                {/* Search Input Bar */}
+                {/* Unified Search Input Bar */}
                 <div className="relative">
-                  <Search className="absolute left-3.5 top-3 h-4 w-4 text-[#0f3d2e]/45" />
+                  <Search className="w-4 h-4 text-[#0f3d2e]/45 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     value={tournamentSearchQuery}
@@ -432,7 +432,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                       setVirtualKeyboard((k: any) => (k ? { ...k, queryValue: val } : null));
                     }}
                     placeholder="Search golf tournaments, clubs, courses..."
-                    className="w-full pl-10 pr-9 py-2.5 rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/12 text-xs font-medium text-[#0f3d2e] placeholder:text-[#0f3d2e]/45 focus:outline-hidden focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#1f6b4f]/15 transition-all"
+                    className="w-full h-11 pl-10 pr-9 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/12 text-[13.5px] font-medium text-[#0f3d2e] placeholder:text-[#0f3d2e]/45 focus:outline-none focus:border-[#1f6b4f] shadow-2xs transition-all"
                   />
                   {tournamentSearchQuery && (
                     <button
@@ -441,10 +441,10 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                         setTournamentSearchQuery("");
                         setVirtualKeyboard((k: any) => (k ? { ...k, queryValue: "" } : null));
                       }}
-                      className="absolute right-3 top-2.5 p-0.5 text-[#0f3d2e]/50 hover:text-[#0f3d2e] cursor-pointer"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[#EAE6DF] text-[#0f3d2e] flex items-center justify-center cursor-pointer"
                       title="Clear search"
                     >
-                      <X className="h-4 w-4" />
+                      <X className="h-3 w-3" />
                     </button>
                   )}
                 </div>
@@ -452,7 +452,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
             </div>
 
             {/* Scrollable Body */}
-            <div className="flex-1 overflow-y-auto scrollbar-hide no-scrollbar pb-24">
+            <div className="flex-1 overflow-y-auto scrollbar-hide no-scrollbar pt-2 pb-24">
               <div className="w-full">
                 {/* 1. Category Filter Pills & Active Filter Tags */}
                 <div

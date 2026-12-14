@@ -341,68 +341,73 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
   );
 
   return (
-    <div className="h-full bg-[#F4F1EA] text-[#12412A] flex flex-col overflow-hidden relative">
-      {/* 1. Sticky Top Header Bar */}
-      <header className="px-5 pt-5 pb-4 flex items-center justify-between gap-3 bg-[#F4F1EA] shrink-0 z-10">
-        <div className="min-w-0">
-          <span className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1F6B4F] block leading-tight">
-            ACCOUNT &amp; SETTINGS
-          </span>
-          <h1 className="font-serif text-[25px] font-bold text-[#12412A] leading-tight mt-0.5">
-            Profile
-          </h1>
-        </div>
-        <div className="flex items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              setQrModalTab?.("display");
-              setShowQrCodeModal?.(true);
-            }}
-            className="w-10 h-10 rounded-full bg-white border border-[#E8E4DC] flex items-center justify-center text-[#12412A] active:scale-95 transition-transform cursor-pointer shadow-2xs"
-            title="My golf QR code"
-            aria-label="My golf QR code"
-          >
-            <QrCode className="w-[18px] h-[18px]" />
-          </button>
-          <button
-            type="button"
-            onClick={handleShareProfile}
-            className="w-10 h-10 rounded-full bg-white border border-[#E8E4DC] flex items-center justify-center text-[#12412A] active:scale-95 transition-transform cursor-pointer shadow-2xs"
-            title="Share profile"
-            aria-label="Share profile"
-          >
-            <Share2 className="w-[18px] h-[18px]" />
-          </button>
-        </div>
-      </header>
+    <div className="h-full bg-[#f5f1e6] text-[#0f3d2e] flex flex-col overflow-hidden relative font-sans">
+      {/* 1. Unified Pinned Top-Tab Header + Search Bar */}
+      <div className="w-full shrink-0 z-20 bg-[#f5f1e6]/95 backdrop-blur-md">
+        <div className="w-full px-5 pt-5 pb-3 space-y-3.5">
+          <div className="flex items-end justify-between gap-3">
+            <div className="min-w-0">
+              <span className="block text-[11px] font-semibold uppercase tracking-[0.2em] text-[#1f6b4f] mb-1">
+                ACCOUNT &amp; SETTINGS
+              </span>
+              <h1
+                className="font-serif text-[30px] font-bold text-[#0f3d2e] leading-none tracking-tight text-left"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                Profile
+              </h1>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setQrModalTab?.("display");
+                  setShowQrCodeModal?.(true);
+                }}
+                className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e] active:scale-95 transition-transform cursor-pointer shadow-2xs"
+                title="My golf QR code"
+                aria-label="My golf QR code"
+              >
+                <QrCode className="w-[18px] h-[18px]" />
+              </button>
+              <button
+                type="button"
+                onClick={handleShareProfile}
+                className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e] active:scale-95 transition-transform cursor-pointer shadow-2xs"
+                title="Share profile"
+                aria-label="Share profile"
+              >
+                <Share2 className="w-[18px] h-[18px]" />
+              </button>
+            </div>
+          </div>
 
-      {/* Pinned Profile Search Bar */}
-      <div className="px-5 pb-3 bg-[#F4F1EA] shrink-0 z-10">
-        <div className="relative">
-          <Search className="w-4 h-4 text-[#12412A]/45 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={profileSearch}
-            onChange={(e) => setProfileSearch(e.target.value)}
-            placeholder="Search profile, handicap, security, club..."
-            className="w-full h-11 pl-10 pr-9 rounded-full bg-white border border-[#E8E4DC] text-[13.5px] text-[#12412A] placeholder:text-[#8A8E88] focus:outline-none focus:border-[#12412A] shadow-2xs"
-          />
-          {profileSearch && (
-            <button
-              type="button"
-              onClick={() => setProfileSearch("")}
-              className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[#EAE6DF] text-[#12412A] flex items-center justify-center cursor-pointer"
-              aria-label="Clear search"
-            >
-              <X className="w-3 h-3" />
-            </button>
-          )}
+          {/* Unified Search Input Bar */}
+          <div className="relative">
+            <Search className="w-4 h-4 text-[#0f3d2e]/45 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={profileSearch}
+              onChange={(e) => setProfileSearch(e.target.value)}
+              placeholder="Search profile, handicap, security, club..."
+              className="w-full h-11 pl-10 pr-9 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/12 text-[13.5px] font-medium text-[#0f3d2e] placeholder:text-[#0f3d2e]/45 focus:outline-none focus:border-[#1f6b4f] shadow-2xs transition-all"
+            />
+            {profileSearch && (
+              <button
+                type="button"
+                onClick={() => setProfileSearch("")}
+                className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[#EAE6DF] text-[#0f3d2e] flex items-center justify-center cursor-pointer"
+                aria-label="Clear search"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
       {/* Scrollable Body */}
-      <div className="flex-1 overflow-y-auto px-5 pb-10 space-y-6 scrollbar-hide">
+      <div className="flex-1 overflow-y-auto px-5 pt-2 pb-10 space-y-6 scrollbar-hide">
         {/* 2. Dark Forest Hero Identity Card (hidden only while actively filtering) */}
         {!qSearch && (
         <section className="rounded-[24px] bg-gradient-to-b from-[#164830] to-[#12412A] text-white p-5 shadow-[0_12px_28px_rgba(18,65,42,0.18)]">
