@@ -331,38 +331,62 @@ export class CoursesService {
       }
     }
 
-    const items = courses.map((c) => ({
-      ...c,
-      holes: c.holesCount,
-      tournamentCount: c._count.tournaments,
-    }));
+    const items = courses.map((c) => {
+      const logoUrl = buildCourseLogoUrl(c.id, c.coverImage, c.updatedAt);
+      return {
+        ...c,
+        coverImage: logoUrl,
+        logo: logoUrl,
+        holes: c.holesCount,
+        tournamentCount: c._count.tournaments,
+      };
+    });
 
     if (query.includeStats === false) {
       return { items, total };
     }
 
-    const [totalCourses, activeCourses, uniqueCountries, uniqueCities] =
-      await Promise.all([
-        this.prisma.course.count(),
-        this.prisma.course.count({ where: { status: CourseStatus.ACTIVE } }),
-        this.prisma.course.groupBy({ by: ['country'], _count: true }),
-        this.prisma.course.groupBy({
-          by: ['city'],
-          where: { city: { not: null } },
-          _count: true,
-        }),
-      ]);
+    const statsCacheKey = `courses:admin:stats:v${coursesDataVersion}`;
+    let stats = this.cacheService
+      ? await this.cacheService.get<{
+          totalCourses: number;
+          countries: number;
+          cities: number;
+          activeCourses: number;
+          inactiveCourses: number;
+        }>(statsCacheKey)
+      : null;
 
-    return {
-      items,
-      total,
-      stats: {
+    if (!stats) {
+      const [totalCourses, activeCourses, uniqueCountries, uniqueCities] =
+        await Promise.all([
+          this.prisma.course.count(),
+          this.prisma.course.count({ where: { status: CourseStatus.ACTIVE } }),
+          this.prisma.course.groupBy({ by: ['country'], _count: true }),
+          this.prisma.course.groupBy({
+            by: ['city'],
+            where: { city: { not: null } },
+            _count: true,
+          }),
+        ]);
+
+      stats = {
         totalCourses,
         countries: uniqueCountries.length,
         cities: uniqueCities.length,
         activeCourses,
         inactiveCourses: totalCourses - activeCourses,
-      },
+      };
+
+      if (this.cacheService) {
+        await this.cacheService.set(statsCacheKey, stats, 300);
+      }
+    }
+
+    return {
+      items,
+      total,
+      stats,
     };
   }
 

@@ -367,20 +367,28 @@ export class SuperAdminDashboardService {
   }
 
   async organizerGrowth(year: number) {
+    const cacheKey = `super-admin:dashboard:organizer-growth:${year}`;
+    const cached = await this.cacheService.get<Array<{ month: string; count: number }>>(cacheKey);
+    if (cached) return cached;
+
     const start = new Date(year, 0, 1);
     const end = new Date(year + 1, 0, 1);
-    const users = await this.prisma.user.findMany({
-      where: {
-        deletedAt: null,
-        role: 'CLUB_ADMIN',
-        createdAt: { gte: start, lt: end },
-      },
-      select: { createdAt: true },
-    });
+    const rows = await this.prisma.$queryRaw<Array<{ month: number; count: bigint }>>`
+      SELECT
+        EXTRACT(MONTH FROM "createdAt")::int AS month,
+        COUNT(*)::bigint AS count
+      FROM "User"
+      WHERE "deletedAt" IS NULL
+        AND role = 'CLUB_ADMIN'::"UserRole"
+        AND "createdAt" >= ${start}
+        AND "createdAt" < ${end}
+      GROUP BY EXTRACT(MONTH FROM "createdAt")
+    `;
 
     const buckets = new Array(12).fill(0) as number[];
-    for (const u of users) {
-      buckets[u.createdAt.getMonth()] += 1;
+    for (const r of rows) {
+      const idx = Number(r.month) - 1;
+      if (idx >= 0 && idx < 12) buckets[idx] = Number(r.count || 0);
     }
 
     const labels = [
@@ -397,20 +405,17 @@ export class SuperAdminDashboardService {
       'Nov',
       'Dec',
     ];
-    return labels.map((month, idx) => ({ month, count: buckets[idx] }));
+    const result = labels.map((month, idx) => ({ month, count: buckets[idx] }));
+    await this.cacheService.set(cacheKey, result, 60);
+    return result;
   }
 
   async ageDemographics() {
-    const users = await this.prisma.user.findMany({
-      where: {
-        deletedAt: null,
-        dob: { not: null },
-        role: { not: UserRole.SUPER_ADMIN },
-      },
-      select: { dob: true, gender: true },
-    });
+    const cacheKey = 'super-admin:dashboard:age-demographics';
+    const cached = await this.cacheService.get<Array<{ age: string; men: number; women: number }>>(cacheKey);
+    if (cached) return cached;
 
-    const buckets = {
+    const buckets: Record<string, { men: number; women: number }> = {
       '13-17': { men: 0, women: 0 },
       '18-24': { men: 0, women: 0 },
       '25-34': { men: 0, women: 0 },
@@ -421,33 +426,43 @@ export class SuperAdminDashboardService {
     };
 
     const currentYear = new Date().getFullYear();
+    const rows = await this.prisma.$queryRaw<
+      Array<{ bucket: string; gender: string | null; count: bigint }>
+    >`
+      SELECT
+        CASE
+          WHEN (${currentYear} - EXTRACT(YEAR FROM dob)::int) BETWEEN 13 AND 17 THEN '13-17'
+          WHEN (${currentYear} - EXTRACT(YEAR FROM dob)::int) BETWEEN 18 AND 24 THEN '18-24'
+          WHEN (${currentYear} - EXTRACT(YEAR FROM dob)::int) BETWEEN 25 AND 34 THEN '25-34'
+          WHEN (${currentYear} - EXTRACT(YEAR FROM dob)::int) BETWEEN 35 AND 44 THEN '35-44'
+          WHEN (${currentYear} - EXTRACT(YEAR FROM dob)::int) BETWEEN 45 AND 54 THEN '45-54'
+          WHEN (${currentYear} - EXTRACT(YEAR FROM dob)::int) BETWEEN 55 AND 64 THEN '55-64'
+          WHEN (${currentYear} - EXTRACT(YEAR FROM dob)::int) >= 65 THEN '65-74+'
+          ELSE NULL
+        END AS bucket,
+        gender::text AS gender,
+        COUNT(*)::bigint AS count
+      FROM "User"
+      WHERE "deletedAt" IS NULL
+        AND dob IS NOT NULL
+        AND role <> 'SUPER_ADMIN'::"UserRole"
+      GROUP BY bucket, gender
+    `;
 
-    for (const u of users) {
-      if (!u.dob) continue;
-      const dobDate = new Date(u.dob);
-      if (Number.isNaN(dobDate.getTime())) continue;
-      const age = currentYear - dobDate.getFullYear();
-      let bucket: keyof typeof buckets | null = null;
-      if (age >= 13 && age <= 17) bucket = '13-17';
-      else if (age >= 18 && age <= 24) bucket = '18-24';
-      else if (age >= 25 && age <= 34) bucket = '25-34';
-      else if (age >= 35 && age <= 44) bucket = '35-44';
-      else if (age >= 45 && age <= 54) bucket = '45-54';
-      else if (age >= 55 && age <= 64) bucket = '55-64';
-      else if (age >= 65) bucket = '65-74+';
-
-      if (bucket) {
-        const g = (u.gender || '').toUpperCase();
-        if (g === 'MALE') buckets[bucket].men++;
-        else if (g === 'FEMALE') buckets[bucket].women++;
-      }
+    for (const r of rows) {
+      if (!r.bucket || !buckets[r.bucket]) continue;
+      const g = (r.gender || '').toUpperCase();
+      if (g === 'MALE') buckets[r.bucket].men += Number(r.count || 0);
+      else if (g === 'FEMALE') buckets[r.bucket].women += Number(r.count || 0);
     }
 
-    return Object.entries(buckets).map(([age, counts]) => ({
+    const result = Object.entries(buckets).map(([age, counts]) => ({
       age,
       men: counts.men,
       women: counts.women,
     }));
+    await this.cacheService.set(cacheKey, result, 120);
+    return result;
   }
 
   async topClubs(range?: string) {
@@ -465,6 +480,10 @@ export class SuperAdminDashboardService {
     );
 
     const normalized = (range || 'This Month').trim().toLowerCase();
+    const topClubsCacheKey = `super-admin:dashboard:top-clubs:${normalized}`;
+    const cachedTopClubs = await this.cacheService.get<any[]>(topClubsCacheKey);
+    if (cachedTopClubs) return cachedTopClubs;
+
     const isAllTime =
       normalized === 'all time' ||
       normalized === 'all-time' ||
@@ -562,7 +581,7 @@ export class SuperAdminDashboardService {
       .slice(0, 5);
 
     const topRevenue = rows[0]?.revenue || 0;
-    return rows.map((r) => {
+    const result = rows.map((r) => {
       const progress =
         topRevenue === 0 ? 0 : Math.round((r.revenue / topRevenue) * 100);
       const status =
@@ -591,6 +610,8 @@ export class SuperAdminDashboardService {
           `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(r.name)}`,
       };
     });
+    await this.cacheService.set(topClubsCacheKey, result, 60);
+    return result;
   }
 
   async activity() {
