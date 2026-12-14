@@ -2266,10 +2266,17 @@ export default function MobilePreviewPage() {
   }, [authenticatedPlayer, unreadCountsBySender]);
 
   const [isNetworkOffline, setIsNetworkOffline] = useState(false);
+  const [isPlayGolfScorecardOpen, setIsPlayGolfScorecardOpen] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const syncOnline = () => setIsNetworkOffline(!navigator.onLine);
+    const syncOnline = () => {
+      const offlineNow = !navigator.onLine;
+      setIsNetworkOffline(offlineNow);
+      if (!offlineNow && activeScreen === "offline") {
+        goBack("hub");
+      }
+    };
     syncOnline();
     window.addEventListener("online", syncOnline);
     window.addEventListener("offline", syncOnline);
@@ -2277,7 +2284,8 @@ export default function MobilePreviewPage() {
       window.removeEventListener("online", syncOnline);
       window.removeEventListener("offline", syncOnline);
     };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeScreen]);
 
   // Fetch online presence authoritatively from backend database/API on mount and interval
   useEffect(() => {
@@ -9771,6 +9779,7 @@ export default function MobilePreviewPage() {
       allAvailableHostClubs,
       getInMemoryMobileToken,
       setInMemoryMobileToken,
+      setIsPlayGolfScorecardOpen,
       pendingPlayGolfTarget,
       setPendingPlayGolfTarget,
       openPlayGolfSession: (target: { kind: "mini" | "casual"; id: string; preferLobby?: boolean }) => {
@@ -9953,19 +9962,42 @@ export default function MobilePreviewPage() {
             />
           );
         })()}
-        {isNetworkOffline && targetScreen !== "offline" && (
-          <button
-            type="button"
-            onClick={() => switchScreen("offline")}
-            className="absolute top-2 left-3 right-3 z-50 rounded-full bg-[#0f3d2e] text-[#f5f1e6] px-3.5 py-2 text-[11.5px] font-semibold shadow-lg flex items-center justify-between gap-2 cursor-pointer"
-          >
-            <span className="flex items-center gap-2 truncate">
-              <span className="w-2 h-2 rounded-full bg-[#c9f26b] shrink-0" />
-              <span className="truncate">You&apos;re offline · Scores saved locally</span>
-            </span>
-            <span className="text-[#c9f26b] font-bold shrink-0">Details</span>
-          </button>
-        )}
+        {isNetworkOffline && targetScreen !== "offline" && targetScreen !== "splash" && (() => {
+          const isActivelyScoring =
+            targetScreen === "scoring" ||
+            (targetScreen === "play-golf" && isPlayGolfScorecardOpen);
+
+          if (isActivelyScoring) {
+            return (
+              <div
+                role="status"
+                aria-live="polite"
+                className="absolute top-2 left-3 right-3 z-50 rounded-full bg-[#B91C1C] text-white px-4 py-2 text-[11.5px] font-semibold shadow-lg flex items-center justify-center gap-2 border border-white/15"
+              >
+                <span className="w-2 h-2 rounded-full bg-white animate-pulse shrink-0" />
+                <span className="truncate">You&apos;re offline · Scores saved locally</span>
+              </div>
+            );
+          }
+
+          // Outside any scorecard: show full-screen Offline overlay that auto-dismisses when internet returns
+          return (
+            <div className="absolute inset-0 z-50 bg-[#f5f1e6]">
+              <SystemStateScreen
+                variant="offline"
+                switchScreen={switchScreen}
+                showToast={showToast}
+                onRetry={() => {
+                  if (typeof navigator !== "undefined" && navigator.onLine) {
+                    setIsNetworkOffline(false);
+                  } else {
+                    showToast("Still offline — waiting for connection.", "error", "OFFLINE");
+                  }
+                }}
+              />
+            </div>
+          );
+        })()}
       </div>
     );
   };

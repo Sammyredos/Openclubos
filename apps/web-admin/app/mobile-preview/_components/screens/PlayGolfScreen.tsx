@@ -288,6 +288,14 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
   const [savingHole, setSavingHole] = useState(false);
   const [finishingRound, setFinishingRound] = useState(false);
 
+  // Inform root shell whether Play Golf is actively on the live scorecard view (for context-aware offline handling)
+  useEffect(() => {
+    ctx?.setIsPlayGolfScorecardOpen?.(view === "scorecard");
+    return () => {
+      ctx?.setIsPlayGolfScorecardOpen?.(false);
+    };
+  }, [view, ctx]);
+
   // Saved in-progress sessions recovery (hydrated immediately from shared SWR cache)
   const [inProgressRounds, setInProgressRounds] = useState<any[]>(() => {
     const cached = getCachedPlayGolfSessions();

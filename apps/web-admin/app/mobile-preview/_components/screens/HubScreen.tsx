@@ -224,7 +224,29 @@ export function HubScreen({ ctx }: { ctx: any }) {
     () => getCachedActiveSpotlightAds(userCountryCode) || [],
   );
   const [spotlightIdx, setSpotlightIdx] = useState(0);
+  const [isHubScrolled, setIsHubScrolled] = useState(false);
+  const hubTopSentinelRef = React.useRef<HTMLDivElement | null>(null);
   const spotlightCarouselRef = React.useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (targetScreen !== "hub") {
+      setIsHubScrolled(false);
+      return;
+    }
+    const sentinel = hubTopSentinelRef.current;
+    if (!sentinel || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) {
+          setIsHubScrolled(!entry.isIntersecting);
+        }
+      },
+      { threshold: 0 },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [targetScreen]);
   const spotlightPausedRef = React.useRef(false);
   const trackedImpressionsRef = React.useRef<Set<string>>(new Set());
 
@@ -478,9 +500,18 @@ export function HubScreen({ ctx }: { ctx: any }) {
     <>
         {targetScreen === "hub" && (
           <div className="flex-1 min-h-full flex flex-col pb-0 bg-[#f5f1e6] relative overflow-x-hidden">
-            {/* Static Pinned Top-Right 3 Action Icons (Clean floating circles, no green pill, no redundant menu icon) */}
+            {/* 1px Scroll Sentinel to toggle full-width transparent black bar on scroll */}
+            <div ref={hubTopSentinelRef} className="w-full h-[12px] -mb-[12px] pointer-events-none shrink-0" aria-hidden="true" />
+
+            {/* Static Pinned Top-Right 3 Action Icons (Full-width very transparent black bar on scroll matching exact icon row height) */}
             <div className="sticky top-0 z-30 h-0 overflow-visible pointer-events-none">
-              <div className="px-4 pt-3 flex items-center justify-end">
+              <div
+                className={`w-full px-4 py-2.5 flex items-center justify-end transition-all duration-200 ${
+                  isHubScrolled
+                    ? "bg-black/45 backdrop-blur-md pointer-events-auto"
+                    : "bg-transparent pointer-events-none"
+                }`}
+              >
                 <div className="pointer-events-auto inline-flex items-center gap-2 sm:gap-2.5">
                   {/* User Plus (Add Friends) */}
                   <button
