@@ -51,7 +51,7 @@ export interface PlayerPreferences {
 
 export const DEFAULT_PLAYER_PREFS: PlayerPreferences = {
   preferredTees: "Yellow",
-  favouriteFormat: "Stableford",
+  favouriteFormat: "Stroke Play",
   defaultHolesMode: "FULL_18",
   distanceUnit: "YARDS",
   liveScorecardVisibility: "FRIENDS",

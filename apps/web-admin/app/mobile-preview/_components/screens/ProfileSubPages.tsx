@@ -244,7 +244,7 @@ export function ProfileSubPages({
       setClubSearch("");
     } else if (activeSubPage === "playing-prefs") {
       setDraftTees(prefs.preferredTees || "Yellow");
-      setDraftFormat(prefs.favouriteFormat || "Stableford");
+      setDraftFormat(prefs.favouriteFormat || "Stroke Play");
       setDraftHoles(prefs.defaultHolesMode || "FULL_18");
       setDraftUnit(prefs.distanceUnit || "YARDS");
     } else if (activeSubPage === "password-security") {

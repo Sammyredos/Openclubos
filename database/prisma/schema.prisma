@@ -39,7 +39,7 @@ model User {
 
   // Player Playing, Privacy & Notification Preferences (synced across devices)
   preferredTees           String  @default("Yellow")
-  favouriteFormat         String  @default("STABLEFORD")
+  favouriteFormat         String  @default("STROKE_PLAY")
   defaultHolesMode        String  @default("FULL_18")
   distanceUnit            String  @default("YARDS")
   liveScorecardVisibility String  @default("FRIENDS")

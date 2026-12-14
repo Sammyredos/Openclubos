@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { FriendshipStatus, NotificationType } from '@prisma/client';
 import { PrismaService } from '../../common/prisma.service';
+import { optimizeImageDataUri } from '../../common/utils/image-optimizer.util';
 import { FriendsGateway } from './friends.gateway';
 
 @Injectable()
@@ -1119,8 +1120,12 @@ export class FriendsService {
     if (!rawReceiverId) {
       throw new BadRequestException('Receiver ID is required');
     }
-    if (!dto.text || !dto.text.trim()) {
-      throw new BadRequestException('Message text cannot be empty');
+    const rawImageUrl =
+      typeof dto.imageUrl === 'string' && dto.imageUrl.trim()
+        ? dto.imageUrl.trim()
+        : null;
+    if (!dto.text?.trim() && !rawImageUrl) {
+      throw new BadRequestException('Message text or attachment cannot be empty');
     }
 
     const sender = await this.resolveUser(rawSenderId);
@@ -1133,8 +1138,24 @@ export class FriendsService {
       throw new NotFoundException(`Receiver not found (${rawReceiverId})`);
     }
 
-    const trimmedText = dto.text.trim();
+    let finalImageUrl: string | null = rawImageUrl;
+    if (finalImageUrl) {
+      if (finalImageUrl.startsWith('data:image/')) {
+        finalImageUrl =
+          (await optimizeImageDataUri(finalImageUrl, 'banner')) || finalImageUrl;
+      } else if (finalImageUrl.length > 4_500_000) {
+        throw new BadRequestException(
+          'Attachment is too large. Please keep files under 3MB.',
+        );
+      }
+    }
+
+    const trimmedText =
+      dto.text?.trim() || (finalImageUrl ? '📷 Photo' : '');
     const lockKey = `dm:${sender.id}:${receiver.id}`;
+
+    const safeAvatar = (photo?: string | null) =>
+      photo && photo.length <= 8192 ? photo : null;
 
     return this.withLock(lockKey, async () => {
       const windowMs = dto.clientTempId ? 60_000 : 5_000;
@@ -1146,7 +1167,7 @@ export class FriendsService {
           senderId: sender.id,
           receiverId: receiver.id,
           text: trimmedText,
-          imageUrl: dto.imageUrl || null,
+          hasImage: !!(dto.hasImage || finalImageUrl),
           createdAt: { gte: recentCutoff },
         },
         orderBy: { createdAt: 'desc' },
@@ -1171,7 +1192,7 @@ export class FriendsService {
           senderName:
             [sender.firstName, sender.lastName].filter(Boolean).join(' ') ||
             sender.email,
-          senderAvatar: sender.profilePhoto,
+          senderAvatar: safeAvatar(sender.profilePhoto),
           receiverName:
             [receiver.firstName, receiver.lastName].filter(Boolean).join(' ') ||
             receiver.email,
@@ -1183,8 +1204,8 @@ export class FriendsService {
           senderId: sender.id,
           receiverId: receiver.id,
           text: trimmedText,
-          hasImage: !!dto.hasImage,
-          imageUrl: dto.imageUrl || null,
+          hasImage: !!(dto.hasImage || finalImageUrl),
+          imageUrl: finalImageUrl,
           status: 'sent',
         },
         include: {
@@ -1221,7 +1242,7 @@ export class FriendsService {
         senderName:
           [sender.firstName, sender.lastName].filter(Boolean).join(' ') ||
           sender.email,
-        senderAvatar: sender.profilePhoto,
+        senderAvatar: safeAvatar(sender.profilePhoto),
         receiverName:
           [receiver.firstName, receiver.lastName].filter(Boolean).join(' ') ||
           receiver.email,
@@ -1285,26 +1306,28 @@ export class FriendsService {
       })
       .catch(() => null);
 
-    const messages = await this.prisma.directMessage.findMany({
+    const safeLimit = Math.min(Math.max(Number(limit) || 100, 1), 200);
+    const recentDesc = await this.prisma.directMessage.findMany({
       where: {
         OR: [
           { senderId: user.id, receiverId: friend.id },
           { senderId: friend.id, receiverId: user.id },
         ],
       },
-      orderBy: { createdAt: 'asc' },
-      take: limit,
-      include: {
-        sender: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            profilePhoto: true,
-          },
-        },
+      orderBy: { createdAt: 'desc' },
+      take: safeLimit,
+      select: {
+        id: true,
+        senderId: true,
+        receiverId: true,
+        text: true,
+        hasImage: true,
+        imageUrl: true,
+        status: true,
+        createdAt: true,
       },
     });
+    const messages = recentDesc.reverse();
 
     return messages.map((m) => {
       const isOutgoing = m.senderId === user.id;
@@ -1339,13 +1362,17 @@ export class FriendsService {
         status: { not: 'read' },
       },
       orderBy: { createdAt: 'desc' },
-      include: {
+      take: 200,
+      select: {
+        id: true,
+        senderId: true,
+        text: true,
+        createdAt: true,
         sender: {
           select: {
             id: true,
             firstName: true,
             lastName: true,
-            profilePhoto: true,
             email: true,
           },
         },
@@ -1376,7 +1403,7 @@ export class FriendsService {
         senderName:
           [m.sender.firstName, m.sender.lastName].filter(Boolean).join(' ') ||
           m.sender.email,
-        senderAvatar: m.sender.profilePhoto,
+        senderAvatar: null,
         text: m.text,
         createdAt: m.createdAt.toISOString(),
         time: `${String(m.createdAt.getUTCHours()).padStart(2, '0')}:${String(m.createdAt.getUTCMinutes()).padStart(2, '0')}`,

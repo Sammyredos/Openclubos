@@ -2273,10 +2273,28 @@ export class CoachingService {
     if (status && ['PENDING', 'APPROVED', 'REJECTED'].includes(status.toUpperCase())) {
       where.status = status.toUpperCase();
     }
-    const items = await (this.prisma as any).proCoachingApplication.findMany({
+    const rawItems = await (this.prisma as any).proCoachingApplication.findMany({
       where,
       orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
-      include: {
+      take: 200,
+      select: {
+        id: true,
+        userId: true,
+        clubId: true,
+        clubName: true,
+        proTourId: true,
+        experienceYears: true,
+        certifications: true,
+        specialties: true,
+        bio: true,
+        idDocumentName: true,
+        proCertificateName: true,
+        status: true,
+        reviewNotes: true,
+        reviewedById: true,
+        reviewedAt: true,
+        createdAt: true,
+        updatedAt: true,
         user: {
           select: {
             id: true,
@@ -2284,7 +2302,6 @@ export class CoachingService {
             lastName: true,
             email: true,
             phone: true,
-            profilePhoto: true,
             handicap: true,
             isVerifiedPro: true,
             club: { select: { id: true, name: true } },
@@ -2292,6 +2309,11 @@ export class CoachingService {
         },
       },
     });
+    const items = rawItems.map((row: any) => ({
+      ...row,
+      hasIdDocument: Boolean(row.idDocumentName),
+      hasProCertificate: Boolean(row.proCertificateName),
+    }));
     return {
       items,
       pendingCount: items.filter((i: any) => i.status === 'PENDING').length,

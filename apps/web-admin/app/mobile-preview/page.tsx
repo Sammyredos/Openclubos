@@ -1965,8 +1965,12 @@ export default function MobilePreviewPage() {
       .catch(() => null);
   };
 
-  const handleSendPreset = (presetText: string) => {
-    if (!presetText) return;
+  const handleSendPreset = (
+    presetText: string,
+    attachment?: { imageUrl?: string; hasImage?: boolean },
+  ) => {
+    const hasAttachment = Boolean(attachment?.imageUrl);
+    if (!presetText?.trim() && !hasAttachment) return;
     const friendTarget = activeChatFriend?.id || activeChatFriend?.name || "chat-golfer";
     const friendKey = String(friendTarget).toLowerCase().trim().replace(/\s+/g, "-");
     const rawFriendId = String(activeChatFriend?.id || "").toLowerCase().trim();
@@ -1979,7 +1983,7 @@ export default function MobilePreviewPage() {
     const minutes = String(now.getMinutes()).padStart(2, "0");
     const timeStr = `${hours}:${minutes}`;
 
-    const textToSend = presetText.trim();
+    const textToSend = presetText?.trim() || (hasAttachment ? "📷 Photo" : "");
     const tempId = `msg-${Date.now()}`;
     const newMsg: ChatMessageItem = {
       id: tempId,
@@ -1988,6 +1992,7 @@ export default function MobilePreviewPage() {
       time: timeStr,
       createdAt: createdAtIso,
       status: "read",
+      ...(hasAttachment ? { attachmentImage: attachment!.imageUrl } : {}),
     };
 
     setConversationsByFriendId((prev) => {
@@ -2022,6 +2027,9 @@ export default function MobilePreviewPage() {
         receiverId: friendTarget,
         targetUserId: friendTarget,
         text: textToSend,
+        ...(hasAttachment
+          ? { hasImage: true, imageUrl: attachment!.imageUrl }
+          : {}),
         clientTempId: tempId,
       }),
     })
@@ -2033,7 +2041,15 @@ export default function MobilePreviewPage() {
             [friendKey, rawFriendId, rawFriendName, friendFirst].forEach((k) => {
               if (next[k]) {
                 next[k] = next[k].map((m) =>
-                  m.id === tempId ? { ...m, id: data.id, createdAt: data.createdAt || m.createdAt, status: "sent" } : m
+                  m.id === tempId
+                    ? {
+                        ...m,
+                        id: data.id,
+                        createdAt: data.createdAt || m.createdAt,
+                        ...(data.imageUrl ? { attachmentImage: data.imageUrl } : {}),
+                        status: "sent",
+                      }
+                    : m
                 );
               }
             });
@@ -2312,7 +2328,10 @@ export default function MobilePreviewPage() {
     };
 
     fetchOnlinePresence();
-    const interval = setInterval(fetchOnlinePresence, 60000);
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      fetchOnlinePresence();
+    }, 60000);
     return () => {
       isMounted = false;
       clearInterval(interval);
@@ -5778,7 +5797,18 @@ export default function MobilePreviewPage() {
         holeNumber: activeHoleNumber,
         par: holePar,
         yardage: holeYards,
-        holeInfo: `Par ${holePar} • ${holeYards} yds`,
+        holeInfo: (() => {
+          try {
+            const raw = typeof window !== "undefined" ? localStorage.getItem("openclubos_player_prefs_v1") : null;
+            const parsed = raw ? JSON.parse(raw) : null;
+            if (String(parsed?.distanceUnit || "").toUpperCase() === "METRES") {
+              return `Par ${holePar} • ${Math.round(holeYards * 0.9144)} m`;
+            }
+          } catch {
+            // fallback to yards
+          }
+          return `Par ${holePar} • ${holeYards} yds`;
+        })(),
         isLive,
         dayText,
         score: playerEntry?.gross && playerEntry.gross !== "--" ? `Gross ${playerEntry.gross}` : "E",

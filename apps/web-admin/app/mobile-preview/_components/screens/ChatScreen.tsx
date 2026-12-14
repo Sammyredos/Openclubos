@@ -184,6 +184,87 @@ export function ChatScreen({ ctx }: { ctx: any }) {
 
   const [showChatOptionsSheet, setShowChatOptionsSheet] = useState(false);
   const [showChatAttachSheet, setShowChatAttachSheet] = useState(false);
+  const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const docInputRef = useRef<HTMLInputElement | null>(null);
+
+  const compressChatImage = useCallback(async (file: File): Promise<string> => {
+    const rawDataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("Failed to read file"));
+      reader.readAsDataURL(file);
+    });
+    if (!file.type.startsWith("image/")) return rawDataUrl;
+    return await new Promise<string>((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1200;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          const scale = Math.min(maxDim / width, maxDim / height);
+          width = Math.round(width * scale);
+          height = Math.round(height * scale);
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx2d = canvas.getContext("2d");
+        if (!ctx2d) {
+          resolve(rawDataUrl);
+          return;
+        }
+        ctx2d.drawImage(img, 0, 0, width, height);
+        const compressed = canvas.toDataURL("image/webp", 0.78);
+        resolve(compressed.startsWith("data:image/") ? compressed : canvas.toDataURL("image/jpeg", 0.8));
+      };
+      img.onerror = () => resolve(rawDataUrl);
+      img.src = rawDataUrl;
+    });
+  }, []);
+
+  const handleMediaFileSelected = useCallback(
+    async (e: React.ChangeEvent<HTMLInputElement>, kind: "image" | "document") => {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file) return;
+      if (kind === "document" && file.size > 3 * 1024 * 1024) {
+        showToast?.("Please select a document under 3MB", "error", "FILE TOO LARGE");
+        return;
+      }
+      setUploadingMedia(true);
+      try {
+        if (kind === "image" || file.type.startsWith("image/")) {
+          const compressedDataUrl = await compressChatImage(file);
+          handleSendPreset(chatInputText.trim() || "📷 Photo", {
+            hasImage: true,
+            imageUrl: compressedDataUrl,
+          });
+          setChatInputText("");
+          setShowChatAttachSheet(false);
+        } else {
+          const docDataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ""));
+            reader.onerror = () => reject(new Error("Read error"));
+            reader.readAsDataURL(file);
+          });
+          handleSendPreset(`📄 ${file.name}`, {
+            hasImage: true,
+            imageUrl: docDataUrl,
+          });
+          setShowChatAttachSheet(false);
+        }
+      } catch {
+        showToast?.("Could not attach file. Please try again.", "error", "UPLOAD FAILED");
+      } finally {
+        setUploadingMedia(false);
+      }
+    },
+    [compressChatImage, handleSendPreset, chatInputText, setChatInputText, showToast],
+  );
 
   return (
     <>
@@ -431,16 +512,42 @@ export function ChatScreen({ ctx }: { ctx: any }) {
                             {/* Incoming Bubble */}
                             <div className="flex flex-col items-start min-w-0">
                               <div className="bg-white text-[#0f3d2e] px-4 py-3 rounded-2xl rounded-bl-xs shadow-2xs border border-slate-200/70 text-[13.5px] leading-relaxed">
-                                <p className="whitespace-pre-wrap">{msg.text}</p>
-                                {msg.attachmentImage && (
-                                  <div className="mt-2.5 rounded-xl overflow-hidden border border-slate-200/90 shadow-2xs bg-slate-50">
-                                    <img
-                                      src={msg.attachmentImage}
-                                      alt="Pin Placement"
-                                      className="w-full max-h-60 object-cover"
-                                    />
-                                  </div>
-                                )}
+                                {(() => {
+                                  const mediaUrl = msg.attachmentImage || msg.imageUrl;
+                                  const isImg = typeof mediaUrl === "string" && (mediaUrl.startsWith("data:image/") || /\.(png|jpe?g|webp|gif)(\?|$)/i.test(mediaUrl) || mediaUrl.startsWith("http"));
+                                  const isDoc = typeof mediaUrl === "string" && mediaUrl.startsWith("data:") && !mediaUrl.startsWith("data:image/");
+                                  return (
+                                    <>
+                                      {isImg && (
+                                        <button
+                                          type="button"
+                                          onClick={() => setLightboxImage(mediaUrl)}
+                                          className="mb-2 block w-full rounded-xl overflow-hidden border border-slate-200/90 shadow-2xs bg-slate-50 cursor-pointer"
+                                        >
+                                          <img
+                                            src={mediaUrl}
+                                            alt="Chat photo"
+                                            loading="lazy"
+                                            className="w-full max-h-60 object-cover"
+                                          />
+                                        </button>
+                                      )}
+                                      {isDoc && (
+                                        <a
+                                          href={mediaUrl}
+                                          download={msg.text?.replace(/^📄\s*/, "") || "document"}
+                                          className="mb-2 flex items-center gap-2.5 px-3 py-2 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/10 text-[#0f3d2e] text-[12px] font-semibold no-underline"
+                                        >
+                                          <Download className="w-4 h-4 text-[#1f6b4f] shrink-0" />
+                                          <span className="truncate">{msg.text?.replace(/^📄\s*/, "") || "Download Document"}</span>
+                                        </a>
+                                      )}
+                                      {(!isImg || (msg.text && msg.text !== "📷 Photo")) && !isDoc && (
+                                        <p className="whitespace-pre-wrap">{msg.text}</p>
+                                      )}
+                                    </>
+                                  );
+                                })()}
                               </div>
                               <span className="text-[10px] text-slate-400 font-medium mt-1 ml-1">
                                 {format24HourTime(msg.time, msg.createdAt)}
@@ -451,7 +558,42 @@ export function ChatScreen({ ctx }: { ctx: any }) {
                           /* Outgoing Bubble (Current Player) */
                           <div className="flex flex-col items-end max-w-[82%] ml-auto">
                             <div className="bg-[#0f3d2e] text-white px-4 py-3 rounded-2xl rounded-br-xs shadow-2xs text-[13.5px] leading-relaxed font-normal">
-                              <p className="whitespace-pre-wrap">{msg.text}</p>
+                              {(() => {
+                                const mediaUrl = msg.attachmentImage || msg.imageUrl;
+                                const isImg = typeof mediaUrl === "string" && (mediaUrl.startsWith("data:image/") || /\.(png|jpe?g|webp|gif)(\?|$)/i.test(mediaUrl) || mediaUrl.startsWith("http"));
+                                const isDoc = typeof mediaUrl === "string" && mediaUrl.startsWith("data:") && !mediaUrl.startsWith("data:image/");
+                                return (
+                                  <>
+                                    {isImg && (
+                                      <button
+                                        type="button"
+                                        onClick={() => setLightboxImage(mediaUrl)}
+                                        className="mb-2 block w-full rounded-xl overflow-hidden border border-white/15 bg-black/20 cursor-pointer"
+                                      >
+                                        <img
+                                          src={mediaUrl}
+                                          alt="Sent photo"
+                                          loading="lazy"
+                                          className="w-full max-h-60 object-cover"
+                                        />
+                                      </button>
+                                    )}
+                                    {isDoc && (
+                                      <a
+                                        href={mediaUrl}
+                                        download={msg.text?.replace(/^📄\s*/, "") || "document"}
+                                        className="mb-1 flex items-center gap-2.5 px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-[12px] font-semibold no-underline"
+                                      >
+                                        <Download className="w-4 h-4 text-[#c9f26b] shrink-0" />
+                                        <span className="truncate">{msg.text?.replace(/^📄\s*/, "") || "Document"}</span>
+                                      </a>
+                                    )}
+                                    {(!isImg || (msg.text && msg.text !== "📷 Photo")) && !isDoc && (
+                                      <p className="whitespace-pre-wrap">{msg.text}</p>
+                                    )}
+                                  </>
+                                );
+                              })()}
                             </div>
                             <div className="flex items-center gap-1 text-[10px] text-slate-400 font-medium mt-1 mr-1">
                               <span>{format24HourTime(msg.time, msg.createdAt)}</span>
@@ -467,12 +609,36 @@ export function ChatScreen({ ctx }: { ctx: any }) {
 
               {/* 3. PINNED BOTTOM COMPOSER BAR */}
               <div className="w-full shrink-0 bg-white border-t border-slate-200/80 px-4 py-3 shadow-sm relative">
-                {/* Real Golf Attachment Sheet (+ Button) */}
+                {/* Hidden Media Inputs for WhatsApp-Style Tray */}
+                <input
+                  ref={galleryInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => handleMediaFileSelected(e, "image")}
+                />
+                <input
+                  ref={cameraInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="hidden"
+                  onChange={(e) => handleMediaFileSelected(e, "image")}
+                />
+                <input
+                  ref={docInputRef}
+                  type="file"
+                  accept=".pdf,.doc,.docx,.txt,image/*"
+                  className="hidden"
+                  onChange={(e) => handleMediaFileSelected(e, "document")}
+                />
+
+                {/* WhatsApp-Style Circular Attachment Tray (+ Button) */}
                 {showChatAttachSheet && (
-                  <div className="mb-3 rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/12 p-3 shadow-lg space-y-2 animate-in fade-in slide-in-from-bottom-2 duration-150">
-                    <div className="flex items-center justify-between px-1">
+                  <div className="mb-3 rounded-[24px] bg-[#fffdf7] border border-[#0f3d2e]/12 p-4 shadow-xl animate-in fade-in slide-in-from-bottom-2 duration-150">
+                    <div className="flex items-center justify-between mb-3.5 px-1">
                       <span className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f]">
-                        QUICK SHARE &amp; GOLF ACTIONS
+                        {uploadingMedia ? "OPTIMIZING & SENDING..." : "ATTACH OR SHARE"}
                       </span>
                       <button
                         type="button"
@@ -483,20 +649,43 @@ export function ChatScreen({ ctx }: { ctx: any }) {
                         <X className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-3 gap-y-4 gap-x-2 text-center">
                       <button
                         type="button"
-                        onClick={() => {
-                          const myHcp = currentHandicap ?? authenticatedPlayer?.handicap ?? "0.0";
-                          const myClub = authenticatedPlayer?.club || "OpenClubOS";
-                          handleSendPreset(`⛳ My Golf Card: ${myClub} · WHS HCP ${myHcp}`);
-                          setShowChatAttachSheet(false);
-                        }}
-                        className="p-2.5 rounded-xl bg-white border border-[#0f3d2e]/10 hover:border-[#1f6b4f]/30 text-left cursor-pointer active:scale-[0.98] transition-all"
+                        disabled={uploadingMedia}
+                        onClick={() => galleryInputRef.current?.click()}
+                        className="flex flex-col items-center gap-1.5 cursor-pointer active:scale-95 transition-transform disabled:opacity-60"
                       >
-                        <p className="text-[12px] font-bold text-[#0f3d2e]">Share Handicap</p>
-                        <p className="text-[10.5px] text-[#64748B] truncate mt-0.5">Send WHS index &amp; club</p>
+                        <div className="w-13 h-13 rounded-full bg-[#0f3d2e] text-[#c9f26b] flex items-center justify-center shadow-sm">
+                          <Upload className="w-5 h-5" />
+                        </div>
+                        <span className="text-[11.5px] font-semibold text-[#0f3d2e]">Gallery</span>
                       </button>
+
+                      <button
+                        type="button"
+                        disabled={uploadingMedia}
+                        onClick={() => cameraInputRef.current?.click()}
+                        className="flex flex-col items-center gap-1.5 cursor-pointer active:scale-95 transition-transform disabled:opacity-60"
+                      >
+                        <div className="w-13 h-13 rounded-full bg-[#1f6b4f] text-white flex items-center justify-center shadow-sm">
+                          <Camera className="w-5 h-5" />
+                        </div>
+                        <span className="text-[11.5px] font-semibold text-[#0f3d2e]">Camera</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={uploadingMedia}
+                        onClick={() => docInputRef.current?.click()}
+                        className="flex flex-col items-center gap-1.5 cursor-pointer active:scale-95 transition-transform disabled:opacity-60"
+                      >
+                        <div className="w-13 h-13 rounded-full bg-[#c9f26b] text-[#0f3d2e] border border-[#0f3d2e]/10 flex items-center justify-center shadow-sm">
+                          <FileCode2 className="w-5 h-5" />
+                        </div>
+                        <span className="text-[11.5px] font-semibold text-[#0f3d2e]">Document</span>
+                      </button>
+
                       <button
                         type="button"
                         onClick={() => {
@@ -507,34 +696,67 @@ export function ChatScreen({ ctx }: { ctx: any }) {
                           handleSendPreset(text);
                           setShowChatAttachSheet(false);
                         }}
-                        className="p-2.5 rounded-xl bg-white border border-[#0f3d2e]/10 hover:border-[#1f6b4f]/30 text-left cursor-pointer active:scale-[0.98] transition-all"
+                        className="flex flex-col items-center gap-1.5 cursor-pointer active:scale-95 transition-transform"
                       >
-                        <p className="text-[12px] font-bold text-[#0f3d2e]">Latest Scorecard</p>
-                        <p className="text-[10.5px] text-[#64748B] truncate mt-0.5">Share recent score</p>
+                        <div className="w-13 h-13 rounded-full bg-[#c9f26b] text-[#0f3d2e] border border-[#0f3d2e]/10 flex items-center justify-center shadow-sm">
+                          <Flag className="w-5 h-5" />
+                        </div>
+                        <span className="text-[11.5px] font-semibold text-[#0f3d2e]">Scorecard</span>
                       </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const myHcp = currentHandicap ?? authenticatedPlayer?.handicap ?? "0.0";
+                          const myClub = authenticatedPlayer?.club || "OpenClubOS";
+                          handleSendPreset(`⛳ My Golf Card: ${myClub} · WHS HCP ${myHcp}`);
+                          setShowChatAttachSheet(false);
+                        }}
+                        className="flex flex-col items-center gap-1.5 cursor-pointer active:scale-95 transition-transform"
+                      >
+                        <div className="w-13 h-13 rounded-full bg-[#0f3d2e] text-white flex items-center justify-center shadow-sm">
+                          <Award className="w-5 h-5 text-[#c9f26b]" />
+                        </div>
+                        <span className="text-[11.5px] font-semibold text-[#0f3d2e]">Handicap</span>
+                      </button>
+
                       <button
                         type="button"
                         onClick={() => {
                           handleSendPreset("🏆 Want to join a Mini Tournament on Play Golf? Let's tee off!");
                           setShowChatAttachSheet(false);
                         }}
-                        className="p-2.5 rounded-xl bg-white border border-[#0f3d2e]/10 hover:border-[#1f6b4f]/30 text-left cursor-pointer active:scale-[0.98] transition-all"
+                        className="flex flex-col items-center gap-1.5 cursor-pointer active:scale-95 transition-transform"
                       >
-                        <p className="text-[12px] font-bold text-[#0f3d2e]">Play Golf Invite</p>
-                        <p className="text-[10.5px] text-[#64748B] truncate mt-0.5">Invite to a round</p>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          handleSendPreset("⏰ What's our tee time? See you at the 1st tee!");
-                          setShowChatAttachSheet(false);
-                        }}
-                        className="p-2.5 rounded-xl bg-white border border-[#0f3d2e]/10 hover:border-[#1f6b4f]/30 text-left cursor-pointer active:scale-[0.98] transition-all"
-                      >
-                        <p className="text-[12px] font-bold text-[#0f3d2e]">Check Tee Time</p>
-                        <p className="text-[10.5px] text-[#64748B] truncate mt-0.5">Quick tee-off ping</p>
+                        <div className="w-13 h-13 rounded-full bg-[#1f6b4f] text-[#c9f26b] flex items-center justify-center shadow-sm">
+                          <Trophy className="w-5 h-5" />
+                        </div>
+                        <span className="text-[11.5px] font-semibold text-[#0f3d2e]">Play Invite</span>
                       </button>
                     </div>
+                  </div>
+                )}
+
+                {/* Tap-to-Zoom Photo Lightbox */}
+                {lightboxImage && (
+                  <div
+                    className="fixed inset-0 z-50 bg-black/90 backdrop-blur-xs flex items-center justify-center p-4"
+                    onClick={() => setLightboxImage(null)}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setLightboxImage(null)}
+                      className="absolute top-5 right-5 w-10 h-10 rounded-full bg-white/15 text-white flex items-center justify-center cursor-pointer"
+                      aria-label="Close preview"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                    <img
+                      src={lightboxImage}
+                      alt="Full preview"
+                      className="max-w-full max-h-[85vh] rounded-2xl object-contain shadow-2xl"
+                      onClick={(e) => e.stopPropagation()}
+                    />
                   </div>
                 )}
 

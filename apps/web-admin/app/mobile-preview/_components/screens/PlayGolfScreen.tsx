@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import QRCode from "qrcode";
 import { SmartImage } from "@/components/ui/smart-image";
+import { loadPlayerPreferences } from "./ProfileHubScreen";
 import {
   playGolfApi,
   getCachedPlayGolfSessions,
@@ -208,9 +209,15 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
   const [courseSearch, setCourseSearch] = useState("");
   const [coursePickerFor, setCoursePickerFor] = useState<"normal" | "mini">("normal");
 
-  // Normal Game setup & active round
+  // Normal Game setup & active round (hydrated from user's Playing Preferences)
+  const savedPlayerPrefs = typeof window !== "undefined" ? loadPlayerPreferences() : null;
+  const preferredDefaultHoles: PlayGolfHolesMode =
+    savedPlayerPrefs?.defaultHolesMode || "FULL_18";
+  const preferredDefaultFormat: MiniTournamentFormat =
+    savedPlayerPrefs?.favouriteFormat === "Stableford" ? "STABLEFORD" : "STROKE_PLAY";
+
   const [selectedCourse, setSelectedCourse] = useState<PlayGolfCourseItem | null>(null);
-  const [holesMode, setHolesMode] = useState<PlayGolfHolesMode | null>(null);
+  const [holesMode, setHolesMode] = useState<PlayGolfHolesMode | null>(preferredDefaultHoles);
   const [startingRound, setStartingRound] = useState(false);
   const [activeCasualRound, setActiveCasualRound] = useState<CasualRoundDetail | null>(
     () => initialCasualDetail,
@@ -219,8 +226,8 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
   // Mini Tournament create, edit, join & active state
   const [miniName, setMiniName] = useState("");
   const [miniCourse, setMiniCourse] = useState<PlayGolfCourseItem | null>(null);
-  const [miniHolesMode, setMiniHolesMode] = useState<PlayGolfHolesMode>("FULL_18");
-  const [miniFormat, setMiniFormat] = useState<MiniTournamentFormat>("STROKE_PLAY");
+  const [miniHolesMode, setMiniHolesMode] = useState<PlayGolfHolesMode>(preferredDefaultHoles);
+  const [miniFormat, setMiniFormat] = useState<MiniTournamentFormat>(preferredDefaultFormat);
   const [miniMaxPlayers, setMiniMaxPlayers] = useState<number>(8);
   const [miniScheduleMode, setMiniScheduleMode] = useState<"now" | "later">("now");
   const [miniScheduleDate, setMiniScheduleDate] = useState("");
@@ -1612,7 +1619,14 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   Hole {currentHole.holeNumber}
                 </h2>
                 <p className="text-[12.5px] font-medium text-[#1f6b4f] mt-1">
-                  Par {currentHole.par} · {currentHole.yardage} yds
+                  {(() => {
+                    const p = loadPlayerPreferences();
+                    const dist =
+                      String(p.distanceUnit || "").toUpperCase() === "METRES"
+                        ? `${Math.round(currentHole.yardage * 0.9144)} m`
+                        : `${currentHole.yardage} yds`;
+                    return `Par ${currentHole.par} · ${dist} · ${p.preferredTees} Tees`;
+                  })()}
                 </p>
               </div>
               <div className="text-right">

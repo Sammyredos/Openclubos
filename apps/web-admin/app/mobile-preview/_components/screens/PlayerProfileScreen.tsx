@@ -35,16 +35,31 @@ import { loadPlayerPreferences } from "./ProfileHubScreen";
 
 interface ProfileRound {
   id: string;
+  tournamentId?: string | null;
+  roundNumber?: number | null;
   title: string;
   clubName: string;
   date: Date;
   gross: number;
+  net?: number | null;
   par: number;
   toPar: number;
+  differential?: number | null;
   points?: number | null;
   putts?: number | null;
   fairwaysHit?: number | null;
   holes?: Array<{ hole: number; par: number; strokes: number }>;
+}
+
+interface GroupedProfileTour {
+  key: string;
+  title: string;
+  clubName: string;
+  latestDate: Date;
+  totalGross: number;
+  totalPar: number;
+  totalToPar: number;
+  rounds: ProfileRound[];
 }
 
 function formatDayMonth(d: Date): { day: string; month: string; short: string } {
@@ -74,8 +89,12 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
     selectedPlayerForProfile,
     friendsOnCourse = [],
     acceptedFriends = [],
+    dbAcceptedFriends = [],
+    acceptedFriendIds = [],
     outgoingFriendRequests = [],
+    sentFriendRequests = [],
     sendFriendRequest,
+    handleSendFriendRequest,
     setActiveChatFriend,
     setSelectedPlayerForScorecard,
     setScorecardViewSection,
@@ -86,6 +105,7 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
 
   const [activeTab, setActiveTab] = useState<"overview" | "rounds" | "trophies">("overview");
   const [expandedRoundId, setExpandedRoundId] = useState<string | null>(null);
+  const [selectedRoundIdxByGroup, setSelectedRoundIdxByGroup] = useState<Record<string, number>>({});
   const [showMoreSheet, setShowMoreSheet] = useState(false);
   const [fetchedProfile, setFetchedProfile] = useState<any | null>(null);
   const [fetchedMember, setFetchedMember] = useState<any | null>(null);
@@ -242,12 +262,26 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
           : undefined;
         return {
           id: String(r.id || `round-${idx}`),
+          tournamentId: r.tournamentId || r.tournament?.id || null,
+          roundNumber:
+            typeof r.roundNumber === "number"
+              ? r.roundNumber
+              : typeof r.day === "number"
+                ? r.day
+                : null,
           title: r.tournamentName || r.eventName || r.courseName || r.clubName || "Golf Round",
           clubName: r.courseName || r.clubName || homeClub,
           date: d,
           gross,
+          net: typeof r.netScore === "number" ? r.netScore : typeof r.net === "number" ? r.net : null,
           par,
           toPar,
+          differential:
+            typeof r.differential === "number"
+              ? r.differential
+              : typeof r.scoreDifferential === "number"
+                ? r.scoreDifferential
+                : null,
           points: r.stablefordPoints ?? r.points ?? null,
           putts: r.totalPutts ?? r.putts ?? null,
           fairwaysHit: r.fairwaysHitPct ?? null,
@@ -257,6 +291,49 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
       .filter((r: ProfileRound) => r.gross > 0)
       .sort((a: ProfileRound, b: ProfileRound) => b.date.getTime() - a.date.getTime());
   }, [activeHcpSource, isSelf, recentRounds, homeClub]);
+
+  // Group multi-round tournaments into a single card (matching My Rounds -> Completed)
+  const groupedRounds: GroupedProfileTour[] = useMemo(() => {
+    const groups = new Map<string, ProfileRound[]>();
+    for (const r of roundsList) {
+      const normalizedTitle = r.title.trim().toLowerCase();
+      const normalizedClub = r.clubName.trim().toLowerCase();
+      const key = r.tournamentId
+        ? `tour:${r.tournamentId}`
+        : normalizedTitle && normalizedTitle !== "golf round"
+          ? `name:${normalizedTitle}::${normalizedClub}`
+          : `single:${r.id}`;
+      const list = groups.get(key) || [];
+      list.push(r);
+      groups.set(key, list);
+    }
+    const result: GroupedProfileTour[] = [];
+    for (const [key, list] of groups.entries()) {
+      const ordered = [...list].sort((a, b) => {
+        if (a.roundNumber && b.roundNumber && a.roundNumber !== b.roundNumber) {
+          return a.roundNumber - b.roundNumber;
+        }
+        return a.date.getTime() - b.date.getTime();
+      });
+      const latestDate = ordered.reduce(
+        (max, r) => (r.date.getTime() > max.getTime() ? r.date : max),
+        ordered[0].date,
+      );
+      const totalGross = ordered.reduce((sum, r) => sum + r.gross, 0);
+      const totalPar = ordered.reduce((sum, r) => sum + r.par, 0);
+      result.push({
+        key,
+        title: ordered[0].title,
+        clubName: ordered[0].clubName,
+        latestDate,
+        totalGross,
+        totalPar,
+        totalToPar: totalGross - totalPar,
+        rounds: ordered,
+      });
+    }
+    return result.sort((a, b) => b.latestDate.getTime() - a.latestDate.getTime());
+  }, [roundsList]);
 
   // Derived stats
   const totalRoundsCount = Math.max(
@@ -335,18 +412,45 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
     );
   }, [friendsOnCourse, targetUserId, displayName]);
 
-  // Friendship status
+  // Friendship status (reconcile both dbAcceptedFriends/acceptedFriendIds and acceptedFriends)
+  const targetEmailLower = String(
+    fetchedMember?.email || profileTarget?.email || "",
+  )
+    .trim()
+    .toLowerCase();
+
   const isAlreadyFriend = useMemo(() => {
     if (!targetUserId || isSelf) return false;
-    return acceptedFriends.some((f: any) => f.id === targetUserId || f.userId === targetUserId);
-  }, [acceptedFriends, targetUserId, isSelf]);
+    if (Array.isArray(acceptedFriendIds) && acceptedFriendIds.includes(targetUserId)) {
+      return true;
+    }
+    const merged = [
+      ...(Array.isArray(dbAcceptedFriends) ? dbAcceptedFriends : []),
+      ...(Array.isArray(acceptedFriends) ? acceptedFriends : []),
+    ];
+    return merged.some((f: any) => {
+      if (!f) return false;
+      if (f.id === targetUserId || f.userId === targetUserId || f.friendId === targetUserId) {
+        return true;
+      }
+      if (targetEmailLower && f.email && String(f.email).trim().toLowerCase() === targetEmailLower) {
+        return true;
+      }
+      return false;
+    });
+  }, [acceptedFriendIds, dbAcceptedFriends, acceptedFriends, targetUserId, targetEmailLower, isSelf]);
 
   const hasPendingRequest = useMemo(() => {
     if (!targetUserId || isSelf) return false;
-    return outgoingFriendRequests.some(
-      (r: any) => r.receiverId === targetUserId || r.id === targetUserId,
-    );
-  }, [outgoingFriendRequests, targetUserId, isSelf]);
+    const mergedPending = [
+      ...(Array.isArray(sentFriendRequests) ? sentFriendRequests : []),
+      ...(Array.isArray(outgoingFriendRequests) ? outgoingFriendRequests : []),
+    ];
+    return mergedPending.some((r: any) => {
+      if (typeof r === "string") return r === targetUserId;
+      return r?.receiverId === targetUserId || r?.id === targetUserId || r?.targetUserId === targetUserId;
+    });
+  }, [sentFriendRequests, outgoingFriendRequests, targetUserId, isSelf]);
 
   if (targetScreen !== "player-profile") return null;
 
@@ -410,10 +514,16 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
 
   const handleAddFriend = async () => {
     if (!targetUserId || isAlreadyFriend || hasPendingRequest || sendingRequest) return;
-    if (typeof sendFriendRequest === "function") {
+    const fn =
+      typeof handleSendFriendRequest === "function"
+        ? handleSendFriendRequest
+        : typeof sendFriendRequest === "function"
+          ? sendFriendRequest
+          : null;
+    if (fn) {
       setSendingRequest(true);
       try {
-        await sendFriendRequest(targetUserId, displayName);
+        await fn(targetUserId, displayName);
       } finally {
         setSendingRequest(false);
       }
@@ -848,7 +958,7 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
                     Favourite format
                   </span>
                   <span className="font-semibold text-[#12412A]">
-                    {isSelf ? loadPlayerPreferences().favouriteFormat : "Stableford"}
+                    {isSelf ? loadPlayerPreferences().favouriteFormat : "Stroke Play"}
                   </span>
                 </div>
               </div>
@@ -856,54 +966,63 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
           </div>
         )}
 
-        {/* 5. TAB 2: ROUNDS */}
+        {/* 5. TAB 2: ROUNDS (Grouped Multi-Round Tournaments + R1-R4 18-Hole Breakdown) */}
         {activeTab === "rounds" && (
           <div className="space-y-3.5">
-            <p className="text-[12.5px] text-[#8A8E88] px-1">Tap a round to see every hole</p>
-            {roundsList.length > 0 ? (
-              roundsList.map((r) => {
-                const dm = formatDayMonth(r.date);
-                const isExpanded = expandedRoundId === r.id;
-                const front9 = r.holes?.filter((h) => h.hole <= 9) || [];
-                const back9 = r.holes?.filter((h) => h.hole > 9) || [];
+            <p className="text-[12.5px] text-[#8A8E88] px-1">
+              Tap a tournament or round to view every hole
+            </p>
+            {groupedRounds.length > 0 ? (
+              groupedRounds.map((group) => {
+                const dm = formatDayMonth(group.latestDate);
+                const isExpanded = expandedRoundId === group.key;
+                const activeIdx = Math.min(
+                  selectedRoundIdxByGroup[group.key] ?? 0,
+                  group.rounds.length - 1,
+                );
+                const activeRound = group.rounds[activeIdx] || group.rounds[0];
+                const front9 = activeRound.holes?.filter((h) => h.hole <= 9) || [];
+                const back9 = activeRound.holes?.filter((h) => h.hole > 9) || [];
+                const frontPar = front9.reduce((s, h) => s + h.par, 0);
+                const backPar = back9.reduce((s, h) => s + h.par, 0);
                 const frontSum = front9.reduce((s, h) => s + h.strokes, 0);
                 const backSum = back9.reduce((s, h) => s + h.strokes, 0);
+                const isMultiRound = group.rounds.length > 1;
+
                 return (
                   <div
-                    key={r.id}
+                    key={group.key}
                     className="rounded-[22px] bg-white border border-[#E8E4DC] overflow-hidden shadow-[0_2px_10px_rgba(18,65,42,0.03)]"
                   >
                     <button
                       type="button"
-                      onClick={() => setExpandedRoundId(isExpanded ? null : r.id)}
+                      onClick={() => setExpandedRoundId(isExpanded ? null : group.key)}
                       className="w-full p-4 flex items-center gap-3.5 text-left cursor-pointer"
                     >
                       <div className="w-12 h-12 rounded-[14px] bg-[#C4F255] flex flex-col items-center justify-center shrink-0">
-                        <span className="font-serif text-[17px] font-bold text-[#12412A] leading-none">
-                          {dm.day}
-                        </span>
-                        <span className="text-[9.5px] font-bold uppercase tracking-wider text-[#12412A]/75 mt-0.5">
+                        <span className="text-[9.5px] font-bold uppercase tracking-wider text-[#12412A]/75 leading-none">
                           {dm.month}
+                        </span>
+                        <span className="font-serif text-[17px] font-bold text-[#12412A] leading-none mt-0.5">
+                          {dm.day}
                         </span>
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="text-[14.5px] font-bold text-[#12412A] truncate">{r.title}</p>
+                        <p className="text-[14.5px] font-bold text-[#12412A] truncate">
+                          {group.title}
+                        </p>
                         <p className="text-[12px] text-[#8A8E88] truncate mt-0.5">
-                          {r.clubName}
-                          {typeof r.points === "number" ? ` · ${r.points} pts` : ""}
+                          {group.clubName}
+                          {isMultiRound ? ` · ${group.rounds.length} Rounds` : ""}
                         </p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         <div className="text-right">
                           <span className="font-serif text-[22px] font-bold text-[#12412A] leading-none block tabular-nums">
-                            {r.gross}
+                            {group.totalGross}
                           </span>
-                          <span
-                            className={`text-[11.5px] font-semibold tabular-nums ${
-                              r.toPar <= 0 ? "text-[#1F6B4F]" : "text-[#8A8E88]"
-                            }`}
-                          >
-                            {formatToPar(r.toPar)}
+                          <span className="text-[9.5px] font-bold uppercase tracking-wider text-[#8A8E88] block mt-0.5">
+                            {isMultiRound ? "TOTAL GROSS" : formatToPar(group.totalToPar)}
                           </span>
                         </div>
                         {isExpanded ? (
@@ -915,53 +1034,174 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
                     </button>
 
                     {isExpanded && (
-                      <div className="px-4 pb-4 pt-3 border-t border-[#F0EDE6] space-y-3.5">
+                      <div className="px-4 pb-4 pt-3 border-t border-[#F0EDE6] space-y-3.5 bg-[#FAF8F3]/60">
+                        {/* Dark Scorecard Header Summary */}
+                        <div className="rounded-[18px] bg-[#0F3D2E] p-4 text-white">
+                          <div className="flex items-center justify-between text-[11px] font-semibold text-[#C9F26B] mb-1">
+                            <span className="truncate pr-2">
+                              {group.title}
+                              {isMultiRound ? ` · R${activeIdx + 1}` : ""}
+                            </span>
+                            <span className="shrink-0 text-white/75 uppercase tracking-wider">
+                              PAR {activeRound.par}
+                            </span>
+                          </div>
+                          <p className="font-serif text-[18px] font-bold text-white leading-tight mb-3.5 truncate">
+                            {activeRound.clubName}
+                          </p>
+                          <div className="grid grid-cols-4 gap-2 text-center pt-2.5 border-t border-white/10">
+                            <div>
+                              <span className="text-[10px] text-white/60 block">Gross</span>
+                              <span className="font-serif text-[20px] font-bold text-white tabular-nums">
+                                {activeRound.gross}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-[10px] text-white/60 block">Net</span>
+                              <span className="font-serif text-[20px] font-bold text-[#C9F26B] tabular-nums">
+                                {activeRound.net ?? "—"}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-[10px] text-white/60 block">To Par</span>
+                              <span className="font-serif text-[20px] font-bold text-white tabular-nums">
+                                {formatToPar(activeRound.toPar)}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-[10px] text-white/60 block">Diff</span>
+                              <span className="font-serif text-[20px] font-bold text-white tabular-nums">
+                                {typeof activeRound.differential === "number"
+                                  ? activeRound.differential.toFixed(1)
+                                  : "—"}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* R1 | R2 | R3 | R4 Round Switcher */}
+                        {isMultiRound && (
+                          <div className="p-1 rounded-2xl bg-[#ECE8DD] flex items-center gap-1">
+                            {group.rounds.map((rd, rIdx) => {
+                              const isSelected = rIdx === activeIdx;
+                              return (
+                                <button
+                                  key={rd.id}
+                                  type="button"
+                                  onClick={() =>
+                                    setSelectedRoundIdxByGroup((prev) => ({
+                                      ...prev,
+                                      [group.key]: rIdx,
+                                    }))
+                                  }
+                                  className={`flex-1 py-2 rounded-xl text-[12px] font-bold transition-colors cursor-pointer ${
+                                    isSelected
+                                      ? "bg-[#0F3D2E] text-white shadow-xs"
+                                      : "text-[#5C6660] hover:text-[#0F3D2E]"
+                                  }`}
+                                >
+                                  R{rIdx + 1}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        {/* 18-Hole OUT / IN Breakdown */}
+                        <div className="flex items-center justify-between px-0.5">
+                          <span className="text-[12px] font-bold text-[#12412A]">
+                            18-Hole Breakdown
+                          </span>
+                          <span className="text-[11px] text-[#8A8E88]">
+                            {activeRound.holes?.length || 0} Holes Recorded
+                          </span>
+                        </div>
+
                         {front9.length > 0 || back9.length > 0 ? (
-                          <>
+                          <div className="space-y-2.5">
                             {front9.length > 0 && (
-                              <div>
-                                <span className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1F6B4F] block mb-2">
-                                  FRONT 9 · {frontSum}
-                                </span>
-                                <div className="grid grid-cols-9 gap-1.5">
+                              <div className="rounded-2xl bg-white border border-[#E8E4DC] overflow-hidden">
+                                <div className="grid grid-cols-10 text-center text-[10px] font-bold text-[#6E746F] bg-[#F7F5EE] border-b border-[#E8E4DC]">
                                   {front9.map((h) => (
-                                    <div
-                                      key={h.hole}
-                                      className={`h-8 flex items-center justify-center text-[12.5px] tabular-nums ${getChipClass(
-                                        h.strokes,
-                                        h.par,
-                                      )}`}
-                                    >
-                                      {h.strokes}
+                                    <div key={`fh-${h.hole}`} className="py-1.5">
+                                      {h.hole}
                                     </div>
                                   ))}
+                                  <div className="py-1.5 bg-[#EFECE3] text-[#12412A]">OUT</div>
+                                </div>
+                                <div className="grid grid-cols-10 text-center text-[11px] text-[#8A8E88] border-b border-[#F0EDE6]">
+                                  {front9.map((h) => (
+                                    <div key={`fp-${h.hole}`} className="py-1.5 tabular-nums">
+                                      {h.par}
+                                    </div>
+                                  ))}
+                                  <div className="py-1.5 bg-[#F7F5EE] font-semibold text-[#12412A] tabular-nums">
+                                    {frontPar}
+                                  </div>
+                                </div>
+                                <div className="grid grid-cols-10 text-center items-center py-1.5">
+                                  {front9.map((h) => (
+                                    <div key={`fs-${h.hole}`} className="flex justify-center">
+                                      <span
+                                        className={`w-6 h-6 flex items-center justify-center text-[11.5px] font-bold tabular-nums ${getChipClass(
+                                          h.strokes,
+                                          h.par,
+                                        )}`}
+                                      >
+                                        {h.strokes}
+                                      </span>
+                                    </div>
+                                  ))}
+                                  <div className="font-bold text-[12px] text-[#12412A] tabular-nums">
+                                    {frontSum}
+                                  </div>
                                 </div>
                               </div>
                             )}
+
                             {back9.length > 0 && (
-                              <div>
-                                <span className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1F6B4F] block mb-2">
-                                  BACK 9 · {backSum}
-                                </span>
-                                <div className="grid grid-cols-9 gap-1.5">
+                              <div className="rounded-2xl bg-white border border-[#E8E4DC] overflow-hidden">
+                                <div className="grid grid-cols-10 text-center text-[10px] font-bold text-[#6E746F] bg-[#F7F5EE] border-b border-[#E8E4DC]">
                                   {back9.map((h) => (
-                                    <div
-                                      key={h.hole}
-                                      className={`h-8 flex items-center justify-center text-[12.5px] tabular-nums ${getChipClass(
-                                        h.strokes,
-                                        h.par,
-                                      )}`}
-                                    >
-                                      {h.strokes}
+                                    <div key={`bh-${h.hole}`} className="py-1.5">
+                                      {h.hole}
                                     </div>
                                   ))}
+                                  <div className="py-1.5 bg-[#EFECE3] text-[#12412A]">IN</div>
+                                </div>
+                                <div className="grid grid-cols-10 text-center text-[11px] text-[#8A8E88] border-b border-[#F0EDE6]">
+                                  {back9.map((h) => (
+                                    <div key={`bp-${h.hole}`} className="py-1.5 tabular-nums">
+                                      {h.par}
+                                    </div>
+                                  ))}
+                                  <div className="py-1.5 bg-[#F7F5EE] font-semibold text-[#12412A] tabular-nums">
+                                    {backPar}
+                                  </div>
+                                </div>
+                                <div className="grid grid-cols-10 text-center items-center py-1.5">
+                                  {back9.map((h) => (
+                                    <div key={`bs-${h.hole}`} className="flex justify-center">
+                                      <span
+                                        className={`w-6 h-6 flex items-center justify-center text-[11.5px] font-bold tabular-nums ${getChipClass(
+                                          h.strokes,
+                                          h.par,
+                                        )}`}
+                                      >
+                                        {h.strokes}
+                                      </span>
+                                    </div>
+                                  ))}
+                                  <div className="font-bold text-[12px] text-[#12412A] tabular-nums">
+                                    {backSum}
+                                  </div>
                                 </div>
                               </div>
                             )}
-                          </>
+                          </div>
                         ) : (
-                          <p className="text-[12.5px] text-[#8A8E88] text-center py-1">
-                            Gross {r.gross} (Par {r.par} · {formatToPar(r.toPar)}) — hole-by-hole detail not recorded for this round.
+                          <p className="text-[12.5px] text-[#8A8E88] text-center py-2">
+                            Gross {activeRound.gross} (Par {activeRound.par} · {formatToPar(activeRound.toPar)}) — hole-by-hole detail not recorded for this round.
                           </p>
                         )}
                       </div>

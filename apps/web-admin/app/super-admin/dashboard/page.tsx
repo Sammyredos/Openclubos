@@ -480,10 +480,21 @@ export default function SuperAdminDashboard() {
     return () => window.clearTimeout(id);
   }, [clubsList, computeTopSubs, isMounted, loading, topSubsRange]);
 
+  const [moduleHealth, setModuleHealth] = useState<{
+    overallStatus: "HEALTHY" | "DEGRADED" | "DOWN";
+    healthyCount: number;
+    degradedCount: number;
+    downCount: number;
+    totalCount: number;
+    avgLatencyMs: number;
+    modules?: Array<{ id: string; name: string; status: string }>;
+  } | null>(null);
+
   useEffect(() => {
     if (!isMounted) return;
     let interval: number;
     const ping = async () => {
+      if (document.hidden) return;
       const start = performance.now();
       try {
         await fetch(`${API_BASE}/health/ping`, { method: "GET" });
@@ -493,9 +504,30 @@ export default function SuperAdminDashboard() {
         setRealTimeLatency("error");
       }
     };
+    const fetchModuleHealth = async () => {
+      if (document.hidden) return;
+      const token = getAuthToken();
+      if (!token) return;
+      try {
+        const res = await fetch(`${API_BASE}/health/modules`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        });
+        if (res.ok) {
+          setModuleHealth(await res.json());
+        }
+      } catch {
+        // Non-blocking
+      }
+    };
     ping();
-    interval = window.setInterval(ping, 5000);
-    return () => window.clearInterval(interval);
+    fetchModuleHealth();
+    interval = window.setInterval(ping, 15000);
+    const modInterval = window.setInterval(fetchModuleHealth, 60000);
+    return () => {
+      window.clearInterval(interval);
+      window.clearInterval(modInterval);
+    };
   }, [isMounted]);
 
   if (!isMounted || (loading && !stats)) {
@@ -508,6 +540,37 @@ export default function SuperAdminDashboard() {
       {authError && (
         <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-[13px] font-normal text-red-700">
           {authError}
+        </div>
+      )}
+
+      {moduleHealth && (moduleHealth.downCount > 0 || moduleHealth.degradedCount > 0) && (
+        <div
+          className={`rounded-2xl border px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+            moduleHealth.downCount > 0
+              ? "border-rose-200 bg-rose-50 text-rose-700"
+              : "border-amber-200 bg-amber-50 text-amber-800"
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            <AlertTriangle className="w-5 h-5 shrink-0" />
+            <div className="text-[14px]">
+              <span className="font-semibold">
+                {moduleHealth.downCount > 0
+                  ? `System Alert: ${moduleHealth.downCount} module${moduleHealth.downCount > 1 ? "s" : ""} down`
+                  : `System Notice: ${moduleHealth.degradedCount} module${moduleHealth.degradedCount > 1 ? "s" : ""} degraded`}
+              </span>
+              <span className="ml-2 text-[13px] opacity-90">
+                ({moduleHealth.healthyCount}/{moduleHealth.totalCount} modules healthy)
+              </span>
+            </div>
+          </div>
+          <Link
+            href="/super-admin/system"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-current/20 text-[13px] font-medium no-underline hover:opacity-90 shrink-0"
+          >
+            Inspect System Health
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
         </div>
       )}
       {/* Stat Cards Strip */}
@@ -1212,48 +1275,109 @@ export default function SuperAdminDashboard() {
 
       {/* System Health Card (Full Width) */}
       <div className="p-6 sm:p-7 bg-white rounded-3xl border border-[#E1EFE5] shadow-xs w-full font-sans">
-        <div className="flex items-center justify-between gap-4 mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
           <div>
             <h3 className="text-[16px] font-semibold text-[#0F172A]">System Health</h3>
-            <p className="text-[14px] text-[#64748B] font-normal mt-0.5">All services running normally</p>
+            <p className="text-[14px] text-[#64748B] font-normal mt-0.5">
+              {moduleHealth
+                ? `${moduleHealth.healthyCount} of ${moduleHealth.totalCount} platform modules passing live diagnostics`
+                : "All services running normally"}
+            </p>
           </div>
-          <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#E8F5ED] text-[#009A60] text-[12px] font-semibold uppercase">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#009A60] opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-[#009A60]"></span>
+          <div className="flex items-center gap-3">
+            <span
+              className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-[12px] font-semibold uppercase ${
+                moduleHealth?.overallStatus === "DOWN"
+                  ? "bg-rose-50 text-rose-600"
+                  : moduleHealth?.overallStatus === "DEGRADED"
+                    ? "bg-amber-50 text-amber-700"
+                    : "bg-[#E8F5ED] text-[#009A60]"
+              }`}
+            >
+              <span className="relative flex h-2 w-2">
+                <span
+                  className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                    moduleHealth?.overallStatus === "DOWN"
+                      ? "bg-rose-500"
+                      : moduleHealth?.overallStatus === "DEGRADED"
+                        ? "bg-amber-500"
+                        : "bg-[#009A60]"
+                  }`}
+                ></span>
+                <span
+                  className={`relative inline-flex rounded-full h-2 w-2 ${
+                    moduleHealth?.overallStatus === "DOWN"
+                      ? "bg-rose-500"
+                      : moduleHealth?.overallStatus === "DEGRADED"
+                        ? "bg-amber-500"
+                        : "bg-[#009A60]"
+                  }`}
+                ></span>
+              </span>
+              <span>
+                {moduleHealth?.overallStatus === "DOWN"
+                  ? "INCIDENT"
+                  : moduleHealth?.overallStatus === "DEGRADED"
+                    ? "DEGRADED"
+                    : "OPERATIONAL"}
+              </span>
             </span>
-            <span>OPERATIONAL</span>
-          </span>
+            <Link
+              href="/super-admin/system"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#009A60] text-[13px] font-medium no-underline transition-colors"
+            >
+              View All Modules
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-slate-50/70 rounded-2xl p-4 border border-[#E1EFE5] flex flex-col gap-1.5">
             <span className="text-[12px] font-normal text-[#94A3B8]">Core API</span>
             <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-[#009A60]" />
-              <span className="text-[15px] font-semibold text-[#0F172A]">Operational</span>
+              <span className={`w-2 h-2 rounded-full ${realTimeLatency === "error" ? "bg-rose-500" : "bg-[#009A60]"}`} />
+              <span className="text-[15px] font-semibold text-[#0F172A]">
+                {realTimeLatency === "error" ? "Unreachable" : "Operational"}
+              </span>
             </div>
           </div>
 
           <div className="bg-slate-50/70 rounded-2xl p-4 border border-[#E1EFE5] flex flex-col gap-1.5">
             <span className="text-[12px] font-normal text-[#94A3B8]">PostgreSQL</span>
             <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-[#009A60]" />
-              <span className="text-[15px] font-semibold text-[#0F172A]">Operational</span>
+              {(() => {
+                const dbMod = moduleHealth?.modules?.find((m) => m.id === "database");
+                const isDown = dbMod?.status === "DOWN";
+                return (
+                  <>
+                    <span className={`w-2 h-2 rounded-full ${isDown ? "bg-rose-500" : "bg-[#009A60]"}`} />
+                    <span className="text-[15px] font-semibold text-[#0F172A]">
+                      {isDown ? "Down" : "Operational"}
+                    </span>
+                  </>
+                );
+              })()}
             </div>
           </div>
 
           <div className="bg-slate-50/70 rounded-2xl p-4 border border-[#E1EFE5] flex flex-col gap-1.5">
             <span className="text-[12px] font-normal text-[#94A3B8]">Average latency</span>
             <div className="text-[15px] font-semibold text-[#0F172A]">
-              {realTimeLatency !== '--' && realTimeLatency !== 'error' ? realTimeLatency : (stats?.systemHealth?.latency || "818 ms")}
+              {moduleHealth
+                ? `${moduleHealth.avgLatencyMs} ms`
+                : realTimeLatency !== "--" && realTimeLatency !== "error"
+                  ? realTimeLatency
+                  : stats?.systemHealth?.latency || "—"}
             </div>
           </div>
 
           <div className="bg-slate-50/70 rounded-2xl p-4 border border-[#E1EFE5] flex flex-col gap-1.5">
-            <span className="text-[12px] font-normal text-[#94A3B8]">Uptime (30d)</span>
+            <span className="text-[12px] font-normal text-[#94A3B8]">Modules Passing</span>
             <div className="text-[15px] font-semibold text-[#0F172A]">
-              {stats?.systemHealth?.uptime || "99.99%"}
+              {moduleHealth
+                ? `${moduleHealth.healthyCount} / ${moduleHealth.totalCount}`
+                : stats?.systemHealth?.uptime || "10 / 10"}
             </div>
           </div>
         </div>

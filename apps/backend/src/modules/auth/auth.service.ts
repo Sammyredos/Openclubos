@@ -1110,6 +1110,21 @@ export class AuthService implements OnModuleInit {
           select: { id: true },
         });
         sessionId = createdSession?.id;
+        // Fire-and-forget pruning of revoked or stale (>30d) sessions to prevent table bloat
+        if ((this.prisma as any).userSession?.deleteMany) {
+          const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+          (this.prisma as any).userSession
+            .deleteMany({
+              where: {
+                userId: user.id,
+                OR: [
+                  { revokedAt: { lt: cutoff } },
+                  { lastActiveAt: { lt: cutoff } },
+                ],
+              },
+            })
+            .catch(() => null);
+        }
       } catch {
         // Non-blocking if session table unavailable in isolated unit tests
       }
