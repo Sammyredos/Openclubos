@@ -205,7 +205,7 @@ export function TopNav() {
       return { segments: [adminRoot, { label: "CLUB PLAYERS" }], pageTitle: "Club Players" };
     }
     if (pathname === "/super-admin/system" || pathname.startsWith("/super-admin/system/")) {
-      return { segments: [adminRoot, { label: "SYSTEM HEALTH" }], pageTitle: "System Health" };
+      return { segments: [adminRoot, { label: "PLATFORM HEALTH" }], pageTitle: "Platform Health" };
     }
     if (pathname === "/super-admin/spotlight-ads/create") {
       return {

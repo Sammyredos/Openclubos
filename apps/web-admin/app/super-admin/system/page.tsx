@@ -4,15 +4,17 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import {
   Activity,
   AlertTriangle,
+  ArrowUpRight,
   CheckCircle2,
+  Clock,
   Cpu,
   Database,
-  HardDrive,
   RefreshCw,
   Search,
   Server,
   ShieldCheck,
   TrendingUp,
+  X,
   XCircle,
   Zap,
 } from "lucide-react";
@@ -85,6 +87,33 @@ interface SystemHealthReport {
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api";
 
+const UPGRADE_TIERS = [
+  {
+    name: "Production Starter",
+    specs: "2 GB RAM · 2 vCPU · 100 DB connections",
+    players: "Up to ~250 concurrent players",
+    bestFor: "Launch, single-club weekly medals & casual Play Golf",
+  },
+  {
+    name: "Production Growth",
+    specs: "4 GB RAM · 2–4 vCPU · 200 DB connections + Managed Redis",
+    players: "Up to ~600 concurrent players",
+    bestFor: "Multi-club tournaments (150–400 players) & live leaderboards",
+  },
+  {
+    name: "Production Scale",
+    specs: "8 GB RAM · 4 vCPU · PgBouncer Pooling + Dedicated Redis",
+    players: "Up to ~1,500 concurrent players",
+    bestFor: "National Opens, simultaneous multi-course events & Pro Coaching",
+  },
+  {
+    name: "Enterprise",
+    specs: "16 GB RAM · 8 vCPU · Read Replica + Multi-Worker Cluster",
+    players: "3,000+ concurrent players",
+    bestFor: "Regional tours & high-frequency live TV leaderboard broadcasts",
+  },
+];
+
 function formatUptime(seconds: number): string {
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
@@ -94,59 +123,21 @@ function formatUptime(seconds: number): string {
   return `${mins}m ${seconds % 60}s`;
 }
 
-function formatTime(iso?: string): string {
+function formatClock(iso?: string): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
+  return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
 function getStatusPill(status: ModuleHealthStatus) {
   if (status === "HEALTHY") {
-    return {
-      cls: "bg-[#E8F5ED] text-[#009A60]",
-      dot: "bg-[#009A60]",
-      label: "HEALTHY",
-    };
+    return { cls: "bg-[#E8F5ED] text-[#009A60]", dot: "bg-[#009A60]", label: "Healthy" };
   }
   if (status === "DEGRADED") {
-    return {
-      cls: "bg-amber-50 text-amber-700",
-      dot: "bg-amber-500",
-      label: "DEGRADED",
-    };
+    return { cls: "bg-amber-50 text-amber-700", dot: "bg-amber-500", label: "Degraded" };
   }
-  return {
-    cls: "bg-rose-50 text-rose-600",
-    dot: "bg-rose-500",
-    label: "DOWN",
-  };
-}
-
-function getCapacityPill(status?: CapacityUpgradeStatus) {
-  if (status === "UPGRADE_NOW") {
-    return {
-      cls: "bg-rose-50 text-rose-600",
-      dot: "bg-rose-500",
-      label: "UPGRADE RECOMMENDED NOW",
-    };
-  }
-  if (status === "PLAN_UPGRADE_SOON") {
-    return {
-      cls: "bg-amber-50 text-amber-700",
-      dot: "bg-amber-500",
-      label: "PLAN UPGRADE SOON",
-    };
-  }
-  return {
-    cls: "bg-[#E8F5ED] text-[#009A60]",
-    dot: "bg-[#009A60]",
-    label: "COMFORTABLE HEADROOM",
-  };
+  return { cls: "bg-rose-50 text-rose-600", dot: "bg-rose-500", label: "Down" };
 }
 
 export default function SuperAdminSystemHealthPage() {
@@ -156,20 +147,17 @@ export default function SuperAdminSystemHealthPage() {
   const [error, setError] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const [incidentFilter, setIncidentFilter] = useState<"ALL" | "DOWN" | "RECOVERED">("ALL");
+  const [showAllIncidents, setShowAllIncidents] = useState(false);
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
 
   const fetchReport = useCallback(async (forceRun = false) => {
     if (forceRun) setRunning(true);
     try {
       const token = getAuthToken();
-      const headers: Record<string, string> = {
-        "Content-Type": "application/json",
-      };
-      if (token) {
-        headers.Authorization = `Bearer ${token}`;
-      }
-      const url = forceRun
-        ? `${API_BASE}/health/modules/run`
-        : `${API_BASE}/health/modules`;
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const url = forceRun ? `${API_BASE}/health/modules/run` : `${API_BASE}/health/modules`;
       const res = await fetch(url, {
         method: forceRun ? "POST" : "GET",
         headers,
@@ -181,16 +169,14 @@ export default function SuperAdminSystemHealthPage() {
           "Your Super Admin session has expired or lacks permission. Please sign in again."
         );
       }
-      if (!res.ok) {
-        throw new Error(`Diagnostics request failed (HTTP ${res.status})`);
-      }
+      if (!res.ok) throw new Error(`Diagnostics request failed (HTTP ${res.status})`);
       const data: SystemHealthReport = await res.json();
       setReport(data);
       setError(null);
       if (forceRun) {
         toast.success(
           data.overallStatus === "HEALTHY"
-            ? `All ${data.totalCount} modules passed live diagnostics (${data.avgLatencyMs} ms avg).`
+            ? `All ${data.totalCount} modules are healthy (${data.avgLatencyMs} ms avg).`
             : `Diagnostics complete: ${data.downCount} down, ${data.degradedCount} degraded.`
         );
       }
@@ -207,18 +193,18 @@ export default function SuperAdminSystemHealthPage() {
   useEffect(() => {
     fetchReport(false);
     const interval = window.setInterval(() => {
-      if (!document.hidden) {
-        fetchReport(false);
-      }
+      if (!document.hidden) fetchReport(false);
     }, 30_000);
     return () => window.clearInterval(interval);
   }, [fetchReport]);
 
+  const modules = report?.modules || [];
+  const cap = report?.capacity;
+
   const filteredModules = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return (report?.modules || []).filter((m) => {
-      const matchCat = categoryFilter === "ALL" || m.category === categoryFilter;
-      if (!matchCat) return false;
+    return modules.filter((m) => {
+      if (categoryFilter !== "ALL" && m.category !== categoryFilter) return false;
       if (!q) return true;
       return (
         m.name.toLowerCase().includes(q) ||
@@ -227,13 +213,74 @@ export default function SuperAdminSystemHealthPage() {
         m.status.toLowerCase().includes(q)
       );
     });
-  }, [report?.modules, categoryFilter, searchQuery]);
+  }, [modules, categoryFilter, searchQuery]);
 
-  const cap = report?.capacity;
-  const capacityPill = getCapacityPill(cap?.upgradeStatus);
+  const areaHealth = useMemo(() => {
+    const areas: Array<"Infrastructure" | "Core Golf" | "Social & Commerce"> = [
+      "Infrastructure",
+      "Core Golf",
+      "Social & Commerce",
+    ];
+    return areas.map((area) => {
+      const list = modules.filter((m) => m.category === area);
+      const healthy = list.filter((m) => m.status === "HEALTHY").length;
+      const pct = list.length > 0 ? Math.round((healthy / list.length) * 100) : 100;
+      return { area, healthy, total: list.length, pct };
+    });
+  }, [modules]);
+
+  const { fastestMod, slowestMod } = useMemo(() => {
+    if (modules.length === 0) return { fastestMod: null, slowestMod: null };
+    const sorted = [...modules].sort((a, b) => a.latencyMs - b.latencyMs);
+    return { fastestMod: sorted[0], slowestMod: sorted[sorted.length - 1] };
+  }, [modules]);
+
+  const filteredIncidents = useMemo(() => {
+    const all = report?.incidents || [];
+    return all.filter((inc) => {
+      if (incidentFilter === "DOWN") return inc.newStatus !== "HEALTHY";
+      if (incidentFilter === "RECOVERED") return inc.newStatus === "HEALTHY";
+      return true;
+    });
+  }, [report?.incidents, incidentFilter]);
+
+  const visibleIncidents = showAllIncidents
+    ? filteredIncidents
+    : filteredIncidents.slice(0, 6);
+
+  const isMemoryWarn = (cap?.ramUsagePct ?? 0) >= 70;
+  const isOverallHealthy = !report || report.overallStatus === "HEALTHY";
 
   return (
-    <div className="space-y-8 w-full max-w-full pb-12 font-sans">
+    <div className="space-y-6 w-full max-w-full pb-12 font-sans">
+      {/* Top Action Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-[20px] font-semibold text-[#0F172A]">Platform Health</h1>
+          <p className="text-[14px] text-[#64748B] font-normal mt-0.5">
+            Live diagnostics, server capacity forecast, and automated 5-minute module alerts.
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="inline-flex items-center gap-2 rounded-xl border border-[#E1EFE5] bg-white px-4 py-2.5 text-[13px] font-medium text-[#64748B]">
+            <Clock className="w-4 h-4 text-[#009A60]" />
+            <span>Last checked</span>
+            <span className="font-semibold text-[#0F172A]">
+              {loading ? "—" : formatClock(report?.checkedAt)}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => fetchReport(true)}
+            disabled={running}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#009A60] hover:bg-[#008754] disabled:opacity-60 px-5 py-2.5 text-[14px] font-medium text-white shadow-lg shadow-[#009A60]/25 transition-colors cursor-pointer"
+          >
+            <RefreshCw className={`w-4 h-4 ${running ? "animate-spin" : ""}`} />
+            {running ? "Running..." : "Run diagnostics now"}
+          </button>
+        </div>
+      </div>
+
       {/* Error Banner */}
       {error && (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -243,166 +290,244 @@ export default function SuperAdminSystemHealthPage() {
               <p className="text-[14px] font-semibold text-rose-700">
                 Diagnostics Probe Unreachable
               </p>
-              <p className="text-[13px] text-rose-600 font-normal">{error}</p>
+              <p className="text-[13px] text-rose-600">{error}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => fetchReport(true)}
-            className="px-4 py-2 rounded-xl bg-white border border-rose-200 text-rose-700 text-[13px] font-medium hover:bg-rose-100 shrink-0"
+            className="px-4 py-2 rounded-xl bg-white border border-rose-200 text-rose-700 text-[13px] font-medium hover:bg-rose-100 shrink-0 cursor-pointer"
           >
             Retry Probe
           </button>
         </div>
       )}
 
-      {/* 1. Tournament-Consistent KPI Stat Strip */}
+      {/* 1. Plain-Language Status Summary Banner */}
+      <div className="rounded-3xl border border-[#E1EFE5] bg-white p-6 shadow-xs flex flex-col sm:flex-row sm:items-center gap-4">
+        <div
+          className={`h-12 w-12 rounded-2xl flex items-center justify-center shrink-0 ${
+            report?.overallStatus === "DOWN"
+              ? "bg-rose-50 text-rose-600"
+              : report?.overallStatus === "DEGRADED"
+                ? "bg-amber-50 text-amber-600"
+                : "bg-[#E8F5ED] text-[#009A60]"
+          }`}
+        >
+          {report?.overallStatus === "DOWN" ? (
+            <XCircle className="w-6 h-6" />
+          ) : report?.overallStatus === "DEGRADED" ? (
+            <AlertTriangle className="w-6 h-6" />
+          ) : (
+            <CheckCircle2 className="w-6 h-6" />
+          )}
+        </div>
+        <div className="flex-1 min-w-0">
+          <h2 className="text-[16px] font-semibold text-[#0F172A]">
+            {loading
+              ? "Checking all 10 platform modules..."
+              : isOverallHealthy
+                ? `All ${report?.totalCount ?? 10} modules are running normally`
+                : `${report?.downCount ?? 0} module(s) down, ${report?.degradedCount ?? 0} degraded`}
+          </h2>
+          <p className="text-[14px] text-[#64748B] font-normal mt-0.5">
+            {cap?.recommendations?.[0] ||
+              "Background probes monitor PostgreSQL, Redis, queues, scoring, chat, coaching, and payments every 5 minutes."}
+          </p>
+        </div>
+        <a
+          href="#plan"
+          className="inline-flex items-center justify-center rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#F5FAF6] px-4 py-2.5 text-[14px] font-medium text-[#009A60] no-underline shrink-0 transition-colors"
+        >
+          See the upgrade plan
+        </a>
+      </div>
+
+      {/* 2. OpenClubOS Consistent KPI StatStrip */}
       <StatStrip>
         <StatItem
-          label="Healthy Modules"
+          label="Healthy modules"
           value={
-            loading ? "—" : `${report?.healthyCount ?? 0} / ${report?.totalCount ?? 10}`
-          }
-          badge={
-            report ? (
-              <span
-                className={`px-1.5 py-0.5 rounded-md text-[11px] font-semibold ${
-                  report.overallStatus === "HEALTHY"
-                    ? "bg-[#E8F5ED] text-[#009A60]"
-                    : report.overallStatus === "DEGRADED"
-                      ? "bg-amber-50 text-amber-700"
-                      : "bg-rose-50 text-rose-600"
-                }`}
-              >
-                {report.overallStatus}
+            loading ? (
+              "—"
+            ) : (
+              <span>
+                {report?.healthyCount ?? 0}
+                <span className="text-[18px] font-medium text-[#94A3B8] ml-1">
+                  / {report?.totalCount ?? 10}
+                </span>
               </span>
-            ) : null
+            )
           }
           caption={
             report && (report.downCount > 0 || report.degradedCount > 0)
               ? `${report.downCount} down · ${report.degradedCount} degraded`
-              : "All 10 platform modules monitored"
+              : "Every module is responding"
           }
         />
 
         <StatItem
-          label="Average Probe Latency"
-          value={loading ? "—" : `${report?.avgLatencyMs ?? 0} ms`}
+          label="Average response time"
+          value={
+            loading ? (
+              "—"
+            ) : (
+              <span>
+                {report?.avgLatencyMs ?? 0}
+                <span className="text-[18px] font-medium text-[#94A3B8] ml-1">ms</span>
+              </span>
+            )
+          }
           caption={
-            report ? `Last checked at ${formatTime(report.checkedAt)}` : "Live DB, Redis & API checks"
+            (report?.avgLatencyMs ?? 0) < 250
+              ? "Fast. Under 250 ms is the target."
+              : "Elevated. Under 250 ms is the target."
           }
         />
 
         <StatItem
-          label="Host Memory & DB"
-          value={loading || !cap ? "—" : `${cap.ramUsagePct}%`}
+          label="Server memory in use"
+          value={
+            loading || !cap ? (
+              "—"
+            ) : (
+              <span className={isMemoryWarn ? "text-amber-600" : "text-[#009A60]"}>
+                {cap.ramUsagePct}%
+              </span>
+            )
+          }
           badge={
-            cap && cap.ramUsagePct >= 75 ? (
-              <span className="px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-rose-50 text-rose-500">
+            isMemoryWarn ? (
+              <span className="px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-700">
                 HIGH
               </span>
             ) : null
           }
           caption={
             cap
-              ? `Node RSS ${cap.processRssMb} MB · DB ${cap.dbSizeMb ?? "—"} MB`
-              : "Auto-detected runtime memory"
+              ? `${isMemoryWarn ? "High." : "Healthy."} Database uses ${cap.dbSizeMb ?? "—"} MB.`
+              : "Auto-detected host memory"
           }
         />
 
         <StatItem
-          label="Estimated Peak Capacity"
+          label="Estimated capacity"
           value={
-            loading || !cap
-              ? "—"
-              : `~${cap.estimatedConcurrentPlayers.toLocaleString()}`
+            loading || !cap ? (
+              "—"
+            ) : (
+              <span>
+                ~{cap.estimatedConcurrentPlayers.toLocaleString()}
+                <span className="text-[16px] font-medium text-[#94A3B8] ml-1">players</span>
+              </span>
+            )
           }
           caption={
             report
-              ? `Concurrent players · Uptime ${formatUptime(report.uptimeSeconds)}`
-              : "Auto-forecasted headroom"
+              ? `Players at the same time. Uptime ${formatUptime(report.uptimeSeconds)}.`
+              : "Auto-forecasted concurrent headroom"
           }
         />
       </StatStrip>
 
-      {/* 2. Auto-Detected Server Plan & Capacity Upgrade Advisor */}
-      <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden">
-        <div className="px-6 py-5 border-b border-[#E1EFE5] flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] text-[#009A60] flex items-center justify-center shrink-0">
-              <TrendingUp className="w-5 h-5" />
-            </div>
+      {/* 3. 2/3 Server Plan & Upgrade Forecast + 1/3 Health by Area */}
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        {/* Left 2/3: Server Plan and Upgrade Forecast */}
+        <div
+          id="plan"
+          className="xl:col-span-2 rounded-3xl border border-[#E1EFE5] bg-white p-6 shadow-xs flex flex-col justify-between gap-5"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-[16px] font-semibold text-[#0F172A]">
-                Server Plan Detection &amp; Upgrade Forecast
+                Server plan and upgrade forecast
               </h2>
               <p className="text-[14px] text-[#64748B] font-normal mt-0.5">
-                Auto-detected infrastructure tier, real-time utilization, and growth upgrade recommendations.
+                Detected from live usage on this server.
               </p>
             </div>
+            <span
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-semibold ${
+                cap?.upgradeStatus === "UPGRADE_NOW"
+                  ? "bg-rose-50 text-rose-600"
+                  : cap?.upgradeStatus === "PLAN_UPGRADE_SOON"
+                    ? "bg-amber-50 text-amber-700"
+                    : "bg-[#E8F5ED] text-[#009A60]"
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  cap?.upgradeStatus === "UPGRADE_NOW"
+                    ? "bg-rose-500"
+                    : cap?.upgradeStatus === "PLAN_UPGRADE_SOON"
+                      ? "bg-amber-500"
+                      : "bg-[#009A60]"
+                }`}
+              />
+              {cap?.upgradeStatus === "UPGRADE_NOW"
+                ? "Upgrade now"
+                : cap?.upgradeStatus === "PLAN_UPGRADE_SOON"
+                  ? "Upgrade soon"
+                  : "Comfortable headroom"}
+            </span>
           </div>
-          <span
-            className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-[12px] font-semibold uppercase ${capacityPill.cls}`}
-          >
-            <span className={`w-2 h-2 rounded-full ${capacityPill.dot}`} />
-            {capacityPill.label}
-          </span>
-        </div>
 
-        <div className="p-6 space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* 2x2 Inner Tiles */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="rounded-2xl border border-[#E1EFE5] bg-[#FAFCFB] p-4 space-y-1">
-              <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] flex items-center gap-1.5">
-                <Server className="w-3.5 h-3.5 text-[#009A60]" />
-                Detected Plan
-              </span>
-              <p className="text-[15px] font-semibold text-[#0F172A]">
-                {cap ? cap.detectedPlan : "Detecting..."}
+              <span className="text-[12px] font-medium text-[#64748B]">Current plan</span>
+              <p className="text-[16px] font-semibold text-[#0F172A]">
+                {cap ? cap.provider : "Detecting..."}
               </p>
               <p className="text-[12px] text-[#94A3B8]">
-                {cap ? `${cap.provider} · ${cap.nodeVersion}` : "Runtime environment"}
+                {cap
+                  ? `${Math.round(cap.totalRamMb / 1024)} GB RAM · ${cap.cpuCores} vCPU`
+                  : "Hardware auto-detection"}
               </p>
             </div>
 
-            <div className="rounded-2xl border border-[#E1EFE5] bg-[#FAFCFB] p-4 space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] flex items-center gap-1.5">
-                  <Cpu className="w-3.5 h-3.5 text-[#009A60]" />
-                  RAM Utilization
-                </span>
-                <span className="text-[12px] font-semibold text-[#0F172A]">
-                  {cap ? `${cap.ramUsagePct}%` : "—"}
+            <div className="rounded-2xl border border-[#E1EFE5] bg-[#FAFCFB] p-4 space-y-2">
+              <div className="flex items-center justify-between text-[12px]">
+                <span className="font-medium text-[#64748B]">Memory in use</span>
+                <span className="text-[#94A3B8]">
+                  {cap
+                    ? `${cap.usedRamMb.toLocaleString()} of ${cap.totalRamMb.toLocaleString()} MB`
+                    : "—"}
                 </span>
               </div>
+              <p
+                className={`text-[18px] font-semibold ${
+                  isMemoryWarn ? "text-amber-700" : "text-[#0F172A]"
+                }`}
+              >
+                {cap ? `${cap.ramUsagePct}%` : "—"}
+              </p>
               <div className="w-full h-2 rounded-full bg-[#E1EFE5] overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-all ${
                     (cap?.ramUsagePct ?? 0) >= 85
                       ? "bg-rose-500"
-                      : (cap?.ramUsagePct ?? 0) >= 70
+                      : isMemoryWarn
                         ? "bg-amber-500"
                         : "bg-[#009A60]"
                   }`}
                   style={{ width: `${Math.min(cap?.ramUsagePct ?? 0, 100)}%` }}
                 />
               </div>
-              <p className="text-[12px] text-[#94A3B8]">
-                {cap
-                  ? `${cap.usedRamMb.toLocaleString()} / ${cap.totalRamMb.toLocaleString()} MB · Heap ${cap.heapUsedMb}/${cap.heapTotalMb} MB`
-                  : "—"}
-              </p>
             </div>
 
-            <div className="rounded-2xl border border-[#E1EFE5] bg-[#FAFCFB] p-4 space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] flex items-center gap-1.5">
-                  <Database className="w-3.5 h-3.5 text-[#009A60]" />
-                  PostgreSQL Pool
-                </span>
-                <span className="text-[12px] font-semibold text-[#0F172A]">
-                  {cap?.dbConnectionPct != null ? `${cap.dbConnectionPct}%` : "—"}
+            <div className="rounded-2xl border border-[#E1EFE5] bg-[#FAFCFB] p-4 space-y-2">
+              <div className="flex items-center justify-between text-[12px]">
+                <span className="font-medium text-[#64748B]">Database connections</span>
+                <span className="text-[#94A3B8]">
+                  {cap?.dbActiveConnections != null
+                    ? `${cap.dbActiveConnections} of ${cap.dbMaxConnections} in use`
+                    : "—"}
                 </span>
               </div>
+              <p className="text-[18px] font-semibold text-[#0F172A]">
+                {cap?.dbConnectionPct != null ? `${cap.dbConnectionPct}%` : "—"}
+              </p>
               <div className="w-full h-2 rounded-full bg-[#E1EFE5] overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-all ${
@@ -415,111 +540,175 @@ export default function SuperAdminSystemHealthPage() {
                   style={{ width: `${Math.min(cap?.dbConnectionPct ?? 0, 100)}%` }}
                 />
               </div>
-              <p className="text-[12px] text-[#94A3B8]">
-                {cap?.dbActiveConnections != null
-                  ? `${cap.dbActiveConnections} / ${cap.dbMaxConnections} connections · ${cap.dbSizeMb ?? "—"} MB`
-                  : "Live connection telemetry"}
-              </p>
             </div>
 
             <div className="rounded-2xl border border-[#E1EFE5] bg-[#FAFCFB] p-4 space-y-1">
-              <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] flex items-center gap-1.5">
-                <HardDrive className="w-3.5 h-3.5 text-[#009A60]" />
-                Next Upgrade Target
+              <span className="text-[12px] font-medium text-[#64748B]">
+                Recommended next plan
               </span>
-              <p className="text-[15px] font-semibold text-[#0F172A]">
-                {cap?.recommendedNextPlan || "Current Tier Sufficient"}
+              <p className="text-[16px] font-semibold text-[#0F172A]">
+                {cap?.recommendedNextPlan || "Production Starter / Growth"}
               </p>
               <p className="text-[12px] text-[#94A3B8]">
-                {cap ? `${cap.cpuCores} vCPU · Load ${cap.loadAvg1m} · ${cap.platform}` : "—"}
+                {cap
+                  ? `Node ${cap.nodeVersion} · RSS ${cap.processRssMb} MB`
+                  : "Scaling tier"}
               </p>
             </div>
           </div>
 
-          {/* Upgrade Recommendations List */}
-          {cap && cap.recommendations.length > 0 && (
-            <div className="rounded-2xl bg-[#F5FAF6] border border-[#E1EFE5] p-4 space-y-2">
-              <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#009A60] block">
-                CAPACITY &amp; SCALING RECOMMENDATIONS
-              </span>
-              <ul className="space-y-1.5">
-                {cap.recommendations.map((rec, i) => (
-                  <li
-                    key={i}
-                    className="flex items-start gap-2.5 text-[14px] text-[#0F172A] font-normal"
-                  >
-                    {cap.upgradeStatus === "COMFORTABLE" ? (
-                      <CheckCircle2 className="w-4 h-4 text-[#009A60] shrink-0 mt-0.5" />
-                    ) : (
-                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                    )}
-                    <span>{rec}</span>
-                  </li>
-                ))}
-              </ul>
+          {/* Bottom Callout Banner */}
+          <div
+            className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+              cap?.upgradeStatus === "COMFORTABLE"
+                ? "border-[#E1EFE5] bg-[#F5FAF6]"
+                : "border-amber-200 bg-amber-50/70"
+            }`}
+          >
+            <div className="flex items-start gap-3">
+              {cap?.upgradeStatus === "COMFORTABLE" ? (
+                <CheckCircle2 className="w-5 h-5 text-[#009A60] shrink-0 mt-0.5" />
+              ) : (
+                <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+              )}
+              <div className="text-[14px] text-[#0F172A]">
+                <span className="font-semibold">
+                  {cap?.upgradeStatus === "COMFORTABLE"
+                    ? "Server headroom is healthy."
+                    : "Plan an upgrade before large events."}
+                </span>{" "}
+                <span className="text-[#475569]">
+                  {cap?.recommendations?.[0] ||
+                    "Your current infrastructure has comfortable headroom for upcoming club events."}
+                </span>
+              </div>
             </div>
-          )}
+            <button
+              type="button"
+              onClick={() => setShowUpgradeModal(true)}
+              className="rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white px-4 py-2.5 text-[14px] font-medium shrink-0 transition-colors cursor-pointer"
+            >
+              View upgrade options
+            </button>
+          </div>
         </div>
-      </div>
 
-      {/* 3. Tournament-Style Module Diagnostics Table Card */}
-      <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden">
-        {/* Card Toolbar matching Tournaments Page */}
-        <div className="px-6 py-5 border-b border-[#E1EFE5] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        {/* Right 1/3: Health by Area */}
+        <div className="rounded-3xl border border-[#E1EFE5] bg-white p-6 shadow-xs flex flex-col justify-between gap-5">
           <div>
-            <h2 className="text-[16px] font-semibold text-[#0F172A]">
-              Live Platform Module Diagnostics
-            </h2>
+            <h2 className="text-[16px] font-semibold text-[#0F172A]">Health by area</h2>
             <p className="text-[14px] text-[#64748B] font-normal mt-0.5">
-              Background monitor runs every 5 minutes and alerts Super Admins immediately on outage.
+              Healthy modules in each group.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Search Input (15px unified) */}
+          <div className="space-y-4">
+            {areaHealth.map((item) => (
+              <div key={item.area} className="space-y-1.5">
+                <div className="flex items-center justify-between text-[13px]">
+                  <span className="font-medium text-[#0F172A]">{item.area}</span>
+                  <span className="text-[#64748B]">
+                    {item.healthy} of {item.total} healthy
+                  </span>
+                </div>
+                <div className="w-full h-2.5 rounded-full bg-[#E8F5ED] overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all ${
+                      item.pct === 100
+                        ? "bg-[#009A60]"
+                        : item.pct >= 50
+                          ? "bg-amber-500"
+                          : "bg-rose-500"
+                    }`}
+                    style={{ width: `${item.pct}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Fastest & Slowest Module Tiles */}
+          <div className="grid grid-cols-2 gap-3 pt-1">
+            <div className="rounded-2xl border border-[#E1EFE5] bg-[#F5FAF6] p-3.5 space-y-1">
+              <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#94A3B8]">
+                Fastest module
+              </span>
+              <p className="text-[14px] font-semibold text-[#0F172A] truncate">
+                {fastestMod?.name || "—"}
+              </p>
+              <p className="text-[14px] font-semibold text-[#009A60] tabular-nums">
+                {fastestMod ? `${fastestMod.latencyMs} ms` : "—"}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-[#E1EFE5] bg-[#FAFCFB] p-3.5 space-y-1">
+              <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#94A3B8]">
+                Slowest module
+              </span>
+              <p className="text-[14px] font-semibold text-[#0F172A] truncate">
+                {slowestMod?.name || "—"}
+              </p>
+              <p
+                className={`text-[14px] font-semibold tabular-nums ${
+                  (slowestMod?.latencyMs ?? 0) >= 200 ? "text-amber-700" : "text-[#64748B]"
+                }`}
+              >
+                {slowestMod ? `${slowestMod.latencyMs} ms` : "—"}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 4. Module Diagnostics Table Card */}
+      <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden">
+        <div className="p-6 space-y-4 border-b border-[#E1EFE5]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 className="text-[16px] font-semibold text-[#0F172A]">Module diagnostics</h2>
+              <p className="text-[14px] text-[#64748B] font-normal mt-0.5">
+                Checked every 5 minutes. Super Admins are alerted right away if a module goes down.
+              </p>
+            </div>
             <div className="relative">
               <Search className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Filter modules..."
-                className="h-10 pl-10 pr-4 rounded-xl bg-[#F4F7F5] border border-[#E1EFE5] text-[15px] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#009A60] w-56"
+                placeholder="Search modules"
+                className="h-10 pl-10 pr-4 rounded-xl bg-[#F4F7F5] border border-[#E1EFE5] text-[15px] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#009A60] w-full sm:w-64"
               />
             </div>
+          </div>
 
-            {/* Segmented Control */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="inline-flex p-1 bg-[#F4F7F5] rounded-xl border border-[#E1EFE5]">
-              {["ALL", "Infrastructure", "Core Golf", "Social & Commerce"].map((cat) => (
+              {[
+                { id: "ALL", label: "All areas" },
+                { id: "Infrastructure", label: "Infrastructure" },
+                { id: "Core Golf", label: "Core Golf" },
+                { id: "Social & Commerce", label: "Social & Commerce" },
+              ].map((tab) => (
                 <button
-                  key={cat}
+                  key={tab.id}
                   type="button"
-                  onClick={() => setCategoryFilter(cat)}
-                  className={`px-3 py-1.5 rounded-lg text-[13px] font-medium transition-colors cursor-pointer ${
-                    categoryFilter === cat
+                  onClick={() => setCategoryFilter(tab.id)}
+                  className={`px-3.5 py-1.5 rounded-lg text-[13px] font-medium transition-colors cursor-pointer ${
+                    categoryFilter === tab.id
                       ? "bg-white text-[#009A60] font-semibold shadow-xs"
                       : "text-[#64748B] hover:text-[#0F172A]"
                   }`}
                 >
-                  {cat === "ALL" ? "All" : cat}
+                  {tab.label}
                 </button>
               ))}
             </div>
-
-            {/* Primary Action Button */}
-            <button
-              type="button"
-              onClick={() => fetchReport(true)}
-              disabled={running}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008754] disabled:opacity-60 text-white text-[14px] font-medium shadow-lg shadow-[#009A60]/25 transition-colors cursor-pointer"
-            >
-              <RefreshCw className={`w-4 h-4 ${running ? "animate-spin" : ""}`} />
-              {running ? "Running..." : "Run Diagnostics Now"}
-            </button>
+            <span className="text-[13px] font-medium text-[#64748B]">
+              Showing {filteredModules.length} of {report?.totalCount ?? 10} modules
+            </span>
           </div>
         </div>
 
-        {/* Table */}
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
@@ -528,13 +717,13 @@ export default function SuperAdminSystemHealthPage() {
                   Module
                 </th>
                 <th className="px-6 py-4 text-[12px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">
-                  Category
+                  Area
                 </th>
                 <th className="px-6 py-4 text-[12px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">
-                  Live Telemetry
+                  What we checked
                 </th>
                 <th className="px-6 py-4 text-[12px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">
-                  Latency
+                  Response
                 </th>
                 <th className="px-6 py-4 text-[12px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">
                   Status
@@ -565,15 +754,16 @@ export default function SuperAdminSystemHealthPage() {
                       : mod.category === "Core Golf"
                         ? Activity
                         : Zap;
+                  const slowLatency = mod.latencyMs >= 200;
                   return (
                     <tr key={mod.id} className="hover:bg-[#F8FBF9] transition-colors">
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
                           <div className="w-9 h-9 rounded-xl bg-[#E8F5ED] text-[#009A60] flex items-center justify-center shrink-0">
-                            <CatIcon className="w-4.5 h-4.5" />
+                            <CatIcon className="w-4 h-4" />
                           </div>
                           <div>
-                            <div className="text-[16px] font-medium text-[#0F172A]">
+                            <div className="text-[15px] font-medium text-[#0F172A]">
                               {mod.name}
                             </div>
                             {mod.error && (
@@ -584,27 +774,29 @@ export default function SuperAdminSystemHealthPage() {
                           </div>
                         </div>
                       </td>
-                      <td className="px-6 py-4">
-                        <span className="text-[12px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">
-                          {mod.category}
-                        </span>
+                      <td className="px-6 py-4 text-[14px] text-[#64748B] whitespace-nowrap">
+                        {mod.category}
                       </td>
                       <td className="px-6 py-4 text-[14px] text-[#64748B] font-normal">
                         {mod.summary}
                       </td>
-                      <td className="px-6 py-4 text-[14px] font-semibold text-[#0F172A] tabular-nums whitespace-nowrap">
+                      <td
+                        className={`px-6 py-4 text-[14px] font-semibold tabular-nums whitespace-nowrap ${
+                          slowLatency ? "text-amber-700" : "text-[#0F172A]"
+                        }`}
+                      >
                         {mod.latencyMs} ms
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold uppercase ${pill.cls}`}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold ${pill.cls}`}
                         >
                           <span className={`w-1.5 h-1.5 rounded-full ${pill.dot}`} />
                           {pill.label}
                         </span>
                       </td>
                       <td className="px-6 py-4 text-right text-[12px] text-[#94A3B8] whitespace-nowrap">
-                        {formatTime(mod.checkedAt)}
+                        {formatClock(mod.checkedAt)}
                       </td>
                     </tr>
                   );
@@ -612,7 +804,7 @@ export default function SuperAdminSystemHealthPage() {
               ) : (
                 <tr>
                   <td colSpan={6} className="px-6 py-10 text-center text-[14px] text-[#64748B]">
-                    No modules match your current filter.
+                    No modules match your search.
                   </td>
                 </tr>
               )}
@@ -620,75 +812,198 @@ export default function SuperAdminSystemHealthPage() {
           </table>
         </div>
 
-        {/* Footer Strip matching Tournaments Page */}
-        <div className="px-6 py-4 bg-[#FAFCFB] border-t border-[#E1EFE5]/70 flex flex-wrap items-center justify-between gap-3 text-[12px] text-[#94A3B8]">
-          <span>
-            Showing {filteredModules.length} of {report?.totalCount ?? 10} platform modules
-          </span>
-          <span className="inline-flex items-center gap-1.5 text-[#64748B]">
+        <div className="px-6 py-3.5 bg-[#FAFCFB] border-t border-[#E1EFE5] flex flex-wrap items-center justify-between gap-3 text-[12px] text-[#64748B]">
+          <span>Only Super Admins can open this page.</span>
+          <span className="inline-flex items-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-[#009A60]" />
-            Protected by Super Admin cookie session + 5-min automated alerting
+            Protected by a Super Admin session and 5-minute alerts
           </span>
         </div>
       </div>
 
-      {/* 4. Recent Status Transitions & Alerts */}
+      {/* 5. Status Changes & Alerts Feed Card */}
       <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden">
-        <div className="px-6 py-5 border-b border-[#E1EFE5] flex items-center justify-between">
+        <div className="p-6 border-b border-[#E1EFE5] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h2 className="text-[16px] font-semibold text-[#0F172A]">
-              Recent Status Transitions &amp; Alerts
+              Status changes and alerts
             </h2>
             <p className="text-[14px] text-[#64748B] font-normal mt-0.5">
-              Automatic state changes detected by the background monitor (Healthy ↔ Degraded / Down).
+              When a module went down or came back, as detected by the background monitor.
             </p>
           </div>
-          <Server className="w-5 h-5 text-[#94A3B8]" />
+          <div className="inline-flex p-1 bg-[#F4F7F5] rounded-xl border border-[#E1EFE5]">
+            {(
+              [
+                { id: "ALL", label: "All changes" },
+                { id: "DOWN", label: "Went down" },
+                { id: "RECOVERED", label: "Back to healthy" },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setIncidentFilter(tab.id)}
+                className={`px-3 py-1.5 rounded-lg text-[13px] font-medium transition-colors cursor-pointer ${
+                  incidentFilter === tab.id
+                    ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                    : "text-[#64748B] hover:text-[#0F172A]"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {report && report.incidents.length > 0 ? (
-          <div className="divide-y divide-[#E1EFE5]/60">
-            {report.incidents.map((inc) => {
-              const pill = getStatusPill(inc.newStatus);
-              return (
-                <div
-                  key={inc.id}
-                  className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#F8FBF9]"
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase ${pill.cls}`}
+        {visibleIncidents.length > 0 ? (
+          <>
+            <div className="divide-y divide-[#E1EFE5]">
+              {visibleIncidents.map((inc) => {
+                const isHealthy = inc.newStatus === "HEALTHY";
+                return (
+                  <div
+                    key={inc.id}
+                    className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#F8FBF9]"
+                  >
+                    <div className="flex items-start gap-3">
+                      <div
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                          isHealthy
+                            ? "bg-[#E8F5ED] text-[#009A60]"
+                            : inc.newStatus === "DEGRADED"
+                              ? "bg-amber-50 text-amber-700"
+                              : "bg-rose-50 text-rose-600"
+                        }`}
                       >
-                        {inc.previousStatus} → {inc.newStatus}
-                      </span>
-                      <span className="text-[15px] font-semibold text-[#0F172A]">
-                        {inc.moduleName}
-                      </span>
+                        {isHealthy ? (
+                          <ArrowUpRight className="w-4 h-4" />
+                        ) : (
+                          <AlertTriangle className="w-4 h-4" />
+                        )}
+                      </div>
+                      <div className="space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-[15px] font-semibold text-[#0F172A]">
+                            {inc.moduleName}
+                          </span>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                              isHealthy
+                                ? "bg-[#E8F5ED] text-[#009A60]"
+                                : inc.newStatus === "DEGRADED"
+                                  ? "bg-amber-50 text-amber-700"
+                                  : "bg-rose-50 text-rose-600"
+                            }`}
+                          >
+                            {isHealthy ? "Back to healthy" : inc.newStatus}
+                          </span>
+                        </div>
+                        <p className="text-[13px] text-[#64748B] font-normal">{inc.message}</p>
+                      </div>
                     </div>
-                    <p className="text-[14px] text-[#64748B] font-normal">{inc.message}</p>
+                    <span className="text-[12px] text-[#94A3B8] whitespace-nowrap">
+                      {new Date(inc.timestamp).toLocaleString()}
+                    </span>
                   </div>
-                  <span className="text-[12px] text-[#94A3B8] whitespace-nowrap">
-                    {new Date(inc.timestamp).toLocaleString()}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+            {filteredIncidents.length > 6 && (
+              <div className="p-4 border-t border-[#E1EFE5] flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setShowAllIncidents((v) => !v)}
+                  className="rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#F5FAF6] px-5 py-2.5 text-[14px] font-medium text-[#009A60] cursor-pointer"
+                >
+                  {showAllIncidents
+                    ? "Show fewer changes"
+                    : `Show all ${filteredIncidents.length} changes`}
+                </button>
+              </div>
+            )}
+          </>
         ) : (
           <div className="px-6 py-10 text-center">
             <div className="w-12 h-12 rounded-2xl bg-[#E8F5ED] text-[#009A60] flex items-center justify-center mx-auto mb-3">
               <CheckCircle2 className="w-6 h-6" />
             </div>
             <p className="text-[16px] font-semibold text-[#0F172A]">
-              No Module Outages Recorded
+              No status changes recorded
             </p>
-            <p className="text-[14px] text-[#64748B] font-normal mt-1">
-              Whenever any module becomes degraded or unresponsive, it will appear here and alert all Super Admins immediately.
+            <p className="text-[14px] text-[#64748B] mt-1">
+              Whenever any module becomes degraded, goes down, or recovers, it will appear here and alert Super Admins immediately.
             </p>
           </div>
         )}
       </div>
+
+      {/* Upgrade Options Modal */}
+      {showUpgradeModal && (
+        <div
+          className="fixed inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setShowUpgradeModal(false)}
+        >
+          <div
+            className="w-full max-w-2xl rounded-3xl bg-white border border-[#E1EFE5] shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 border-b border-[#E1EFE5] flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] text-[#009A60] flex items-center justify-center">
+                  <TrendingUp className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-[18px] font-semibold text-[#0F172A]">
+                    Server Scaling &amp; Upgrade Tiers
+                  </h3>
+                  <p className="text-[12px] text-[#94A3B8]">
+                    Detected current host: {cap?.detectedPlan || "Auto-detected"}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowUpgradeModal(false)}
+                className="w-9 h-9 rounded-xl border border-[#E1EFE5] flex items-center justify-center text-[#64748B] hover:bg-slate-50 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-6 space-y-3 max-h-[65vh] overflow-y-auto">
+              {UPGRADE_TIERS.map((tier) => (
+                <div
+                  key={tier.name}
+                  className="rounded-2xl border border-[#E1EFE5] bg-[#FAFCFB] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <Server className="w-4 h-4 text-[#009A60]" />
+                      <span className="text-[15px] font-semibold text-[#0F172A]">
+                        {tier.name}
+                      </span>
+                    </div>
+                    <p className="text-[13px] text-[#475569] font-medium">{tier.specs}</p>
+                    <p className="text-[12px] text-[#64748B]">{tier.bestFor}</p>
+                  </div>
+                  <span className="px-3 py-1 rounded-full bg-[#E8F5ED] text-[#009A60] text-[12px] font-semibold whitespace-nowrap self-start sm:self-center">
+                    {tier.players}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="px-6 py-4 border-t border-[#E1EFE5] bg-[#FAFCFB] flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowUpgradeModal(false)}
+                className="px-5 py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium cursor-pointer"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

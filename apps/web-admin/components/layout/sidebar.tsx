@@ -103,11 +103,6 @@ const SUPER_ADMIN_SECTIONS: SidebarSection[] = [
   {
     items: [
       { name: "Overview", href: "/super-admin/dashboard", icon: Home },
-    ],
-  },
-  {
-    title: "OPERATIONS",
-    items: [
       {
         name: "Tournaments",
         href: "/super-admin/tournaments",
@@ -130,11 +125,6 @@ const SUPER_ADMIN_SECTIONS: SidebarSection[] = [
         ],
       },
       { name: "Spotlight Ads", href: "/super-admin/spotlight-ads", icon: Megaphone },
-    ],
-  },
-  {
-    title: "FINANCE & INSIGHTS",
-    items: [
       {
         name: "Payments",
         href: "/super-admin/payments",
@@ -158,19 +148,12 @@ const SUPER_ADMIN_SECTIONS: SidebarSection[] = [
     ],
   },
   {
-    title: "SYSTEM",
+    title: "PLATFORM",
     items: [
+      { name: "Platform Health", href: "/super-admin/system", icon: SystemIcon },
       { name: "Notifications", href: "/super-admin/notifications", icon: Bell },
       { name: "Mobile App", href: "/mobile-preview", icon: Smartphone },
-      {
-        name: "Settings",
-        href: "/super-admin/settings",
-        icon: Settings,
-        subItems: [
-          { name: "General Settings", href: "/super-admin/settings" },
-          { name: "System Health", href: "/super-admin/system" },
-        ],
-      },
+      { name: "Settings", href: "/super-admin/settings", icon: Settings },
     ],
   },
 ];
@@ -413,15 +396,15 @@ function SidebarInner() {
         </div>
 
         {/* Navigation Sections */}
-        <nav className="flex-1 py-3 px-4 overflow-y-auto scrollbar-hide flex flex-col space-y-1">
+        <nav className="flex-1 py-2.5 px-3.5 overflow-y-auto scrollbar-hide flex flex-col space-y-0.5">
           {sections.map((section, sIndex) => (
             <div key={sIndex} className="flex flex-col">
               {section.title && (
-                <div className="text-[11px] font-medium tracking-[0.14em] text-[#94A3B8] uppercase px-3 pt-4 pb-1">
+                <div className="text-[10.5px] font-medium tracking-[0.14em] text-[#94A3B8] uppercase px-3 pt-3 pb-1">
                   {section.title}
                 </div>
               )}
-              <div className="space-y-1">
+              <div className="space-y-0.5">
                 {section.items.map((item) => {
                   const isSubMatch = Boolean(
                     item.subItems?.some(
