@@ -720,6 +720,30 @@ export class AuthService implements OnModuleInit {
     const token = randomBytes(32).toString('hex');
     const emailVerificationExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
+    const isGolfClub = String(dto.organizationType || '').trim().toLowerCase() === 'golf club';
+    let optimizedCacCertUrl: string | null = null;
+    if (dto.cacCertificateUrl && String(dto.cacCertificateUrl).trim()) {
+      const rawCert = String(dto.cacCertificateUrl).trim();
+      if (rawCert.startsWith('data:image/')) {
+        if (rawCert.length > 8_000_000) {
+          throw new BadRequestException('CAC certificate image must be under 5MB.');
+        }
+        optimizedCacCertUrl = (await optimizeImageDataUri(rawCert, 'banner')) || rawCert;
+      } else {
+        if (rawCert.length > 2_800_000) {
+          throw new BadRequestException(
+            'CAC certificate PDF exceeds 2MB. Please upload a smaller PDF or clear JPG/PNG photo.',
+          );
+        }
+        optimizedCacCertUrl = rawCert;
+      }
+    }
+    if (isGolfClub && (!dto.cacNumber?.trim() || !optimizedCacCertUrl)) {
+      throw new BadRequestException(
+        'Golf Clubs must provide their CAC Registration Number and upload their CAC Certificate.',
+      );
+    }
+
     const user = await this.prisma.$transaction(async (tx) => {
       // Create the organization
       const club = await tx.club.create({
@@ -736,7 +760,20 @@ export class AuthService implements OnModuleInit {
           state: dto.state || null,
           city: dto.city || null,
           address: dto.address || null,
-        },
+          cacNumber: dto.cacNumber?.trim() || null,
+          cacCertificateUrl: optimizedCacCertUrl,
+          cacCertificateName: dto.cacCertificateName?.trim()?.slice(0, 140) || null,
+          holesCount:
+            dto.holesCount && Number.isFinite(Number(dto.holesCount))
+              ? Number(dto.holesCount)
+              : null,
+          yearEstablished:
+            dto.yearEstablished && Number.isFinite(Number(dto.yearEstablished))
+              ? Number(dto.yearEstablished)
+              : null,
+          clubOfficialName: dto.clubOfficialName?.trim() || null,
+          clubOfficialPhone: dto.clubOfficialPhone?.trim() || null,
+        } as any,
       });
 
       // Create the club admin

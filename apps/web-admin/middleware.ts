@@ -52,6 +52,7 @@ export function middleware(request: NextRequest) {
     pathname.startsWith('/app-redirect') ||
     pathname.startsWith('/invite') ||
     pathname.startsWith('/verify-email') ||
+    pathname.startsWith('/confirm-identity-change') ||
     pathname.startsWith('/accept-invite') ||
     pathname.startsWith('/tournaments') ||
     pathname === '/signup-organisation' ||

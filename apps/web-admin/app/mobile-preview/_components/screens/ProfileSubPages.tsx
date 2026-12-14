@@ -593,32 +593,38 @@ export function ProfileSubPages({
             <div className="space-y-1.5">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] flex items-center gap-1 mb-1.5">
-                    <span>DATE OF BIRTH</span>
-                    <LockClosedIcon className="w-3 h-3 text-[#8A918B]" />
+                  <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
+                    DATE OF BIRTH
                   </label>
-                  <div className="h-11 rounded-[16px] bg-[#ECE9E1] border border-[#E6E2D8] px-3 flex items-center justify-between text-[13px] text-[#5C6660] select-none">
-                    <span className="truncate font-medium">
-                      {dob ? new Date(`${dob}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "Not set"}
-                    </span>
-                    <LockClosedIcon className="w-3.5 h-3.5 text-[#8A918B] shrink-0" />
-                  </div>
+                  <input
+                    type="date"
+                    value={dob}
+                    onChange={(e) => setDob(e.target.value)}
+                    className="w-full h-11 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3 text-[13px] text-[#103725] focus:outline-none focus:border-[#0F3D27]"
+                  />
                 </div>
                 <div>
-                  <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] flex items-center gap-1 mb-1.5">
-                    <span>GENDER</span>
-                    <LockClosedIcon className="w-3 h-3 text-[#8A918B]" />
+                  <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
+                    GENDER
                   </label>
-                  <div className="h-11 rounded-[16px] bg-[#ECE9E1] border border-[#E6E2D8] px-3 flex items-center justify-between text-[13px] text-[#5C6660] select-none">
-                    <span className="font-medium">
-                      {gender === "FEMALE" ? "Female" : "Male"}
-                    </span>
-                    <LockClosedIcon className="w-3.5 h-3.5 text-[#8A918B] shrink-0" />
+                  <div className="h-11 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] p-1 grid grid-cols-2 gap-1">
+                    {(["MALE", "FEMALE"] as const).map((g) => (
+                      <button
+                        key={g}
+                        type="button"
+                        onClick={() => setGender(g)}
+                        className={`rounded-[12px] text-[12.5px] font-semibold transition-all cursor-pointer ${
+                          gender === g ? "bg-[#0F3D27] text-white shadow-2xs" : "text-[#6E756F]"
+                        }`}
+                      >
+                        {g === "MALE" ? "Male" : "Female"}
+                      </button>
+                    ))}
                   </div>
                 </div>
               </div>
-              <p className="text-[11px] text-[#8A918B]">
-                Verified identity details are locked. Contact your club admin to request changes.
+              <p className="text-[11px] text-[#1B6B46] font-medium">
+                Changes to Date of Birth or Gender require email confirmation before taking effect.
               </p>
             </div>
 
@@ -875,11 +881,16 @@ export function ProfileSubPages({
                       ? rawLocalPhone
                       : `+${phoneDialCode}${rawLocalPhone.replace(/^0+/, "")}`
                     : "";
+                  const prevDob = authenticatedPlayer?.dob ? String(authenticatedPlayer.dob).slice(0, 10) : "";
+                  const prevGender = String(authenticatedPlayer?.gender || "").toUpperCase() === "FEMALE" ? "FEMALE" : "MALE";
+                  const identityChanged = (dob.trim() && dob.trim() !== prevDob) || gender !== prevGender;
                   const ok = await onPersistProfile(
                     {
                       firstName: firstName.trim(),
                       lastName: lastName.trim(),
                       phone: normalizedPhone,
+                      dob: dob.trim() || undefined,
+                      gender,
                       country,
                       state: stateVal,
                       city: city.trim(),
@@ -889,7 +900,9 @@ export function ProfileSubPages({
                         ? { handicap: Math.round(parsedHcp * 10) / 10 }
                         : {}),
                     },
-                    "Profile saved and synced across OpenClubOS.",
+                    identityChanged
+                      ? "Profile saved. Check your email to confirm your Date of Birth / Gender update."
+                      : "Profile saved and synced across OpenClubOS.",
                   );
                   if (ok) onClose();
                 }}

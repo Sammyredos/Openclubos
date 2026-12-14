@@ -264,7 +264,6 @@ export const GOLF_DIVISIONS = [
   "Professional",
   "Amateur",
   "Seniors",
-  "Veteran",
   "Juniors",
   "Guest",
 ] as const;
@@ -318,10 +317,8 @@ export function normalizeTournamentDivisions(divisions?: string[] | null): strin
       normalized = "Professional";
     } else if (/^(amateurs?|category\s*\d+(\s*\/\s*\d+)?|open)$/i.test(val)) {
       normalized = "Amateur";
-    } else if (/^seniors?$/i.test(val)) {
+    } else if (/^(seniors?|veterans?)$/i.test(val)) {
       normalized = "Seniors";
-    } else if (/^veterans?$/i.test(val)) {
-      normalized = "Veteran";
     } else if (/^juniors?$/i.test(val)) {
       normalized = "Juniors";
     } else if (/^guests?$/i.test(val)) {
@@ -395,11 +392,6 @@ export function matchesTournamentDivision(
     if (entry.division && entry.division.toLowerCase() === div) return true;
     const age = getPlayerAge(user?.dob);
     return age !== null && age >= 55;
-  }
-  if (div === "veteran" || div === "veterans") {
-    if (entry.division && entry.division.toLowerCase() === div) return true;
-    const age = getPlayerAge(user?.dob);
-    return age !== null && age >= 65;
   }
   if (div === "juniors" || div === "junior") {
     if (entry.division && entry.division.toLowerCase() === div) return true;

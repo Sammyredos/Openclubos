@@ -1,4 +1,5 @@
-import { IsEmail, IsString, MinLength, IsOptional } from 'class-validator';
+import { IsEmail, IsString, MinLength, IsOptional, IsInt } from 'class-validator';
+import { Type } from 'class-transformer';
 
 export class RegisterOrganizationDto {
   @IsString()
@@ -54,4 +55,34 @@ export class RegisterOrganizationDto {
   @IsString()
   @IsOptional()
   address?: string;
+
+  @IsString()
+  @IsOptional()
+  cacNumber?: string;
+
+  @IsString()
+  @IsOptional()
+  cacCertificateUrl?: string;
+
+  @IsString()
+  @IsOptional()
+  cacCertificateName?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  holesCount?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  yearEstablished?: number;
+
+  @IsString()
+  @IsOptional()
+  clubOfficialName?: string;
+
+  @IsString()
+  @IsOptional()
+  clubOfficialPhone?: string;
 }

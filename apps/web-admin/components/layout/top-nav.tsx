@@ -201,6 +201,9 @@ export function TopNav() {
     if (pathname === "/super-admin/coaching" || pathname.startsWith("/super-admin/coaching/")) {
       return { segments: [adminRoot, { label: "PRO COACHING" }], pageTitle: "Pro Coaching" };
     }
+    if (pathname === "/organizer-admin/club-players" || pathname.startsWith("/organizer-admin/club-players/")) {
+      return { segments: [adminRoot, { label: "CLUB PLAYERS" }], pageTitle: "Club Players" };
+    }
     if (pathname === "/super-admin/system" || pathname.startsWith("/super-admin/system/")) {
       return { segments: [adminRoot, { label: "SYSTEM HEALTH" }], pageTitle: "System Health" };
     }

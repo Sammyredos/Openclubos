@@ -1398,7 +1398,6 @@ export function HubScreen({ ctx }: { ctx: any }) {
                         if (div === "PRO Tour" || div === "Professional") return "bg-[#0f3d2e] text-white border-[#0f3d2e]";
                         if (div === "Amateur") return "bg-[#1f6b4f] text-white border-[#1f6b4f]";
                         if (div === "Seniors") return "bg-[#2563EB] text-white border-[#2563EB]";
-                        if (div === "Veteran") return "bg-[#B45309] text-white border-[#B45309]";
                         if (div === "Juniors") return "bg-[#6D28D9] text-white border-[#6D28D9]";
                         return "bg-[#0f3d2e] text-white border-[#0f3d2e]";
                       };

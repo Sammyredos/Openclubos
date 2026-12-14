@@ -115,8 +115,6 @@ function renderDivisionIcon(div: string) {
       return <SolidFlag className="w-3.5 h-3.5 shrink-0" />;
     case "Seniors":
       return <SolidStar className="w-3.5 h-3.5 shrink-0" />;
-    case "Veteran":
-      return <SolidShieldCheck className="w-3.5 h-3.5 shrink-0" />;
     case "Juniors":
       return <SolidSparkles className="w-3.5 h-3.5 shrink-0" />;
     case "Guest":

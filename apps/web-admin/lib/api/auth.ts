@@ -286,6 +286,13 @@ export async function registerOrganizationRequest(payload: {
   state?: string;
   city?: string;
   address?: string;
+  cacNumber?: string;
+  cacCertificateUrl?: string;
+  cacCertificateName?: string;
+  holesCount?: number;
+  yearEstablished?: number;
+  clubOfficialName?: string;
+  clubOfficialPhone?: string;
 }): Promise<AuthUser> {
   const res = await fetch(`${API_BASE}/auth/register-organization`, {
     method: 'POST',

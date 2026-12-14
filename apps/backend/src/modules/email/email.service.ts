@@ -386,6 +386,61 @@ export class EmailService {
     );
   }
 
+  async sendIdentityChangeConfirmation(
+    to: string,
+    firstName: string,
+    changes: Array<{ label: string; from: string; to: string }>,
+    confirmUrl: string,
+    rejectUrl: string,
+  ): Promise<EmailResult> {
+    const recipientName = await this.getRecipientName(to, firstName);
+    const rowsHtml = changes
+      .map(
+        (c) =>
+          `<tr>
+            <td style="padding: 10px 14px; border-bottom: 1px solid #e2e8f0; font-size: 13px; color: #64748b; font-weight: 600;">${c.label}</td>
+            <td style="padding: 10px 14px; border-bottom: 1px solid #e2e8f0; font-size: 13px; color: #94a3b8; text-decoration: line-through;">${c.from}</td>
+            <td style="padding: 10px 14px; border-bottom: 1px solid #e2e8f0; font-size: 13px; color: #009a60; font-weight: 700;">${c.to}</td>
+          </tr>`,
+      )
+      .join('');
+
+    const html = this.wrap(
+      'Confirm Profile Identity Change',
+      `
+      ${this.p(`Hello <strong>${recipientName}</strong>,`)}
+      ${this.p('You requested an update to your protected profile identity details on OpenClubOS. For your account security, these changes will <strong>not</strong> take effect until you confirm them below:')}
+      <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin: 20px 0; border: 1px solid #e1efe5; border-radius: 12px; overflow: hidden;">
+        <thead>
+          <tr style="background-color: #fafcfb;">
+            <th align="left" style="padding: 10px 14px; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #94a3b8;">Field</th>
+            <th align="left" style="padding: 10px 14px; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #94a3b8;">Current</th>
+            <th align="left" style="padding: 10px 14px; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #94a3b8;">Requested</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+      <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin: 24px 0;">
+        <tr>
+          <td align="center">
+            <a href="${confirmUrl}" style="display: inline-block; background-color: #009a60; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 14px; padding: 13px 28px; border-radius: 12px; margin: 0 6px 8px 6px;">Confirm &amp; Apply Change</a>
+            <a href="${rejectUrl}" style="display: inline-block; background-color: #ffffff; color: #dc2626; border: 1px solid #fecaca; text-decoration: none; font-weight: 700; font-size: 14px; padding: 12px 24px; border-radius: 12px; margin: 0 6px 8px 6px;">Reject Request</a>
+          </td>
+        </tr>
+      </table>
+      ${this.infoBox('<strong>⏱ Expires in 24 hours:</strong> If you did not request this change, click <strong>Reject Request</strong> or ignore this email — your existing Date of Birth and Gender will remain unchanged.', '#f0fdf4', '#bbf7d0', '#166534')}
+      ${this.p('Best regards,<br/><strong>OpenClubOS Security</strong>')}
+    `,
+    );
+
+    return this.send(
+      to,
+      'Confirm your OpenClubOS Date of Birth / Gender update',
+      html,
+      `Identity change confirmation email sent to ${to}`,
+    );
+  }
+
   // ────────────────────────────────────────────────────────────────
   // 2b. Club Admin Welcome
   // ────────────────────────────────────────────────────────────────

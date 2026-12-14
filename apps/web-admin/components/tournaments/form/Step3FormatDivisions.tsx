@@ -45,7 +45,7 @@ function autoMatchTeeForDivision(
     ? "PRO"
     : /junior|beginner|youth/.test(d)
       ? "JUNIOR"
-      : /senior|veteran|forward/.test(d)
+      : /senior|forward/.test(d)
         ? "SENIOR"
         : "AMATEUR";
 

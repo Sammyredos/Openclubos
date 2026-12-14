@@ -28,6 +28,26 @@ import { MembersService } from './members.service';
 export class MembersController {
   constructor(private readonly membersService: MembersService) {}
 
+  @Get('confirm-identity-change')
+  @SkipClubGuard()
+  confirmIdentityChangeGet(
+    @Query('token') token: string,
+    @Query('action') action?: string,
+  ) {
+    const normalizedAction = action === 'reject' ? 'reject' : 'approve';
+    return this.membersService.confirmIdentityChange(token, normalizedAction);
+  }
+
+  @Post('confirm-identity-change')
+  @SkipClubGuard()
+  @HttpCode(HttpStatus.OK)
+  confirmIdentityChangePost(
+    @Body() body: { token: string; action?: 'approve' | 'reject' },
+  ) {
+    const normalizedAction = body?.action === 'reject' ? 'reject' : 'approve';
+    return this.membersService.confirmIdentityChange(body?.token, normalizedAction);
+  }
+
   @Post('invite')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.CLUB_ADMIN)

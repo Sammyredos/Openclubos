@@ -29,6 +29,13 @@ const schema = z.object({
   organizationName: z.string().min(2, "Organization name is required"),
   organizationType: z.string().min(1, "Organization type is required"),
   customOrganizationType: z.string().optional(),
+  cacNumber: z.string().optional(),
+  cacCertificateUrl: z.string().optional(),
+  cacCertificateName: z.string().optional(),
+  holesCount: z.string().optional(),
+  yearEstablished: z.string().optional(),
+  clubOfficialName: z.string().optional(),
+  clubOfficialPhone: z.string().optional(),
   organizationCountry: z.string().min(1, "Country is required"),
   organizationState: z.string().min(1, "State is required"),
   organizationCity: z.string().min(1, "City/LGA is required"),
@@ -72,6 +79,13 @@ export default function SignupOrganisationPage() {
       organizationName: "",
       organizationType: "",
       customOrganizationType: "",
+      cacNumber: "",
+      cacCertificateUrl: "",
+      cacCertificateName: "",
+      holesCount: "18",
+      yearEstablished: "",
+      clubOfficialName: "",
+      clubOfficialPhone: "",
       organizationCountry: "NG",
       organizationState: "",
       organizationCity: "",
@@ -91,6 +105,67 @@ export default function SignupOrganisationPage() {
   const { watch, setValue, formState: { errors } } = form;
   const logo = watch("organizationLogo");
   const orgType = watch("organizationType");
+  const cacNumberVal = watch("cacNumber");
+  const cacCertUrlVal = watch("cacCertificateUrl");
+  const cacCertNameVal = watch("cacCertificateName");
+  const cacFileInputRef = React.useRef<HTMLInputElement>(null);
+
+  const handleCacFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const isImage = file.type.startsWith("image/");
+    if (!isImage && file.size > 2 * 1024 * 1024) {
+      toast.error("CAC PDF must be under 2MB. For automatic compression, upload a clear JPG or PNG photo.");
+      return;
+    }
+    if (isImage && file.size > 10 * 1024 * 1024) {
+      toast.error("Image must be under 10MB.");
+      return;
+    }
+    const rawDataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("Read error"));
+      reader.readAsDataURL(file);
+    }).catch(() => "");
+    if (!rawDataUrl) {
+      toast.error("Failed to read CAC certificate file.");
+      return;
+    }
+    if (!isImage) {
+      setValue("cacCertificateUrl", rawDataUrl, { shouldValidate: true });
+      setValue("cacCertificateName", file.name);
+      return;
+    }
+    const compressed = await new Promise<string>((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1600;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          const scale = Math.min(maxDim / width, maxDim / height);
+          width = Math.round(width * scale);
+          height = Math.round(height * scale);
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx2d = canvas.getContext("2d");
+        if (!ctx2d) {
+          resolve(rawDataUrl);
+          return;
+        }
+        ctx2d.drawImage(img, 0, 0, width, height);
+        const webp = canvas.toDataURL("image/webp", 0.82);
+        resolve(webp.startsWith("data:image/") ? webp : canvas.toDataURL("image/jpeg", 0.84));
+      };
+      img.onerror = () => resolve(rawDataUrl);
+      img.src = rawDataUrl;
+    });
+    setValue("cacCertificateUrl", compressed, { shouldValidate: true });
+    setValue("cacCertificateName", file.name);
+  };
   const orgCountry = watch("organizationCountry");
   const orgState = watch("organizationState");
 
@@ -199,6 +274,17 @@ export default function SignupOrganisationPage() {
         state: data.organizationState,
         city: data.organizationCity,
         address: data.organizationAddress,
+        ...(data.organizationType === "Golf Club"
+          ? {
+              cacNumber: data.cacNumber?.trim() || undefined,
+              cacCertificateUrl: data.cacCertificateUrl || undefined,
+              cacCertificateName: data.cacCertificateName || undefined,
+              holesCount: data.holesCount ? Number(data.holesCount) : undefined,
+              yearEstablished: data.yearEstablished ? Number(data.yearEstablished) : undefined,
+              clubOfficialName: data.clubOfficialName?.trim() || undefined,
+              clubOfficialPhone: data.clubOfficialPhone?.trim() || undefined,
+            }
+          : {}),
       })
       setIsSuccess(true)
     } catch (err: unknown) {
@@ -207,7 +293,12 @@ export default function SignupOrganisationPage() {
     }
   }
 
-  const isStep1Valid = !!watch("organizationName") && !!watch("organizationType") && (watch("organizationType") !== "Other" || !!watch("customOrganizationType"));
+  const isStep1Valid =
+    !!watch("organizationName") &&
+    !!watch("organizationType") &&
+    (watch("organizationType") !== "Other" || !!watch("customOrganizationType")) &&
+    (watch("organizationType") !== "Golf Club" ||
+      (Boolean(cacNumberVal?.trim()) && Boolean(cacCertUrlVal)));
   const isStep2Valid = !!watch("organizationLogo");
   const isStep3Valid = !!watch("organizationCountry") && !!watch("organizationState") && !!watch("organizationCity") && !!watch("organizationAddress") && !errors.organizationCity && !errors.organizationState && !errors.organizationCountry && !errors.organizationAddress;
   const isStep4Valid = !!watch("adminFirstName") && !!watch("adminMiddleName") && !!watch("adminLastName") && !!watch("adminGender") && !!watch("adminPhone") && !errors.adminPhone && !!watch("adminEmail") && !errors.adminEmail && !errors.adminGender;
@@ -336,6 +427,114 @@ export default function SignupOrganisationPage() {
                           {...form.register("customOrganizationType")}
                         />
                         {errors.customOrganizationType && <p className={errorClasses}>{errors.customOrganizationType.message}</p>}
+                      </div>
+                    )}
+
+                    {orgType === "Golf Club" && (
+                      <div className="rounded-2xl border border-[#E1EFE5] bg-[#F5FAF6] p-4 space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
+                        <div>
+                          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#009A60]">
+                            Club CAC &amp; Verification Details
+                          </p>
+                          <p className="text-[12px] text-[#64748B] mt-0.5">
+                            Required for official Golf Club accounts to manage club players and host sanctioned events.
+                          </p>
+                        </div>
+
+                        <div>
+                          <label className={labelClasses}>CAC Registration Number (RC / BN / IT) *</label>
+                          <input
+                            placeholder="e.g. RC 1234567 or IT 98765"
+                            className="w-full h-11 bg-white border border-[#E1EFE5] rounded-xl px-3.5 text-[14px] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#009A60]"
+                            disabled={isLoading}
+                            {...form.register("cacNumber")}
+                          />
+                        </div>
+
+                        <div>
+                          <label className={labelClasses}>CAC Certificate Upload (JPG, PNG or PDF ≤ 2MB) *</label>
+                          <input
+                            ref={cacFileInputRef}
+                            type="file"
+                            accept="image/*,.pdf"
+                            className="hidden"
+                            onChange={handleCacFileChange}
+                          />
+                          {cacCertUrlVal ? (
+                            <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-white border border-[#009A60]/30">
+                              <span className="text-[13px] font-medium text-[#009A60] truncate">
+                                ✓ {cacCertNameVal || "CAC Certificate uploaded"}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setValue("cacCertificateUrl", "", { shouldValidate: true });
+                                  setValue("cacCertificateName", "");
+                                }}
+                                className="text-[12px] font-medium text-rose-600 hover:underline shrink-0"
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => cacFileInputRef.current?.click()}
+                              className="w-full py-3 px-4 rounded-xl bg-white border border-dashed border-[#009A60]/40 hover:bg-[#E8F5ED]/40 text-[13px] font-medium text-[#009A60] transition-colors cursor-pointer"
+                            >
+                              Click to upload CAC Certificate
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className={labelClasses}>Course Holes</label>
+                            <select
+                              className="w-full h-11 bg-white border border-[#E1EFE5] rounded-xl px-3 text-[14px] text-[#0F172A] focus:outline-none focus:border-[#009A60]"
+                              disabled={isLoading}
+                              {...form.register("holesCount")}
+                            >
+                              <option value="9">9 Holes</option>
+                              <option value="18">18 Holes</option>
+                              <option value="27">27 Holes</option>
+                              <option value="36">36 Holes</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className={labelClasses}>Year Established</label>
+                            <input
+                              type="number"
+                              min="1850"
+                              max={new Date().getFullYear()}
+                              placeholder="e.g. 1938"
+                              className="w-full h-11 bg-white border border-[#E1EFE5] rounded-xl px-3 text-[14px] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#009A60]"
+                              disabled={isLoading}
+                              {...form.register("yearEstablished")}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className={labelClasses}>Captain / Secretary Name</label>
+                            <input
+                              placeholder="Official name"
+                              className="w-full h-11 bg-white border border-[#E1EFE5] rounded-xl px-3 text-[14px] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#009A60]"
+                              disabled={isLoading}
+                              {...form.register("clubOfficialName")}
+                            />
+                          </div>
+                          <div>
+                            <label className={labelClasses}>Official Club Phone</label>
+                            <input
+                              placeholder="+234 803 ..."
+                              className="w-full h-11 bg-white border border-[#E1EFE5] rounded-xl px-3 text-[14px] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#009A60]"
+                              disabled={isLoading}
+                              {...form.register("clubOfficialPhone")}
+                            />
+                          </div>
+                        </div>
                       </div>
                     )}
 

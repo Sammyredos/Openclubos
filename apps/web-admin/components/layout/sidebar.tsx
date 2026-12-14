@@ -8,6 +8,7 @@ import { cn, getAvatarUrl } from "@/lib/utils";
 import {
   HomeIcon as Home,
   UserIcon as User,
+  UsersIcon as Users,
   CreditCardIcon as CreditCard,
   TrophyIcon as Trophy,
   ChartPieIcon as PieChart,
@@ -192,6 +193,7 @@ const CLUB_ADMIN_SECTIONS: SidebarSection[] = [
           { name: "Leaderboard", href: "/organizer-admin/leaderboard" },
         ],
       },
+      { name: "Club Players", href: "/organizer-admin/club-players", icon: Users },
       { name: "Users", href: "/organizer-admin/users", icon: User },
       { name: "Pro Coaching", href: "/organizer-admin/coaching", icon: AcademicCap },
       { name: "Reports", href: "/organizer-admin/reports", icon: FileText },
@@ -334,6 +336,12 @@ function SidebarInner() {
       : CLUB_ADMIN_SECTIONS.map((section) => ({
         ...section,
         items: section.items.filter((item) => {
+          if (item.name === "Club Players") {
+            const orgTypeLower = String(
+              fetchedClub?.type || user?.club?.type || "Golf Club"
+            ).toLowerCase();
+            if (!orgTypeLower.includes("club")) return false;
+          }
           if (user.managerScope === "TOURNAMENTS") {
             const allowed = [
               "Overview",

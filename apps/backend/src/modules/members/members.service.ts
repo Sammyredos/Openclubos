@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { MemberStatus, UserRole, Gender } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import * as crypto from 'crypto';
 import { PrismaService } from '../../common/prisma.service';
 import { optimizeImageDataUri } from '../../common/utils/image-optimizer.util';
 import { JobsService } from '../jobs/jobs.service';
@@ -1349,7 +1350,16 @@ export class MembersService {
   ) {
     const existing = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, clubId: true, handicap: true, dob: true, gender: true, updatedAt: true },
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        clubId: true,
+        handicap: true,
+        dob: true,
+        gender: true,
+        updatedAt: true,
+      },
     });
     if (!existing) {
       throw new NotFoundException('User not found');
@@ -1381,12 +1391,46 @@ export class MembersService {
     if (body.phone !== undefined) {
       data.phone = String(body.phone).trim() || null;
     }
-    // Gender & Date of Birth are verified identity details: lock them once set
-    if (body.dob !== undefined && !existing.dob) {
-      data.dob = String(body.dob).trim() || null;
-    }
-    if (body.gender !== undefined && !existing.gender) {
-      data.gender = String(body.gender).trim() || null;
+
+    // Date of Birth & Gender require email confirmation before applying
+    const requestedDob =
+      body.dob !== undefined ? String(body.dob).trim().slice(0, 10) || null : undefined;
+    const requestedGender =
+      body.gender !== undefined ? String(body.gender).trim().toUpperCase() || null : undefined;
+    const existingDobNorm = existing.dob ? String(existing.dob).trim().slice(0, 10) : null;
+    const existingGenderNorm = existing.gender ? String(existing.gender).trim().toUpperCase() : null;
+
+    const dobChanged = requestedDob !== undefined && requestedDob !== existingDobNorm;
+    const genderChanged =
+      requestedGender !== undefined &&
+      (requestedGender === 'MALE' || requestedGender === 'FEMALE') &&
+      requestedGender !== existingGenderNorm;
+
+    let identityChangePending = false;
+    let pendingToken: string | null = null;
+    const pendingChanges: Array<{ label: string; from: string; to: string }> = [];
+
+    if (dobChanged || genderChanged) {
+      identityChangePending = true;
+      pendingToken = crypto.randomBytes(24).toString('hex');
+      data.identityChangeToken = pendingToken;
+      data.identityChangeExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      if (dobChanged) {
+        data.pendingDob = requestedDob;
+        pendingChanges.push({
+          label: 'Date of Birth',
+          from: existingDobNorm || 'Not set',
+          to: requestedDob || 'Cleared',
+        });
+      }
+      if (genderChanged) {
+        data.pendingGender = requestedGender;
+        pendingChanges.push({
+          label: 'Gender',
+          from: existingGenderNorm || 'Not set',
+          to: requestedGender === 'FEMALE' ? 'Female' : 'Male',
+        });
+      }
     }
     if (body.country !== undefined) {
       data.country = String(body.country).trim() || null;
@@ -1465,7 +1509,124 @@ export class MembersService {
       include: { club: { select: { id: true, name: true } } },
     });
 
-    return this.sanitizeMember(updated);
+    if (identityChangePending && pendingToken && existing.email) {
+      const webBase = (
+        process.env.FRONTEND_URL ||
+        process.env.WEB_ADMIN_URL ||
+        'http://localhost:3000'
+      ).replace(/\/$/, '');
+      const confirmUrl = `${webBase}/confirm-identity-change?token=${encodeURIComponent(pendingToken)}&action=approve`;
+      const rejectUrl = `${webBase}/confirm-identity-change?token=${encodeURIComponent(pendingToken)}&action=reject`;
+      void this.emailService
+        .sendIdentityChangeConfirmation(
+          existing.email,
+          existing.firstName || 'Golfer',
+          pendingChanges,
+          confirmUrl,
+          rejectUrl,
+        )
+        .catch(() => null);
+    }
+
+    return {
+      ...this.sanitizeMember(updated),
+      identityChangePending,
+    };
+  }
+
+  async confirmIdentityChange(token: string, action: 'approve' | 'reject' = 'approve') {
+    const cleanToken = String(token || '').trim();
+    if (!cleanToken) {
+      throw new BadRequestException('Confirmation token is required.');
+    }
+
+    const user = await (this.prisma.user as any).findFirst({
+      where: {
+        identityChangeToken: cleanToken,
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+        firstName: true,
+        email: true,
+        pendingDob: true,
+        pendingGender: true,
+        identityChangeExpires: true,
+        updatedAt: true,
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundException('This confirmation link is invalid or has already been used.');
+    }
+
+    if (user.identityChangeExpires && new Date(user.identityChangeExpires).getTime() < Date.now()) {
+      await (this.prisma.user as any).update({
+        where: { id: user.id },
+        data: {
+          pendingDob: null,
+          pendingGender: null,
+          identityChangeToken: null,
+          identityChangeExpires: null,
+          updatedAt: user.updatedAt,
+        },
+      });
+      throw new BadRequestException(
+        'This confirmation link has expired. Please submit the change again from Edit Profile.',
+      );
+    }
+
+    if (action === 'reject') {
+      await (this.prisma.user as any).update({
+        where: { id: user.id },
+        data: {
+          pendingDob: null,
+          pendingGender: null,
+          identityChangeToken: null,
+          identityChangeExpires: null,
+          updatedAt: user.updatedAt,
+        },
+      });
+      return {
+        status: 'REJECTED',
+        message: 'Your pending Date of Birth / Gender change request has been cancelled. Your existing details remain unchanged.',
+      };
+    }
+
+    const updateData: any = {
+      pendingDob: null,
+      pendingGender: null,
+      identityChangeToken: null,
+      identityChangeExpires: null,
+      updatedAt: user.updatedAt,
+    };
+    if (user.pendingDob !== null && user.pendingDob !== undefined) {
+      updateData.dob = user.pendingDob;
+    }
+    if (user.pendingGender === 'MALE' || user.pendingGender === 'FEMALE') {
+      updateData.gender = user.pendingGender;
+    }
+
+    await (this.prisma.user as any).update({
+      where: { id: user.id },
+      data: updateData,
+    });
+
+    try {
+      await this.notificationsService.createNotification({
+        userId: user.id,
+        title: 'Profile Identity Updated',
+        body: 'Your confirmed Date of Birth / Gender update has been applied to your OpenClubOS profile.',
+        type: 'SYSTEM' as any,
+      });
+    } catch {
+      // Non-blocking
+    }
+
+    return {
+      status: 'APPROVED',
+      message: 'Confirmed! Your Date of Birth / Gender update has been applied to your OpenClubOS profile.',
+    };
   }
 
   /**
