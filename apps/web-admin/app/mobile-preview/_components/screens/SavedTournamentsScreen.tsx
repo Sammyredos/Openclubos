@@ -158,7 +158,7 @@ export function SavedTournamentsScreen({ ctx }: { ctx: any }) {
             );
           })
         ) : (
-          <div className="rounded-[24px] bg-[#FFFDF7] border border-[#0F3D2E]/10 p-8 text-center flex flex-col items-center justify-center mt-6 shadow-[0_6px_18px_rgba(15,61,46,0.04)]">
+          <div className="py-12 px-4 text-center flex flex-col items-center justify-center mt-4">
             <div className="w-[76px] h-[76px] rounded-[24px] bg-[#C9F26B] border border-[#0F3D2E]/10 flex items-center justify-center text-[#0F3D2E] mb-4">
               <SolidBookmark className="w-8 h-8" />
             </div>

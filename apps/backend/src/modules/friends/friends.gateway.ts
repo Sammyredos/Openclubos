@@ -57,13 +57,22 @@ type AuthenticatedSocketUser = {
   email?: string | null;
 };
 
+const CAPACITOR_ORIGINS = [
+  'https://localhost',
+  'capacitor://localhost',
+  'http://localhost',
+];
+
 @WebSocketGateway({
   cors: {
     origin:
       process.env.NODE_ENV === 'production'
-        ? process.env.FRONTEND_URL
-          ? process.env.FRONTEND_URL.split(',').map((s) => s.trim())
-          : false
+        ? [
+            ...(process.env.FRONTEND_URL
+              ? process.env.FRONTEND_URL.split(',').map((s) => s.trim()).filter(Boolean)
+              : []),
+            ...CAPACITOR_ORIGINS,
+          ]
         : true,
     credentials: true,
   },

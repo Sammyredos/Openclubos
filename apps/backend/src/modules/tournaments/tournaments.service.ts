@@ -17,6 +17,7 @@ import { optimizeImageDataUri } from '../../common/utils/image-optimizer.util';
 import { buildAutoDivisionTeeMap } from '../../common/utils/handicap.util';
 import { toTitleCase } from '../../common/utils/string.util';
 import { JobsService } from '../jobs/jobs.service';
+import { buildCourseLogoUrl } from '../courses/courses.service';
 import { LeaderboardGateway } from '../scores/leaderboard.gateway';
 import { SendchampService } from '../sendchamp/sendchamp.service';
 import { CreateTournamentDto } from './dto/create-tournament.dto';
@@ -413,6 +414,7 @@ export class TournamentsService implements OnModuleInit {
     publicOnly?: boolean;
     viewerUserId?: string;
     includeDeleted?: 'true' | 'only';
+    take?: number;
   }) {
     const where: any = {};
     if (query.includeDeleted === 'only') {
@@ -457,6 +459,7 @@ export class TournamentsService implements OnModuleInit {
 
     const items = await this.prisma.tournament.findMany({
       where,
+      take: Math.min(Math.max(Number(query.take) || 200, 1), 500),
       select: {
         id: true,
         name: true,
@@ -493,6 +496,7 @@ export class TournamentsService implements OnModuleInit {
             id: true,
             name: true,
             coverImage: true,
+            updatedAt: true,
             holesCount: true,
             par: true,
             city: true,
@@ -750,6 +754,18 @@ export class TournamentsService implements OnModuleInit {
     return items.map((item: any) => ({
       ...item,
       name: toTitleCase(item.name),
+      ...(item.course
+        ? {
+            course: {
+              ...item.course,
+              coverImage: buildCourseLogoUrl(
+                item.course.id,
+                item.course.coverImage,
+                item.course.updatedAt,
+              ),
+            },
+          }
+        : {}),
       ...(viewer
         ? {
             viewerRegistration: viewerRegByTournament.get(item.id) ?? null,

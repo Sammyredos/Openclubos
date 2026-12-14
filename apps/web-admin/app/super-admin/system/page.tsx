@@ -148,7 +148,8 @@ export default function SuperAdminSystemHealthPage() {
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [incidentFilter, setIncidentFilter] = useState<"ALL" | "DOWN" | "RECOVERED">("ALL");
-  const [showAllIncidents, setShowAllIncidents] = useState(false);
+  const [incidentsPage, setIncidentsPage] = useState(1);
+  const INCIDENTS_PER_PAGE = 5;
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
 
   const fetchReport = useCallback(async (forceRun = false) => {
@@ -244,9 +245,12 @@ export default function SuperAdminSystemHealthPage() {
     });
   }, [report?.incidents, incidentFilter]);
 
-  const visibleIncidents = showAllIncidents
-    ? filteredIncidents
-    : filteredIncidents.slice(0, 6);
+  const totalIncidentPages = Math.max(1, Math.ceil(filteredIncidents.length / INCIDENTS_PER_PAGE));
+  const safeIncidentsPage = Math.min(incidentsPage, totalIncidentPages);
+  const visibleIncidents = useMemo(() => {
+    const start = (safeIncidentsPage - 1) * INCIDENTS_PER_PAGE;
+    return filteredIncidents.slice(start, start + INCIDENTS_PER_PAGE);
+  }, [filteredIncidents, safeIncidentsPage]);
 
   const isMemoryWarn = (cap?.ramUsagePct ?? 0) >= 70;
   const isOverallHealthy = !report || report.overallStatus === "HEALTHY";
@@ -828,7 +832,10 @@ export default function SuperAdminSystemHealthPage() {
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setIncidentFilter(tab.id)}
+                onClick={() => {
+                  setIncidentFilter(tab.id);
+                  setIncidentsPage(1);
+                }}
                 className={`px-3 py-1.5 rounded-lg text-[13px] font-medium transition-colors cursor-pointer ${
                   incidentFilter === tab.id
                     ? "bg-white text-[#009A60] font-semibold shadow-xs"
@@ -894,17 +901,45 @@ export default function SuperAdminSystemHealthPage() {
                 );
               })}
             </div>
-            {filteredIncidents.length > 6 && (
-              <div className="p-4 border-t border-[#E1EFE5] flex justify-center">
-                <button
-                  type="button"
-                  onClick={() => setShowAllIncidents((v) => !v)}
-                  className="rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#F5FAF6] px-5 py-2.5 text-[14px] font-medium text-[#009A60] cursor-pointer"
-                >
-                  {showAllIncidents
-                    ? "Show fewer changes"
-                    : `Show all ${filteredIncidents.length} changes`}
-                </button>
+            {filteredIncidents.length > INCIDENTS_PER_PAGE && (
+              <div className="px-6 py-3.5 bg-[#FAFCFB] border-t border-[#E1EFE5] flex flex-wrap items-center justify-between gap-3">
+                <span className="text-[12px] text-[#64748B]">
+                  Showing {(safeIncidentsPage - 1) * INCIDENTS_PER_PAGE + 1}–
+                  {Math.min(safeIncidentsPage * INCIDENTS_PER_PAGE, filteredIncidents.length)} of{" "}
+                  {filteredIncidents.length} changes
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={safeIncidentsPage <= 1}
+                    onClick={() => setIncidentsPage((p) => Math.max(1, p - 1))}
+                    className="px-3 py-1.5 rounded-lg border border-[#E1EFE5] bg-white text-[13px] font-medium text-[#334155] hover:bg-[#F5FAF6] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                  >
+                    Previous
+                  </button>
+                  {Array.from({ length: totalIncidentPages }, (_, idx) => idx + 1).map((pageNum) => (
+                    <button
+                      key={pageNum}
+                      type="button"
+                      onClick={() => setIncidentsPage(pageNum)}
+                      className={`min-w-[32px] h-8 px-2 rounded-lg text-[13px] transition-colors cursor-pointer ${
+                        pageNum === safeIncidentsPage
+                          ? "bg-[#009A60] text-white font-semibold"
+                          : "border border-[#E1EFE5] bg-white text-[#475569] font-medium hover:bg-[#F5FAF6]"
+                      }`}
+                    >
+                      {pageNum}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    disabled={safeIncidentsPage >= totalIncidentPages}
+                    onClick={() => setIncidentsPage((p) => Math.min(totalIncidentPages, p + 1))}
+                    className="px-3 py-1.5 rounded-lg border border-[#E1EFE5] bg-white text-[13px] font-medium text-[#334155] hover:bg-[#F5FAF6] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                  >
+                    Next
+                  </button>
+                </div>
               </div>
             )}
           </>

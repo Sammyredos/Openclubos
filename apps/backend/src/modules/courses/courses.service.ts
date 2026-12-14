@@ -8,6 +8,7 @@ import {
   forwardRef,
 } from '@nestjs/common';
 import { CourseStatus, UserRole } from '@prisma/client';
+import { CacheService } from '../../common/cache/cache.service';
 import { PrismaService } from '../../common/prisma.service';
 import { inferTeeBoxDivision } from '../../common/utils/handicap.util';
 import { optimizeImageDataUri } from '../../common/utils/image-optimizer.util';
@@ -34,7 +35,7 @@ export function buildCourseLogoUrl(
   updatedAt?: Date | string | null,
 ): string | null {
   if (!coverImage) return null;
-  if (coverImage.startsWith('data:image/')) {
+  if (coverImage === '__DATA_URI__' || coverImage.startsWith('data:image/')) {
     const ver = updatedAt ? new Date(updatedAt).getTime() : 0;
     return `/api/courses/${courseId}/logo${ver ? `?v=${ver}` : ''}`;
   }
@@ -56,6 +57,8 @@ export class CoursesService {
     @Optional()
     @Inject(forwardRef(() => LeaderboardGateway))
     private readonly leaderboardGateway?: LeaderboardGateway,
+    @Optional()
+    private readonly cacheService?: CacheService,
   ) {}
 
   private assertSuperAdmin(actor?: { role?: UserRole | string }) {
@@ -72,36 +75,70 @@ export class CoursesService {
     const take = Math.min(query.take ?? 500, MAX_PAGE_SIZE);
     const skip = query.skip ?? 0;
 
-    const courses = await this.prisma.course.findMany({
-      where: { status: CourseStatus.ACTIVE },
-      take,
-      skip,
-      select: {
-        id: true,
-        name: true,
-        alsoKnownAs: true,
-        holesCount: true,
-        address: true,
-        city: true,
-        state: true,
-        country: true,
-        par: true,
-        courseRating: true,
-        slopeRating: true,
-        type: true,
-        status: true,
-        coverImage: true,
-        phone: true,
-        email: true,
-        website: true,
-        isFeatured: true,
-        updatedAt: true,
-      },
-      orderBy: [{ isFeatured: 'desc' }, { name: 'asc' }],
-    });
+    // Cache versioned by coursesDataVersion so create/update/remove bust instantly without Redis KEYS
+    const cacheKey = `courses:active:v${coursesDataVersion}:${skip}:${take}`;
+    if (this.cacheService) {
+      const cached = await this.cacheService.get<any[]>(cacheKey);
+      if (cached) return cached;
+    }
 
-    return courses
-      .filter((c) => !/^openclub golf club \d+$/i.test(c.name.trim()))
+    let courses: any[] | null = null;
+
+    // Avoid streaming megabytes of TOASTed base64 coverImage strings over the DB wire:
+    // replace `data:image/%` with a 12-byte sentinel in SQL before transferring to Node.js.
+    if (typeof this.prisma.$queryRaw === 'function') {
+      try {
+        courses = await this.prisma.$queryRaw<any[]>`
+          SELECT
+            id, name, "alsoKnownAs", "holesCount", address, city, state, country,
+            par, "courseRating", "slopeRating", type, status,
+            CASE
+              WHEN "coverImage" LIKE 'data:image/%' THEN '__DATA_URI__'
+              ELSE "coverImage"
+            END AS "coverImage",
+            phone, email, website, "isFeatured", "updatedAt"
+          FROM "Course"
+          WHERE status = 'ACTIVE'::"CourseStatus"
+          ORDER BY "isFeatured" DESC, name ASC
+          LIMIT ${take} OFFSET ${skip}
+        `;
+      } catch {
+        courses = null;
+      }
+    }
+
+    if (!courses) {
+      courses = await this.prisma.course.findMany({
+        where: { status: CourseStatus.ACTIVE },
+        take,
+        skip,
+        select: {
+          id: true,
+          name: true,
+          alsoKnownAs: true,
+          holesCount: true,
+          address: true,
+          city: true,
+          state: true,
+          country: true,
+          par: true,
+          courseRating: true,
+          slopeRating: true,
+          type: true,
+          status: true,
+          coverImage: true,
+          phone: true,
+          email: true,
+          website: true,
+          isFeatured: true,
+          updatedAt: true,
+        },
+        orderBy: [{ isFeatured: 'desc' }, { name: 'asc' }],
+      });
+    }
+
+    const result = courses
+      .filter((c) => !/^openclub golf club \d+$/i.test(String(c.name || '').trim()))
       .map((c) => {
         const logoUrl = buildCourseLogoUrl(c.id, c.coverImage, c.updatedAt);
         return {
@@ -112,6 +149,12 @@ export class CoursesService {
           clubLogo: logoUrl,
         };
       });
+
+    if (this.cacheService) {
+      await this.cacheService.set(cacheKey, result, 300);
+    }
+
+    return result;
   }
 
   /**

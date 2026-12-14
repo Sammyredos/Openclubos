@@ -45,27 +45,52 @@ export class CacheService {
   async invalidatePattern(pattern: string): Promise<void> {
     try {
       const keyv = this.cacheManager.stores?.[0];
-      if (keyv) {
-        const store = (keyv as any).store || (keyv as any).opts?.store || keyv;
+      if (!keyv) return;
+      const store = (keyv as any).store || (keyv as any).opts?.store || keyv;
+      const client =
+        store.client ||
+        store.redis ||
+        (store.opts && (store.opts.client || store.opts.redis)) ||
+        store;
 
-        let keys: string[] = [];
-        if (typeof store.keys === 'function') {
-          keys = await store.keys(pattern);
-        } else {
-          const client =
-            store.client ||
-            store.redis ||
-            (store.opts && (store.opts.client || store.opts.redis));
-          if (client && typeof client.keys === 'function') {
-            keys = await client.keys(pattern);
+      const keys: string[] = [];
+
+      // Prefer non-blocking cursor-based SCAN over O(N) blocking KEYS
+      if (client && typeof client.scanIterator === 'function') {
+        for await (const key of client.scanIterator({
+          MATCH: pattern,
+          COUNT: 100,
+        })) {
+          if (typeof key === 'string') keys.push(key);
+          else if (Array.isArray(key)) keys.push(...key);
+        }
+      } else if (client && typeof client.scan === 'function') {
+        let cursor = '0';
+        let guard = 0;
+        do {
+          const reply = await client.scan(cursor, 'MATCH', pattern, 'COUNT', 100);
+          if (Array.isArray(reply)) {
+            cursor = String(reply[0] ?? '0');
+            if (Array.isArray(reply[1])) keys.push(...reply[1]);
+          } else if (reply && typeof reply === 'object') {
+            cursor = String(reply.cursor ?? '0');
+            if (Array.isArray(reply.keys)) keys.push(...reply.keys);
+          } else {
+            break;
           }
-        }
+          guard += 1;
+        } while (cursor !== '0' && guard < 500);
+      } else if (typeof store.keys === 'function') {
+        // In-memory store fallback (not Redis)
+        const found = await store.keys(pattern);
+        if (Array.isArray(found)) keys.push(...found);
+      }
 
-        if (keys && keys.length > 0) {
-          await Promise.all(
-            keys.map((key: string) => this.cacheManager.del(key)),
-          );
-        }
+      // Delete in bounded chunks so we never flood the event loop or Redis pipeline
+      const CHUNK_SIZE = 50;
+      for (let i = 0; i < keys.length; i += CHUNK_SIZE) {
+        const batch = keys.slice(i, i + CHUNK_SIZE);
+        await Promise.all(batch.map((key) => this.cacheManager.del(key)));
       }
     } catch (err) {
       console.error(

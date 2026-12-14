@@ -38,136 +38,80 @@ export class ClubsService {
     const startLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
 
     const [
-      totalTournaments,
-      activeTournaments,
-      ongoingTournaments,
-      paidRegistrations,
-      unpaidRegistrations,
-      totalMembers,
-      membersThisMonth,
-      membersLastMonth,
-      menCount,
-      womenCount,
+      tournAggRows,
+      memberAggRows,
+      regAggRows,
     ] = await Promise.all([
-      this.prisma.tournament.count({ where: { deletedAt: null, clubId: id } }),
-      this.prisma.tournament.count({
-        where: {
-          deletedAt: null,
-          clubId: id,
-          status: {
-            in: [TournamentStatus.ONGOING, TournamentStatus.REGISTRATION_OPEN],
-          },
-        },
-      }),
-      this.prisma.tournament.count({
-        where: {
-          deletedAt: null,
-          clubId: id,
-          status: TournamentStatus.ONGOING,
-        },
-      }),
-      this.prisma.registration.count({
-        where: {
-          paymentStatus: 'PAID',
-          tournament: { deletedAt: null, clubId: id },
-        },
-      }),
-      this.prisma.registration.count({
-        where: {
-          paymentStatus: 'UNPAID',
-          tournament: { deletedAt: null, clubId: id },
-        },
-      }),
-      this.prisma.user.count({
-        where: {
-          deletedAt: null,
-          clubId: id,
-          role: { not: UserRole.SUPER_ADMIN },
-        },
-      }),
-      this.prisma.user.count({
-        where: {
-          deletedAt: null,
-          clubId: id,
-          role: { not: UserRole.SUPER_ADMIN },
-          createdAt: { gte: startThisMonth, lt: startNextMonth },
-        },
-      }),
-      this.prisma.user.count({
-        where: {
-          deletedAt: null,
-          clubId: id,
-          role: { not: UserRole.SUPER_ADMIN },
-          createdAt: { gte: startLastMonth, lt: startThisMonth },
-        },
-      }),
-      this.prisma.user.count({
-        where: {
-          deletedAt: null,
-          clubId: id,
-          role: { not: UserRole.SUPER_ADMIN },
-          gender: Gender.MALE,
-        },
-      }),
-      this.prisma.user.count({
-        where: {
-          deletedAt: null,
-          clubId: id,
-          role: { not: UserRole.SUPER_ADMIN },
-          gender: Gender.FEMALE,
-        },
-      }),
+      this.prisma.$queryRaw<
+        Array<{ total: bigint; active: bigint; ongoing: bigint }>
+      >`
+        SELECT
+          COUNT(*)::bigint AS total,
+          COUNT(*) FILTER (WHERE status IN ('ONGOING'::"TournamentStatus", 'REGISTRATION_OPEN'::"TournamentStatus"))::bigint AS active,
+          COUNT(*) FILTER (WHERE status = 'ONGOING'::"TournamentStatus")::bigint AS ongoing
+        FROM "Tournament"
+        WHERE "deletedAt" IS NULL AND "clubId" = ${id}
+      `,
+      this.prisma.$queryRaw<
+        Array<{
+          total: bigint;
+          this_month: bigint;
+          last_month: bigint;
+          men: bigint;
+          women: bigint;
+        }>
+      >`
+        SELECT
+          COUNT(*)::bigint AS total,
+          COUNT(*) FILTER (WHERE "createdAt" >= ${startThisMonth} AND "createdAt" < ${startNextMonth})::bigint AS this_month,
+          COUNT(*) FILTER (WHERE "createdAt" >= ${startLastMonth} AND "createdAt" < ${startThisMonth})::bigint AS last_month,
+          COUNT(*) FILTER (WHERE gender = 'MALE'::"Gender")::bigint AS men,
+          COUNT(*) FILTER (WHERE gender = 'FEMALE'::"Gender")::bigint AS women
+        FROM "User"
+        WHERE "deletedAt" IS NULL
+          AND "clubId" = ${id}
+          AND role <> 'SUPER_ADMIN'::"UserRole"
+      `,
+      this.prisma.$queryRaw<
+        Array<{
+          paid_count: bigint;
+          unpaid_count: bigint;
+          total_rev: number | null;
+          rev_this_month: number | null;
+          rev_last_month: number | null;
+          unpaid_amount: number | null;
+        }>
+      >`
+        SELECT
+          COUNT(*) FILTER (WHERE r."paymentStatus" = 'PAID'::"PaymentStatus")::bigint AS paid_count,
+          COUNT(*) FILTER (WHERE r."paymentStatus" = 'UNPAID'::"PaymentStatus")::bigint AS unpaid_count,
+          COALESCE(SUM(t."entryFee") FILTER (WHERE r."paymentStatus" = 'PAID'::"PaymentStatus"), 0) AS total_rev,
+          COALESCE(SUM(t."entryFee") FILTER (WHERE r."paymentStatus" = 'PAID'::"PaymentStatus" AND r."registeredAt" >= ${startThisMonth} AND r."registeredAt" < ${startNextMonth}), 0) AS rev_this_month,
+          COALESCE(SUM(t."entryFee") FILTER (WHERE r."paymentStatus" = 'PAID'::"PaymentStatus" AND r."registeredAt" >= ${startLastMonth} AND r."registeredAt" < ${startThisMonth}), 0) AS rev_last_month,
+          COALESCE(SUM(t."entryFee") FILTER (WHERE r."paymentStatus" = 'UNPAID'::"PaymentStatus"), 0) AS unpaid_amount
+        FROM "Registration" r
+        JOIN "Tournament" t ON t."id" = r."tournamentId"
+        WHERE t."deletedAt" IS NULL
+          AND t."clubId" = ${id}
+      `,
     ]);
 
-    const totalRevenueRow = await this.prisma.$queryRaw<
-      Array<{ amount: number | null }>
-    >`
-      SELECT COALESCE(SUM(t."entryFee"), 0) AS amount
-      FROM "Registration" r
-      JOIN "Tournament" t ON t."id" = r."tournamentId"
-      WHERE r."paymentStatus" = 'PAID'::"PaymentStatus"
-        AND t."deletedAt" IS NULL
-        AND t."clubId" = ${id}
-    `;
-    const revenueThisMonthRow = await this.prisma.$queryRaw<
-      Array<{ amount: number | null }>
-    >`
-      SELECT COALESCE(SUM(t."entryFee"), 0) AS amount
-      FROM "Registration" r
-      JOIN "Tournament" t ON t."id" = r."tournamentId"
-      WHERE r."paymentStatus" = 'PAID'::"PaymentStatus"
-        AND t."deletedAt" IS NULL
-        AND t."clubId" = ${id}
-        AND r."registeredAt" >= ${startThisMonth}
-        AND r."registeredAt" < ${startNextMonth}
-    `;
-    const revenueLastMonthRow = await this.prisma.$queryRaw<
-      Array<{ amount: number | null }>
-    >`
-      SELECT COALESCE(SUM(t."entryFee"), 0) AS amount
-      FROM "Registration" r
-      JOIN "Tournament" t ON t."id" = r."tournamentId"
-      WHERE r."paymentStatus" = 'PAID'::"PaymentStatus"
-        AND t."deletedAt" IS NULL
-        AND t."clubId" = ${id}
-        AND r."registeredAt" >= ${startLastMonth}
-        AND r."registeredAt" < ${startThisMonth}
-    `;
-    const unpaidAmountRow = await this.prisma.$queryRaw<
-      Array<{ amount: number | null }>
-    >`
-      SELECT COALESCE(SUM(t."entryFee"), 0) AS amount
-      FROM "Registration" r
-      JOIN "Tournament" t ON t."id" = r."tournamentId"
-      WHERE r."paymentStatus" = 'UNPAID'::"PaymentStatus"
-        AND t."deletedAt" IS NULL
-        AND t."clubId" = ${id}
-    `;
+    const totalTournaments = Number(tournAggRows?.[0]?.total ?? 0);
+    const activeTournaments = Number(tournAggRows?.[0]?.active ?? 0);
+    const ongoingTournaments = Number(tournAggRows?.[0]?.ongoing ?? 0);
 
-    const totalRevenue = Number(totalRevenueRow?.[0]?.amount ?? 0);
-    const revenueThisMonth = Number(revenueThisMonthRow?.[0]?.amount ?? 0);
-    const revenueLastMonth = Number(revenueLastMonthRow?.[0]?.amount ?? 0);
-    const unpaidAmount = Number(unpaidAmountRow?.[0]?.amount ?? 0);
+    const totalMembers = Number(memberAggRows?.[0]?.total ?? 0);
+    const membersThisMonth = Number(memberAggRows?.[0]?.this_month ?? 0);
+    const membersLastMonth = Number(memberAggRows?.[0]?.last_month ?? 0);
+    const menCount = Number(memberAggRows?.[0]?.men ?? 0);
+    const womenCount = Number(memberAggRows?.[0]?.women ?? 0);
+
+    const paidRegistrations = Number(regAggRows?.[0]?.paid_count ?? 0);
+    const unpaidRegistrations = Number(regAggRows?.[0]?.unpaid_count ?? 0);
+    const totalRevenue = Number(regAggRows?.[0]?.total_rev ?? 0);
+    const revenueThisMonth = Number(regAggRows?.[0]?.rev_this_month ?? 0);
+    const revenueLastMonth = Number(regAggRows?.[0]?.rev_last_month ?? 0);
+    const unpaidAmount = Number(regAggRows?.[0]?.unpaid_amount ?? 0);
 
     const membersGrowth = this.formatPercentChange(
       membersThisMonth,

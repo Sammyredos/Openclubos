@@ -60,8 +60,9 @@ export class SuperAdminDashboardService {
 
   async stats() {
     const startExecution = performance.now();
+    const cacheKey = 'super-admin:dashboard:stats';
 
-    let resultData = null;
+    let resultData: any = await this.cacheService.get(cacheKey);
 
     if (!resultData) {
       const now = new Date();
@@ -72,146 +73,90 @@ export class SuperAdminDashboardService {
       );
       const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
 
+      // Single-pass SQL aggregates collapse 22 concurrent queries down to 5,
+      // preventing DB connection pool saturation (max 15) during live tournaments.
       const [
-        totalClubs,
-        activeClubs,
-        proClubs,
-        totalMembers,
-        activeTournaments,
-        totalCourses,
-        menCount,
-        womenCount,
-        clubsThisMonth,
-        clubsLastMonth,
-        membersThisMonth,
-        membersLastMonth,
-        tournamentsThisMonth,
-        tournamentsLastMonth,
-        revenueThisMonth,
-        revenueLastMonth,
-        allTimeRevenue,
-        pendingPayments,
-        pendingAmount,
+        clubAggRows,
+        userAggRows,
+        tournamentAggRows,
+        revenueAggRows,
         activeTournamentsList,
-        scoresLastHour,
-        activeUsersLastHour,
       ] = await Promise.all([
-        // Counts
-        this.prisma.club.count({ where: { deletedAt: null } }),
-        this.prisma.club.count({
-          where: { deletedAt: null, status: ClubStatus.ACTIVE },
-        }),
-        this.prisma.club.count({
-          where: { deletedAt: null, plan: 'PRO', status: ClubStatus.ACTIVE },
-        }),
-        this.prisma.user.count({
-          where: {
-            deletedAt: null,
-            role: { not: UserRole.SUPER_ADMIN },
-            NOT: { AND: [{ role: UserRole.PLAYER }, { status: 'PENDING' }] },
-          },
-        }),
-        this.prisma.tournament.count({
-          where: {
-            deletedAt: null,
-            status: TournamentStatus.ONGOING,
-          },
-        }),
-        this.prisma.course.count(),
-        this.prisma.user.count({
-          where: {
-            deletedAt: null,
-            role: { not: UserRole.SUPER_ADMIN },
-            NOT: { AND: [{ role: UserRole.PLAYER }, { status: 'PENDING' }] },
-            gender: Gender.MALE,
-          },
-        }),
-        this.prisma.user.count({
-          where: {
-            deletedAt: null,
-            role: { not: UserRole.SUPER_ADMIN },
-            NOT: { AND: [{ role: UserRole.PLAYER }, { status: 'PENDING' }] },
-            gender: Gender.FEMALE,
-          },
-        }),
-
-        // Growth - Clubs
-        this.prisma.club.count({
-          where: {
-            deletedAt: null,
-            createdAt: { gte: startThisMonth, lt: startNextMonth },
-          },
-        }),
-        this.prisma.club.count({
-          where: {
-            deletedAt: null,
-            createdAt: { gte: startLastMonth, lt: startThisMonth },
-          },
-        }),
-
-        // Growth - Members
-        this.prisma.user.count({
-          where: {
-            deletedAt: null,
-            role: { in: ['CLUB_ADMIN', 'PLAYER', 'MARKER'] },
-            NOT: { AND: [{ role: UserRole.PLAYER }, { status: 'PENDING' }] },
-            createdAt: { gte: startThisMonth, lt: startNextMonth },
-          },
-        }),
-        this.prisma.user.count({
-          where: {
-            deletedAt: null,
-            role: { in: ['CLUB_ADMIN', 'PLAYER', 'MARKER'] },
-            NOT: { AND: [{ role: UserRole.PLAYER }, { status: 'PENDING' }] },
-            createdAt: { gte: startLastMonth, lt: startThisMonth },
-          },
-        }),
-
-        // Growth - Tournaments
-        this.prisma.tournament.count({
-          where: {
-            deletedAt: null,
-            createdAt: { gte: startThisMonth, lt: startNextMonth },
-          },
-        }),
-        this.prisma.tournament.count({
-          where: {
-            deletedAt: null,
-            createdAt: { gte: startLastMonth, lt: startThisMonth },
-          },
-        }),
-
-        // Revenue
-        this.revenueForRange(
-          startThisMonth,
-          startNextMonth,
-          PaymentStatus.PAID,
-        ),
-        this.revenueForRange(
-          startLastMonth,
-          startThisMonth,
-          PaymentStatus.PAID,
-        ),
-        this.revenueForRange(
-          new Date(0),
-          new Date('9999-12-31T00:00:00.000Z'),
-          PaymentStatus.PAID,
-        ),
-
-        // Pending
-        this.prisma.registration.count({
-          where: {
-            paymentStatus: PaymentStatus.UNPAID,
-            tournament: { deletedAt: null, club: { deletedAt: null } },
-          },
-        }),
-        this.revenueForRange(
-          new Date(0),
-          new Date('9999-12-31T00:00:00.000Z'),
-          PaymentStatus.UNPAID,
-        ),
-
-        // Others
+        this.prisma.$queryRaw<
+          Array<{
+            total: bigint;
+            active: bigint;
+            pro: bigint;
+            this_month: bigint;
+            last_month: bigint;
+          }>
+        >`
+          SELECT
+            COUNT(*)::bigint AS total,
+            COUNT(*) FILTER (WHERE status = 'ACTIVE'::"ClubStatus")::bigint AS active,
+            COUNT(*) FILTER (WHERE status = 'ACTIVE'::"ClubStatus" AND plan = 'PRO')::bigint AS pro,
+            COUNT(*) FILTER (WHERE "createdAt" >= ${startThisMonth} AND "createdAt" < ${startNextMonth})::bigint AS this_month,
+            COUNT(*) FILTER (WHERE "createdAt" >= ${startLastMonth} AND "createdAt" < ${startThisMonth})::bigint AS last_month
+          FROM "Club"
+          WHERE "deletedAt" IS NULL
+        `,
+        this.prisma.$queryRaw<
+          Array<{
+            total: bigint;
+            men: bigint;
+            women: bigint;
+            this_month: bigint;
+            last_month: bigint;
+            active_last_hour: bigint;
+          }>
+        >`
+          SELECT
+            COUNT(*) FILTER (WHERE role <> 'SUPER_ADMIN'::"UserRole" AND NOT (role = 'PLAYER'::"UserRole" AND status = 'PENDING'::"MemberStatus"))::bigint AS total,
+            COUNT(*) FILTER (WHERE role <> 'SUPER_ADMIN'::"UserRole" AND NOT (role = 'PLAYER'::"UserRole" AND status = 'PENDING'::"MemberStatus") AND gender = 'MALE'::"Gender")::bigint AS men,
+            COUNT(*) FILTER (WHERE role <> 'SUPER_ADMIN'::"UserRole" AND NOT (role = 'PLAYER'::"UserRole" AND status = 'PENDING'::"MemberStatus") AND gender = 'FEMALE'::"Gender")::bigint AS women,
+            COUNT(*) FILTER (WHERE role IN ('CLUB_ADMIN'::"UserRole", 'PLAYER'::"UserRole", 'MARKER'::"UserRole") AND NOT (role = 'PLAYER'::"UserRole" AND status = 'PENDING'::"MemberStatus") AND "createdAt" >= ${startThisMonth} AND "createdAt" < ${startNextMonth})::bigint AS this_month,
+            COUNT(*) FILTER (WHERE role IN ('CLUB_ADMIN'::"UserRole", 'PLAYER'::"UserRole", 'MARKER'::"UserRole") AND NOT (role = 'PLAYER'::"UserRole" AND status = 'PENDING'::"MemberStatus") AND "createdAt" >= ${startLastMonth} AND "createdAt" < ${startThisMonth})::bigint AS last_month,
+            COUNT(*) FILTER (WHERE "updatedAt" >= ${oneHourAgo})::bigint AS active_last_hour
+          FROM "User"
+          WHERE "deletedAt" IS NULL
+        `,
+        this.prisma.$queryRaw<
+          Array<{
+            ongoing: bigint;
+            this_month: bigint;
+            last_month: bigint;
+            total_courses: bigint;
+            scores_last_hour: bigint;
+          }>
+        >`
+          SELECT
+            (SELECT COUNT(*) FROM "Tournament" WHERE "deletedAt" IS NULL AND status = 'ONGOING'::"TournamentStatus")::bigint AS ongoing,
+            (SELECT COUNT(*) FROM "Tournament" WHERE "deletedAt" IS NULL AND "createdAt" >= ${startThisMonth} AND "createdAt" < ${startNextMonth})::bigint AS this_month,
+            (SELECT COUNT(*) FROM "Tournament" WHERE "deletedAt" IS NULL AND "createdAt" >= ${startLastMonth} AND "createdAt" < ${startThisMonth})::bigint AS last_month,
+            (SELECT COUNT(*) FROM "Course")::bigint AS total_courses,
+            (SELECT COUNT(*) FROM "Score" s JOIN "Group" g ON g.id = s."groupId" JOIN "Tournament" t ON t.id = g."tournamentId" WHERE s."recordedAt" >= ${oneHourAgo} AND t."deletedAt" IS NULL)::bigint AS scores_last_hour
+        `,
+        this.prisma.$queryRaw<
+          Array<{
+            rev_this_month: number | null;
+            rev_last_month: number | null;
+            rev_all_time: number | null;
+            pending_count: bigint;
+            pending_amount: number | null;
+          }>
+        >`
+          SELECT
+            COALESCE(SUM(t."entryFee") FILTER (WHERE r."paymentStatus" = 'PAID'::"PaymentStatus" AND r."registeredAt" >= ${startThisMonth} AND r."registeredAt" < ${startNextMonth}), 0) AS rev_this_month,
+            COALESCE(SUM(t."entryFee") FILTER (WHERE r."paymentStatus" = 'PAID'::"PaymentStatus" AND r."registeredAt" >= ${startLastMonth} AND r."registeredAt" < ${startThisMonth}), 0) AS rev_last_month,
+            COALESCE(SUM(t."entryFee") FILTER (WHERE r."paymentStatus" = 'PAID'::"PaymentStatus"), 0) AS rev_all_time,
+            COUNT(*) FILTER (WHERE r."paymentStatus" = 'UNPAID'::"PaymentStatus")::bigint AS pending_count,
+            COALESCE(SUM(t."entryFee") FILTER (WHERE r."paymentStatus" = 'UNPAID'::"PaymentStatus"), 0) AS pending_amount
+          FROM "Registration" r
+          JOIN "Tournament" t ON r."tournamentId" = t.id
+          JOIN "Club" c ON t."clubId" = c.id
+          WHERE t."deletedAt" IS NULL
+            AND c."deletedAt" IS NULL
+        `,
         this.prisma.tournament.findMany({
           where: {
             deletedAt: null,
@@ -223,19 +168,37 @@ export class SuperAdminDashboardService {
           },
           take: 1,
         }),
-        this.prisma.score.count({
-          where: {
-            recordedAt: { gte: oneHourAgo },
-            group: { tournament: { deletedAt: null } },
-          },
-        }),
-        this.prisma.user.count({
-          where: {
-            deletedAt: null,
-            updatedAt: { gte: oneHourAgo },
-          },
-        }),
       ]);
+
+      const clubAgg = clubAggRows[0];
+      const userAgg = userAggRows[0];
+      const tournAgg = tournamentAggRows[0];
+      const revAgg = revenueAggRows[0];
+
+      const totalClubs = Number(clubAgg?.total ?? 0);
+      const activeClubs = Number(clubAgg?.active ?? 0);
+      const proClubs = Number(clubAgg?.pro ?? 0);
+      const clubsThisMonth = Number(clubAgg?.this_month ?? 0);
+      const clubsLastMonth = Number(clubAgg?.last_month ?? 0);
+
+      const totalMembers = Number(userAgg?.total ?? 0);
+      const menCount = Number(userAgg?.men ?? 0);
+      const womenCount = Number(userAgg?.women ?? 0);
+      const membersThisMonth = Number(userAgg?.this_month ?? 0);
+      const membersLastMonth = Number(userAgg?.last_month ?? 0);
+      const activeUsersLastHour = Number(userAgg?.active_last_hour ?? 0);
+
+      const activeTournaments = Number(tournAgg?.ongoing ?? 0);
+      const tournamentsThisMonth = Number(tournAgg?.this_month ?? 0);
+      const tournamentsLastMonth = Number(tournAgg?.last_month ?? 0);
+      const totalCourses = Number(tournAgg?.total_courses ?? 0);
+      const scoresLastHour = Number(tournAgg?.scores_last_hour ?? 0);
+
+      const revenueThisMonth = Number(revAgg?.rev_this_month ?? 0);
+      const revenueLastMonth = Number(revAgg?.rev_last_month ?? 0);
+      const allTimeRevenue = Number(revAgg?.rev_all_time ?? 0);
+      const pendingPayments = Number(revAgg?.pending_count ?? 0);
+      const pendingAmount = Number(revAgg?.pending_amount ?? 0);
 
       const activeClubsPercent =
         totalClubs === 0
@@ -282,6 +245,8 @@ export class SuperAdminDashboardService {
         pendingPayments,
         pendingAmount: Math.round(pendingAmount),
       };
+
+      await this.cacheService.set(cacheKey, resultData, 30);
     }
 
     const uptimeSec = Math.floor(process.uptime());
@@ -309,24 +274,31 @@ export class SuperAdminDashboardService {
   }
 
   async revenueTrend(year: number) {
+    const cacheKey = `super-admin:dashboard:revenue-trend:${year}`;
+    const cached = await this.cacheService.get<Array<{ month: string; amount: number }>>(cacheKey);
+    if (cached) return cached;
+
     const start = new Date(year, 0, 1);
     const end = new Date(year + 1, 0, 1);
-    const regs = await this.prisma.registration.findMany({
-      where: {
-        registeredAt: { gte: start, lt: end },
-        paymentStatus: PaymentStatus.PAID,
-        tournament: { deletedAt: null, club: { deletedAt: null } },
-      },
-      select: {
-        registeredAt: true,
-        tournament: { select: { entryFee: true } },
-      },
-    });
+    const rows = await this.prisma.$queryRaw<Array<{ month: number; amount: number | null }>>`
+      SELECT
+        EXTRACT(MONTH FROM r."registeredAt")::int AS month,
+        COALESCE(SUM(t."entryFee"), 0) AS amount
+      FROM "Registration" r
+      JOIN "Tournament" t ON r."tournamentId" = t.id
+      JOIN "Club" c ON t."clubId" = c.id
+      WHERE r."registeredAt" >= ${start}
+        AND r."registeredAt" < ${end}
+        AND r."paymentStatus" = 'PAID'::"PaymentStatus"
+        AND t."deletedAt" IS NULL
+        AND c."deletedAt" IS NULL
+      GROUP BY EXTRACT(MONTH FROM r."registeredAt")
+    `;
 
     const buckets = new Array(12).fill(0) as number[];
-    for (const r of regs) {
-      const month = r.registeredAt.getMonth();
-      buckets[month] += r.tournament.entryFee || 0;
+    for (const r of rows) {
+      const idx = Number(r.month) - 1;
+      if (idx >= 0 && idx < 12) buckets[idx] = Number(r.amount || 0);
     }
 
     const labels = [
@@ -343,23 +315,36 @@ export class SuperAdminDashboardService {
       'Nov',
       'Dec',
     ];
-    return labels.map((month, idx) => ({
+    const result = labels.map((month, idx) => ({
       month,
       amount: Math.round(buckets[idx]),
     }));
+    await this.cacheService.set(cacheKey, result, 60);
+    return result;
   }
 
   async clubGrowth(year: number) {
+    const cacheKey = `super-admin:dashboard:club-growth:${year}`;
+    const cached = await this.cacheService.get<Array<{ month: string; count: number }>>(cacheKey);
+    if (cached) return cached;
+
     const start = new Date(year, 0, 1);
     const end = new Date(year + 1, 0, 1);
-    const clubs = await this.prisma.club.findMany({
-      where: { deletedAt: null, createdAt: { gte: start, lt: end } },
-      select: { createdAt: true },
-    });
+    const rows = await this.prisma.$queryRaw<Array<{ month: number; count: bigint }>>`
+      SELECT
+        EXTRACT(MONTH FROM "createdAt")::int AS month,
+        COUNT(*)::bigint AS count
+      FROM "Club"
+      WHERE "deletedAt" IS NULL
+        AND "createdAt" >= ${start}
+        AND "createdAt" < ${end}
+      GROUP BY EXTRACT(MONTH FROM "createdAt")
+    `;
 
     const buckets = new Array(12).fill(0) as number[];
-    for (const c of clubs) {
-      buckets[c.createdAt.getMonth()] += 1;
+    for (const r of rows) {
+      const idx = Number(r.month) - 1;
+      if (idx >= 0 && idx < 12) buckets[idx] = Number(r.count || 0);
     }
 
     const labels = [
@@ -376,7 +361,9 @@ export class SuperAdminDashboardService {
       'Nov',
       'Dec',
     ];
-    return labels.map((month, idx) => ({ month, count: buckets[idx] }));
+    const result = labels.map((month, idx) => ({ month, count: buckets[idx] }));
+    await this.cacheService.set(cacheKey, result, 60);
+    return result;
   }
 
   async organizerGrowth(year: number) {
