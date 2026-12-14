@@ -2157,6 +2157,7 @@ export class CoachingService {
         firstName: true,
         lastName: true,
         email: true,
+        profilePhoto: true,
         isPro: true,
         classification: true,
         isVerifiedPro: true,
@@ -2174,6 +2175,11 @@ export class CoachingService {
     if (user.isVerifiedPro) {
       throw new BadRequestException('Your account is already approved as a Verified Club Pro.');
     }
+    if (!user.profilePhoto || !String(user.profilePhoto).trim()) {
+      throw new BadRequestException(
+        'A profile picture is required before applying for Pro Coaching Mode. Please upload one in Edit Profile first.',
+      );
+    }
 
     const bio = String(dto.bio || '').trim();
     if (bio.length < 15) {
@@ -2188,9 +2194,20 @@ export class CoachingService {
     if (!rawCertDoc) {
       throw new BadRequestException('Please upload your Golf Professional Certificate.');
     }
-    if (rawIdDoc.length > 8_000_000 || rawCertDoc.length > 8_000_000) {
-      throw new BadRequestException('Uploaded documents must be under 5MB each.');
-    }
+    // Enforce strict 2MB limit (~2.75MB base64) for non-image PDFs; images are auto-compressed via sharp
+    const validateDocSize = (raw: string, label: string) => {
+      if (raw.startsWith('data:image/')) {
+        if (raw.length > 8_000_000) {
+          throw new BadRequestException(`${label} image is too large. Please upload an image under 5MB.`);
+        }
+      } else if (raw.length > 2_800_000) {
+        throw new BadRequestException(
+          `${label} PDF exceeds 2MB. Please compress the PDF or upload a clear JPG/PNG photo for automatic compression.`,
+        );
+      }
+    };
+    validateDocSize(rawIdDoc, 'Means of Identification');
+    validateDocSize(rawCertDoc, 'Golf Professional Certificate');
 
     const processDoc = async (raw: string): Promise<string> => {
       if (raw.startsWith('data:image/')) {

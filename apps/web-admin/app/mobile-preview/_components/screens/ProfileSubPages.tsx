@@ -34,6 +34,7 @@ import {
   CheckCircleIcon,
   AcademicCapIcon,
   ClockIcon,
+  ExclamationTriangleIcon,
 } from "@heroicons/react/24/solid";
 import { coachingApi } from "@/lib/api/coaching";
 import { Country, State } from "country-state-city";
@@ -238,6 +239,47 @@ export function ProfileSubPages({
         typeof rawPhoto === "string" &&
         (rawPhoto.startsWith("/") || rawPhoto.startsWith("http") || rawPhoto.startsWith("data:"));
       setPhoto(isUrlPhoto ? rawPhoto : null);
+
+      // Authoritative refresh from /auth/me so phone, dob, gender & photo are always prefilled
+      const controller = new AbortController();
+      const token =
+        (typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null) ||
+        (typeof window !== "undefined" ? localStorage.getItem("token") : null);
+      if (token) {
+        const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+        fetch(`${apiBase}/auth/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+          credentials: "include",
+          cache: "no-store",
+          signal: controller.signal,
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((me) => {
+            if (!me || controller.signal.aborted) return;
+            const meCountryRaw = String(me.country || resolvedCountry || "NG").toUpperCase();
+            const meCountry = meCountryRaw.length === 2 ? meCountryRaw : resolvedCountry;
+            const meDial = (Country.getCountryByCode(meCountry)?.phonecode || dial || "234").replace(/^\+/, "");
+            const mePhoneRaw = String(me.phone || "").trim();
+            if (mePhoneRaw) {
+              const s = mePhoneRaw.replace(/[\s()-]/g, "");
+              let loc = s;
+              if (s.startsWith(`+${meDial}`)) loc = s.slice(meDial.length + 1);
+              else if (s.startsWith(meDial) && s.length > 10) loc = s.slice(meDial.length);
+              setPhone(loc);
+            }
+            if (me.dob) setDob(String(me.dob).slice(0, 10));
+            if (me.gender) {
+              setGender(String(me.gender).toUpperCase() === "FEMALE" ? "FEMALE" : "MALE");
+            }
+            if (me.firstName) setFirstName(me.firstName);
+            if (me.lastName) setLastName(me.lastName);
+            if (me.profilePhoto && typeof me.profilePhoto === "string") {
+              setPhoto(me.profilePhoto);
+            }
+          })
+          .catch(() => null);
+      }
+      return () => controller.abort();
     } else if (activeSubPage === "home-club") {
       const cur = authenticatedPlayer?.club || "";
       setSelectedClub(/^independent/i.test(cur) ? "" : cur);
@@ -533,10 +575,10 @@ export function ProfileSubPages({
 
             <div>
               <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
-                PHONE NUMBER
+                PHONE NUMBER *
               </label>
               <div className="flex gap-2">
-                <div className="h-11 px-3 rounded-[16px] bg-white border border-[#E6E2D8] flex items-center justify-center text-[13px] font-semibold text-[#103725] shrink-0">
+                <div className="h-11 px-3 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] flex items-center justify-center text-[13px] font-semibold text-[#103725] shrink-0">
                   {country || "NG"} +{phoneDialCode}
                 </div>
                 <input
@@ -548,39 +590,36 @@ export function ProfileSubPages({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
-                  DATE OF BIRTH
-                </label>
-                <div className="relative">
-                  <input
-                    type="date"
-                    value={dob}
-                    onChange={(e) => setDob(e.target.value)}
-                    className="w-full h-11 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3 text-[13px] text-[#103725] focus:outline-none focus:border-[#0F3D27]"
-                  />
+            <div className="space-y-1.5">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] flex items-center gap-1 mb-1.5">
+                    <span>DATE OF BIRTH</span>
+                    <LockClosedIcon className="w-3 h-3 text-[#8A918B]" />
+                  </label>
+                  <div className="h-11 rounded-[16px] bg-[#ECE9E1] border border-[#E6E2D8] px-3 flex items-center justify-between text-[13px] text-[#5C6660] select-none">
+                    <span className="truncate font-medium">
+                      {dob ? new Date(`${dob}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "Not set"}
+                    </span>
+                    <LockClosedIcon className="w-3.5 h-3.5 text-[#8A918B] shrink-0" />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] flex items-center gap-1 mb-1.5">
+                    <span>GENDER</span>
+                    <LockClosedIcon className="w-3 h-3 text-[#8A918B]" />
+                  </label>
+                  <div className="h-11 rounded-[16px] bg-[#ECE9E1] border border-[#E6E2D8] px-3 flex items-center justify-between text-[13px] text-[#5C6660] select-none">
+                    <span className="font-medium">
+                      {gender === "FEMALE" ? "Female" : "Male"}
+                    </span>
+                    <LockClosedIcon className="w-3.5 h-3.5 text-[#8A918B] shrink-0" />
+                  </div>
                 </div>
               </div>
-              <div>
-                <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
-                  GENDER
-                </label>
-                <div className="h-11 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] p-1 grid grid-cols-2 gap-1">
-                  {(["MALE", "FEMALE"] as const).map((g) => (
-                    <button
-                      key={g}
-                      type="button"
-                      onClick={() => setGender(g)}
-                      className={`rounded-[12px] text-[12.5px] font-semibold transition-all cursor-pointer ${
-                        gender === g ? "bg-[#0F3D27] text-white shadow-2xs" : "text-[#6E756F]"
-                      }`}
-                    >
-                      {g === "MALE" ? "Male" : "Female"}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <p className="text-[11px] text-[#8A918B]">
+                Verified identity details are locked. Contact your club admin to request changes.
+              </p>
             </div>
 
             {/* Editable Handicap Index (Reduce-Only) inside Edit Profile Identity Form */}
@@ -788,60 +827,78 @@ export function ProfileSubPages({
 
         {/* Sticky Footer */}
         <footer className="px-5 py-3.5 bg-[#F4F2EC]/95 backdrop-blur-md border-t border-[#E5E1D8] shrink-0">
-          <button
-            type="button"
-            disabled={savingProfile}
-            onClick={async () => {
-              if (!firstName.trim()) {
-                showToast?.("First name is required.", "error", "REQUIRED");
-                return;
-              }
-              const currentHcpNum = Number(authenticatedPlayer?.handicap ?? 0);
-              const parsedHcp = Number(handicapInput);
-              if (handicapInput.trim() !== "") {
-                if (!Number.isFinite(parsedHcp) || parsedHcp < 0 || parsedHcp > 54) {
-                  showToast?.("Please enter a valid handicap index.", "error", "INVALID HANDICAP");
-                  return;
-                }
-                if (parsedHcp > currentHcpNum + 0.0001) {
-                  showToast?.(
-                    "You can only reduce your handicap. Increasing requires attested rounds or a club admin.",
-                    "error",
-                    "REDUCE ONLY",
+          {(() => {
+            const currentHcpNum = Number(authenticatedPlayer?.handicap ?? 0);
+            const parsedHcp = Number(handicapInput);
+            const hcpBad =
+              handicapInput.trim() !== "" &&
+              (!Number.isFinite(parsedHcp) ||
+                parsedHcp < 0 ||
+                parsedHcp > 54 ||
+                parsedHcp > currentHcpNum + 0.0001);
+            const canSaveEditProfile =
+              !savingProfile &&
+              Boolean(firstName.trim()) &&
+              Boolean(lastName.trim()) &&
+              Boolean(phone.trim()) &&
+              !hcpBad;
+            return (
+              <button
+                type="button"
+                disabled={!canSaveEditProfile}
+                onClick={async () => {
+                  if (!firstName.trim() || !lastName.trim()) {
+                    showToast?.("First and last name are required.", "error", "REQUIRED");
+                    return;
+                  }
+                  if (!phone.trim()) {
+                    showToast?.("Phone number is required.", "error", "REQUIRED");
+                    return;
+                  }
+                  if (handicapInput.trim() !== "") {
+                    if (!Number.isFinite(parsedHcp) || parsedHcp < 0 || parsedHcp > 54) {
+                      showToast?.("Please enter a valid handicap index.", "error", "INVALID HANDICAP");
+                      return;
+                    }
+                    if (parsedHcp > currentHcpNum + 0.0001) {
+                      showToast?.(
+                        "You can only reduce your handicap. Increasing requires attested rounds or a club admin.",
+                        "error",
+                        "REDUCE ONLY",
+                      );
+                      return;
+                    }
+                  }
+                  const rawLocalPhone = phone.trim().replace(/[\s()-]/g, "");
+                  const normalizedPhone = rawLocalPhone
+                    ? rawLocalPhone.startsWith("+")
+                      ? rawLocalPhone
+                      : `+${phoneDialCode}${rawLocalPhone.replace(/^0+/, "")}`
+                    : "";
+                  const ok = await onPersistProfile(
+                    {
+                      firstName: firstName.trim(),
+                      lastName: lastName.trim(),
+                      phone: normalizedPhone,
+                      country,
+                      state: stateVal,
+                      city: city.trim(),
+                      address: address.trim(),
+                      profilePhoto: photo,
+                      ...(handicapInput.trim() !== "" && Number.isFinite(parsedHcp)
+                        ? { handicap: Math.round(parsedHcp * 10) / 10 }
+                        : {}),
+                    },
+                    "Profile saved and synced across OpenClubOS.",
                   );
-                  return;
-                }
-              }
-              const rawLocalPhone = phone.trim().replace(/[\s()-]/g, "");
-              const normalizedPhone = rawLocalPhone
-                ? rawLocalPhone.startsWith("+")
-                  ? rawLocalPhone
-                  : `+${phoneDialCode}${rawLocalPhone.replace(/^0+/, "")}`
-                : "";
-              const ok = await onPersistProfile(
-                {
-                  firstName: firstName.trim(),
-                  lastName: lastName.trim(),
-                  phone: normalizedPhone,
-                  dob: dob.trim() || undefined,
-                  gender,
-                  country,
-                  state: stateVal,
-                  city: city.trim(),
-                  address: address.trim(),
-                  profilePhoto: photo,
-                  ...(handicapInput.trim() !== "" && Number.isFinite(parsedHcp)
-                    ? { handicap: Math.round(parsedHcp * 10) / 10 }
-                    : {}),
-                },
-                "Profile saved and synced across OpenClubOS.",
-              );
-              if (ok) onClose();
-            }}
-            className="w-full h-[52px] rounded-full bg-[#0F3D27] hover:bg-[#164830] text-white text-[15px] font-bold cursor-pointer active:scale-[0.98] transition-all disabled:opacity-60"
-          >
-            {savingProfile ? "Saving Changes..." : "Save Changes"}
-          </button>
+                  if (ok) onClose();
+                }}
+                className="w-full h-[52px] rounded-full bg-[#0F3D27] hover:bg-[#164830] text-white text-[15px] font-bold cursor-pointer active:scale-[0.98] transition-all disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                {savingProfile ? "Saving Changes..." : "Save Changes"}
+              </button>
+            );
+          })()}
         </footer>
       </div>
     );
@@ -939,47 +996,24 @@ export function ProfileSubPages({
             );
           })}
 
-          {/* Independent Golfer Dashed Card */}
-          <button
-            type="button"
-            onClick={() => setSelectedClub("")}
-            className={`w-full rounded-[20px] bg-[#EDEAE2] p-3.5 flex items-center gap-3 text-left cursor-pointer transition-all ${
-              selectedClub === ""
-                ? "border-[1.5px] border-[#0F3D27]"
-                : "border border-dashed border-[#D3CEC2]"
-            }`}
-          >
-            <div className="w-11 h-11 rounded-full bg-white text-[#0F3D27] flex items-center justify-center shrink-0">
-              <FlagIcon className="w-4.5 h-4.5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[14.5px] font-bold text-[#103725]">Independent Golfer</p>
-              <p className="text-[12px] text-[#6E756F] mt-0.5">
-                Not affiliated with a specific home club
-              </p>
-            </div>
-            {selectedClub === "" && (
-              <span className="w-7 h-7 rounded-full bg-[#C3F452] flex items-center justify-center text-[#0F3D27] shrink-0">
-                <Check className="w-4 h-4 stroke-[2.5]" />
-              </span>
-            )}
-          </button>
         </div>
 
         <footer className="px-5 py-3.5 bg-[#F4F2EC]/95 backdrop-blur-md border-t border-[#E5E1D8] shrink-0">
           <button
             type="button"
-            disabled={savingProfile}
+            disabled={savingProfile || !selectedClub.trim()}
             onClick={async () => {
+              if (!selectedClub.trim()) {
+                showToast?.("Please select a registered golf club.", "error", "CLUB REQUIRED");
+                return;
+              }
               const ok = await onPersistProfile(
-                { clubName: selectedClub || "Independent Golfer" },
-                selectedClub
-                  ? `Home club updated to ${selectedClub}`
-                  : "Updated to Independent Golfer",
+                { clubName: selectedClub.trim() },
+                `Home club updated to ${selectedClub.trim()}`,
               );
               if (ok) onClose();
             }}
-            className="w-full h-[52px] rounded-full bg-[#0F3D27] hover:bg-[#164830] text-white text-[15px] font-bold cursor-pointer active:scale-[0.98] transition-all disabled:opacity-60"
+            className="w-full h-[52px] rounded-full bg-[#0F3D27] hover:bg-[#164830] text-white text-[15px] font-bold cursor-pointer active:scale-[0.98] transition-all disabled:opacity-45 disabled:cursor-not-allowed"
           >
             {savingProfile ? "Saving..." : "Save Home Club"}
           </button>
@@ -1934,32 +1968,97 @@ export function ProfileSubPages({
       (c) => c.name.toLowerCase() === appClubName.trim().toLowerCase(),
     );
 
-    const handleDocFile = (
+    const rawProfilePic = authenticatedPlayer?.profilePhoto || authenticatedPlayer?.avatar || "";
+    const hasProfilePhoto =
+      typeof rawProfilePic === "string" &&
+      (rawProfilePic.startsWith("/") || rawProfilePic.startsWith("http") || rawProfilePic.startsWith("data:"));
+
+    const canSubmitCoachingApp =
+      !submittingCoachingApp &&
+      hasProfilePhoto &&
+      Boolean(appClubName.trim()) &&
+      Boolean(idDocUrl) &&
+      Boolean(certDocUrl) &&
+      appBio.trim().length >= 15;
+
+    const compressDocImage = async (file: File): Promise<string> => {
+      const rawDataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Read error"));
+        reader.readAsDataURL(file);
+      });
+      if (!file.type.startsWith("image/")) return rawDataUrl;
+      return await new Promise<string>((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 1600;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            const scale = Math.min(maxDim / width, maxDim / height);
+            width = Math.round(width * scale);
+            height = Math.round(height * scale);
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx2d = canvas.getContext("2d");
+          if (!ctx2d) {
+            resolve(rawDataUrl);
+            return;
+          }
+          ctx2d.drawImage(img, 0, 0, width, height);
+          const webp = canvas.toDataURL("image/webp", 0.82);
+          resolve(webp.startsWith("data:image/") ? webp : canvas.toDataURL("image/jpeg", 0.84));
+        };
+        img.onerror = () => resolve(rawDataUrl);
+        img.src = rawDataUrl;
+      });
+    };
+
+    const handleDocFile = async (
       e: React.ChangeEvent<HTMLInputElement>,
       kind: "id" | "cert",
     ) => {
       const file = e.target.files?.[0];
+      e.target.value = "";
       if (!file) return;
-      if (file.size > 5 * 1024 * 1024) {
-        showToast?.("Document must be under 5MB.", "error", "FILE TOO LARGE");
+      const isImage = file.type.startsWith("image/");
+      if (!isImage && file.size > 2 * 1024 * 1024) {
+        showToast?.(
+          "PDF must be under 2MB. For automatic compression, upload a clear JPG or PNG photo.",
+          "error",
+          "PDF TOO LARGE",
+        );
         return;
       }
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === "string") {
-          if (kind === "id") {
-            setIdDocUrl(reader.result);
-            setIdDocName(file.name);
-          } else {
-            setCertDocUrl(reader.result);
-            setCertDocName(file.name);
-          }
+      if (isImage && file.size > 10 * 1024 * 1024) {
+        showToast?.("Image must be under 10MB.", "error", "FILE TOO LARGE");
+        return;
+      }
+      try {
+        const optimized = await compressDocImage(file);
+        if (kind === "id") {
+          setIdDocUrl(optimized);
+          setIdDocName(file.name);
+        } else {
+          setCertDocUrl(optimized);
+          setCertDocName(file.name);
         }
-      };
-      reader.readAsDataURL(file);
+      } catch {
+        showToast?.("Failed to process document. Please try again.", "error", "UPLOAD ERROR");
+      }
     };
 
     const handleSubmitApplication = async () => {
+      if (!hasProfilePhoto) {
+        showToast?.(
+          "Please upload a profile picture in Edit Profile before applying.",
+          "error",
+          "PHOTO REQUIRED",
+        );
+        return;
+      }
       if (!appClubName.trim()) {
         showToast?.("Please select your Affiliated Golf Club.", "error", "CLUB REQUIRED");
         return;
@@ -2106,6 +2205,29 @@ export function ProfileSubPages({
                   Submit your club affiliation and official credentials for OpenClubOS Super Admin verification.
                 </p>
               </section>
+
+              {!hasProfilePhoto && (
+                <div className="rounded-[20px] bg-amber-50 border border-amber-200 p-4 space-y-2.5">
+                  <div className="flex items-start gap-2.5">
+                    <ExclamationTriangleIcon className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <p className="text-[13.5px] font-bold text-amber-900">
+                        Profile Picture Required
+                      </p>
+                      <p className="text-[12px] text-amber-800/90 mt-0.5 leading-relaxed">
+                        Players need to recognize their Pro before booking. Upload a clear profile photo to unlock your coaching application.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onNavigateSubPage("edit-profile")}
+                    className="w-full h-10 rounded-full bg-[#0F3D27] text-[#C3F452] text-[13px] font-bold cursor-pointer active:scale-[0.98] transition-all"
+                  >
+                    Upload Profile Photo →
+                  </button>
+                </div>
+              )}
 
               {existingApp?.status === "REJECTED" && (
                 <div className="rounded-[18px] bg-[#FBE7E7] border border-[#C62828]/30 p-4 text-[12.5px] text-[#C62828]">
@@ -2416,9 +2538,9 @@ export function ProfileSubPages({
           <footer className="px-5 py-3.5 bg-[#F4F2EC]/95 backdrop-blur-md border-t border-[#E5E1D8] shrink-0">
             <button
               type="button"
-              disabled={submittingCoachingApp}
+              disabled={!canSubmitCoachingApp}
               onClick={handleSubmitApplication}
-              className="w-full h-[52px] rounded-full bg-[#0F3D27] hover:bg-[#164830] text-white text-[15px] font-bold cursor-pointer active:scale-[0.98] transition-all disabled:opacity-60"
+              className="w-full h-[52px] rounded-full bg-[#0F3D27] hover:bg-[#164830] text-white text-[15px] font-bold cursor-pointer active:scale-[0.98] transition-all disabled:opacity-45 disabled:cursor-not-allowed"
             >
               {submittingCoachingApp ? "Submitting Application..." : "Submit Application"}
             </button>

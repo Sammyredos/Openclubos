@@ -1349,7 +1349,7 @@ export class MembersService {
   ) {
     const existing = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, clubId: true, handicap: true, updatedAt: true },
+      select: { id: true, clubId: true, handicap: true, dob: true, gender: true, updatedAt: true },
     });
     if (!existing) {
       throw new NotFoundException('User not found');
@@ -1381,10 +1381,11 @@ export class MembersService {
     if (body.phone !== undefined) {
       data.phone = String(body.phone).trim() || null;
     }
-    if (body.dob !== undefined) {
+    // Gender & Date of Birth are verified identity details: lock them once set
+    if (body.dob !== undefined && !existing.dob) {
       data.dob = String(body.dob).trim() || null;
     }
-    if (body.gender !== undefined) {
+    if (body.gender !== undefined && !existing.gender) {
       data.gender = String(body.gender).trim() || null;
     }
     if (body.country !== undefined) {
