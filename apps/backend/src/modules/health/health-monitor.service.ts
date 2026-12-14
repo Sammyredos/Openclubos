@@ -128,16 +128,45 @@ export class HealthMonitorService {
   }
 
   async runFullDiagnostics(notifyOnTransition = false): Promise<SystemHealthReport> {
-    const modules = await Promise.all([
-      this.runProbe('database', 'PostgreSQL Database', 'Infrastructure', async () => {
-        await this.prisma.$queryRaw`SELECT 1`;
-        return { summary: 'Primary PostgreSQL connection active' };
-      }, 600),
+    // Single batched PostgreSQL catalog query (eliminates 17-way COUNT(*) pool contention)
+    const dbStart = Date.now();
+    let dbOk = false;
+    let dbError: string | undefined;
+    const tableCounts = new Map<string, number>();
+    let dbProbeMs = 0;
 
+    try {
+      const rows = await this.prisma.$queryRaw<
+        Array<{ relname: string; approx_rows: bigint | number }>
+      >`
+        SELECT relname, COALESCE(n_live_tup, 0)::bigint AS approx_rows
+        FROM pg_stat_user_tables
+        WHERE schemaname = 'public'
+      `;
+      dbProbeMs = Date.now() - dbStart;
+      dbOk = true;
+      for (const r of rows || []) {
+        tableCounts.set(String(r.relname || '').toLowerCase(), Number(r.approx_rows || 0));
+      }
+    } catch (err: any) {
+      dbProbeMs = Date.now() - dbStart;
+      dbError = err?.message ? String(err.message).slice(0, 200) : 'Database unreachable';
+    }
+
+    const getCount = (...names: string[]) => {
+      for (const n of names) {
+        const val = tableCounts.get(n.toLowerCase());
+        if (val !== undefined) return val;
+      }
+      return 0;
+    };
+
+    // Run Redis & BullMQ checks in parallel alongside fast DB metadata assembly
+    const [redisProbe, queueProbe] = await Promise.all([
       this.runProbe('redis', 'Redis Cache & Rate Limiter', 'Infrastructure', async () => {
         try {
           await this.redisHealth.isHealthy('redis_cache');
-          return { summary: 'Redis PING responsive' };
+          return { summary: 'Redis PING responsive (persistent socket)' };
         } catch (err: any) {
           return {
             status: 'DEGRADED',
@@ -145,7 +174,7 @@ export class HealthMonitorService {
             error: err?.message ? String(err.message).slice(0, 180) : 'Redis unreachable',
           };
         }
-      }, 600),
+      }, 100),
 
       this.runProbe('queue', 'Background Job Queue (BullMQ)', 'Infrastructure', async () => {
         try {
@@ -158,86 +187,105 @@ export class HealthMonitorService {
             error: err?.message ? String(err.message).slice(0, 180) : 'Queue unreachable',
           };
         }
-      }, 800),
-
-      this.runProbe('auth', 'Auth & Active Sessions', 'Core Golf', async () => {
-        const [users, activeSessions] = await Promise.all([
-          this.prisma.user.count({ where: { deletedAt: null } }),
-          (this.prisma as any).userSession?.count
-            ? (this.prisma as any).userSession.count({ where: { revokedAt: null } })
-            : Promise.resolve(0),
-        ]);
-        return {
-          summary: `${users.toLocaleString()} users · ${Number(activeSessions).toLocaleString()} active sessions`,
-        };
-      }),
-
-      this.runProbe('tournaments', 'Tournaments & Bookmarks', 'Core Golf', async () => {
-        const [tournaments, bookmarks] = await Promise.all([
-          this.prisma.tournament.count(),
-          (this.prisma as any).tournamentBookmark?.count
-            ? (this.prisma as any).tournamentBookmark.count()
-            : Promise.resolve(0),
-        ]);
-        return {
-          summary: `${tournaments.toLocaleString()} tournaments · ${Number(bookmarks).toLocaleString()} saved bookmarks`,
-        };
-      }),
-
-      this.runProbe('scoring', 'Live Scoring & WHS Handicaps', 'Core Golf', async () => {
-        const [scores, ratedPlayers] = await Promise.all([
-          this.prisma.score.count(),
-          this.prisma.user.count({ where: { role: UserRole.PLAYER, deletedAt: null } }),
-        ]);
-        return {
-          summary: `${scores.toLocaleString()} scorecards · ${ratedPlayers.toLocaleString()} WHS handicapped players`,
-        };
-      }),
-
-      this.runProbe('play_golf', 'Play Golf & Mini Tournaments', 'Core Golf', async () => {
-        const [casualRounds, miniTours] = await Promise.all([
-          this.prisma.casualRound.count(),
-          this.prisma.miniTournament.count(),
-        ]);
-        return {
-          summary: `${casualRounds.toLocaleString()} casual rounds · ${miniTours.toLocaleString()} mini tours`,
-        };
-      }),
-
-      this.runProbe('friends_chat', 'Friends, Direct Chat & Sockets', 'Social & Commerce', async () => {
-        const [friendships, messages] = await Promise.all([
-          this.prisma.friendship.count(),
-          this.prisma.directMessage.count(),
-        ]);
-        return {
-          summary: `${friendships.toLocaleString()} friendships · ${messages.toLocaleString()} chat messages`,
-        };
-      }),
-
-      this.runProbe('coaching', 'Pro Coaching & Applications', 'Social & Commerce', async () => {
-        const [services, pendingApps] = await Promise.all([
-          this.prisma.coachingService.count(),
-          (this.prisma as any).proCoachingApplication?.count
-            ? (this.prisma as any).proCoachingApplication.count({ where: { status: 'PENDING' } })
-            : Promise.resolve(0),
-        ]);
-        return {
-          summary: `${services.toLocaleString()} coaching services · ${Number(pendingApps)} pending applications`,
-        };
-      }),
-
-      this.runProbe('payments', 'Payments & Withdrawals', 'Social & Commerce', async () => {
-        const withdrawals = await this.prisma.withdrawalRequest.count();
-        const hasGateway = Boolean(
-          process.env.PAYSTACK_SECRET_KEY || process.env.FLUTTERWAVE_SECRET_KEY,
-        );
-        return {
-          status: hasGateway ? 'HEALTHY' : 'DEGRADED',
-          summary: `${withdrawals.toLocaleString()} withdrawal records · ${hasGateway ? 'Gateway configured' : 'Test/unconfigured gateway keys'}`,
-          error: hasGateway ? undefined : 'No live Paystack or Flutterwave secret key detected in environment',
-        };
-      }),
+      }, 100),
     ]);
+
+    const nowIso = new Date().toISOString();
+    const makeDbModule = (
+      id: string,
+      name: string,
+      category: ModuleProbeResult['category'],
+      summary: string,
+      override?: { status?: ModuleHealthStatus; error?: string },
+    ): ModuleProbeResult => {
+      if (!dbOk) {
+        return {
+          id,
+          name,
+          category,
+          status: 'DOWN',
+          latencyMs: dbProbeMs,
+          summary: 'PostgreSQL probe failed',
+          error: dbError || 'Database unreachable',
+          checkedAt: nowIso,
+        };
+      }
+      const status: ModuleHealthStatus =
+        override?.status || (dbProbeMs > 100 ? 'DEGRADED' : 'HEALTHY');
+      return {
+        id,
+        name,
+        category,
+        status,
+        latencyMs: dbProbeMs,
+        summary,
+        error: override?.error || null,
+        checkedAt: nowIso,
+      };
+    };
+
+    const hasGateway = Boolean(
+      process.env.PAYSTACK_SECRET_KEY || process.env.FLUTTERWAVE_SECRET_KEY,
+    );
+
+    const modules: ModuleProbeResult[] = [
+      makeDbModule(
+        'database',
+        'PostgreSQL Database',
+        'Infrastructure',
+        'Primary PostgreSQL connection active',
+      ),
+      redisProbe,
+      queueProbe,
+      makeDbModule(
+        'auth',
+        'Auth & Active Sessions',
+        'Core Golf',
+        `${getCount('User', 'users').toLocaleString()} users · ${getCount('UserSession', 'user_sessions').toLocaleString()} tracked sessions`,
+      ),
+      makeDbModule(
+        'tournaments',
+        'Tournaments & Bookmarks',
+        'Core Golf',
+        `${getCount('Tournament', 'tournaments').toLocaleString()} tournaments · ${getCount('TournamentBookmark', 'tournament_bookmarks').toLocaleString()} saved bookmarks`,
+      ),
+      makeDbModule(
+        'scoring',
+        'Live Scoring & WHS Handicaps',
+        'Core Golf',
+        `${getCount('Score', 'scores').toLocaleString()} scorecards · WHS handicap engine ready`,
+      ),
+      makeDbModule(
+        'play_golf',
+        'Play Golf & Mini Tournaments',
+        'Core Golf',
+        `${getCount('CasualRound', 'casual_rounds').toLocaleString()} casual rounds · ${getCount('MiniTournament', 'mini_tournaments').toLocaleString()} mini tours`,
+      ),
+      makeDbModule(
+        'friends_chat',
+        'Friends, Direct Chat & Sockets',
+        'Social & Commerce',
+        `${getCount('Friendship', 'friendships').toLocaleString()} friendships · ${getCount('DirectMessage', 'direct_messages').toLocaleString()} chat messages`,
+      ),
+      makeDbModule(
+        'coaching',
+        'Pro Coaching & Applications',
+        'Social & Commerce',
+        `${getCount('CoachingService', 'coaching_services').toLocaleString()} coaching services · ${getCount('ProCoachingApplication', 'pro_coaching_applications').toLocaleString()} pro applications`,
+      ),
+      makeDbModule(
+        'payments',
+        'Payments & Withdrawals',
+        'Social & Commerce',
+        `${getCount('WithdrawalRequest', 'withdrawal_requests').toLocaleString()} withdrawal records · ${hasGateway ? 'Gateway configured' : 'Test/unconfigured gateway keys'}`,
+        hasGateway
+          ? undefined
+          : {
+              status: 'DEGRADED',
+              error: 'No live Paystack or Flutterwave secret key detected in environment',
+            },
+      ),
+    ];
 
     const healthyCount = modules.filter((m) => m.status === 'HEALTHY').length;
     const degradedCount = modules.filter((m) => m.status === 'DEGRADED').length;

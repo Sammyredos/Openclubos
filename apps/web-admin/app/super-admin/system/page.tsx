@@ -335,12 +335,6 @@ export default function SuperAdminSystemHealthPage() {
               "Background probes monitor PostgreSQL, Redis, queues, scoring, chat, coaching, and payments every 5 minutes."}
           </p>
         </div>
-        <a
-          href="#plan"
-          className="inline-flex items-center justify-center rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#F5FAF6] px-4 py-2.5 text-[14px] font-medium text-[#009A60] no-underline shrink-0 transition-colors"
-        >
-          See the upgrade plan
-        </a>
       </div>
 
       {/* 2. OpenClubOS Consistent KPI StatStrip */}
@@ -372,16 +366,16 @@ export default function SuperAdminSystemHealthPage() {
             loading ? (
               "—"
             ) : (
-              <span>
+              <span className={(report?.avgLatencyMs ?? 0) > 100 ? "text-amber-600" : "text-[#009A60]"}>
                 {report?.avgLatencyMs ?? 0}
-                <span className="text-[18px] font-medium text-[#94A3B8] ml-1">ms</span>
+                <span className="text-[18px] font-medium text-[#94A3B8] ml-1 normal-case">ms</span>
               </span>
             )
           }
           caption={
-            (report?.avgLatencyMs ?? 0) < 250
-              ? "Fast. Under 250 ms is the target."
-              : "Elevated. Under 250 ms is the target."
+            (report?.avgLatencyMs ?? 0) <= 100
+              ? "Fast. Under 100 ms is the target."
+              : "Elevated (>100 ms). Under 100 ms is the target."
           }
         />
 
@@ -557,39 +551,30 @@ export default function SuperAdminSystemHealthPage() {
             </div>
           </div>
 
-          {/* Bottom Callout Banner */}
+          {/* Bottom Callout Banner (Read-Only Advisory, No Upgrade Buttons) */}
           <div
-            className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+            className={`rounded-2xl border p-4 flex items-start gap-3 ${
               cap?.upgradeStatus === "COMFORTABLE"
                 ? "border-[#E1EFE5] bg-[#F5FAF6]"
                 : "border-amber-200 bg-amber-50/70"
             }`}
           >
-            <div className="flex items-start gap-3">
-              {cap?.upgradeStatus === "COMFORTABLE" ? (
-                <CheckCircle2 className="w-5 h-5 text-[#009A60] shrink-0 mt-0.5" />
-              ) : (
-                <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-              )}
-              <div className="text-[14px] text-[#0F172A]">
-                <span className="font-semibold">
-                  {cap?.upgradeStatus === "COMFORTABLE"
-                    ? "Server headroom is healthy."
-                    : "Plan an upgrade before large events."}
-                </span>{" "}
-                <span className="text-[#475569]">
-                  {cap?.recommendations?.[0] ||
-                    "Your current infrastructure has comfortable headroom for upcoming club events."}
-                </span>
-              </div>
+            {cap?.upgradeStatus === "COMFORTABLE" ? (
+              <CheckCircle2 className="w-5 h-5 text-[#009A60] shrink-0 mt-0.5" />
+            ) : (
+              <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            )}
+            <div className="text-[14px] text-[#0F172A]">
+              <span className="font-semibold">
+                {cap?.upgradeStatus === "COMFORTABLE"
+                  ? "Server headroom is healthy."
+                  : "Plan an upgrade before large events."}
+              </span>{" "}
+              <span className="text-[#475569]">
+                {cap?.recommendations?.[0] ||
+                  "Your current infrastructure has comfortable headroom for upcoming club events."}
+              </span>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowUpgradeModal(true)}
-              className="rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white px-4 py-2.5 text-[14px] font-medium shrink-0 transition-colors cursor-pointer"
-            >
-              View upgrade options
-            </button>
           </div>
         </div>
 
@@ -648,8 +633,8 @@ export default function SuperAdminSystemHealthPage() {
                 {slowestMod?.name || "—"}
               </p>
               <p
-                className={`text-[14px] font-semibold tabular-nums ${
-                  (slowestMod?.latencyMs ?? 0) >= 200 ? "text-amber-700" : "text-[#64748B]"
+                className={`text-[14px] font-semibold tabular-nums normal-case ${
+                  (slowestMod?.latencyMs ?? 0) > 100 ? "text-amber-700" : "text-[#64748B]"
                 }`}
               >
                 {slowestMod ? `${slowestMod.latencyMs} ms` : "—"}
@@ -754,7 +739,7 @@ export default function SuperAdminSystemHealthPage() {
                       : mod.category === "Core Golf"
                         ? Activity
                         : Zap;
-                  const slowLatency = mod.latencyMs >= 200;
+                  const slowLatency = mod.latencyMs > 100;
                   return (
                     <tr key={mod.id} className="hover:bg-[#F8FBF9] transition-colors">
                       <td className="px-6 py-4">
@@ -781,7 +766,7 @@ export default function SuperAdminSystemHealthPage() {
                         {mod.summary}
                       </td>
                       <td
-                        className={`px-6 py-4 text-[14px] font-semibold tabular-nums whitespace-nowrap ${
+                        className={`px-6 py-4 text-[14px] font-semibold tabular-nums normal-case whitespace-nowrap ${
                           slowLatency ? "text-amber-700" : "text-[#0F172A]"
                         }`}
                       >
