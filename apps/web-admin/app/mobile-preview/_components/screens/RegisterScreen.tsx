@@ -286,14 +286,14 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                     </span>
                   )}
                   <span className="text-[10px] font-bold text-[#5B6B7F] bg-[#f5f1e6] border border-[#0f3d2e]/12 px-3 py-1 rounded-full tracking-wider uppercase">
-                    STEP {regStep} OF 4
+                    STEP {Math.min(regStep, 3)} OF 3
                   </span>
                 </div>
               </div>
 
-              {/* 4-Segment Progress Bar */}
-              <div className="grid grid-cols-4 gap-1.5">
-                {[1, 2, 3, 4].map((step) => (
+              {/* 3-Segment Progress Bar */}
+              <div className="grid grid-cols-3 gap-1.5">
+                {[1, 2, 3].map((step) => (
                   <div
                     key={step}
                     className={`h-[3.5px] rounded-full transition-all duration-300 ${step <= regStep ? "bg-[#0f3d2e]" : "bg-[#E5E7EB]"
@@ -1143,186 +1143,20 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                     </button>
                     <button
                       type="button"
-                      disabled={!isRegStep3Valid || isCheckingPhone}
+                      disabled={!isRegStep3Valid || isCheckingPhone || isRegistering}
                       onClick={handleRegNext}
-                      className={`flex-1 h-12 rounded-xl text-sm font-medium transition-all flex items-center justify-center gap-2 ${isRegStep3Valid && !isCheckingPhone
+                      className={`flex-1 h-12 rounded-xl text-sm font-medium transition-all flex items-center justify-center gap-2 ${isRegStep3Valid && !isCheckingPhone && !isRegistering
                         ? "bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white shadow-md shadow-emerald-700/20 cursor-pointer"
                         : "bg-[#0f3d2e]/35 text-white/75 cursor-not-allowed shadow-none"
                         }`}
                     >
-                      {isCheckingPhone ? (
+                      {isCheckingPhone || isRegistering ? (
                         <>
                           <Loader2 className="h-4 w-4 animate-spin text-white" />
-                          <span>Verifying Phone...</span>
+                          <span>{isRegistering ? "Creating Account..." : "Verifying Phone..."}</span>
                         </>
                       ) : (
-                        <span>Review & Finish →</span>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* --- STEP 4: REVIEW YOUR DETAILS --- */}
-              {regStep === 4 && (
-                <div className="space-y-4">
-                  <div>
-                    <h1 className="font-serif text-[24px] font-semibold text-[#0f3d2e] tracking-tight leading-tight" style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}>
-                      Review your details
-                    </h1>
-                    <p className="text-[12.5px] text-[#5B6B7F] mt-1 leading-relaxed font-normal">
-                      Please ensure your golf credentials and contact info are accurate for handicap scoring and tournament prize eligibility.
-                    </p>
-                  </div>
-
-                  {/* Section 1: Personal Details */}
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5 px-0.5">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#8A99AD]">
-                        Personal Details
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setRegStep(1)}
-                        className="text-[11px] font-bold uppercase tracking-wider text-[#1f6b4f] hover:text-[#008754] hover:underline cursor-pointer transition-colors"
-                      >
-                        Edit
-                      </button>
-                    </div>
-                    <div className="bg-white border border-[#0f3d2e]/12 rounded-2xl p-3.5 shadow-2xs space-y-2">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-[#8CA0BA] font-normal shrink-0">Full Name</span>
-                        <span className="text-[#0f3d2e] font-medium text-[13px] text-right truncate flex-1 ml-4" title={`${regFirstName || "Alex"} ${regLastName || "Thompson"}`}>
-                          {regFirstName || "Alex"} {regLastName || "Thompson"}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs pt-1 border-t border-[#0f3d2e]/12">
-                        <span className="text-[#8CA0BA] font-normal shrink-0">Gender</span>
-                        <span className="text-[#0f3d2e] font-medium text-[13px] capitalize text-right">
-                          {regGender === "MALE" ? "Male" : regGender === "FEMALE" ? "Female" : (regGender || "Male")}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs pt-1 border-t border-[#0f3d2e]/12">
-                        <span className="text-[#8CA0BA] font-normal shrink-0">Date of Birth</span>
-                        <span className="text-[#0f3d2e] font-medium text-[13px] text-right">
-                          {regDob
-                            ? new Date(regDob).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
-                            : "Jan 5, 2000"}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Section 2: Golf Credentials (GHIN Removed) */}
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5 px-0.5">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#8A99AD]">
-                        Golf Credentials
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setRegStep(2)}
-                        className="text-[11px] font-bold uppercase tracking-wider text-[#1f6b4f] hover:text-[#008754] hover:underline cursor-pointer transition-colors"
-                      >
-                        Edit
-                      </button>
-                    </div>
-                    <div className="bg-white border border-[#0f3d2e]/12 rounded-2xl p-3.5 shadow-2xs space-y-2 relative">
-                      <div className="flex items-center justify-between pb-1 border-b border-[#0f3d2e]/12">
-                        <span className="text-[#8CA0BA] font-normal text-xs shrink-0">Classification</span>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-[#0f3d2e] font-medium text-[13px]">
-                            {regClassification === "PROFESSIONAL" ? "Professional" : regClassification === "BEGINNER" ? "Beginner" : "Amateur"}
-                          </span>
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#EBF7EE] border border-[#BDE3CA] text-[#008754]">
-                            <Check className="h-2.5 w-2.5 stroke-[2.5]" />
-                            VERIFIED
-                          </span>
-                        </div>
-                      </div>
-                      <div className="flex items-center justify-between text-xs pt-0.5">
-                        <span className="text-[#8CA0BA] font-normal shrink-0">Handicap Index</span>
-                        <span className="text-[#1f6b4f] font-medium text-[13px] italic font-sans text-right">
-                          {regClassification === "PROFESSIONAL"
-                            ? "0.0 (Scratch)"
-                            : regClassification === "BEGINNER"
-                              ? "36.0"
-                              : regHandicap && Number(regHandicap) <= 54
-                                ? regHandicap
-                                : "4.2"}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs pt-1 border-t border-[#0f3d2e]/12">
-                        <span className="text-[#8CA0BA] font-normal shrink-0">Home Club</span>
-                        <span className="text-[#0f3d2e] font-medium text-[13px] text-right truncate flex-1 ml-4" title={regHomeClub.trim() ? regHomeClub.trim() : "Not specified"}>
-                          {regHomeClub.trim() ? regHomeClub.trim() : "Not specified"}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Section 3: Contact Information */}
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5 px-0.5">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#8A99AD]">
-                        Contact Information
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setRegStep(3)}
-                        className="text-[11px] font-bold uppercase tracking-wider text-[#1f6b4f] hover:text-[#008754] hover:underline cursor-pointer transition-colors"
-                      >
-                        Edit
-                      </button>
-                    </div>
-                    <div className="bg-white border border-[#0f3d2e]/12 rounded-2xl p-3.5 shadow-2xs space-y-2">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-[#8CA0BA] font-normal shrink-0">Email</span>
-                        <span className="text-[#0f3d2e] font-medium text-[13px] text-right truncate flex-1 ml-4" title={regEmail || "alex.t@example.com"}>
-                          {regEmail || "alex.t@example.com"}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs pt-1 border-t border-[#0f3d2e]/12">
-                        <span className="text-[#8CA0BA] font-normal shrink-0">Phone Number</span>
-                        <span className="text-[#0f3d2e] font-medium text-[13px] text-right inline-flex items-center gap-2">
-                          <CountryFlag iso={regPhone ? regCountry : "US"} className="w-[18px] h-[13px]" />
-                          <span>{regPhone ? `+${regPhoneCode} ${regPhone}` : "+1 (555) 012-3456"}</span>
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Section 4: Notice / Certification Card */}
-                  <div className="bg-[#EBF7EE] border border-[#BDE3CA] rounded-2xl p-3.5 flex items-start gap-2.5 shadow-2xs">
-                    <Info className="h-4 w-4 text-[#008754] shrink-0 mt-0.5" />
-                    <p className="text-[11.5px] text-[#23533E] leading-relaxed">
-                      By confirming, you certify that these details match your golf credentials profile. Misreporting handicaps may result in tournament disqualification.
-                    </p>
-                  </div>
-
-                  {/* Bottom Action Buttons: Preserving Back button + Confirm Information */}
-                  <div className="flex gap-2.5 pt-1">
-                    <button
-                      type="button"
-                      onClick={handleRegPrev}
-                      className="h-12 w-12 shrink-0 rounded-xl border border-[#E5E7EB] bg-white hover:bg-slate-50 text-[#0f3d2e] flex items-center justify-center transition-all cursor-pointer shadow-2xs"
-                      title="Back"
-                    >
-                      <ArrowLeft className="h-5 w-5" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!isRegStep4Valid || isRegistering}
-                      onClick={handleRegComplete}
-                      className={`flex-1 h-12 rounded-xl text-sm font-medium transition-all flex items-center justify-center gap-2 cursor-pointer ${isRegStep4Valid && !isRegistering
-                        ? "bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white shadow-md shadow-emerald-700/20"
-                        : "bg-[#0f3d2e]/35 text-white/75 cursor-not-allowed shadow-none"
-                        }`}
-                    >
-                      {isRegistering ? (
-                        <div className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      ) : (
-                        <span>Complete Information →</span>
+                        <span>Create Account →</span>
                       )}
                     </button>
                   </div>

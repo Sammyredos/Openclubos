@@ -111,6 +111,21 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileSearch, setProfileSearch] = useState("");
 
+  // Clear search query automatically whenever navigating away from or returning to Profile Hub
+  useEffect(() => {
+    setProfileSearch("");
+  }, [targetScreen]);
+
+  const openSubPageClean = (next: ProfileSubPageId) => {
+    setProfileSearch("");
+    setActiveSubPage(next);
+  };
+
+  const navigateScreenClean = (screen: string) => {
+    setProfileSearch("");
+    switchScreen(screen);
+  };
+
   // Hydrate preferences from DB fields on authenticatedPlayer (with localStorage fallback)
   useEffect(() => {
     const local = loadPlayerPreferences();
@@ -457,28 +472,28 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
                 icon: <UserIcon className="w-[18px] h-[18px]" />,
                 title: "Personal & Golf Details",
                 subtitle: "Name, photo, DOB, phone, gender, handicap & location",
-                onClick: () => setActiveSubPage("edit-profile"),
+                onClick: () => openSubPageClean("edit-profile"),
               }),
             matchesQuery("Home Golf Club", homeClub, "course", "club", "golf identity") &&
               renderSettingRow({
                 icon: <FlagIcon className="w-[18px] h-[18px]" />,
                 title: "Home Golf Club",
                 subtitle: homeClub,
-                onClick: () => setActiveSubPage("home-club"),
+                onClick: () => openSubPageClean("home-club"),
               }),
             matchesQuery("Handicap & Rounds", "whs", "index", "scoring", "history", "trend", "golf identity") &&
               renderSettingRow({
                 icon: <ArrowTrendingUpIcon className="w-[18px] h-[18px]" />,
                 title: "Handicap & Rounds",
                 subtitle: "Verified WHS index, scoring history & trend",
-                onClick: () => switchScreen("handicap-tracker"),
+                onClick: () => navigateScreenClean("handicap-tracker"),
               }),
             matchesQuery("Playing Preferences", "tees", "format", "stableford", "stroke play", "yards", "metres", "holes", "golf identity") &&
               renderSettingRow({
                 icon: <AdjustmentsHorizontalIcon className="w-[18px] h-[18px]" />,
                 title: "Playing Preferences",
                 subtitle: `${prefs.preferredTees} tees · ${prefs.favouriteFormat} default`,
-                onClick: () => setActiveSubPage("playing-prefs"),
+                onClick: () => openSubPageClean("playing-prefs"),
               }),
           ].filter(Boolean);
           if (rows.length === 0) return null;
@@ -503,14 +518,14 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
                 title: "My Friends & Requests",
                 subtitle: "Golf companions & pending invites",
                 badgeCount: pendingFriendCount,
-                onClick: () => switchScreen("my-friends"),
+                onClick: () => navigateScreenClean("my-friends"),
               }),
             matchesQuery("My Rounds & Bookings", "tournaments", "mini-tours", "lessons", "schedule", "social", "activity") &&
               renderSettingRow({
                 icon: <CalendarDaysIcon className="w-[18px] h-[18px]" />,
                 title: "My Rounds & Bookings",
                 subtitle: "Tournaments, mini-tours & pro lessons",
-                onClick: () => switchScreen("my-rounds"),
+                onClick: () => navigateScreenClean("my-rounds"),
               }),
             matchesQuery("Saved Tournaments", "bookmarks", "saved events", "social", "activity") &&
               renderSettingRow({
@@ -521,7 +536,7 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
                     ? `${savedTournamentsCount} bookmarked event${savedTournamentsCount === 1 ? "" : "s"}`
                     : "View your bookmarked tournaments",
                 badgeCount: savedTournamentsCount,
-                onClick: () => switchScreen("saved-tournaments"),
+                onClick: () => navigateScreenClean("saved-tournaments"),
               }),
             matchesQuery("Apply for Coaching Mode", "pro coaching", "verified club pro", "lessons", "coach", "social", "activity") &&
               renderSettingRow({
@@ -532,8 +547,8 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
                   : "Apply to become a Verified Club Pro",
                 onClick: () =>
                   isVerifiedPro
-                    ? switchScreen("pro-coaching")
-                    : setActiveSubPage("apply-coaching"),
+                    ? navigateScreenClean("pro-coaching")
+                    : openSubPageClean("apply-coaching"),
               }),
           ].filter(Boolean);
           if (rows.length === 0) return null;
@@ -595,14 +610,14 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
                 icon: <ShieldCheckIcon className="w-[18px] h-[18px]" />,
                 title: "Password & Security",
                 subtitle: "Change password & active sessions",
-                onClick: () => setActiveSubPage("password-security"),
+                onClick: () => openSubPageClean("password-security"),
               }),
             matchesQuery("Privacy & Visibility", "live scorecard", "blocked", "unblock", "handicap visibility", "preferences", "security") &&
               renderSettingRow({
                 icon: <LockClosedIcon className="w-[18px] h-[18px]" />,
                 title: "Privacy & Visibility",
                 subtitle: "Who can see your live scorecard & add you",
-                onClick: () => setActiveSubPage("privacy"),
+                onClick: () => openSubPageClean("privacy"),
               }),
           ].filter(Boolean);
           if (rows.length === 0) return null;
@@ -626,14 +641,14 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
                 icon: <QuestionMarkCircleIcon className="w-[18px] h-[18px]" />,
                 title: "Help & Support",
                 subtitle: "FAQs, clubhouse support & report an issue",
-                onClick: () => setActiveSubPage("help"),
+                onClick: () => openSubPageClean("help"),
               }),
             matchesQuery("Terms & Privacy Policy", "legal", "agreements", "support") &&
               renderSettingRow({
                 icon: <DocumentTextIcon className="w-[18px] h-[18px]" />,
                 title: "Terms & Privacy Policy",
                 subtitle: "Legal agreements",
-                onClick: () => setActiveSubPage("legal"),
+                onClick: () => openSubPageClean("legal"),
               }),
             matchesQuery("Delete Account", "remove account", "danger", "support", "legal") &&
               renderSettingRow({
@@ -641,7 +656,7 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
                 title: "Delete Account",
                 subtitle: "Permanently remove account & data",
                 danger: true,
-                onClick: () => setActiveSubPage("delete-account"),
+                onClick: () => openSubPageClean("delete-account"),
               }),
           ].filter(Boolean);
           if (rows.length === 0) return null;

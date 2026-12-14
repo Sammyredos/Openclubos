@@ -249,13 +249,6 @@ export function VerifyScreen({ ctx }: { ctx: any }) {
 
 
 
-                {verifySuccess && (
-                  <div className="w-full mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-2.5 text-emerald-800 text-xs font-semibold animate-in fade-in text-left">
-                    <Check className="h-4 w-4 shrink-0 text-emerald-600" />
-                    <span>Account verified successfully! Welcome to OpenclubOS.</span>
-                  </div>
-                )}
-
                 {/* 6-Digit PIN Boxes */}
                 <div className="w-full flex items-center justify-between gap-1.5 sm:gap-2 mb-6">
                   {otpDigits.map((digit: any, idx: any) => (

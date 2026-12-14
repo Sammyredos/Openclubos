@@ -6635,14 +6635,16 @@ export default function MobilePreviewPage() {
         return;
       }
 
-      // Verify phone uniqueness right from Step 3!
+      // Verify phone uniqueness right from Step 3, then complete registration directly (Review step removed)
       const isPhoneAvailable = await checkPhoneUniqueness(regPhone);
       if (!isPhoneAvailable) {
         return;
       }
+      await handleRegComplete();
+      return;
     }
 
-    if (regStep < 4) {
+    if (regStep < 3) {
       setRegStep((prev) => (prev + 1) as 1 | 2 | 3 | 4);
       scrollToTopAll();
     }
@@ -6793,6 +6795,7 @@ export default function MobilePreviewPage() {
   };
 
   const handleVerifySubmit = async () => {
+    if (isVerifying) return;
     const code = otpDigits.join("");
     if (code.length < 6) {
       showToast("Please enter all 6 digits of your security code.", "error", "VERIFICATION CODE REQUIRED");
@@ -6812,14 +6815,14 @@ export default function MobilePreviewPage() {
       const data = await res.json().catch(() => null);
 
       if (res.ok && (data?.success || res.status === 200 || data?.user || data?.accessToken)) {
-        setVerifySuccess(true);
-        // Pre-fill login screen credentials so user can log in with newly created details
+        // Pre-fill login screen credentials and navigate immediately with a single clean toast
         setLoginEmail(targetEmail);
         setLoginPassword("");
         setOtpDigits(["", "", "", "", "", ""]);
         setActiveOtpCode(null);
-        showToast("Email verified successfully! Please sign in with your credentials.", "success", "ACCOUNT VERIFIED");
-        setTimeout(() => switchScreen("login"), 800);
+        setVerifySuccess(false);
+        switchScreen("login");
+        showToast("Email verified! Please sign in with your credentials.", "success", "ACCOUNT VERIFIED");
       } else {
         showToast(data?.message || "Invalid or expired verification code.", "error", "ACCESS RESTRICTED");
       }
