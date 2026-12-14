@@ -1127,9 +1127,38 @@ export class AuthService implements OnModuleInit {
     return plat === 'mobile' ? 'OpenClubOS Mobile' : 'OpenClubOS Web';
   }
 
+  private resolveSessionLocation(
+    ipAddress?: string,
+    geoLocation?: string,
+  ): string {
+    if (geoLocation && geoLocation.trim()) {
+      return geoLocation.trim().slice(0, 120);
+    }
+    const ip = String(ipAddress || '').trim();
+    if (
+      !ip ||
+      ip === '::1' ||
+      ip === '127.0.0.1' ||
+      ip.startsWith('::ffff:127.') ||
+      ip.startsWith('192.168.') ||
+      ip.startsWith('10.') ||
+      ip.startsWith('172.16.') ||
+      ip.startsWith('::ffff:192.168.') ||
+      ip.startsWith('::ffff:10.')
+    ) {
+      return 'Local Network';
+    }
+    const cleanIp = ip.replace(/^::ffff:/, '');
+    const parts = cleanIp.split('.');
+    if (parts.length === 4) {
+      return `IP ${parts[0]}.${parts[1]}.*.*`;
+    }
+    return 'Verified Network';
+  }
+
   async login(
     user: any,
-    meta?: { userAgent?: string; ipAddress?: string; platform?: string },
+    meta?: { userAgent?: string; ipAddress?: string; platform?: string; geoLocation?: string },
   ) {
     const effectiveRole =
       user.role === UserRole.STAFF ? UserRole.PLAYER : user.role;
@@ -1137,14 +1166,36 @@ export class AuthService implements OnModuleInit {
     let sessionId: string | undefined;
     if ((this.prisma as any).userSession?.create) {
       try {
+        const deviceName = this.parseDeviceName(meta?.userAgent, meta?.platform);
+        const platform = (meta?.platform || 'WEB').toUpperCase();
+        const userAgent = meta?.userAgent ? String(meta.userAgent).slice(0, 250) : null;
+        const ipAddress = meta?.ipAddress ? String(meta.ipAddress).slice(0, 64) : null;
+        const location = this.resolveSessionLocation(ipAddress || undefined, meta?.geoLocation);
+
+        // Deduplicate: revoke any older active session for this exact same device & platform
+        if ((this.prisma as any).userSession?.updateMany) {
+          await (this.prisma as any).userSession
+            .updateMany({
+              where: {
+                userId: user.id,
+                revokedAt: null,
+                deviceName,
+                platform,
+                ...(userAgent ? { userAgent } : {}),
+              },
+              data: { revokedAt: new Date() },
+            })
+            .catch(() => null);
+        }
+
         const createdSession = await (this.prisma as any).userSession.create({
           data: {
             userId: user.id,
-            deviceName: this.parseDeviceName(meta?.userAgent, meta?.platform),
-            platform: (meta?.platform || 'WEB').toUpperCase(),
-            userAgent: meta?.userAgent ? String(meta.userAgent).slice(0, 250) : null,
-            ipAddress: meta?.ipAddress ? String(meta.ipAddress).slice(0, 64) : null,
-            location: [user.city, user.state].filter(Boolean).join(', ') || null,
+            deviceName,
+            platform,
+            userAgent,
+            ipAddress,
+            location,
           },
           select: { id: true },
         });
@@ -1289,6 +1340,19 @@ export class AuthService implements OnModuleInit {
         ? Math.max(0, decoded.exp - Math.floor(Date.now() / 1000))
         : 86400;
     await this.cacheService.set(`auth:blacklist:${accessHash}`, '1', ttl);
+
+    // Revoke the DB UserSession row immediately so signed-out devices disappear from Active Sessions
+    if (decoded?.sid && (this.prisma as any).userSession?.updateMany) {
+      await (this.prisma as any).userSession
+        .updateMany({
+          where: { id: decoded.sid, userId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        })
+        .catch(() => null);
+      await this.cacheService
+        .set(`auth:session:revoked:${decoded.sid}`, '1', 604800)
+        .catch(() => {});
+    }
 
     // Remove refresh token if provided
     if (refreshToken) {
@@ -1874,7 +1938,7 @@ export class AuthService implements OnModuleInit {
             userId: updatedUser.id,
             deviceName: 'OpenClubOS Mobile',
             platform: 'MOBILE',
-            location: [updatedUser.city, updatedUser.state].filter(Boolean).join(', ') || null,
+            location: 'Verified Network',
           },
           select: { id: true },
         });
@@ -1908,19 +1972,56 @@ export class AuthService implements OnModuleInit {
     const sessions = await (this.prisma as any).userSession.findMany({
       where: { userId, revokedAt: null },
       orderBy: { lastActiveAt: 'desc' },
-      take: 20,
+      take: 50,
       select: {
         id: true,
         deviceName: true,
         platform: true,
+        userAgent: true,
         ipAddress: true,
         location: true,
         lastActiveAt: true,
         createdAt: true,
       },
     });
-    return sessions.map((s: any) => ({
-      ...s,
+
+    // Deduplicate existing duplicate rows per physical device (keep currentSessionId or newest)
+    const keptByDevice = new Map<string, any>();
+    const duplicateIds: string[] = [];
+
+    for (const s of sessions) {
+      const key = `${s.deviceName || 'Device'}::${s.platform || 'WEB'}::${(s.userAgent || '').slice(0, 80)}`;
+      const existing = keptByDevice.get(key);
+      if (!existing) {
+        keptByDevice.set(key, s);
+      } else if (currentSessionId && s.id === currentSessionId && existing.id !== currentSessionId) {
+        duplicateIds.push(existing.id);
+        keptByDevice.set(key, s);
+      } else {
+        duplicateIds.push(s.id);
+      }
+    }
+
+    if (duplicateIds.length > 0 && (this.prisma as any).userSession?.updateMany) {
+      (this.prisma as any).userSession
+        .updateMany({
+          where: { id: { in: duplicateIds } },
+          data: { revokedAt: new Date() },
+        })
+        .catch(() => null);
+    }
+
+    return Array.from(keptByDevice.values()).map((s: any) => ({
+      id: s.id,
+      deviceName: s.deviceName,
+      platform: s.platform,
+      ipAddress: s.ipAddress,
+      location:
+        s.location && !/^local network$/i.test(s.location) && s.ipAddress
+          ? this.resolveSessionLocation(s.ipAddress, undefined)
+          : s.location || this.resolveSessionLocation(s.ipAddress, undefined),
+      lastActiveAt: s.lastActiveAt,
+      createdAt: s.createdAt,
       isCurrent: Boolean(currentSessionId && s.id === currentSessionId),
     }));
   }

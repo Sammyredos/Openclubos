@@ -161,10 +161,23 @@ export class AuthController {
         .trim() ||
       req?.ip ||
       undefined;
+    const geoCity =
+      req?.headers?.['cf-ipcity'] ||
+      req?.headers?.['x-vercel-ip-city'] ||
+      req?.headers?.['x-appengine-city'];
+    const geoCountry =
+      req?.headers?.['cf-ipcountry'] ||
+      req?.headers?.['x-vercel-ip-country'] ||
+      req?.headers?.['x-appengine-country'];
+    const geoLocation = [geoCity, geoCountry]
+      .filter((v) => typeof v === 'string' && v.trim() && v !== 'XX')
+      .join(', ') || undefined;
+
     const loginMeta = {
       userAgent: req?.headers?.['user-agent'],
       ipAddress: clientIp,
       platform: platform || 'web',
+      geoLocation,
     };
 
     // Extra 2FA Email OTP layer for Super Admin & Organizers on Web Console
