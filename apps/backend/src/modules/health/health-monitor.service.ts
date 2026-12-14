@@ -1,12 +1,38 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { UserRole } from '@prisma/client';
+import * as os from 'os';
 import { PrismaService } from '../../common/prisma.service';
 import { QueueHealthIndicator } from '../../common/health/queue.health';
 import { RedisHealthIndicator } from '../../common/health/redis.health';
 import { NotificationsService } from '../notifications/notifications.service';
 
 export type ModuleHealthStatus = 'HEALTHY' | 'DEGRADED' | 'DOWN';
+export type CapacityUpgradeStatus = 'COMFORTABLE' | 'PLAN_UPGRADE_SOON' | 'UPGRADE_NOW';
+
+export interface ServerCapacityForecast {
+  provider: string;
+  detectedPlan: string;
+  nodeVersion: string;
+  platform: string;
+  cpuCores: number;
+  loadAvg1m: number;
+  cpuUsagePct: number;
+  totalRamMb: number;
+  usedRamMb: number;
+  ramUsagePct: number;
+  processRssMb: number;
+  heapUsedMb: number;
+  heapTotalMb: number;
+  dbSizeMb: number | null;
+  dbActiveConnections: number | null;
+  dbMaxConnections: number | null;
+  dbConnectionPct: number | null;
+  estimatedConcurrentPlayers: number;
+  upgradeStatus: CapacityUpgradeStatus;
+  recommendedNextPlan: string | null;
+  recommendations: string[];
+}
 
 export interface ModuleProbeResult {
   id: string;
@@ -39,6 +65,7 @@ export interface SystemHealthReport {
   uptimeSeconds: number;
   memoryMb: number;
   checkedAt: string;
+  capacity: ServerCapacityForecast;
   modules: ModuleProbeResult[];
   incidents: HealthIncident[];
 }
@@ -221,6 +248,8 @@ export class HealthMonitorService {
     const overallStatus: ModuleHealthStatus =
       downCount > 0 ? 'DOWN' : degradedCount > 0 ? 'DEGRADED' : 'HEALTHY';
 
+    const capacity = await this.collectServerCapacity(avgLatencyMs, modules);
+
     await this.processStateTransitions(modules, notifyOnTransition);
 
     const report: SystemHealthReport = {
@@ -231,13 +260,188 @@ export class HealthMonitorService {
       totalCount: modules.length,
       avgLatencyMs,
       uptimeSeconds: Math.floor(process.uptime()),
-      memoryMb: Math.round(process.memoryUsage().rss / (1024 * 1024)),
+      memoryMb: capacity.processRssMb,
       checkedAt: new Date().toISOString(),
+      capacity,
       modules,
       incidents: this.incidents.slice(0, 25),
     };
     this.lastReport = report;
     return report;
+  }
+
+  private detectHostProvider(): string {
+    if (process.env.RENDER_INSTANCE_ID || process.env.RENDER) return 'Render';
+    if (process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_PROJECT_ID) return 'Railway';
+    if (process.env.FLY_ALLOC_ID || process.env.FLY_APP_NAME) return 'Fly.io';
+    if (process.env.DIGITALOCEAN_APP_ID) return 'DigitalOcean App Platform';
+    if (process.env.AWS_EXECUTION_ENV || process.env.ECS_CONTAINER_METADATA_URI) return 'AWS';
+    if (process.env.K_SERVICE) return 'Google Cloud Run';
+    if (process.env.VERCEL) return 'Vercel';
+    if (process.env.NODE_ENV !== 'production') return 'Local Development Host';
+    return 'Self-Hosted / VPS';
+  }
+
+  private classifyServerPlan(totalRamMb: number, cpuCores: number, provider: string): {
+    current: string;
+    next: string | null;
+  } {
+    if (provider === 'Local Development Host') {
+      return {
+        current: `Local Dev (${Math.round(totalRamMb / 1024)} GB RAM · ${cpuCores} vCPU)`,
+        next: 'Production Starter/Growth (2 GB RAM · 2 vCPU) for launch',
+      };
+    }
+    if (totalRamMb <= 1024) {
+      return {
+        current: `Starter (${totalRamMb} MB RAM · ${cpuCores} vCPU)`,
+        next: 'Growth (2 GB RAM · 2 vCPU)',
+      };
+    }
+    if (totalRamMb <= 2560) {
+      return {
+        current: `Standard (${Math.round(totalRamMb / 1024)} GB RAM · ${cpuCores} vCPU)`,
+        next: 'Growth (4 GB RAM · 2–4 vCPU)',
+      };
+    }
+    if (totalRamMb <= 4608) {
+      return {
+        current: `Growth (${Math.round(totalRamMb / 1024)} GB RAM · ${cpuCores} vCPU)`,
+        next: 'Scale (8 GB RAM · 4 vCPU)',
+      };
+    }
+    if (totalRamMb <= 9216) {
+      return {
+        current: `Scale (${Math.round(totalRamMb / 1024)} GB RAM · ${cpuCores} vCPU)`,
+        next: 'Enterprise (16 GB RAM · 8 vCPU + Read Replica)',
+      };
+    }
+    return {
+      current: `Dedicated / High-Capacity (${Math.round(totalRamMb / 1024)} GB RAM · ${cpuCores} vCPU)`,
+      next: null,
+    };
+  }
+
+  private async collectServerCapacity(
+    avgLatencyMs: number,
+    modules: ModuleProbeResult[],
+  ): Promise<ServerCapacityForecast> {
+    const provider = this.detectHostProvider();
+    const cpuCores = Math.max(os.cpus()?.length || 1, 1);
+    const totalRamMb = Math.round(os.totalmem() / (1024 * 1024));
+    const freeRamMb = Math.round(os.freemem() / (1024 * 1024));
+    const usedRamMb = Math.max(totalRamMb - freeRamMb, 0);
+    const ramUsagePct = totalRamMb > 0 ? Math.min(100, Math.round((usedRamMb / totalRamMb) * 100)) : 0;
+    const mem = process.memoryUsage();
+    const processRssMb = Math.round(mem.rss / (1024 * 1024));
+    const heapUsedMb = Math.round(mem.heapUsed / (1024 * 1024));
+    const heapTotalMb = Math.round(mem.heapTotal / (1024 * 1024));
+    const loadAvg1m = Number((os.loadavg?.()[0] || 0).toFixed(2));
+    const cpuUsagePct = Math.min(100, Math.round((loadAvg1m / cpuCores) * 100));
+
+    let dbSizeMb: number | null = null;
+    let dbActiveConnections: number | null = null;
+    let dbMaxConnections: number | null = null;
+    let dbConnectionPct: number | null = null;
+
+    try {
+      const [sizeRows, connRows, maxRows] = await Promise.all([
+        this.prisma.$queryRaw<Array<{ size_bytes: bigint | number }>>`
+          SELECT pg_database_size(current_database()) AS size_bytes
+        `,
+        this.prisma.$queryRaw<Array<{ active: bigint | number }>>`
+          SELECT count(*)::int AS active FROM pg_stat_activity WHERE datname = current_database()
+        `,
+        this.prisma.$queryRaw<Array<{ max_connections: string }>>`
+          SHOW max_connections
+        `,
+      ]);
+      const sizeBytes = Number(sizeRows?.[0]?.size_bytes ?? 0);
+      if (Number.isFinite(sizeBytes) && sizeBytes > 0) {
+        dbSizeMb = Number((sizeBytes / (1024 * 1024)).toFixed(1));
+      }
+      dbActiveConnections = Number(connRows?.[0]?.active ?? 0);
+      dbMaxConnections = Number(maxRows?.[0]?.max_connections ?? 100);
+      if (dbMaxConnections > 0) {
+        dbConnectionPct = Math.min(100, Math.round((dbActiveConnections / dbMaxConnections) * 100));
+      }
+    } catch {
+      // Non-blocking if restricted DB permissions
+    }
+
+    const plan = this.classifyServerPlan(totalRamMb, cpuCores, provider);
+    const recommendations: string[] = [];
+    let upgradeStatus: CapacityUpgradeStatus = 'COMFORTABLE';
+
+    if (ramUsagePct >= 85 || (dbConnectionPct !== null && dbConnectionPct >= 80) || avgLatencyMs >= 600) {
+      upgradeStatus = 'UPGRADE_NOW';
+    } else if (ramUsagePct >= 70 || (dbConnectionPct !== null && dbConnectionPct >= 60) || avgLatencyMs >= 300) {
+      upgradeStatus = 'PLAN_UPGRADE_SOON';
+    }
+
+    if (ramUsagePct >= 85) {
+      recommendations.push(
+        `Host RAM is critically high (${ramUsagePct}% used). Upgrade to ${plan.next || 'a higher memory tier'} to prevent OOM restarts during tournament peaks.`,
+      );
+    } else if (ramUsagePct >= 70) {
+      recommendations.push(
+        `Host RAM is at ${ramUsagePct}% (${usedRamMb} MB / ${totalRamMb} MB). Plan an upgrade to ${plan.next || 'the next RAM tier'} before large 150+ player events.`,
+      );
+    }
+
+    if (dbConnectionPct !== null && dbConnectionPct >= 60) {
+      recommendations.push(
+        `PostgreSQL connections are at ${dbConnectionPct}% (${dbActiveConnections}/${dbMaxConnections}). Enable PgBouncer connection pooling or upgrade your DB tier.`,
+      );
+    }
+
+    if (avgLatencyMs >= 300) {
+      recommendations.push(
+        `Average module probe latency is ${avgLatencyMs}ms. Check database indexes, co-locate API & PostgreSQL in the same region, or scale CPU.`,
+      );
+    }
+
+    const redisMod = modules.find((m) => m.id === 'redis');
+    if (redisMod && redisMod.status !== 'HEALTHY') {
+      recommendations.push(
+        'Redis cache is running in fallback mode. Connect a managed Redis instance before scaling beyond 100 concurrent players so rate limits & Socket.IO sessions stay shared across workers.',
+      );
+    }
+
+    if (recommendations.length === 0) {
+      recommendations.push(
+        `Healthy headroom on ${plan.current}. No immediate server upgrade required — continue monitoring during weekend tournament peaks.`,
+      );
+    }
+
+    // Conservative estimate of concurrent active players supported comfortably
+    const ramHeadroomPlayers = Math.max(50, Math.round((totalRamMb * 0.5) / 4));
+    const dbHeadroomPlayers = dbMaxConnections ? Math.max(50, dbMaxConnections * 4) : 400;
+    const estimatedConcurrentPlayers = Math.min(ramHeadroomPlayers, dbHeadroomPlayers);
+
+    return {
+      provider,
+      detectedPlan: plan.current,
+      nodeVersion: process.version,
+      platform: `${os.platform()} (${os.arch()})`,
+      cpuCores,
+      loadAvg1m,
+      cpuUsagePct,
+      totalRamMb,
+      usedRamMb,
+      ramUsagePct,
+      processRssMb,
+      heapUsedMb,
+      heapTotalMb,
+      dbSizeMb,
+      dbActiveConnections,
+      dbMaxConnections,
+      dbConnectionPct,
+      estimatedConcurrentPlayers,
+      upgradeStatus,
+      recommendedNextPlan: upgradeStatus === 'COMFORTABLE' ? null : plan.next,
+      recommendations,
+    };
   }
 
   async getLatestReport(): Promise<SystemHealthReport> {

@@ -2,6 +2,7 @@ import * as crypto from 'crypto';
 import { randomBytes } from 'crypto';
 import {
   Injectable,
+  Logger,
   OnModuleInit,
   ConflictException,
   UnauthorizedException,
@@ -53,6 +54,7 @@ interface PendingRegistrationData {
 
 @Injectable()
 export class AuthService implements OnModuleInit {
+  private readonly logger = new Logger(AuthService.name);
   private pendingRegistrations = new Map<string, PendingRegistrationData>();
   private pendingRegistrationsByEmail = new Map<
     string,
@@ -1935,6 +1937,176 @@ export class AuthService implements OnModuleInit {
       success: true,
       revokedCount: otherSessions.length,
       message: 'Signed out of all other devices.',
+    };
+  }
+
+  private maskEmailForOtp(email: string): string {
+    const [local, domain] = String(email || '').split('@');
+    if (!local || !domain) return '***';
+    const visible = local.length <= 2 ? local[0] : `${local.slice(0, 2)}`;
+    return `${visible}${'*'.repeat(Math.max(3, Math.min(6, local.length - 1)))}@${domain}`;
+  }
+
+  async createAdminLoginOtpChallenge(
+    user: any,
+    meta?: { userAgent?: string; ipAddress?: string; platform?: string },
+  ) {
+    const otpCode = crypto.randomInt(100000, 1000000).toString();
+    const otpChallengeId = crypto.randomBytes(24).toString('hex');
+    const otpHash = crypto.createHash('sha256').update(otpCode).digest('hex');
+    const cacheKey = `auth:admin-otp:${otpChallengeId}`;
+    const ttlSeconds = 600; // 10 minutes
+
+    const payload = {
+      userId: user.id,
+      email: user.email,
+      firstName: user.firstName || 'Admin',
+      role: user.role,
+      otpHash,
+      attempts: 0,
+      lastSentAt: Date.now(),
+      meta: meta || { platform: 'web' },
+    };
+
+    await this.cacheService.set(cacheKey, JSON.stringify(payload), ttlSeconds);
+
+    const roleLabel =
+      user.role === UserRole.SUPER_ADMIN ? 'Super Admin' : 'Club Organizer';
+
+    // Dispatch email asynchronously/safely so slow SMTP never blocks the response
+    void this.emailService
+      .sendAdminLoginOtp(user.email, user.firstName || 'Admin', otpCode, roleLabel)
+      .catch((err: any) => {
+        this.logger.warn(
+          `Admin login OTP email dispatch error for ${user.email}: ${err?.message || err}`,
+        );
+      });
+
+    if (process.env.NODE_ENV !== 'production') {
+      this.logger.log(`[DEV ADMIN 2FA OTP] ${user.email} -> ${otpCode}`);
+    }
+
+    return {
+      requiresOtp: true,
+      otpChallengeId,
+      maskedEmail: this.maskEmailForOtp(user.email),
+      expiresInSeconds: ttlSeconds,
+    };
+  }
+
+  async verifyAdminLoginOtp(otpChallengeId: string, otpCode: string) {
+    const cleanId = String(otpChallengeId || '').trim();
+    const cleanOtp = String(otpCode || '').replace(/\D/g, '').trim();
+    if (!cleanId || cleanOtp.length !== 6) {
+      throw new BadRequestException('Please enter a valid 6-digit verification code.');
+    }
+
+    const cacheKey = `auth:admin-otp:${cleanId}`;
+    const raw = await this.cacheService.get(cacheKey);
+    if (!raw) {
+      throw new UnauthorizedException(
+        'Your verification code has expired. Please sign in again to request a new code.',
+      );
+    }
+
+    let challenge: any;
+    try {
+      challenge = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    } catch {
+      await this.cacheService.del(cacheKey);
+      throw new UnauthorizedException('Invalid verification session. Please sign in again.');
+    }
+
+    const candidateHash = crypto.createHash('sha256').update(cleanOtp).digest('hex');
+    const storedBuf = Buffer.from(String(challenge.otpHash || ''), 'hex');
+    const candBuf = Buffer.from(candidateHash, 'hex');
+    const isMatch =
+      storedBuf.length === candBuf.length &&
+      crypto.timingSafeEqual(storedBuf, candBuf);
+
+    if (!isMatch) {
+      const nextAttempts = Number(challenge.attempts || 0) + 1;
+      if (nextAttempts >= 5) {
+        await this.cacheService.del(cacheKey);
+        throw new UnauthorizedException(
+          'Too many incorrect verification codes. Please sign in again to request a new code.',
+        );
+      }
+      challenge.attempts = nextAttempts;
+      await this.cacheService.set(cacheKey, JSON.stringify(challenge), 600);
+      throw new UnauthorizedException(
+        `Incorrect verification code. ${5 - nextAttempts} attempt${5 - nextAttempts === 1 ? '' : 's'} remaining.`,
+      );
+    }
+
+    // One-time use: immediately invalidate the OTP challenge
+    await this.cacheService.del(cacheKey);
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: challenge.userId },
+      include: { club: true },
+    });
+    if (!user || user.deletedAt != null || user.status !== MemberStatus.ACTIVE) {
+      throw new UnauthorizedException('Account is no longer active.');
+    }
+
+    return this.login(user, challenge.meta);
+  }
+
+  async resendAdminLoginOtp(otpChallengeId: string) {
+    const cleanId = String(otpChallengeId || '').trim();
+    if (!cleanId) {
+      throw new BadRequestException('Verification session ID is required.');
+    }
+    const cacheKey = `auth:admin-otp:${cleanId}`;
+    const raw = await this.cacheService.get(cacheKey);
+    if (!raw) {
+      throw new UnauthorizedException(
+        'Your verification session has expired. Please sign in again.',
+      );
+    }
+
+    let challenge: any;
+    try {
+      challenge = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    } catch {
+      await this.cacheService.del(cacheKey);
+      throw new UnauthorizedException('Invalid verification session. Please sign in again.');
+    }
+
+    const elapsedMs = Date.now() - Number(challenge.lastSentAt || 0);
+    if (elapsedMs < 45_000) {
+      const waitSec = Math.ceil((45_000 - elapsedMs) / 1000);
+      throw new BadRequestException(
+        `Please wait ${waitSec}s before requesting another code.`,
+      );
+    }
+
+    const otpCode = crypto.randomInt(100000, 1000000).toString();
+    challenge.otpHash = crypto.createHash('sha256').update(otpCode).digest('hex');
+    challenge.attempts = 0;
+    challenge.lastSentAt = Date.now();
+    await this.cacheService.set(cacheKey, JSON.stringify(challenge), 600);
+
+    const roleLabel =
+      challenge.role === UserRole.SUPER_ADMIN ? 'Super Admin' : 'Club Organizer';
+
+    void this.emailService
+      .sendAdminLoginOtp(challenge.email, challenge.firstName || 'Admin', otpCode, roleLabel)
+      .catch((err: any) => {
+        this.logger.warn(
+          `Admin login OTP resend error for ${challenge.email}: ${err?.message || err}`,
+        );
+      });
+
+    if (process.env.NODE_ENV !== 'production') {
+      this.logger.log(`[DEV ADMIN 2FA OTP RESEND] ${challenge.email} -> ${otpCode}`);
+    }
+
+    return {
+      success: true,
+      maskedEmail: this.maskEmailForOtp(challenge.email),
+      expiresInSeconds: 600,
     };
   }
 }

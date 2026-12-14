@@ -351,6 +351,41 @@ export class EmailService {
     );
   }
 
+  async sendAdminLoginOtp(
+    to: string,
+    firstName: string,
+    otpCode: string,
+    roleLabel = 'Administrator',
+  ): Promise<EmailResult> {
+    const recipientName = await this.getRecipientName(to, firstName);
+    const html = this.wrap(
+      'Admin Sign-In Security Code',
+      `
+      ${this.p(`Hello <strong>${recipientName}</strong>,`)}
+      ${this.p(`A sign-in attempt was made to your OpenClubOS <strong>${roleLabel}</strong> account. Enter the 6-digit verification code below to complete your sign-in:`)}
+      <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin: 28px 0;">
+        <tr>
+          <td align="center">
+            <div style="background-color: #f0fdf4; border: 2px dashed #009a60; border-radius: 14px; padding: 20px 24px; display: inline-block; text-align: center;">
+              <p style="margin: 0 0 6px 0; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #065f46; font-weight: 700;">Two-Factor Security Code</p>
+              <span style="font-family: 'Courier New', Courier, monospace; font-size: 38px; font-weight: 800; letter-spacing: 12px; color: #009a60; display: block; margin-left: 12px;">${otpCode}</span>
+            </div>
+          </td>
+        </tr>
+      </table>
+      ${this.infoBox('<strong>⏱ Expires in 10 minutes:</strong> Never share this code with anyone. If you did not try to sign in, please reset your password immediately.', '#fef2f2', '#fecaca', '#991b1b')}
+      ${this.p('Best regards,<br/><strong>OpenClubOS Security</strong>')}
+    `,
+    );
+
+    return this.send(
+      to,
+      `${otpCode} is your OpenClubOS Admin sign-in code`,
+      html,
+      `Admin 2FA login OTP sent to ${to}`,
+    );
+  }
+
   // ────────────────────────────────────────────────────────────────
   // 2b. Club Admin Welcome
   // ────────────────────────────────────────────────────────────────

@@ -5,9 +5,14 @@ import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
 import { Icons } from "@/components/ui/icons"
-import { Eye, EyeOff, AlertCircle, Clock } from "lucide-react"
+import { Eye, EyeOff, AlertCircle, Clock, ShieldCheck, ArrowLeft } from "lucide-react"
 import { useAuth } from "@/lib/auth/AuthContext"
-import { loginRequest, resendVerificationRequest } from "@/lib/api/auth"
+import {
+  loginRequest,
+  resendVerificationRequest,
+  verifyAdminOtpRequest,
+  resendAdminOtpRequest,
+} from "@/lib/api/auth"
 import { Modal } from "@/components/ui/modal"
 import { toast } from "sonner"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -35,6 +40,14 @@ function LoginPageInner() {
   const [isResending, setIsResending] = React.useState(false)
   const [lockedAccounts, setLockedAccounts] = React.useState<Record<string, number>>({})
   const [nowMs, setNowMs] = React.useState(() => Date.now())
+  const [otpChallenge, setOtpChallenge] = React.useState<{
+    otpChallengeId: string
+    maskedEmail: string
+  } | null>(null)
+  const [otpCode, setOtpCode] = React.useState("")
+  const [isVerifyingOtp, setIsVerifyingOtp] = React.useState(false)
+  const [otpResendCooldown, setOtpResendCooldown] = React.useState(0)
+  const [isResendingOtp, setIsResendingOtp] = React.useState(false)
   const { login } = useAuth()
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -76,11 +89,33 @@ function LoginPageInner() {
     defaultValues: { email: "", password: "" },
   })
 
+  React.useEffect(() => {
+    if (otpResendCooldown <= 0) return
+    const timer = setInterval(() => {
+      setOtpResendCooldown((prev) => Math.max(0, prev - 1))
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [otpResendCooldown])
+
   async function onSubmit(data: LoginFormValues) {
     if (isLoading) return
     setIsLoading(true)
     try {
       const response = await loginRequest(data);
+      if (response.requiresOtp && response.otpChallengeId) {
+        setOtpChallenge({
+          otpChallengeId: response.otpChallengeId,
+          maskedEmail: response.maskedEmail || data.email,
+        });
+        setOtpCode("");
+        setOtpResendCooldown(45);
+        toast.success(`Security code sent to ${response.maskedEmail || data.email}`);
+        setIsLoading(false);
+        return;
+      }
+      if (!response.user || !response.accessToken) {
+        throw new Error("Unexpected login response. Please try again.");
+      }
       if (response.user.role === "PLAYER") {
         throw new Error(
           "Access Denied: The Web Admin Portal is reserved for Tournament Organizers and Club Administrators. Players must access Openclub through the Mobile App."
@@ -102,6 +137,48 @@ function LoginPageInner() {
         toast.error(msg);
       }
       setIsLoading(false)
+    }
+  }
+
+  async function handleVerifyOtpSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!otpChallenge || isVerifyingOtp) return
+    const cleaned = otpCode.replace(/\D/g, "").slice(0, 6)
+    if (cleaned.length !== 6) {
+      toast.error("Please enter the 6-digit verification code sent to your email.")
+      return
+    }
+    setIsVerifyingOtp(true)
+    try {
+      const res = await verifyAdminOtpRequest(otpChallenge.otpChallengeId, cleaned)
+      if (res.user.role === "PLAYER") {
+        throw new Error(
+          "Access Denied: The Web Admin Portal is reserved for Tournament Organizers and Club Administrators."
+        )
+      }
+      login(res.accessToken, res.user, rememberMe)
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Invalid verification code."
+      toast.error(msg)
+      if (msg.toLowerCase().includes("expired") || msg.toLowerCase().includes("too many")) {
+        setOtpChallenge(null)
+        setOtpCode("")
+      }
+      setIsVerifyingOtp(false)
+    }
+  }
+
+  async function handleResendAdminOtp() {
+    if (!otpChallenge || isResendingOtp || otpResendCooldown > 0) return
+    setIsResendingOtp(true)
+    try {
+      await resendAdminOtpRequest(otpChallenge.otpChallengeId)
+      setOtpResendCooldown(45)
+      toast.success(`A fresh security code has been sent to ${otpChallenge.maskedEmail}.`)
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to resend security code.")
+    } finally {
+      setIsResendingOtp(false)
     }
   }
 
@@ -132,6 +209,86 @@ function LoginPageInner() {
         {/* LEFT COLUMN - Form */}
         <div className="w-full lg:w-1/2 flex flex-col justify-center p-8 lg:p-16 relative z-10">
           <div className="w-full max-w-[400px] mx-auto">
+            {otpChallenge ? (
+              <div className="space-y-6">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOtpChallenge(null)
+                    setOtpCode("")
+                  }}
+                  className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#64748B] hover:text-[#0F172A] transition-colors cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  Back to Sign In
+                </button>
+
+                <div className="w-12 h-12 rounded-2xl bg-[#E8F5ED] text-[#009A60] flex items-center justify-center">
+                  <ShieldCheck className="w-6 h-6" />
+                </div>
+
+                <div>
+                  <h2 className="text-[24px] font-semibold text-[#0F172A]">Verify Your Sign-In</h2>
+                  <p className="text-[14px] font-normal text-[#64748B] mt-2 leading-relaxed">
+                    We sent a 6-digit security code to{" "}
+                    <span className="font-semibold text-[#0F172A]">{otpChallenge.maskedEmail}</span>.
+                    Enter it below to continue.
+                  </p>
+                </div>
+
+                <form onSubmit={handleVerifyOtpSubmit} className="space-y-5">
+                  <div>
+                    <label
+                      htmlFor="admin-otp"
+                      className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-2"
+                    >
+                      6-Digit Security Code
+                    </label>
+                    <input
+                      id="admin-otp"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      autoFocus
+                      maxLength={6}
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      placeholder="000000"
+                      className="w-full h-14 bg-[#F5F7F6] border border-[#E8ECEA] rounded-xl px-4 text-center text-[24px] font-semibold tracking-[0.45em] text-[#0F172A] placeholder:text-[#CBD5E1] transition-all focus:outline-none focus:bg-white focus:border-[#009A60] focus:ring-[3px] focus:ring-[#009A60]/20"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isVerifyingOtp || otpCode.length !== 6}
+                    className="w-full h-12 bg-[#009A60] text-white rounded-xl px-6 flex items-center justify-center gap-2 font-medium text-[14px] transition-all hover:bg-[#008754] active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    {isVerifyingOtp ? (
+                      <Icons.spinner className="w-5 h-5 animate-spin text-white" />
+                    ) : (
+                      "Verify & Sign In"
+                    )}
+                  </button>
+                </form>
+
+                <div className="pt-2 flex items-center justify-between text-[13px]">
+                  <span className="text-[#64748B]">Didn&apos;t receive the code?</span>
+                  <button
+                    type="button"
+                    disabled={isResendingOtp || otpResendCooldown > 0}
+                    onClick={handleResendAdminOtp}
+                    className="font-medium text-[#009A60] hover:text-[#008754] disabled:text-[#94A3B8] disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    {isResendingOtp
+                      ? "Sending..."
+                      : otpResendCooldown > 0
+                        ? `Resend in ${otpResendCooldown}s`
+                        : "Resend Code"}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
             <h2 className="text-[24px] font-semibold text-[#0F172A]">Welcome Back</h2>
             <p className="text-[14px] font-normal text-[#64748B] mt-2 mb-8">
               Enter your credentials to access your Organizer dashboard.
@@ -257,6 +414,8 @@ function LoginPageInner() {
                 Don't have an account? <a href="/signup-organisation" className="text-[#009A60] hover:text-[#008754] transition-colors font-medium no-underline">Create one</a>
               </p>
             </div>
+              </>
+            )}
           </div>
         </div>
 

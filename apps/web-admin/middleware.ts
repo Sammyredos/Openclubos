@@ -18,6 +18,32 @@ export function middleware(request: NextRequest) {
     return res;
   };
 
+  // Localhost-only & Super-Admin-only gate for /mobile-preview
+  // (Capacitor native mobile builds export /mobile-preview statically and never run Next.js middleware)
+  if (pathname === '/mobile-preview' || pathname.startsWith('/mobile-preview/')) {
+    const rawHost = (request.headers.get('host') || request.nextUrl.hostname || '').toLowerCase();
+    const hostname = rawHost.split(':')[0];
+    const isLocalhost =
+      hostname === 'localhost' ||
+      hostname === '127.0.0.1' ||
+      hostname === '::1' ||
+      hostname.endsWith('.local');
+    if (!isLocalhost) {
+      return NextResponse.redirect(new URL('/app-redirect', request.url));
+    }
+    if (token) {
+      return verifyAccessToken(request, token)
+        .then((payload) => {
+          if (payload?.role === 'CLUB_ADMIN' || payload?.role === 'MANAGER') {
+            return NextResponse.redirect(new URL('/organizer-admin/dashboard', request.url));
+          }
+          return NextResponse.next();
+        })
+        .catch(() => NextResponse.next());
+    }
+    return NextResponse.next();
+  }
+
   // Public routes — always allow
   if (
     pathname === '/login' ||
@@ -28,7 +54,6 @@ export function middleware(request: NextRequest) {
     pathname.startsWith('/verify-email') ||
     pathname.startsWith('/accept-invite') ||
     pathname.startsWith('/tournaments') ||
-    pathname.startsWith('/mobile-preview') ||
     pathname === '/signup-organisation' ||
     pathname === '/' ||
     pathname.startsWith('/_next') ||

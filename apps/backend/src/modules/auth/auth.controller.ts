@@ -161,11 +161,24 @@ export class AuthController {
         .trim() ||
       req?.ip ||
       undefined;
-    const result = await this.authService.login(user, {
+    const loginMeta = {
       userAgent: req?.headers?.['user-agent'],
       ipAddress: clientIp,
       platform: platform || 'web',
-    });
+    };
+
+    // Extra 2FA Email OTP layer for Super Admin & Organizers on Web Console
+    const isWebAdminLogin =
+      platform !== 'mobile' &&
+      platform !== 'flutter' &&
+      user.role !== UserRole.PLAYER &&
+      process.env.DISABLE_ADMIN_LOGIN_OTP !== 'true';
+
+    if (isWebAdminLogin) {
+      return this.authService.createAdminLoginOtpChallenge(user, loginMeta);
+    }
+
+    const result = await this.authService.login(user, loginMeta);
     const cookieOpts = this.getAuthCookieOptions(req);
 
     // Clear any stale cookie variant before issuing the fresh session cookie
@@ -176,6 +189,34 @@ export class AuthController {
     });
 
     return result;
+  }
+
+  @Throttle({ default: { limit: 15, ttl: 60000 } })
+  @Post('verify-admin-otp')
+  @HttpCode(HttpStatus.OK)
+  async verifyAdminOtp(
+    @Request() req: any,
+    @Body() body: { otpChallengeId: string; otp: string },
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.verifyAdminLoginOtp(
+      body?.otpChallengeId,
+      body?.otp,
+    );
+    const cookieOpts = this.getAuthCookieOptions(req);
+    res.clearCookie('accessToken', { ...cookieOpts });
+    res.cookie('accessToken', result.accessToken, {
+      ...cookieOpts,
+      maxAge: 30 * 24 * 60 * 60 * 1000,
+    });
+    return result;
+  }
+
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Post('resend-admin-otp')
+  @HttpCode(HttpStatus.OK)
+  async resendAdminOtp(@Body() body: { otpChallengeId: string }) {
+    return this.authService.resendAdminLoginOtp(body?.otpChallengeId);
   }
 
   @Post('refresh')

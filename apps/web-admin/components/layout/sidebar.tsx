@@ -317,9 +317,20 @@ function SidebarInner() {
     return <SidebarSkeleton />;
   }
 
+  const isLocalhostEnv =
+    typeof window !== "undefined" &&
+    (window.location.hostname === "localhost" ||
+      window.location.hostname === "127.0.0.1" ||
+      window.location.hostname.endsWith(".local"));
+
   const sections =
     user.role === "SUPER_ADMIN"
-      ? SUPER_ADMIN_SECTIONS
+      ? SUPER_ADMIN_SECTIONS.map((section) => ({
+          ...section,
+          items: section.items.filter((item) =>
+            item.href === "/mobile-preview" ? isLocalhostEnv : true
+          ),
+        }))
       : CLUB_ADMIN_SECTIONS.map((section) => ({
         ...section,
         items: section.items.filter((item) => {

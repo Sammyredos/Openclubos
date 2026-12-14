@@ -507,10 +507,12 @@ export default function SuperAdminDashboard() {
     const fetchModuleHealth = async () => {
       if (document.hidden) return;
       const token = getAuthToken();
-      if (!token) return;
+      const headers: Record<string, string> = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
       try {
         const res = await fetch(`${API_BASE}/health/modules`, {
-          headers: { Authorization: `Bearer ${token}` },
+          headers,
+          credentials: "include",
           cache: "no-store",
         });
         if (res.ok) {

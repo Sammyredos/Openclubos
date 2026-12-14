@@ -26,9 +26,13 @@ export interface AuthUser {
 }
 
 export interface LoginResponse {
-  accessToken: string;
+  accessToken?: string;
   refreshToken?: string;
-  user: AuthUser;
+  user?: AuthUser;
+  requiresOtp?: boolean;
+  otpChallengeId?: string;
+  maskedEmail?: string;
+  expiresInSeconds?: number;
 }
 
 function clearAuthSession() {
@@ -139,6 +143,45 @@ export async function loginRequest(payload: LoginPayload): Promise<LoginResponse
     throw new Error(msg);
   }
 
+  return res.json();
+}
+
+export async function verifyAdminOtpRequest(
+  otpChallengeId: string,
+  otp: string,
+): Promise<{ accessToken: string; refreshToken?: string; user: AuthUser }> {
+  const res = await fetch(`${API_BASE}/auth/verify-admin-otp`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-client-platform': 'web',
+    },
+    body: JSON.stringify({ otpChallengeId, otp }),
+  });
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({}));
+    throw new Error(error.message || 'Invalid or expired verification code.');
+  }
+  return res.json();
+}
+
+export async function resendAdminOtpRequest(
+  otpChallengeId: string,
+): Promise<{ success: boolean; maskedEmail: string; expiresInSeconds: number }> {
+  const res = await fetch(`${API_BASE}/auth/resend-admin-otp`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-client-platform': 'web',
+    },
+    body: JSON.stringify({ otpChallengeId }),
+  });
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({}));
+    throw new Error(error.message || 'Unable to resend verification code.');
+  }
   return res.json();
 }
 
