@@ -1812,6 +1812,24 @@ export class AuthService implements OnModuleInit {
     // Standard security protocol: revoke all other device sessions & rotate current session token
     await this.logoutAllDevices(userId, currentSessionId).catch(() => {});
 
+    let activeSessionId = currentSessionId;
+    if (!activeSessionId && (this.prisma as any).userSession?.create) {
+      try {
+        const created = await (this.prisma as any).userSession.create({
+          data: {
+            userId: updatedUser.id,
+            deviceName: 'OpenClubOS Mobile',
+            platform: 'MOBILE',
+            location: [updatedUser.city, updatedUser.state].filter(Boolean).join(', ') || null,
+          },
+          select: { id: true },
+        });
+        activeSessionId = created?.id;
+      } catch {
+        // non-blocking
+      }
+    }
+
     const effectiveRole =
       updatedUser.role === UserRole.STAFF ? UserRole.PLAYER : updatedUser.role;
     const freshAccessToken = this.jwtService.sign({
@@ -1819,7 +1837,7 @@ export class AuthService implements OnModuleInit {
       sub: updatedUser.id,
       role: effectiveRole,
       clubId: updatedUser.clubId,
-      sid: currentSessionId,
+      sid: activeSessionId,
       uat: updatedUser.updatedAt
         ? new Date(updatedUser.updatedAt).getTime()
         : undefined,

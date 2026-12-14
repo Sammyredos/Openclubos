@@ -9755,6 +9755,7 @@ export default function MobilePreviewPage() {
       isTablet,
       allAvailableHostClubs,
       getInMemoryMobileToken,
+      setInMemoryMobileToken,
       pendingPlayGolfTarget,
       setPendingPlayGolfTarget,
       openPlayGolfSession: (target: { kind: "mini" | "casual"; id: string; preferLobby?: boolean }) => {
