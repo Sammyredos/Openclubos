@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   CoachingBookingStatus,
@@ -15,6 +16,7 @@ import {
 import { PrismaService } from '../../common/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { EmailService } from '../email/email.service';
+import { UploadsService } from '../uploads/uploads.service';
 import { buildCourseLogoUrl, getCoursesDataVersion } from '../courses/courses.service';
 import { optimizeImageDataUri } from '../../common/utils/image-optimizer.util';
 
@@ -77,6 +79,7 @@ export class CoachingService {
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
     private readonly emailService: EmailService,
+    @Optional() private readonly uploadsService?: UploadsService,
   ) {}
 
   private async withProWalletLock<T>(proId: string, fn: () => Promise<T>): Promise<T> {
@@ -2260,22 +2263,26 @@ export class CoachingService {
     if (!rawCertDoc) {
       throw new BadRequestException('Please upload your Golf Professional Certificate.');
     }
-    // Enforce strict 2MB limit (~2.75MB base64) for non-image PDFs; images are auto-compressed via sharp
+    // Enforce generous object-storage limits when S3/R2/Hetzner is active, tight DB limits otherwise
+    const maxPdfLen = this.uploadsService?.isConfigured() ? 28_000_000 : 2_800_000;
     const validateDocSize = (raw: string, label: string) => {
       if (raw.startsWith('data:image/')) {
-        if (raw.length > 8_000_000) {
-          throw new BadRequestException(`${label} image is too large. Please upload an image under 5MB.`);
+        if (raw.length > 12_000_000) {
+          throw new BadRequestException(`${label} image is too large. Please upload an image under 10MB.`);
         }
-      } else if (raw.length > 2_800_000) {
+      } else if (raw.startsWith('data:application/pdf;base64,') && raw.length > maxPdfLen) {
         throw new BadRequestException(
-          `${label} PDF exceeds 2MB. Please compress the PDF or upload a clear JPG/PNG photo for automatic compression.`,
+          `${label} PDF exceeds maximum size limit. Please upload a compressed PDF or JPG/PNG photo.`,
         );
       }
     };
     validateDocSize(rawIdDoc, 'Means of Identification');
     validateDocSize(rawCertDoc, 'Golf Professional Certificate');
 
-    const processDoc = async (raw: string): Promise<string> => {
+    const processDoc = async (raw: string, stem: string): Promise<string> => {
+      if (this.uploadsService) {
+        return (await this.uploadsService.offloadMediaValue(raw, 'document', stem)) || raw;
+      }
       if (raw.startsWith('data:image/')) {
         return (await optimizeImageDataUri(raw, 'banner')) || raw;
       }
@@ -2292,8 +2299,8 @@ export class CoachingService {
     }
 
     const [optimizedIdDoc, optimizedCertDoc] = await Promise.all([
-      processDoc(rawIdDoc),
-      processDoc(rawCertDoc),
+      processDoc(rawIdDoc, `id_${userId}`),
+      processDoc(rawCertDoc, `cert_${userId}`),
     ]);
 
     const specialties = Array.isArray(dto.specialties)

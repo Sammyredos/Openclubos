@@ -49,6 +49,7 @@ export interface Tournament {
   _count?: { registrations: number };
   lockedGroupingsDays?: number[];
   bannerUrl?: string | null;
+  videoUrl?: string | null;
   description?: string | null;
   autoGrouping?: boolean;
   startType?: 'TEE_TIMES' | 'SHOTGUN';
@@ -65,6 +66,7 @@ export type UpdateTournamentPayload = {
   status?: Tournament['status'];
   description?: string | null;
   bannerUrl?: string | null;
+  videoUrl?: string | null;
   venue?: string | null;
   location?: string | null;
   registrationOpenAt?: string | null;

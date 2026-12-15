@@ -1530,6 +1530,10 @@ export default function MobilePreviewPage() {
       const isSimulated = simulatedActiveFriendIds.includes(p.id) || simulatedActiveFriendIds.includes(p.registrationId);
       const hasStarted = playedHoles.length > 0 || (p.gross && p.gross !== "--") || pThru > 0 || Boolean(p.roundStarted) || isSimulated;
 
+      const isNineHoleTournament = holes.length <= 9 || Number((activeTournament as any)?.holes) === 9;
+      const compHolesMode: "FULL_18" | "FRONT_9" | "BACK_9" = isNineHoleTournament
+        ? (holes[0]?.hole >= 10 ? "BACK_9" : "FRONT_9")
+        : "FULL_18";
       return {
         id: p.id,
         name: p.name,
@@ -1539,10 +1543,10 @@ export default function MobilePreviewPage() {
         club: activeTournament?.organizerClub || activeTournament?.clubName || "Home Club",
         hcp: String(p.handicap ?? "0.0"),
         score: hasStarted
-          ? (computedGross > 0 ? `Gross ${computedGross}` : isSimulated ? "Hole 4 • Even" : `Hole ${Math.min(18, Math.max(1, pThru))} • Even`)
+          ? (computedGross > 0 ? `Gross ${computedGross}` : isSimulated ? "Hole 4 • Even" : `Hole ${Math.min(isNineHoleTournament ? 9 : 18, Math.max(1, pThru))} • Even`)
           : "Tee Time: 08:00 AM",
         toPar: computedDiff,
-        currentHole: hasStarted ? Math.min(18, Math.max(1, pThru)) : 1,
+        currentHole: hasStarted ? Math.min(isNineHoleTournament ? 9 : 18, Math.max(1, pThru)) : 1,
         thru: pThru,
         gross: computedGross,
         net: computedGross > 0 ? Math.max(0, computedGross - Math.round(Number(p.handicap || 0))) : 0,
@@ -1554,6 +1558,7 @@ export default function MobilePreviewPage() {
         marker: idx > 0 ? registeredPlayers[0].name : (registeredPlayers[1]?.name || "Marker"),
         pace: "On Pace",
         holes,
+        holesMode: compHolesMode,
         roundStarted: hasStarted,
       };
     });
@@ -3329,6 +3334,7 @@ export default function MobilePreviewPage() {
               ? {
                   ...p,
                   sessionId: payload.sessionId || p.sessionId,
+                  holesMode: payload.holesMode || p.holesMode,
                   courseName: payload.courseName || p.courseName,
                   holesCompleted: nextThru !== undefined ? nextThru : p.holesCompleted,
                   toPar: nextToPar ?? p.toPar,

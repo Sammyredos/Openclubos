@@ -107,6 +107,7 @@ export interface FriendPlayingNowItem {
   courseName: string;
   tournamentLabel?: string;
   mode: "mini" | "casual";
+  holesMode?: PlayGolfHolesMode;
   holesCompleted: number;
   totalStrokes: number;
   holes?: Array<{ hole: number; par: number; yards: number; strokes: number | null }>;

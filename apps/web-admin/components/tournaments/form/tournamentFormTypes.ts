@@ -74,6 +74,7 @@ export const DEFAULT_FORM = {
   courseId: "",
   bannerUrl: "",
   bannerPreview: "",
+  videoUrl: "",
   description: "",
   venue: "NG",
   location: "",

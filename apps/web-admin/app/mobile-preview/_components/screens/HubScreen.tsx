@@ -836,12 +836,17 @@ export function HubScreen({ ctx }: { ctx: any }) {
                         ? (compPlayed.length > 0 ? compPlayed.length : Number(competitor.thru ?? 0))
                         : Number(friend.thru ?? friend.holeNumber ?? 0);
 
+                    const expectedTotalHoles = pg?.holesMode && pg.holesMode !== "FULL_18" ? 9 : 18;
                     const holeLabel =
-                      rawThru >= 18
+                      rawThru >= expectedTotalHoles
                         ? "Final"
                         : rawThru > 0
                           ? `Hole ${rawThru}`
-                          : "Teeing Off";
+                          : pg?.holesMode === "BACK_9"
+                            ? "Back 9"
+                            : pg?.holesMode === "FRONT_9"
+                              ? "Front 9"
+                              : "Teeing Off";
 
                     const formatDiffStr = (diff: number) =>
                       diff === 0 ? "E" : diff > 0 ? `+${diff}` : `${diff}`;
@@ -913,6 +918,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                               scoringFormat: pg.scoringFormat || "STROKE_PLAY",
                               stablefordPoints: pg.stablefordPoints ?? null,
                               mode: pg.mode || "casual",
+                              holesMode: pg.holesMode || (pgHoles.length > 0 && pgHoles.length <= 9 ? (Number(pgHoles[0]?.hole ?? 1) >= 10 ? "BACK_9" : "FRONT_9") : "FULL_18"),
                               position: "LIVE",
                               toPar: computedToPar,
                               thru: rawThru,

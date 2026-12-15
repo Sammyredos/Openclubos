@@ -152,8 +152,18 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
           );
           if (match) {
             const rawHoles = Array.isArray(match.holes) ? match.holes : [];
-            const nextHoles: ScorecardHole[] = Array.from({ length: 18 }, (_, i) => {
-              const holeNum = i + 1;
+            const matchHolesMode: "FULL_18" | "FRONT_9" | "BACK_9" =
+              match.holesMode === "FRONT_9" || match.holesMode === "BACK_9"
+                ? match.holesMode
+                : rawHoles.length > 0 && rawHoles.length <= 9
+                  ? Number(rawHoles[0]?.hole ?? rawHoles[0]?.holeNumber ?? 1) >= 10
+                    ? "BACK_9"
+                    : "FRONT_9"
+                  : "FULL_18";
+            const startNum = matchHolesMode === "BACK_9" ? 10 : 1;
+            const len = matchHolesMode === "FULL_18" ? 18 : 9;
+            const nextHoles: ScorecardHole[] = Array.from({ length: len }, (_, i) => {
+              const holeNum = startNum + i;
               const found = rawHoles.find((h: any) => Number(h.hole ?? h.holeNumber) === holeNum);
               return {
                 hole: holeNum,
@@ -165,6 +175,7 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
             setLiveSessionOverride({
               sessionId: match.sessionId || match.casualRoundId || match.miniTournamentId || sessionId,
               mode: match.mode || competitor?.mode,
+              holesMode: matchHolesMode,
               holes: nextHoles,
               scoringFormat: match.scoringFormat || competitor?.scoringFormat,
               stablefordPoints: match.stablefordPoints ?? competitor?.stablefordPoints,
@@ -230,12 +241,32 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
     );
   }
 
-  // Normalize 18 holes cleanly
-  const holes: ScorecardHole[] = Array.from({ length: 18 }, (_, i) => {
-    const holeNum = i + 1;
-    const found = Array.isArray(competitor.holes)
-      ? competitor.holes.find((h: any) => Number(h.hole ?? h.holeNumber) === holeNum)
-      : null;
+  // Detect whether player is actively playing Full 18, Front 9, or Back 9
+  const rawCompetitorHoles = Array.isArray(competitor.holes) ? competitor.holes : [];
+  const resolvedHolesMode: "FULL_18" | "FRONT_9" | "BACK_9" = (() => {
+    if (competitor.holesMode === "FRONT_9" || competitor.holesMode === "BACK_9" || competitor.holesMode === "FULL_18") {
+      return competitor.holesMode;
+    }
+    if (rawCompetitorHoles.length > 0 && rawCompetitorHoles.length <= 9) {
+      const nums = rawCompetitorHoles.map((h: any) => Number(h.hole ?? h.holeNumber ?? 0)).filter((n: number) => n > 0);
+      if (nums.length > 0 && Math.min(...nums) >= 10) return "BACK_9";
+      return "FRONT_9";
+    }
+    const tourHoleCount = Number(activeTournament?.holes ?? 0);
+    if (tourHoleCount === 9) {
+      const playedBack = rawCompetitorHoles.some((h: any) => Number(h.hole ?? h.holeNumber ?? 0) >= 10 && h.strokes != null);
+      return playedBack ? "BACK_9" : "FRONT_9";
+    }
+    return "FULL_18";
+  })();
+
+  const totalHolesCount = resolvedHolesMode === "FULL_18" ? 18 : 9;
+  const holesStartNum = resolvedHolesMode === "BACK_9" ? 10 : 1;
+
+  // Normalize holes strictly to player's active format (1..18, 1..9, or 10..18)
+  const holes: ScorecardHole[] = Array.from({ length: totalHolesCount }, (_, i) => {
+    const holeNum = holesStartNum + i;
+    const found = rawCompetitorHoles.find((h: any) => Number(h.hole ?? h.holeNumber) === holeNum) || null;
     return {
       hole: holeNum,
       par: Number(found?.par ?? 4),
@@ -244,8 +275,8 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
     };
   });
 
-  const front9 = holes.slice(0, 9);
-  const back9 = holes.slice(9, 18);
+  const front9 = resolvedHolesMode === "BACK_9" ? [] : holes.slice(0, 9);
+  const back9 = resolvedHolesMode === "FRONT_9" ? [] : resolvedHolesMode === "BACK_9" ? holes : holes.slice(9, 18);
 
   const calcSplit = (slice: ScorecardHole[]) => {
     const parTotal = slice.reduce((acc, h) => acc + h.par, 0);
@@ -261,11 +292,11 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
   const totalStats = calcSplit(holes);
 
   const thruCount = totalStats.playedCount > 0 ? totalStats.playedCount : 0;
-  const isFinished = totalStats.playedCount >= 18;
+  const isFinished = totalStats.playedCount >= totalHolesCount;
   const lastScoredHole = [...holes].reverse().find((h) => h.strokes !== null)?.hole ?? null;
   const activePlayingHole = isFinished
-    ? 18
-    : lastScoredHole ?? (holes.find((h) => h.strokes === null)?.hole ?? 1);
+    ? holes[holes.length - 1]?.hole ?? (resolvedHolesMode === "FRONT_9" ? 9 : 18)
+    : lastScoredHole ?? (holes.find((h) => h.strokes === null)?.hole ?? holesStartNum);
 
   const focusedHoleNum = selectedHoleNum ?? activePlayingHole;
   const focusedHole = holes.find((h) => h.hole === focusedHoleNum) || holes[0];
@@ -303,7 +334,7 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
   const courseSubtitle = competitor.club || competitor.courseName || competitor.tournament || "Golf Course";
 
   const handleShare = async () => {
-    const shareText = `${displayName} is ${toParDisplay} (Gross ${displayGross}, Thru ${thruCount}/18) at ${courseSubtitle} on OpenClubOS.`;
+    const shareText = `${displayName} is ${toParDisplay} (Gross ${displayGross}, Thru ${thruCount}/${totalHolesCount}) at ${courseSubtitle} on OpenClubOS.`;
     const res = await nativeShare({
       title: `${displayName} · Live Scorecard`,
       text: shareText,
@@ -521,7 +552,7 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
                 THRU
               </span>
               <span className="text-[17px] font-bold text-[#fffdf7] font-serif tabular-nums block mt-1">
-                {thruCount} / 18
+                {thruCount} / {totalHolesCount}
               </span>
             </div>
             <div className="border-l border-white/10 pl-2.5">
@@ -545,8 +576,8 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
               <Flag className="w-3.5 h-3.5 text-[#c9f26b] shrink-0" />
               <span className="text-[#fffdf7] font-medium truncate">
                 {isFinished
-                  ? "Round Complete · 18 Holes"
-                  : `Playing Hole ${activePlayingHole} · Par ${holes[activePlayingHole - 1]?.par ?? 4}`}
+                  ? `Round Complete · ${totalHolesCount} Holes`
+                  : `Playing Hole ${activePlayingHole} · Par ${holes.find((h) => h.hole === activePlayingHole)?.par ?? 4}`}
               </span>
             </div>
             <button
@@ -565,30 +596,41 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
           </div>
         </div>
 
-        {/* 2. View Switcher: All 18 | Front 9 (OUT) | Back 9 (IN) */}
-        <div className="rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10 p-1 grid grid-cols-3 gap-1">
-          {[
-            { id: "all", label: "All 18" },
-            { id: "out", label: "Front 9 (OUT)" },
-            { id: "in", label: "Back 9 (IN)" },
-          ].map((tab) => {
-            const active = (scorecardViewSection || "all") === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setScorecardViewSection(tab.id)}
-                className={`py-2 px-2 rounded-full text-[12px] font-semibold transition-all cursor-pointer ${
-                  active
-                    ? "bg-[#0f3d2e] text-[#fffdf7] shadow-xs"
-                    : "text-[#0f3d2e]/65 hover:text-[#0f3d2e]"
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
+        {/* 2. View Switcher: Smartly adapts to All 18 vs Front 9 vs Back 9 */}
+        {resolvedHolesMode === "FULL_18" ? (
+          <div className="rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10 p-1 grid grid-cols-3 gap-1">
+            {[
+              { id: "all", label: "All 18" },
+              { id: "out", label: "Front 9 (OUT)" },
+              { id: "in", label: "Back 9 (IN)" },
+            ].map((tab) => {
+              const active = (scorecardViewSection || "all") === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setScorecardViewSection(tab.id)}
+                  className={`py-2 px-2 rounded-full text-[12px] font-semibold transition-all cursor-pointer ${
+                    active
+                      ? "bg-[#0f3d2e] text-[#fffdf7] shadow-xs"
+                      : "text-[#0f3d2e]/65 hover:text-[#0f3d2e]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10 px-4 py-2 flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f]">
+              {resolvedHolesMode === "BACK_9" ? "BACK 9 · IN" : "FRONT 9 · OUT"}
+            </span>
+            <span className="px-2.5 py-0.5 rounded-full bg-[#0f3d2e] text-[#fffdf7] text-[11px] font-semibold">
+              9 Holes ({resolvedHolesMode === "BACK_9" ? "Holes 10–18" : "Holes 1–9"})
+            </span>
+          </div>
+        )}
 
         {/* 3. Helper Caption + Tapped Hole Callout Card */}
         <div className="space-y-2">
@@ -613,11 +655,13 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
           </div>
         </div>
 
-        {/* 4. Front 9 & Back 9 Interactive Hole Grids */}
-        {(scorecardViewSection === "all" || scorecardViewSection === "out" || !scorecardViewSection) &&
+        {/* 4. Interactive Hole Grids (Only render Front 9 / Back 9 matching player's round) */}
+        {resolvedHolesMode !== "BACK_9" &&
+          (resolvedHolesMode === "FRONT_9" || scorecardViewSection === "all" || scorecardViewSection === "out" || !scorecardViewSection) &&
           renderNineCard("FRONT 9 · OUT", front9, outStats, false)}
 
-        {(scorecardViewSection === "all" || scorecardViewSection === "in" || !scorecardViewSection) &&
+        {resolvedHolesMode !== "FRONT_9" &&
+          (resolvedHolesMode === "BACK_9" || scorecardViewSection === "all" || scorecardViewSection === "in" || !scorecardViewSection) &&
           renderNineCard("BACK 9 · IN", back9, inStats, true)}
       </div>
 

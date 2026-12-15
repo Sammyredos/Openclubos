@@ -128,6 +128,30 @@ class EnvironmentVariables {
 
   @IsOptional()
   @IsString()
+  AWS_REGION?: string;
+
+  @IsOptional()
+  @IsString()
+  HETZNER_S3_ENDPOINT?: string;
+
+  @IsOptional()
+  @IsString()
+  HETZNER_S3_ACCESS_KEY?: string;
+
+  @IsOptional()
+  @IsString()
+  HETZNER_S3_SECRET_KEY?: string;
+
+  @IsOptional()
+  @IsString()
+  HETZNER_S3_BUCKET?: string;
+
+  @IsOptional()
+  @IsString()
+  HETZNER_S3_REGION?: string;
+
+  @IsOptional()
+  @IsString()
   R2_ACCESS_KEY?: string;
 
   @IsOptional()

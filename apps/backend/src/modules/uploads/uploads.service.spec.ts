@@ -84,5 +84,45 @@ describe('UploadsService', () => {
       /^https:\/\/cdn\.example\.com\/uploads\/[a-f0-9]{32}-tournament-banner\.jpg$/,
     );
   });
+
+  it('supports tournament videos and categorized prefixes without hitting VPS storage', async () => {
+    const res = await service.getPresignedUrl(
+      'ikoyi-promo.mp4',
+      'video/mp4',
+      'videos',
+    );
+    expect(res.publicUrl).toMatch(
+      /^https:\/\/cdn\.example\.com\/uploads\/videos\/[a-f0-9]{32}-ikoyi-promo\.mp4$/,
+    );
+    expect(res.provider).toBe('CLOUDFLARE_R2');
+  });
+
+  it('supports Hetzner Object Storage (HETZNER_S3_*) auto-detection', async () => {
+    const hzConfig = {
+      get: jest.fn((key: string) => {
+        if (key === 'HETZNER_S3_ENDPOINT') return 'https://fsn1.your-objectstorage.com';
+        if (key === 'HETZNER_S3_BUCKET') return 'openclub-eu';
+        if (key === 'HETZNER_S3_ACCESS_KEY') return 'hz-key';
+        if (key === 'HETZNER_S3_SECRET_KEY') return 'hz-secret';
+        return '';
+      }),
+    } as unknown as ConfigService;
+
+    const hzService = new UploadsService(hzConfig);
+    expect(hzService.getStorageStatus()).toMatchObject({
+      configured: true,
+      provider: 'HETZNER_S3',
+      bucket: 'openclub-eu',
+    });
+    const res = await hzService.getPresignedUrl('player.webp', 'image/webp', 'avatars');
+    expect(res.publicUrl).toMatch(
+      /^https:\/\/fsn1\.your-objectstorage\.com\/openclub-eu\/uploads\/avatars\/[a-f0-9]{32}-player\.webp$/,
+    );
+  });
+
+  it('returns already-hosted external URLs unchanged in offloadMediaValue', async () => {
+    const existing = 'https://cdn.example.com/uploads/avatars/abc-player.webp';
+    await expect(service.offloadMediaValue(existing, 'avatar')).resolves.toBe(existing);
+  });
 });
 

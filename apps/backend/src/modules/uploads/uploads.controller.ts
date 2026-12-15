@@ -2,7 +2,9 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Get,
   Post,
+  Query,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -18,20 +20,30 @@ import { UploadsService } from './uploads.service';
 export class UploadsController {
   constructor(private readonly uploadsService: UploadsService) {}
 
+  @Get('status')
+  getStorageStatus() {
+    return this.uploadsService.getStorageStatus();
+  }
+
   @Post('presigned')
   async getPresignedUrl(@Body() dto: PresignedUrlDto) {
-    return this.uploadsService.getPresignedUrl(dto.filename, dto.contentType);
+    return this.uploadsService.getPresignedUrl(
+      dto.filename,
+      dto.contentType,
+      dto.category || 'uploads',
+    );
   }
 
   @Post('image')
   @UseInterceptors(
     FileInterceptor('file', {
-      limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB max raw upload
+      limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB max raw image upload in RAM -> S3/R2
     }),
   )
   async uploadImage(
     @UploadedFile()
     file: { buffer?: Buffer; originalname?: string } | undefined,
+    @Query('category') category?: string,
   ) {
     if (!file?.buffer) {
       throw new BadRequestException('Image file is required.');
@@ -39,6 +51,29 @@ export class UploadsController {
     return this.uploadsService.uploadVerifiedImage(
       file.buffer,
       file.originalname,
+      category || 'uploads',
+    );
+  }
+
+  @Post('document')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 25 * 1024 * 1024 }, // 25 MB max PDF/media in RAM -> S3/R2 (no VPS disk write)
+    }),
+  )
+  async uploadDocumentOrMedia(
+    @UploadedFile()
+    file: { buffer?: Buffer; originalname?: string; mimetype?: string } | undefined,
+    @Query('category') category?: string,
+  ) {
+    if (!file?.buffer || !file?.mimetype) {
+      throw new BadRequestException('Document or media file is required.');
+    }
+    return this.uploadsService.uploadDocumentOrVideoBuffer(
+      file.buffer,
+      file.originalname || 'document',
+      file.mimetype,
+      category || 'documents',
     );
   }
 }

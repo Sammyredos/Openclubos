@@ -314,6 +314,7 @@ model Tournament {
   // Step 1: Basic Details
   description String?
   bannerUrl   String?
+  videoUrl    String?
   venue       String?
   location    String?
 

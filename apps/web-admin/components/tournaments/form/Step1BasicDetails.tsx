@@ -11,7 +11,9 @@ import {
   ExclamationTriangleIcon,
   ShieldCheckIcon,
 } from "@heroicons/react/24/solid";
-import { Trophy, Sparkles, Loader2 } from "lucide-react";
+import { Trophy, Sparkles, Loader2, Video, Upload, X } from "lucide-react";
+import { uploadMediaFileToStorage } from "@/lib/api/uploads";
+import { toast } from "sonner";
 import { Field } from "./FormPrimitives";
 import type { TournamentFormData } from "./tournamentFormTypes";
 
@@ -56,6 +58,33 @@ export function Step1BasicDetails({
   isAiLocked,
   remainingUses,
 }: Step1BasicDetailsProps) {
+  const [uploadingVideo, setUploadingVideo] = React.useState(false);
+  const videoInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  const handleVideoSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("video/")) {
+      toast.error("Please select an MP4, WebM, or MOV tournament video.");
+      return;
+    }
+    if (file.size > 100 * 1024 * 1024) {
+      toast.error("Tournament video must be 100 MB or smaller.");
+      return;
+    }
+    setUploadingVideo(true);
+    try {
+      const res = await uploadMediaFileToStorage(file, "videos");
+      set("videoUrl", res.url);
+      toast.success("Tournament video uploaded to external object storage.");
+    } catch (err: any) {
+      toast.error(err?.message || "Video upload failed.");
+    } finally {
+      setUploadingVideo(false);
+    }
+  };
+
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
       <div className="px-6 py-4 border-b border-[#E1EFE5] bg-[#FAFCFB] flex items-center gap-3.5">
@@ -254,6 +283,52 @@ export function Step1BasicDetails({
                   </>
                 )}
               </Button>
+            </div>
+          </Field>
+
+          {/* Tournament Promo Video (Direct to External Object Storage) */}
+          <Field label="Promo Video (Optional · Stored in External Object Storage)">
+            <input
+              ref={videoInputRef}
+              type="file"
+              accept="video/mp4,video/webm,video/quicktime"
+              className="hidden"
+              onChange={handleVideoSelected}
+            />
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={uploadingVideo}
+                onClick={() => videoInputRef.current?.click()}
+                className="h-10 px-4 rounded-xl bg-[#F5F7F6] hover:bg-[#E8F5ED] text-[#0F172A] border border-[#E1EFE5] text-[14px] font-medium flex items-center gap-2 cursor-pointer"
+              >
+                {uploadingVideo ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin text-[#009A60]" />
+                    <span>Uploading Video...</span>
+                  </>
+                ) : (
+                  <>
+                    <Upload className="w-4 h-4 text-[#009A60]" />
+                    <span>{formData.videoUrl ? "Replace Promo Video" : "Upload Tournament Video (MP4 / WebM)"}</span>
+                  </>
+                )}
+              </Button>
+              {formData.videoUrl && (
+                <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#E8F5ED] border border-[#009A60]/25 text-[13px] font-medium text-[#009A60] min-w-0">
+                  <Video className="w-4 h-4 shrink-0" />
+                  <span className="truncate max-w-[240px]">Video attached ({formData.videoUrl.split("/").pop()})</span>
+                  <button
+                    type="button"
+                    onClick={() => set("videoUrl", "")}
+                    className="p-0.5 rounded hover:bg-[#009A60]/15 text-[#0F172A] cursor-pointer"
+                    aria-label="Remove video"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
             </div>
           </Field>
         </div>

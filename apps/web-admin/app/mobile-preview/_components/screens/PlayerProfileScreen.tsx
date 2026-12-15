@@ -474,6 +474,13 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
           null,
         tournamentId: null,
         mode: pg.mode || "casual",
+        holesMode:
+          pg.holesMode ||
+          (Array.isArray(pg.holes) && pg.holes.length > 0 && pg.holes.length <= 9
+            ? Number(pg.holes[0]?.hole ?? 1) >= 10
+              ? "BACK_9"
+              : "FRONT_9"
+            : "FULL_18"),
         name: pg.name,
         initials: pg.initials,
         avatar: pg.avatar,

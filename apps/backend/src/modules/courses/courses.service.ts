@@ -13,6 +13,7 @@ import { PrismaService } from '../../common/prisma.service';
 import { inferTeeBoxDivision } from '../../common/utils/handicap.util';
 import { optimizeImageDataUri } from '../../common/utils/image-optimizer.util';
 import { LeaderboardGateway } from '../scores/leaderboard.gateway';
+import { UploadsService } from '../uploads/uploads.service';
 
 let coursesDataVersion = 0;
 
@@ -59,7 +60,17 @@ export class CoursesService {
     private readonly leaderboardGateway?: LeaderboardGateway,
     @Optional()
     private readonly cacheService?: CacheService,
+    @Optional()
+    private readonly uploadsService?: UploadsService,
   ) {}
+
+  private async storeCourseImage(raw: string | null | undefined, stem: string): Promise<string | null> {
+    if (!raw) return null;
+    if (this.uploadsService) {
+      return this.uploadsService.offloadMediaValue(raw, 'logo', stem);
+    }
+    return (await optimizeImageDataUri(raw, 'logo')) || null;
+  }
 
   private assertSuperAdmin(actor?: { role?: UserRole | string }) {
     if (actor && actor.role !== UserRole.SUPER_ADMIN) {
@@ -463,7 +474,18 @@ export class CoursesService {
     this.assertSuperAdmin(actor);
     const data = this.mapPayloadToData(dto);
     if (data.coverImage) {
-      data.coverImage = await optimizeImageDataUri(data.coverImage, 'logo');
+      data.coverImage = await this.storeCourseImage(data.coverImage, 'course_logo');
+    }
+    if (Array.isArray(data.galleryImages) && data.galleryImages.length > 0) {
+      data.galleryImages = (
+        await Promise.all(
+          data.galleryImages.map((img: string, idx: number) =>
+            this.uploadsService
+              ? this.uploadsService.offloadMediaValue(img, 'banner', `course_gallery_${idx}`)
+              : optimizeImageDataUri(img, 'banner'),
+          ),
+        )
+      ).filter(Boolean);
     }
 
     // Uniqueness checks
@@ -552,7 +574,18 @@ export class CoursesService {
 
     const data = this.mapPayloadToData(dto);
     if (data.coverImage) {
-      data.coverImage = await optimizeImageDataUri(data.coverImage, 'logo');
+      data.coverImage = await this.storeCourseImage(data.coverImage, `course_${id}`);
+    }
+    if (Array.isArray(data.galleryImages) && data.galleryImages.length > 0) {
+      data.galleryImages = (
+        await Promise.all(
+          data.galleryImages.map((img: string, idx: number) =>
+            this.uploadsService
+              ? this.uploadsService.offloadMediaValue(img, 'banner', `course_${id}_${idx}`)
+              : optimizeImageDataUri(img, 'banner'),
+          ),
+        )
+      ).filter(Boolean);
     }
 
     // Uniqueness checks

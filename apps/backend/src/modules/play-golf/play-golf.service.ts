@@ -124,6 +124,7 @@ export class PlayGolfService {
       isPlaying: boolean;
       sessionId?: string;
       mode?: 'casual' | 'mini';
+      holesMode?: PlayGolfHolesMode;
       courseName?: string;
       holeNumber?: number;
       thru?: number;
@@ -601,6 +602,7 @@ export class PlayGolfService {
       isPlaying: true,
       sessionId: round.id,
       mode: 'casual',
+      holesMode: round.holesMode,
       courseName: courseInfo.name,
       holeNumber: 0,
       thru: 0,
@@ -730,6 +732,7 @@ export class PlayGolfService {
       isPlaying: true,
       sessionId: updated.id,
       mode: 'casual',
+      holesMode: updated.holesMode,
       courseName: courseInfo.name,
       holeNumber: playedCount,
       thru: playedCount,
@@ -1430,6 +1433,7 @@ export class PlayGolfService {
         isPlaying: true,
         sessionId: detail.id,
         mode: 'mini',
+        holesMode: detail.holesMode,
         courseName: detail.course?.name || detail.name,
         holeNumber: s.thru || 0,
         thru: s.thru || 0,
@@ -1512,6 +1516,7 @@ export class PlayGolfService {
         isPlaying: true,
         sessionId: detail.id,
         mode: 'mini',
+        holesMode: detail.holesMode,
         courseName: detail.course?.name || detail.name,
         holeNumber: myEntry.thru,
         thru: myEntry.thru,
@@ -1948,6 +1953,7 @@ export class PlayGolfService {
         courseName: entry.miniTournament.course?.name || entry.miniTournament.name,
         tournamentLabel: `Mini Tournament · ${entry.miniTournament.name}`,
         mode: 'mini' as const,
+        holesMode: entry.miniTournament.holesMode,
         holesCompleted: holesCount,
         totalStrokes: gross,
         holes: sc.holes,
@@ -1980,6 +1986,7 @@ export class PlayGolfService {
         courseName: round.course?.name || 'Golf Course',
         tournamentLabel: `Normal Round · ${round.course?.name || 'Golf Course'}`,
         mode: 'casual' as const,
+        holesMode: round.holesMode,
         holesCompleted: holesCount,
         totalStrokes: gross,
         holes: sc.holes,

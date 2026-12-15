@@ -41,6 +41,10 @@ export class CreateTournamentDto {
 
   @IsOptional()
   @IsString()
+  videoUrl?: string;
+
+  @IsOptional()
+  @IsString()
   venue?: string;
 
   @IsOptional()

@@ -5,6 +5,7 @@ import {
   ConflictException,
   BadRequestException,
   ForbiddenException,
+  Optional,
 } from '@nestjs/common';
 import { MemberStatus, UserRole, Gender } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
@@ -14,6 +15,7 @@ import { optimizeImageDataUri } from '../../common/utils/image-optimizer.util';
 import { JobsService } from '../jobs/jobs.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { EmailService } from '../email/email.service';
+import { UploadsService } from '../uploads/uploads.service';
 import { CreateMemberDto } from './dto/create-member.dto';
 import { UpdateMemberDto } from './dto/update-member.dto';
 
@@ -35,7 +37,20 @@ export class MembersService {
     private jobsService: JobsService,
     private notificationsService: NotificationsService,
     private emailService: EmailService,
+    @Optional() private uploadsService?: UploadsService,
   ) { }
+
+  private async storeImageMedia(
+    raw: string | null | undefined,
+    kind: 'avatar' | 'logo',
+    stem?: string,
+  ): Promise<string | null> {
+    if (!raw) return null;
+    if (this.uploadsService) {
+      return this.uploadsService.offloadMediaValue(raw, kind, stem);
+    }
+    return (await optimizeImageDataUri(raw, kind)) || null;
+  }
 
   private sanitizeMember<T extends Record<string, any> | null | undefined>(
     member: T,
@@ -217,7 +232,7 @@ export class MembersService {
           address: createMemberDto.clubAddress?.trim() || null,
           state: createMemberDto.orgState || null,
           city: createMemberDto.orgCity || null,
-          logo: (await optimizeImageDataUri(createMemberDto.clubLogo, 'logo')) || null,
+          logo: (await this.storeImageMedia(createMemberDto.clubLogo, 'logo', 'club_logo')) || null,
           plan: (createMemberDto.clubPlan as 'PRO' | 'BASIC') || 'BASIC',
           type: createMemberDto.clubType || 'Golf Club',
           website: createMemberDto.clubWebsite || null,
@@ -278,7 +293,7 @@ export class MembersService {
         password: hashedPassword,
         role: createMemberDto.role || UserRole.PLAYER,
         profilePhoto:
-          (await optimizeImageDataUri(createMemberDto.profilePhoto, 'avatar')) ||
+          (await this.storeImageMedia(createMemberDto.profilePhoto, 'avatar', 'avatar')) ||
           undefined,
         dob: createMemberDto.dob || null,
         gender: createMemberDto.gender || null,
@@ -895,9 +910,10 @@ export class MembersService {
               ...(updateMemberDto.clubLogo !== undefined
                 ? {
                     logo:
-                      (await optimizeImageDataUri(
+                      (await this.storeImageMedia(
                         updateMemberDto.clubLogo,
                         'logo',
+                        'club_logo',
                       )) || null,
                   }
                 : {}),
@@ -932,9 +948,10 @@ export class MembersService {
               state: updateMemberDto.orgState || null,
               city: updateMemberDto.orgCity || null,
               logo:
-                (await optimizeImageDataUri(
+                (await this.storeImageMedia(
                   updateMemberDto.clubLogo,
                   'logo',
+                  'club_logo',
                 )) || null,
               plan: updateMemberDto.clubPlan || 'BASIC',
               type: updateMemberDto.clubType || 'Golf Club',
@@ -985,9 +1002,10 @@ export class MembersService {
 
     const data: any = { ...updateMemberDto };
     if (typeof data.profilePhoto === 'string' && data.profilePhoto) {
-      data.profilePhoto = await optimizeImageDataUri(
+      data.profilePhoto = await this.storeImageMedia(
         data.profilePhoto,
         'avatar',
+        `avatar_${id}`,
       );
     }
     if (typeof data.phone === 'string') data.phone = data.phone.trim() || null;
@@ -1505,7 +1523,11 @@ export class MembersService {
       if (!body.profilePhoto) {
         data.profilePhoto = null;
       } else {
-        data.profilePhoto = await optimizeImageDataUri(body.profilePhoto, 'avatar');
+        data.profilePhoto = await this.storeImageMedia(
+          body.profilePhoto,
+          'avatar',
+          `avatar_${userId}`,
+        );
       }
     }
 

@@ -2,11 +2,13 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { SpotlightAdStatus } from '@prisma/client';
 import { PrismaService } from '../../common/prisma.service';
 import { CacheService } from '../../common/cache/cache.service';
 import { optimizeImageDataUri } from '../../common/utils/image-optimizer.util';
+import { UploadsService } from '../uploads/uploads.service';
 
 export interface UpsertSpotlightAdDto {
   eyebrow?: string;
@@ -66,6 +68,7 @@ export class SpotlightAdsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly cacheService: CacheService,
+    @Optional() private readonly uploadsService?: UploadsService,
   ) {}
 
   private formatAd(ad: any) {
@@ -261,7 +264,9 @@ export class SpotlightAdsService {
     }
 
     const optimizedImage = dto.imageUrl
-      ? ((await optimizeImageDataUri(dto.imageUrl, 'logo')) ?? null)
+      ? (this.uploadsService
+          ? await this.uploadsService.offloadMediaValue(dto.imageUrl, 'logo', 'spotlight')
+          : (await optimizeImageDataUri(dto.imageUrl, 'logo')) ?? null)
       : null;
 
     const created = await this.prisma.spotlightAd.create({
@@ -310,7 +315,9 @@ export class SpotlightAdsService {
     if (dto.theme !== undefined) data.theme = normalizeTheme(dto.theme);
     if (dto.imageUrl !== undefined) {
       data.imageUrl = dto.imageUrl
-        ? ((await optimizeImageDataUri(dto.imageUrl, 'logo')) ?? null)
+        ? (this.uploadsService
+            ? await this.uploadsService.offloadMediaValue(dto.imageUrl, 'logo', `spotlight_${id}`)
+            : (await optimizeImageDataUri(dto.imageUrl, 'logo')) ?? null)
         : null;
     }
     if (dto.tournamentId !== undefined) {

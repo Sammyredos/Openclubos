@@ -37,6 +37,7 @@ import {
   ExclamationTriangleIcon,
 } from "@heroicons/react/24/solid";
 import { coachingApi } from "@/lib/api/coaching";
+import { uploadMediaFileToStorage } from "@/lib/api/uploads";
 import { Country, State } from "country-state-city";
 import { getNigerianStates, getNigerianLGAs } from "@/lib/nigerian-states-lgas";
 import { formatHandicap } from "@/lib/utils";
@@ -480,12 +481,26 @@ export function ProfileSubPages({
   if (activeSubPage === "edit-profile") {
     const hcpDisplay = formatHandicap(authenticatedPlayer?.handicap ?? 0, "0.0");
     const isPro = Boolean(authenticatedPlayer?.isPro || authenticatedPlayer?.isVerifiedPro);
-    const handlePhotoFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handlePhotoFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
+      e.target.value = "";
       if (!file) return;
-      if (file.size > 5 * 1024 * 1024) {
-        showToast?.("Please select an image under 5MB.", "error", "IMAGE TOO LARGE");
+      if (file.size > 10 * 1024 * 1024) {
+        showToast?.("Please select an image under 10MB.", "error", "IMAGE TOO LARGE");
         return;
+      }
+      try {
+        const memToken = typeof ctx?.getInMemoryMobileToken === "function" ? ctx.getInMemoryMobileToken() : null;
+        const res = await uploadMediaFileToStorage(file, "avatars", memToken);
+        if (res.url) {
+          setPhoto(res.url);
+          if (res.storedExternally) {
+            showToast?.("Photo uploaded to cloud storage!", "success", "UPLOADED");
+          }
+          return;
+        }
+      } catch {
+        // Fallback to local preview data URL below
       }
       const reader = new FileReader();
       reader.onload = () => {
@@ -2037,12 +2052,8 @@ export function ProfileSubPages({
       e.target.value = "";
       if (!file) return;
       const isImage = file.type.startsWith("image/");
-      if (!isImage && file.size > 2 * 1024 * 1024) {
-        showToast?.(
-          "PDF must be under 2MB. For automatic compression, upload a clear JPG or PNG photo.",
-          "error",
-          "PDF TOO LARGE",
-        );
+      if (!isImage && file.size > 20 * 1024 * 1024) {
+        showToast?.("PDF document must be under 20MB.", "error", "PDF TOO LARGE");
         return;
       }
       if (isImage && file.size > 10 * 1024 * 1024) {
@@ -2050,6 +2061,26 @@ export function ProfileSubPages({
         return;
       }
       try {
+        const memToken = typeof ctx?.getInMemoryMobileToken === "function" ? ctx.getInMemoryMobileToken() : null;
+        const uploaded = await uploadMediaFileToStorage(file, "documents", memToken);
+        if (uploaded.storedExternally && uploaded.url) {
+          if (kind === "id") {
+            setIdDocUrl(uploaded.url);
+            setIdDocName(file.name);
+          } else {
+            setCertDocUrl(uploaded.url);
+            setCertDocName(file.name);
+          }
+          return;
+        }
+        if (!isImage && file.size > 2 * 1024 * 1024) {
+          showToast?.(
+            "PDF must be under 2MB until External Object Storage is configured.",
+            "error",
+            "PDF TOO LARGE",
+          );
+          return;
+        }
         const optimized = await compressDocImage(file);
         if (kind === "id") {
           setIdDocUrl(optimized);
@@ -2058,8 +2089,8 @@ export function ProfileSubPages({
           setCertDocUrl(optimized);
           setCertDocName(file.name);
         }
-      } catch {
-        showToast?.("Failed to process document. Please try again.", "error", "UPLOAD ERROR");
+      } catch (err: any) {
+        showToast?.(err?.message || "Failed to process document. Please try again.", "error", "UPLOAD ERROR");
       }
     };
 

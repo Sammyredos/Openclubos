@@ -4,11 +4,13 @@ import {
   NotFoundException,
   BadRequestException,
   ForbiddenException,
+  Optional,
 } from '@nestjs/common';
 import { FriendshipStatus, NotificationType } from '@prisma/client';
 import { PrismaService } from '../../common/prisma.service';
 import { optimizeImageDataUri } from '../../common/utils/image-optimizer.util';
 import { FriendsGateway } from './friends.gateway';
+import { UploadsService } from '../uploads/uploads.service';
 
 @Injectable()
 export class FriendsService {
@@ -18,6 +20,7 @@ export class FriendsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly friendsGateway: FriendsGateway,
+    @Optional() private readonly uploadsService?: UploadsService,
   ) {}
 
   private resolveActorUserId(reqUser?: any): string | undefined {
@@ -1141,8 +1144,15 @@ export class FriendsService {
     let finalImageUrl: string | null = rawImageUrl;
     if (finalImageUrl) {
       if (finalImageUrl.startsWith('data:image/')) {
-        finalImageUrl =
-          (await optimizeImageDataUri(finalImageUrl, 'banner')) || finalImageUrl;
+        finalImageUrl = this.uploadsService
+          ? (await this.uploadsService.offloadMediaValue(finalImageUrl, 'chat', `chat_${sender.id}`)) ||
+            finalImageUrl
+          : (await optimizeImageDataUri(finalImageUrl, 'banner')) || finalImageUrl;
+      } else if (finalImageUrl.startsWith('data:application/pdf;base64,')) {
+        finalImageUrl = this.uploadsService
+          ? (await this.uploadsService.offloadMediaValue(finalImageUrl, 'document', `chat_${sender.id}`)) ||
+            finalImageUrl
+          : finalImageUrl;
       } else if (finalImageUrl.length > 4_500_000) {
         throw new BadRequestException(
           'Attachment is too large. Please keep files under 3MB.',

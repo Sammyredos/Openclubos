@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect, useMemo, useCallback } from "react"
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { formatHandicap, formatPlayerName, formatRegistrationCode, isAmateurOnlyTournament, normalizeTournamentDivisions } from "@/lib/utils";
+import { uploadMediaFileToStorage } from "@/lib/api/uploads";
 import {
   Smartphone,
   CheckCircle2,
@@ -230,30 +231,32 @@ export function ChatScreen({ ctx }: { ctx: any }) {
       const file = e.target.files?.[0];
       e.target.value = "";
       if (!file) return;
-      if (kind === "document" && file.size > 3 * 1024 * 1024) {
-        showToast?.("Please select a document under 3MB", "error", "FILE TOO LARGE");
+      if (kind === "document" && file.size > 20 * 1024 * 1024) {
+        showToast?.("Please select a document under 20MB", "error", "FILE TOO LARGE");
         return;
       }
       setUploadingMedia(true);
       try {
+        const token = typeof ctx?.getInMemoryMobileToken === "function" ? ctx.getInMemoryMobileToken() : null;
         if (kind === "image" || file.type.startsWith("image/")) {
-          const compressedDataUrl = await compressChatImage(file);
+          const uploaded = await uploadMediaFileToStorage(file, "chat", token);
+          const finalUrl = uploaded.storedExternally ? uploaded.url : await compressChatImage(file);
           handleSendPreset(chatInputText.trim() || "📷 Photo", {
             hasImage: true,
-            imageUrl: compressedDataUrl,
+            imageUrl: finalUrl,
           });
           setChatInputText("");
           setShowChatAttachSheet(false);
         } else {
-          const docDataUrl = await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(String(reader.result || ""));
-            reader.onerror = () => reject(new Error("Read error"));
-            reader.readAsDataURL(file);
-          });
+          const uploaded = await uploadMediaFileToStorage(file, "documents", token);
+          let finalDocUrl = uploaded.url;
+          if (!uploaded.storedExternally && file.size > 3 * 1024 * 1024) {
+            showToast?.("Document exceeds 3MB local fallback limit.", "error", "FILE TOO LARGE");
+            return;
+          }
           handleSendPreset(`📄 ${file.name}`, {
             hasImage: true,
-            imageUrl: docDataUrl,
+            imageUrl: finalDocUrl,
           });
           setShowChatAttachSheet(false);
         }
@@ -263,7 +266,7 @@ export function ChatScreen({ ctx }: { ctx: any }) {
         setUploadingMedia(false);
       }
     },
-    [compressChatImage, handleSendPreset, chatInputText, setChatInputText, showToast],
+    [compressChatImage, handleSendPreset, chatInputText, setChatInputText, showToast, ctx],
   );
 
   return (

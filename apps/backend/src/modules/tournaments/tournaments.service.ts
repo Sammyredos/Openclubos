@@ -20,6 +20,7 @@ import { JobsService } from '../jobs/jobs.service';
 import { buildCourseLogoUrl } from '../courses/courses.service';
 import { LeaderboardGateway } from '../scores/leaderboard.gateway';
 import { SendchampService } from '../sendchamp/sendchamp.service';
+import { UploadsService } from '../uploads/uploads.service';
 import { CreateTournamentDto } from './dto/create-tournament.dto';
 import { UpdateTournamentDto } from './dto/update-tournament.dto';
 
@@ -93,7 +94,17 @@ export class TournamentsService implements OnModuleInit {
     @Optional()
     @Inject(forwardRef(() => LeaderboardGateway))
     private leaderboardGateway?: LeaderboardGateway,
+    @Optional()
+    private uploadsService?: UploadsService,
   ) { }
+
+  private async offloadBanner(raw: string | null | undefined, stem: string): Promise<string | null> {
+    if (!raw) return null;
+    if (this.uploadsService) {
+      return this.uploadsService.offloadMediaValue(raw, 'banner', stem);
+    }
+    return (await optimizeImageDataUri(raw, 'banner')) || null;
+  }
 
   private normalizeActor(
     actorOrRole?: UserRole | TournamentActor,
@@ -240,12 +251,13 @@ export class TournamentsService implements OnModuleInit {
       description: dto.description ?? null,
       bannerUrl:
         dto.bannerUrl && !dto.bannerUrl.includes('yellow-9')
-          ? await optimizeImageDataUri(dto.bannerUrl, 'banner')
+          ? await this.offloadBanner(dto.bannerUrl, 'tour_banner')
           : GOLF_COURSE_BANNERS[
           BANNER_PERMUTATION[
           Math.floor(Math.random() * BANNER_PERMUTATION.length)
           ]
           ],
+      videoUrl: dto.videoUrl ? String(dto.videoUrl).trim() : null,
       venue: dto.venue ?? null,
       location: dto.location ?? null,
       // Club / Course
@@ -1008,8 +1020,11 @@ export class TournamentsService implements OnModuleInit {
     if (dto.description !== undefined) data.description = dto.description;
     if (dto.bannerUrl !== undefined)
       data.bannerUrl = dto.bannerUrl
-        ? await optimizeImageDataUri(dto.bannerUrl, 'banner')
+        ? await this.offloadBanner(dto.bannerUrl, `tour_${id}`)
         : '/yellow-9-flag-realistic.png';
+    if (dto.videoUrl !== undefined) {
+      data.videoUrl = dto.videoUrl ? String(dto.videoUrl).trim() || null : null;
+    }
     if (dto.venue !== undefined) data.venue = dto.venue;
     if (dto.location !== undefined) data.location = dto.location;
     if (dto.clubId !== undefined) data.clubId = dto.clubId;
