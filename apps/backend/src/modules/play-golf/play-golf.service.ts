@@ -2,8 +2,11 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  forwardRef,
+  Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import {
@@ -16,6 +19,7 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../../common/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { FriendsGateway } from '../friends/friends.gateway';
 import { buildCourseLogoUrl, getCoursesDataVersion } from '../courses/courses.service';
 
 export interface HoleScoreEntry {
@@ -109,7 +113,84 @@ export class PlayGolfService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    @Optional()
+    @Inject(forwardRef(() => FriendsGateway))
+    private readonly friendsGateway?: FriendsGateway,
   ) {}
+
+  private async broadcastPlayingStatusToFriends(
+    userId: string,
+    payload: {
+      isPlaying: boolean;
+      sessionId?: string;
+      mode?: 'casual' | 'mini';
+      courseName?: string;
+      holeNumber?: number;
+      thru?: number;
+      toPar?: string;
+      gross?: number;
+      score?: string;
+    },
+  ) {
+    if (!this.friendsGateway) return;
+    try {
+      const [player, friendships] = await Promise.all([
+        this.prisma.user.findUnique({
+          where: { id: userId },
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            clubId: true,
+            liveScorecardVisibility: true,
+          },
+        }),
+        this.prisma.friendship.findMany({
+          where: {
+            status: FriendshipStatus.ACCEPTED,
+            OR: [{ senderId: userId }, { receiverId: userId }],
+          },
+          select: { senderId: true, receiverId: true },
+        }),
+      ]);
+      if (!player || friendships.length === 0) return;
+
+      const vis = String(player.liveScorecardVisibility || 'FRIENDS').toUpperCase();
+      if (vis === 'PRIVATE') return;
+
+      const friendIds = Array.from(
+        new Set(
+          friendships
+            .map((f) => (f.senderId === userId ? f.receiverId : f.senderId))
+            .filter((id) => id && id !== userId),
+        ),
+      );
+      if (friendIds.length === 0) return;
+
+      let recipients = friendIds;
+      if (vis === 'CLUB') {
+        if (!player.clubId) return;
+        const clubFriends = await this.prisma.user.findMany({
+          where: { id: { in: friendIds }, clubId: player.clubId },
+          select: { id: true },
+        });
+        recipients = clubFriends.map((f) => f.id);
+        if (recipients.length === 0) return;
+      }
+
+      const name = `${player.firstName || ''} ${player.lastName || ''}`.trim() || 'Friend';
+      this.friendsGateway.emitFriendPlayingStatus(recipients, {
+        friendId: userId,
+        name,
+        isPlaying: payload.isPlaying,
+        score: payload.toPar || payload.score,
+        holeNumber: payload.holeNumber,
+        ...(payload as any),
+      });
+    } catch {
+      // Non-blocking real-time broadcast
+    }
+  }
 
   @Cron('*/15 * * * *')
   async handleInactivitySweep() {
@@ -516,6 +597,17 @@ export class PlayGolfService {
       },
     });
 
+    void this.broadcastPlayingStatusToFriends(userId, {
+      isPlaying: true,
+      sessionId: round.id,
+      mode: 'casual',
+      courseName: courseInfo.name,
+      holeNumber: 0,
+      thru: 0,
+      toPar: 'E',
+      gross: 0,
+    });
+
     return {
       ...round,
       course: courseInfo,
@@ -620,6 +712,30 @@ export class PlayGolfService {
     });
 
     const courseInfo = await this.getCourseWithLogoAndHoles(updated.courseId, updated.holesMode);
+    let parPlayed = 0;
+    let playedCount = 0;
+    let grossPlayed = 0;
+    for (const h of courseInfo.holes) {
+      const e = currentScores[String(h.holeNumber)];
+      const s = Number(e?.strokes);
+      if (Number.isFinite(s) && s > 0) {
+        playedCount += 1;
+        grossPlayed += s;
+        parPlayed += h.par;
+      }
+    }
+    const diff = playedCount > 0 ? grossPlayed - parPlayed : 0;
+    const toPar = playedCount === 0 ? 'E' : diff === 0 ? 'E' : diff > 0 ? `+${diff}` : `${diff}`;
+    void this.broadcastPlayingStatusToFriends(userId, {
+      isPlaying: true,
+      sessionId: updated.id,
+      mode: 'casual',
+      courseName: courseInfo.name,
+      holeNumber: playedCount,
+      thru: playedCount,
+      toPar,
+      gross: grossPlayed,
+    });
     return { ...updated, course: courseInfo };
   }
 
@@ -634,6 +750,11 @@ export class PlayGolfService {
         status: PlayGolfRoundStatus.COMPLETED,
         completedAt: new Date(),
       },
+    });
+    void this.broadcastPlayingStatusToFriends(userId, {
+      isPlaying: false,
+      sessionId: updated.id,
+      mode: 'casual',
     });
     const courseInfo = await this.getCourseWithLogoAndHoles(updated.courseId, updated.holesMode);
     return { ...updated, course: courseInfo };
@@ -650,6 +771,11 @@ export class PlayGolfService {
         status: PlayGolfRoundStatus.CANCELLED,
         completedAt: new Date(),
       },
+    });
+    void this.broadcastPlayingStatusToFriends(userId, {
+      isPlaying: false,
+      sessionId: updated.id,
+      mode: 'casual',
     });
     return { id: updated.id, status: updated.status };
   }
@@ -1297,7 +1423,21 @@ export class PlayGolfService {
         data: { status: MiniTournamentStatus.IN_PROGRESS, startedAt: new Date() },
       });
     }
-    return this.getMiniTournament(hostId, id);
+    const detail = await this.getMiniTournament(hostId, id);
+    const activeUsers = (detail.standings || []).filter((s: any) => s.status !== 'WITHDRAWN');
+    for (const s of activeUsers) {
+      void this.broadcastPlayingStatusToFriends(s.userId, {
+        isPlaying: true,
+        sessionId: detail.id,
+        mode: 'mini',
+        courseName: detail.course?.name || detail.name,
+        holeNumber: s.thru || 0,
+        thru: s.thru || 0,
+        toPar: s.toPar === 0 ? 'E' : s.toPar > 0 ? `+${s.toPar}` : `${s.toPar}`,
+        gross: s.gross || 0,
+      });
+    }
+    return detail;
   }
 
   async updateMiniTournamentScore(
@@ -1359,7 +1499,27 @@ export class PlayGolfService {
       });
     }
 
-    return this.getMiniTournament(userId, id);
+    const detail = await this.getMiniTournament(userId, id);
+    const myEntry = detail.myEntry;
+    if (myEntry) {
+      const toParStr =
+        myEntry.thru === 0 || myEntry.toPar === 0
+          ? 'E'
+          : myEntry.toPar > 0
+            ? `+${myEntry.toPar}`
+            : `${myEntry.toPar}`;
+      void this.broadcastPlayingStatusToFriends(userId, {
+        isPlaying: true,
+        sessionId: detail.id,
+        mode: 'mini',
+        courseName: detail.course?.name || detail.name,
+        holeNumber: myEntry.thru,
+        thru: myEntry.thru,
+        toPar: toParStr,
+        gross: myEntry.gross,
+      });
+    }
+    return detail;
   }
 
   async completeMiniTournament(hostId: string, id: string) {
@@ -1372,7 +1532,15 @@ export class PlayGolfService {
       where: { id },
       data: { status: MiniTournamentStatus.COMPLETED, completedAt: new Date() },
     });
-    return this.getMiniTournament(hostId, id);
+    const detail = await this.getMiniTournament(hostId, id);
+    for (const s of detail.standings || []) {
+      void this.broadcastPlayingStatusToFriends(s.userId, {
+        isPlaying: false,
+        sessionId: detail.id,
+        mode: 'mini',
+      });
+    }
+    return detail;
   }
 
   async cancelOrLeaveMiniTournament(userId: string, id: string) {
@@ -1722,7 +1890,8 @@ export class PlayGolfService {
       let playedCount = 0;
       const holes = holeSpecs.map((h) => {
         const entry = scoresObj[String(h.holeNumber)];
-        const strokes = entry && typeof entry.strokes === 'number' ? entry.strokes : null;
+        const parsed = entry ? Number(entry.strokes) : NaN;
+        const strokes = Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : null;
         if (strokes !== null) {
           gross += strokes;
           parOfPlayed += h.par;
@@ -1760,14 +1929,15 @@ export class PlayGolfService {
         entry.miniTournament.holesMode,
         entry.holeScores,
       );
-      const holesCount = sc.playedCount || Number(entry.holesCompleted || 0);
-      const gross = sc.gross || Number(entry.totalStrokes || 0);
+      const holesCount = sc.playedCount;
+      const gross = sc.gross;
       const scoreLabel =
         holesCount > 0
           ? `Thru ${holesCount}${gross > 0 ? ` · ${sc.toPar} (${gross})` : ''}`
           : entry.miniTournament.course?.name || entry.miniTournament.name;
       byUser.set(entry.userId, {
         id: entry.userId,
+        sessionId: entry.miniTournament.id,
         name: fullName,
         initials: buildInitials(fullName),
         avatar: entry.user.profilePhoto || undefined,
@@ -1791,14 +1961,15 @@ export class PlayGolfService {
       const fullName =
         `${round.user.firstName || ''} ${round.user.lastName || ''}`.trim() || 'Player';
       const sc = buildScorecardHoles(round.courseId, round.holesMode, round.holeScores);
-      const holesCount = sc.playedCount || Number(round.holesCompleted || 0);
-      const gross = sc.gross || Number(round.totalStrokes || 0);
+      const holesCount = sc.playedCount;
+      const gross = sc.gross;
       const scoreLabel =
         holesCount > 0
           ? `Thru ${holesCount}${gross > 0 ? ` · ${sc.toPar} (${gross})` : ''}`
           : round.course?.name || 'On Course';
       byUser.set(round.userId, {
         id: round.userId,
+        sessionId: round.id,
         name: fullName,
         initials: buildInitials(fullName),
         avatar: round.user.profilePhoto || undefined,

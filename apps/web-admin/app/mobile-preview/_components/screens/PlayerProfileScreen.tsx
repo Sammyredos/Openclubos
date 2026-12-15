@@ -466,8 +466,14 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
     if (pg) {
       setSelectedPlayerForScorecard?.({
         id: pg.id,
-        sessionId: pg.sessionId || liveFriendMatch.sessionId || null,
-        tournamentId: pg.tournamentId || null,
+        sessionId:
+          pg.sessionId ||
+          pg.casualRoundId ||
+          pg.miniTournamentId ||
+          liveFriendMatch.sessionId ||
+          null,
+        tournamentId: null,
+        mode: pg.mode || "casual",
         name: pg.name,
         initials: pg.initials,
         avatar: pg.avatar,
@@ -475,6 +481,7 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
         isPro: Boolean(pg.isPro),
         club: pg.courseName || homeClub,
         tournament: pg.tournamentLabel || pg.courseName || "Live Round",
+        flight: pg.mode === "mini" ? `Code ${pg.joinCode || ""}`.trim() : "Normal Round",
         scoringFormat: pg.scoringFormat || "STROKE_PLAY",
         stablefordPoints: pg.stablefordPoints ?? null,
         toPar: pg.toPar || "E",

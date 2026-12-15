@@ -1502,23 +1502,33 @@ export default function MobilePreviewPage() {
   const activeCompetitorsData = useMemo(() => {
     if (!registeredPlayers || registeredPlayers.length === 0) return [];
     return registeredPlayers.map((p, idx) => {
+      const holeMap = p.holeScores || {};
       const holes = courseHoles.length > 0
         ? courseHoles.map((ch) => ({
           hole: ch.number,
           par: ch.par,
           yards: ch.yards || ch.yardage || 400,
-          strokes: null,
+          strokes: holeMap[ch.number] ?? null,
         }))
         : STANDARD_PARS.map((par, i) => ({
           hole: i + 1,
           par,
           yards: STANDARD_YARDS[i],
-          strokes: null,
+          strokes: holeMap[i + 1] ?? null,
         }));
 
-      const pThru = typeof p.thru === "number" ? p.thru : (p.gross !== "--" ? 1 : 0);
+      const playedHoles = holes.filter((h) => typeof h.strokes === "number" && h.strokes > 0);
+      const pThru = playedHoles.length > 0
+        ? playedHoles.length
+        : (typeof p.thru === "number" ? p.thru : 0);
+      const computedGross = playedHoles.length > 0
+        ? playedHoles.reduce((acc, h) => acc + (h.strokes || 0), 0)
+        : (p.gross && p.gross !== "--" ? Number(p.gross) : 0);
+      const computedDiff = playedHoles.length > 0
+        ? playedHoles.reduce((acc, h) => acc + ((h.strokes || 0) - h.par), 0)
+        : (typeof p.toPar === "number" ? p.toPar : 0);
       const isSimulated = simulatedActiveFriendIds.includes(p.id) || simulatedActiveFriendIds.includes(p.registrationId);
-      const hasStarted = (p.gross && p.gross !== "--") || pThru > 0 || Boolean(p.roundStarted) || isSimulated;
+      const hasStarted = playedHoles.length > 0 || (p.gross && p.gross !== "--") || pThru > 0 || Boolean(p.roundStarted) || isSimulated;
 
       return {
         id: p.id,
@@ -1529,13 +1539,13 @@ export default function MobilePreviewPage() {
         club: activeTournament?.organizerClub || activeTournament?.clubName || "Home Club",
         hcp: String(p.handicap ?? "0.0"),
         score: hasStarted
-          ? (p.gross !== "--" ? `Gross ${p.gross}` : isSimulated ? "Hole 4 • Even" : `Hole ${Math.min(18, pThru + 1)} • Even`)
+          ? (computedGross > 0 ? `Gross ${computedGross}` : isSimulated ? "Hole 4 • Even" : `Hole ${Math.min(18, Math.max(1, pThru))} • Even`)
           : "Tee Time: 08:00 AM",
-        toPar: 0,
-        currentHole: hasStarted ? Math.min(18, Math.max(1, pThru + 1)) : 1,
+        toPar: computedDiff,
+        currentHole: hasStarted ? Math.min(18, Math.max(1, pThru)) : 1,
         thru: pThru,
-        gross: p.gross !== "--" ? Number(p.gross) : 0,
-        net: 0,
+        gross: computedGross,
+        net: computedGross > 0 ? Math.max(0, computedGross - Math.round(Number(p.handicap || 0))) : 0,
         tournament: activeTournament?.name || "Tournament",
         round: "Round 1",
         flight: "Championship",
@@ -2470,7 +2480,7 @@ export default function MobilePreviewPage() {
     at: 0,
   });
 
-  // Fetch accepted friends currently playing a Play Golf Normal Round or Mini Tournament (only on Home with 25s cooldown)
+  // Fetch accepted friends currently playing a Play Golf Normal Round or Mini Tournament (5s cooldown on Home return)
   useEffect(() => {
     const token = getInMemoryMobileToken();
     if (!authenticatedPlayer?.id) {
@@ -2482,7 +2492,7 @@ export default function MobilePreviewPage() {
     const now = Date.now();
     if (
       lastFriendsPlayingFetchRef.current.userId === authenticatedPlayer.id &&
-      now - lastFriendsPlayingFetchRef.current.at < 25_000
+      now - lastFriendsPlayingFetchRef.current.at < 5_000
     ) {
       return;
     }
@@ -3300,14 +3310,49 @@ export default function MobilePreviewPage() {
       }
     });
 
-    // 8. Live Friend Playing Status Update
+    // 8. Live Friend Playing Status Update — keep hole, score, and full scorecard atomically synchronized
     socket.on("friend:playing_update", (payload: any) => {
       if (!payload || !payload.friendId) return;
       if (payload.isPlaying) {
+        const nextThru =
+          typeof payload.thru === "number"
+            ? payload.thru
+            : typeof payload.holeNumber === "number"
+              ? payload.holeNumber
+              : undefined;
+        const nextToPar = payload.toPar || payload.score;
+        setPlayGolfFriendsPlaying((prev) => {
+          const exists = prev.some((p) => p.id === payload.friendId);
+          if (!exists) return prev;
+          return prev.map((p) =>
+            p.id === payload.friendId
+              ? {
+                  ...p,
+                  sessionId: payload.sessionId || p.sessionId,
+                  courseName: payload.courseName || p.courseName,
+                  holesCompleted: nextThru !== undefined ? nextThru : p.holesCompleted,
+                  toPar: nextToPar ?? p.toPar,
+                  totalStrokes: typeof payload.gross === "number" ? payload.gross : p.totalStrokes,
+                  score: nextToPar ?? p.score,
+                }
+              : p,
+          );
+        });
         setFriendsOnCourse((prev) => {
           const existing = prev.find((f) => f.id === payload.friendId);
           if (existing) {
-            return prev.map((f) => f.id === payload.friendId ? { ...f, score: payload.score || f.score } : f);
+            return prev.map((f) =>
+              f.id === payload.friendId
+                ? {
+                    ...f,
+                    sessionId: payload.sessionId || (f as any).sessionId,
+                    thru: nextThru !== undefined ? nextThru : (f as any).thru,
+                    holeNumber: nextThru !== undefined ? nextThru : (f as any).holeNumber,
+                    courseName: payload.courseName || (f as any).courseName,
+                    score: nextToPar || f.score,
+                  }
+                : f,
+            );
           }
           const initials = payload.name
             ? payload.name.split(" ").map((p: string) => p[0]).join("").slice(0, 2).toUpperCase()
@@ -3316,15 +3361,27 @@ export default function MobilePreviewPage() {
             ...prev,
             {
               id: payload.friendId,
+              sessionId: payload.sessionId,
               name: payload.name || "Friend",
               initials,
-              score: payload.score || "E",
+              score: nextToPar || "E",
+              thru: nextThru ?? 0,
+              courseName: payload.courseName || "Golf Course",
               bg: "bg-emerald-600",
-            },
+            } as any,
           ];
         });
-        setSimulatedActiveFriendIds((prev) => prev.includes(payload.friendId) ? prev : [...prev, payload.friendId]);
+        // Pull full hole-by-hole snapshot immediately so scorecard & card stay 100% locked
+        lastFriendsPlayingFetchRef.current = { userId: authenticatedPlayer?.id || "", at: Date.now() };
+        const freshToken = getInMemoryMobileToken();
+        void playGolfApi
+          .listFriendsPlayingNow(freshToken)
+          .then((list) => {
+            if (Array.isArray(list)) setPlayGolfFriendsPlaying(list);
+          })
+          .catch(() => {});
       } else {
+        setPlayGolfFriendsPlaying((prev) => prev.filter((p) => p.id !== payload.friendId));
         setFriendsOnCourse((prev) => prev.filter((f) => f.id !== payload.friendId));
         setSimulatedActiveFriendIds((prev) => prev.filter((id) => id !== payload.friendId));
       }
@@ -8042,6 +8099,14 @@ export default function MobilePreviewPage() {
               const userName = reg.user ? `${reg.user.firstName || ''} ${reg.user.lastName || ''}`.trim() || `Player ${idx + 1}` : `Player ${idx + 1}`;
               const initials = reg.user ? `${reg.user.firstName?.[0] || ''}${reg.user.lastName?.[0] || ''}`.toUpperCase() || "PL" : "PL";
               const regScores = scoresList.filter((s: any) => s.registrationId === reg.id || s.userId === reg.user?.id);
+              const holeScoresMap: Record<number, number> = {};
+              for (const s of regScores) {
+                const hn = Number(s.holeNumber);
+                const st = Number(s.strokes);
+                if (hn >= 1 && hn <= 18 && st > 0) {
+                  holeScoresMap[hn] = st;
+                }
+              }
               const totalStrokes = regScores.reduce((acc: number, s: any) => acc + (s.strokes || 0), 0);
               const totalPutts = regScores.reduce((acc: number, s: any) => acc + (s.putts || 0), 0);
               const f9Strokes = regScores.filter((s: any) => s.holeNumber <= 9).reduce((acc: number, s: any) => acc + (s.strokes || 0), 0);
@@ -8069,6 +8134,7 @@ export default function MobilePreviewPage() {
                 b9: b9Strokes > 0 ? `${b9Strokes}` : "--",
                 putts: totalPutts,
                 thru: regScores.length,
+                holeScores: holeScoresMap,
                 roundStarted: isStarted,
                 isPro: Boolean(reg.user?.isPro || reg.user?.classification === "PROFESSIONAL"),
                 classification: reg.user?.classification,
@@ -9439,6 +9505,7 @@ export default function MobilePreviewPage() {
       setActivePlayersSearchQuery,
       selectedPlayerForScorecard,
       setSelectedPlayerForScorecard,
+      refreshLiveLeaderboard: () => setRegistrationRefreshTick((t) => t + 1),
       selectedPlayerForProfile,
       setSelectedPlayerForProfile,
       openPlayerProfile: (player?: any) => {

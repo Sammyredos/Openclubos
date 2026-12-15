@@ -66,6 +66,7 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
     activeTournament,
     setActiveChatFriend,
     refreshLiveLeaderboard,
+    getInMemoryMobileToken,
   } = ctx;
 
   const [liveSessionOverride, setLiveSessionOverride] = useState<any | null>(null);
@@ -74,10 +75,15 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
   const [selectedHoleNum, setSelectedHoleNum] = useState<number | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
 
-  // Always prefer the freshest live competitor object from activeCompetitorsData if matched
+  // Always prefer the freshest live competitor object from activeCompetitorsData ONLY for official tournament scorecards
+  // (never overwrite a Play Golf casual/mini scorecard with a tournament stub!)
   const baseCompetitor = useMemo(() => {
     const picked = selectedPlayerForScorecard || activeCompetitorsData[0] || null;
     if (!picked) return null;
+    const isPlayGolfPicked = Boolean(
+      picked.sessionId || picked.mode === "casual" || picked.mode === "mini",
+    );
+    if (isPlayGolfPicked) return picked;
     const matchedLive = activeCompetitorsData.find(
       (c: any) =>
         (picked.id && c.id === picked.id) ||
@@ -92,7 +98,10 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
     return { ...baseCompetitor, ...liveSessionOverride };
   }, [baseCompetitor, liveSessionOverride]);
 
-  const tournamentId = competitor?.tournamentId || activeTournament?.id || null;
+  const isPlayGolfCard = Boolean(
+    competitor?.sessionId || competitor?.mode === "casual" || competitor?.mode === "mini",
+  );
+  const tournamentId = isPlayGolfCard ? null : (competitor?.tournamentId || activeTournament?.id || null);
   const sessionId = competitor?.sessionId || null;
 
   // Reset overrides when switching to a different player
@@ -115,11 +124,14 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
   // Live Play Golf / Mini-Tournament friend scorecard refresh via GET /play-golf/friends-playing
   const fetchPlayGolfLive = useCallback(
     async (silent = true) => {
-      if (!sessionId && !competitor?.id) return;
+      if (!isPlayGolfCard && !sessionId) return;
       if (!silent) setIsSyncing(true);
       try {
         const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-        const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+        const memToken =
+          typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null;
+        const token =
+          memToken || (typeof window !== "undefined" ? localStorage.getItem("token") : null);
         const headers: Record<string, string> = {};
         if (token) headers.Authorization = `Bearer ${token}`;
         const res = await fetch(`${backendBase}/play-golf/friends-playing`, {
@@ -132,7 +144,10 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
           const items = Array.isArray(list) ? list : [];
           const match = items.find(
             (item: any) =>
-              (sessionId && (item.sessionId === sessionId || item.miniTournamentId === sessionId)) ||
+              (sessionId &&
+                (item.sessionId === sessionId ||
+                  item.casualRoundId === sessionId ||
+                  item.miniTournamentId === sessionId)) ||
               (competitor?.id && (item.id === competitor.id || item.userId === competitor.id)),
           );
           if (match) {
@@ -148,13 +163,17 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
               };
             });
             setLiveSessionOverride({
+              sessionId: match.sessionId || match.casualRoundId || match.miniTournamentId || sessionId,
+              mode: match.mode || competitor?.mode,
               holes: nextHoles,
               scoringFormat: match.scoringFormat || competitor?.scoringFormat,
               stablefordPoints: match.stablefordPoints ?? competitor?.stablefordPoints,
-              courseName: match.courseName || competitor?.club,
+              club: match.courseName || competitor?.club,
+              courseName: match.courseName || competitor?.courseName,
+              tournament: match.tournamentLabel || match.courseName || competitor?.tournament,
               toPar: match.toPar ?? competitor?.toPar,
               thru: match.holesCompleted ?? competitor?.thru,
-              gross: match.totalStrokes > 0 ? match.totalStrokes : competitor?.gross,
+              gross: match.totalStrokes > 0 ? match.totalStrokes : "--",
             });
             setLastUpdatedAt(new Date());
             setNowTick(Date.now());
@@ -164,7 +183,7 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
         if (!silent) setIsSyncing(false);
       }
     },
-    [sessionId, competitor?.id, competitor?.scoringFormat, competitor?.stablefordPoints, competitor?.club, competitor?.toPar, competitor?.thru, competitor?.gross],
+    [isPlayGolfCard, sessionId, getInMemoryMobileToken, competitor?.id, competitor?.mode, competitor?.scoringFormat, competitor?.stablefordPoints, competitor?.club, competitor?.courseName, competitor?.tournament, competitor?.toPar, competitor?.thru],
   );
 
   // Real-time Socket.IO auto-updates for official tournament rounds
@@ -180,16 +199,16 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
     },
   });
 
-  // Foreground-only fallback sync for Play Golf / casual friend rounds (15s, pauses when backgrounded)
+  // Foreground-only fallback sync for Play Golf / casual friend rounds (10s, pauses when backgrounded)
   useEffect(() => {
-    if (targetScreen !== "player-scorecard" || !sessionId) return;
+    if (targetScreen !== "player-scorecard" || !isPlayGolfCard) return;
     void fetchPlayGolfLive(true);
     const interval = setInterval(() => {
       if (typeof document !== "undefined" && document.hidden) return;
       void fetchPlayGolfLive(true);
-    }, 15000);
+    }, 10000);
     return () => clearInterval(interval);
-  }, [targetScreen, sessionId, fetchPlayGolfLive]);
+  }, [targetScreen, isPlayGolfCard, fetchPlayGolfLive]);
 
   if (targetScreen !== "player-scorecard") return null;
 
@@ -241,11 +260,12 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
   const inStats = calcSplit(back9);
   const totalStats = calcSplit(holes);
 
-  const thruCount = totalStats.playedCount > 0 ? totalStats.playedCount : Number(competitor.thru) || 0;
-  const isFinished = thruCount >= 18;
+  const thruCount = totalStats.playedCount > 0 ? totalStats.playedCount : 0;
+  const isFinished = totalStats.playedCount >= 18;
+  const lastScoredHole = [...holes].reverse().find((h) => h.strokes !== null)?.hole ?? null;
   const activePlayingHole = isFinished
     ? 18
-    : holes.find((h) => h.strokes === null)?.hole ?? Math.min(18, thruCount + 1);
+    : lastScoredHole ?? (holes.find((h) => h.strokes === null)?.hole ?? 1);
 
   const focusedHoleNum = selectedHoleNum ?? activePlayingHole;
   const focusedHole = holes.find((h) => h.hole === focusedHoleNum) || holes[0];
@@ -532,7 +552,7 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
             <button
               type="button"
               onClick={() => {
-                if (sessionId) void fetchPlayGolfLive(false);
+                if (isPlayGolfCard || sessionId) void fetchPlayGolfLive(false);
                 else if (typeof refreshLiveLeaderboard === "function") void refreshLiveLeaderboard();
                 setLastUpdatedAt(new Date());
                 setNowTick(Date.now());

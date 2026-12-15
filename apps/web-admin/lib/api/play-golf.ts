@@ -96,6 +96,7 @@ export interface MiniTournamentDetail {
 
 export interface FriendPlayingNowItem {
   id: string;
+  sessionId?: string;
   name: string;
   initials: string;
   avatar?: string;

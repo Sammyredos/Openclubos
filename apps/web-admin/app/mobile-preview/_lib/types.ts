@@ -88,6 +88,8 @@ export interface LeaderboardPlayer {
   profilePhoto?: string;
   email?: string;
   thru?: number;
+  toPar?: number | string;
+  holeScores?: Record<number, number>;
   roundStarted?: boolean;
   isPro?: boolean;
   classification?: string;
@@ -106,8 +108,10 @@ export interface AuthenticatedPlayer {
   dob?: string;
   club: string;
   clubId?: string;
+  country?: string;
   city?: string;
   state?: string;
+  address?: string;
   avatar: string;
   profilePhoto?: string;
   status: string;
