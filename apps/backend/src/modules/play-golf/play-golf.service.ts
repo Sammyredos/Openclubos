@@ -1575,8 +1575,8 @@ export class PlayGolfService {
           data: {
             userId: participantUserId,
             title: notifyTitle,
-            message: notifyMsg,
-            type: 'TOURNAMENT',
+            body: notifyMsg,
+            type: 'TOURNAMENT_UPDATE',
           },
         })
         .catch(() => {});
