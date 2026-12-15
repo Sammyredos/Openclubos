@@ -524,8 +524,14 @@ export default function SuperAdminDashboard() {
     };
     ping();
     fetchModuleHealth();
-    interval = window.setInterval(ping, 15000);
-    const modInterval = window.setInterval(fetchModuleHealth, 60000);
+    interval = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      ping();
+    }, 60000);
+    const modInterval = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      fetchModuleHealth();
+    }, 60000);
     return () => {
       window.clearInterval(interval);
       window.clearInterval(modInterval);
