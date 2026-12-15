@@ -198,29 +198,46 @@ export default function SignupOrganisationPage() {
     }
   };
 
+  const isGolfClub = orgType === "Golf Club";
+  const stepOrder = React.useMemo(
+    () =>
+      isGolfClub
+        ? (["org-info", "cac-verification", "logo", "location", "admin", "password"] as const)
+        : (["org-info", "logo", "location", "admin", "password"] as const),
+    [isGolfClub]
+  );
+  const totalSteps = stepOrder.length;
+  const currentStepKey = stepOrder[step - 1] || "org-info";
+
   const handleNext = async () => {
     let fieldsToValidate: any[] = []
-    if (step === 1) {
+    if (currentStepKey === "org-info") {
       fieldsToValidate = ["organizationName", "organizationType"];
       if (orgType === "Other") fieldsToValidate.push("customOrganizationType");
     }
-    if (step === 2) {
+    if (currentStepKey === "cac-verification") {
+      if (!cacNumberVal?.trim() || !cacCertUrlVal) {
+        toast.error("Please enter your CAC Registration Number and upload your CAC Certificate.");
+        return;
+      }
+    }
+    if (currentStepKey === "logo") {
       fieldsToValidate = ["organizationLogo"];
     }
-    if (step === 3) {
+    if (currentStepKey === "location") {
       fieldsToValidate = ["organizationCountry", "organizationState", "organizationCity", "organizationAddress"];
     }
-    if (step === 4) {
+    if (currentStepKey === "admin") {
       fieldsToValidate = [
         "adminFirstName", "adminMiddleName", "adminLastName", "adminGender", "adminPhone", "adminEmail"
       ];
     }
 
-    const isValid = await form.trigger(fieldsToValidate)
+    const isValid = fieldsToValidate.length > 0 ? await form.trigger(fieldsToValidate) : true;
     if (isValid) {
       setIsLoading(true);
       try {
-        if (step === 1) {
+        if (currentStepKey === "org-info") {
           const res = await validateOrganizationRequest(form.getValues("organizationName"));
           if (!res.available) {
             form.setError("organizationName", { type: "manual", message: res.message });
@@ -228,7 +245,7 @@ export default function SignupOrganisationPage() {
             return;
           }
         }
-        if (step === 4) {
+        if (currentStepKey === "admin") {
           const phoneWithCode = `+${countryCode}${form.getValues("adminPhone").replace(/\D/g, "")}`;
           const res = await validateAdminRequest(
             form.getValues("adminEmail"),
@@ -243,7 +260,7 @@ export default function SignupOrganisationPage() {
             return;
           }
         }
-        setStep(s => s + 1);
+        setStep(s => Math.min(totalSteps, s + 1));
       } catch (err: any) {
         toast.error(err.message || "Failed to validate. Please try again.");
       } finally {
@@ -252,10 +269,10 @@ export default function SignupOrganisationPage() {
     }
   }
 
-  const handleBack = () => setStep(s => s - 1)
+  const handleBack = () => setStep(s => Math.max(1, s - 1))
 
   async function onSubmit(data: FormValues) {
-    if (step !== 5) return;
+    if (currentStepKey !== "password") return;
     setIsLoading(true)
     try {
       await registerOrganizationRequest({
@@ -296,9 +313,8 @@ export default function SignupOrganisationPage() {
   const isStep1Valid =
     !!watch("organizationName") &&
     !!watch("organizationType") &&
-    (watch("organizationType") !== "Other" || !!watch("customOrganizationType")) &&
-    (watch("organizationType") !== "Golf Club" ||
-      (Boolean(cacNumberVal?.trim()) && Boolean(cacCertUrlVal)));
+    (watch("organizationType") !== "Other" || !!watch("customOrganizationType"));
+  const isCacStepValid = Boolean(cacNumberVal?.trim()) && Boolean(cacCertUrlVal);
   const isStep2Valid = !!watch("organizationLogo");
   const isStep3Valid = !!watch("organizationCountry") && !!watch("organizationState") && !!watch("organizationCity") && !!watch("organizationAddress") && !errors.organizationCity && !errors.organizationState && !errors.organizationCountry && !errors.organizationAddress;
   const isStep4Valid = !!watch("adminFirstName") && !!watch("adminMiddleName") && !!watch("adminLastName") && !!watch("adminGender") && !!watch("adminPhone") && !errors.adminPhone && !!watch("adminEmail") && !errors.adminEmail && !errors.adminGender;
@@ -348,10 +364,10 @@ export default function SignupOrganisationPage() {
                   <p className="text-[14px] font-normal text-[#64748B] mt-2 mb-6">
                     Enter your organization details to register and access your Organizer dashboard.
                   </p>
-                  <p className="text-[#94A3B8] font-medium text-[12px]">Step {step} of 5</p>
+                  <p className="text-[#94A3B8] font-medium text-[12px]">Step {step} of {totalSteps}</p>
 
                   <div className="flex items-center gap-2 mt-2">
-                    {[1, 2, 3, 4, 5].map((i) => (
+                    {Array.from({ length: totalSteps }, (_, idx) => idx + 1).map((i) => (
                       <div key={i} className={`h-1.5 flex-1 rounded-full transition-colors ${step >= i ? 'bg-[#009A60]' : 'bg-zinc-100'}`} />
                     ))}
                   </div>
@@ -383,8 +399,8 @@ export default function SignupOrganisationPage() {
                 )}
 
                 <form onSubmit={form.handleSubmit(onSubmit)} className="w-full">
-                  {/* STEP 1 */}
-                  <div className={`space-y-5 ${step !== 1 ? 'hidden' : 'block'}`}>
+                  {/* STEP 1: Organization Info */}
+                  <div className={`space-y-5 ${currentStepKey !== "org-info" ? 'hidden' : 'block'}`}>
                     <div>
                       <label className={labelClasses}>Organization Name</label>
                       <input
@@ -430,121 +446,122 @@ export default function SignupOrganisationPage() {
                       </div>
                     )}
 
-                    {orgType === "Golf Club" && (
-                      <div className="rounded-2xl border border-[#E1EFE5] bg-[#F5FAF6] p-4 space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
-                        <div>
-                          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#009A60]">
-                            Club CAC &amp; Verification Details
-                          </p>
-                          <p className="text-[12px] text-[#64748B] mt-0.5">
-                            Required for official Golf Club accounts to manage club players and host sanctioned events.
-                          </p>
-                        </div>
-
-                        <div>
-                          <label className={labelClasses}>CAC Registration Number (RC / BN / IT) *</label>
-                          <input
-                            placeholder="e.g. RC 1234567 or IT 98765"
-                            className="w-full h-11 bg-white border border-[#E1EFE5] rounded-xl px-3.5 text-[14px] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#009A60]"
-                            disabled={isLoading}
-                            {...form.register("cacNumber")}
-                          />
-                        </div>
-
-                        <div>
-                          <label className={labelClasses}>CAC Certificate Upload (JPG, PNG or PDF ≤ 2MB) *</label>
-                          <input
-                            ref={cacFileInputRef}
-                            type="file"
-                            accept="image/*,.pdf"
-                            className="hidden"
-                            onChange={handleCacFileChange}
-                          />
-                          {cacCertUrlVal ? (
-                            <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-white border border-[#009A60]/30">
-                              <span className="text-[13px] font-medium text-[#009A60] truncate">
-                                ✓ {cacCertNameVal || "CAC Certificate uploaded"}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setValue("cacCertificateUrl", "", { shouldValidate: true });
-                                  setValue("cacCertificateName", "");
-                                }}
-                                className="text-[12px] font-medium text-rose-600 hover:underline shrink-0"
-                              >
-                                Remove
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => cacFileInputRef.current?.click()}
-                              className="w-full py-3 px-4 rounded-xl bg-white border border-dashed border-[#009A60]/40 hover:bg-[#E8F5ED]/40 text-[13px] font-medium text-[#009A60] transition-colors cursor-pointer"
-                            >
-                              Click to upload CAC Certificate
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3">
-                          <div>
-                            <label className={labelClasses}>Course Holes</label>
-                            <select
-                              className="w-full h-11 bg-white border border-[#E1EFE5] rounded-xl px-3 text-[14px] text-[#0F172A] focus:outline-none focus:border-[#009A60]"
-                              disabled={isLoading}
-                              {...form.register("holesCount")}
-                            >
-                              <option value="9">9 Holes</option>
-                              <option value="18">18 Holes</option>
-                              <option value="27">27 Holes</option>
-                              <option value="36">36 Holes</option>
-                            </select>
-                          </div>
-                          <div>
-                            <label className={labelClasses}>Year Established</label>
-                            <input
-                              type="number"
-                              min="1850"
-                              max={new Date().getFullYear()}
-                              placeholder="e.g. 1938"
-                              className="w-full h-11 bg-white border border-[#E1EFE5] rounded-xl px-3 text-[14px] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#009A60]"
-                              disabled={isLoading}
-                              {...form.register("yearEstablished")}
-                            />
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3">
-                          <div>
-                            <label className={labelClasses}>Captain / Secretary Name</label>
-                            <input
-                              placeholder="Official name"
-                              className="w-full h-11 bg-white border border-[#E1EFE5] rounded-xl px-3 text-[14px] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#009A60]"
-                              disabled={isLoading}
-                              {...form.register("clubOfficialName")}
-                            />
-                          </div>
-                          <div>
-                            <label className={labelClasses}>Official Club Phone</label>
-                            <input
-                              placeholder="+234 803 ..."
-                              className="w-full h-11 bg-white border border-[#E1EFE5] rounded-xl px-3 text-[14px] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#009A60]"
-                              disabled={isLoading}
-                              {...form.register("clubOfficialPhone")}
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
                     <button type="button" onClick={handleNext} disabled={!isStep1Valid || isLoading} className={btnClasses}>
                       {isLoading ? <Icons.spinner className="w-5 h-5 animate-spin" /> : "Continue"}
                     </button>
                   </div>
 
-                  {/* STEP 2 */}
-                  <div className={`space-y-5 ${step !== 2 ? 'hidden' : 'block'}`}>
+                  {/* DEDICATED STEP: Club CAC & Verification Details (Golf Clubs only) */}
+                  <div className={`space-y-5 ${currentStepKey !== "cac-verification" ? 'hidden' : 'block'}`}>
+                    <div>
+                      <h3 className="font-semibold text-[16px] mb-1 text-[#0F172A]">Club CAC &amp; Verification Details</h3>
+                      <p className="text-[#64748B] text-[14px] font-normal">
+                        Required for official Golf Club accounts to manage club players and host sanctioned events.
+                      </p>
+                    </div>
+
+                    <div>
+                      <label className={labelClasses}>CAC Registration Number (RC / BN / IT) *</label>
+                      <input
+                        placeholder="e.g. RC 1234567 or IT 98765"
+                        className={inputClasses}
+                        disabled={isLoading}
+                        {...form.register("cacNumber")}
+                      />
+                    </div>
+
+                    <div>
+                      <label className={labelClasses}>CAC Certificate Upload (JPG, PNG or PDF ≤ 2MB) *</label>
+                      <input
+                        ref={cacFileInputRef}
+                        type="file"
+                        accept="image/*,.pdf"
+                        className="hidden"
+                        onChange={handleCacFileChange}
+                      />
+                      {cacCertUrlVal ? (
+                        <div className="flex items-center justify-between gap-2 px-3.5 py-3 rounded-xl bg-[#F5FAF6] border border-[#009A60]/30">
+                          <span className="text-[13px] font-medium text-[#009A60] truncate">
+                            ✓ {cacCertNameVal || "CAC Certificate uploaded"}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setValue("cacCertificateUrl", "", { shouldValidate: true });
+                              setValue("cacCertificateName", "");
+                            }}
+                            className="text-[12px] font-medium text-rose-600 hover:underline shrink-0 cursor-pointer"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => cacFileInputRef.current?.click()}
+                          className="w-full py-3.5 px-4 rounded-xl bg-[#F5FAF6] border border-dashed border-[#009A60]/40 hover:bg-[#E8F5ED]/60 text-[13.5px] font-medium text-[#009A60] transition-colors cursor-pointer"
+                        >
+                          Click to upload CAC Certificate
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className={labelClasses}>Course Holes</label>
+                        <select
+                          className={inputClasses}
+                          disabled={isLoading}
+                          {...form.register("holesCount")}
+                        >
+                          <option value="9">9 Holes</option>
+                          <option value="18">18 Holes</option>
+                          <option value="27">27 Holes</option>
+                          <option value="36">36 Holes</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className={labelClasses}>Year Established</label>
+                        <input
+                          type="number"
+                          min="1850"
+                          max={new Date().getFullYear()}
+                          placeholder="e.g. 1938"
+                          className={inputClasses}
+                          disabled={isLoading}
+                          {...form.register("yearEstablished")}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className={labelClasses}>Captain / Secretary Name</label>
+                        <input
+                          placeholder="Official name"
+                          className={inputClasses}
+                          disabled={isLoading}
+                          {...form.register("clubOfficialName")}
+                        />
+                      </div>
+                      <div>
+                        <label className={labelClasses}>Official Club Phone</label>
+                        <input
+                          placeholder="+234 803 ..."
+                          className={inputClasses}
+                          disabled={isLoading}
+                          {...form.register("clubOfficialPhone")}
+                        />
+                      </div>
+                    </div>
+
+                    <button type="button" onClick={handleNext} disabled={!isCacStepValid || isLoading} className={btnClasses}>
+                      {isLoading ? <Icons.spinner className="w-5 h-5 animate-spin" /> : "Continue"}
+                    </button>
+                  </div>
+
+                  {/* STEP: Logo */}
+                  <div className={`space-y-5 ${currentStepKey !== "logo" ? 'hidden' : 'block'}`}>
                     <div>
                       <h3 className="font-semibold text-[16px] mb-1 text-[#0F172A]">Upload your logo</h3>
                       <p className="text-[#64748B] text-[14px] font-normal">This helps players recognize your organization.</p>
@@ -585,8 +602,8 @@ export default function SignupOrganisationPage() {
                     </button>
                   </div>
 
-                  {/* STEP 3 */}
-                  <div className={`space-y-5 ${step !== 3 ? 'hidden' : 'block'}`}>
+                  {/* STEP: Location */}
+                  <div className={`space-y-5 ${currentStepKey !== "location" ? 'hidden' : 'block'}`}>
                     <div>
                       <h3 className="font-semibold text-[16px] mb-1 text-[#0F172A]">Location Details</h3>
                     </div>
@@ -662,8 +679,8 @@ export default function SignupOrganisationPage() {
                     </button>
                   </div>
 
-                  {/* STEP 4 */}
-                  <div className={`space-y-5 ${step !== 4 ? 'hidden' : 'block'}`}>
+                  {/* STEP: Admin Profile */}
+                  <div className={`space-y-5 ${currentStepKey !== "admin" ? 'hidden' : 'block'}`}>
                     <div>
                       <h3 className="font-semibold text-[16px] mb-1 text-[#0F172A]">Admin Profile</h3>
                     </div>
@@ -727,8 +744,8 @@ export default function SignupOrganisationPage() {
                     </button>
                   </div>
 
-                  {/* STEP 5 */}
-                  <div className={`space-y-5 ${step !== 5 ? 'hidden' : 'block'}`}>
+                  {/* STEP: Security */}
+                  <div className={`space-y-5 ${currentStepKey !== "password" ? 'hidden' : 'block'}`}>
                     <div>
                       <h3 className="font-semibold text-[16px] mb-1 text-[#0F172A]">Security</h3>
                     </div>
