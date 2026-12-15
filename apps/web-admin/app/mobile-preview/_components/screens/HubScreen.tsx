@@ -214,52 +214,12 @@ export function HubScreen({ ctx }: { ctx: any }) {
     getInMemoryMobileToken,
   } = ctx;
 
-  // Smart priority routing for Friends / Requests:
-  // 1. Pending incoming friend requests -> Add Friends (Pending Requests)
-  // 2. Unread direct messages -> direct Chat (if 1 sender) or My Friends (if multiple)
-  // 3. Friends currently playing live -> My Friends
-  // 4. Default -> My Friends (or Add Friends if 0 friends yet)
+  // Friends ("Golf companions") card on Hub always opens My Friends directly
+  // so users never get unexpectedly redirected to Add Friends.
   const pendingReqCount = Array.isArray(incomingFriendRequests) ? incomingFriendRequests.length : 0;
-  const handleSmartFriendsNavigation = useCallback(() => {
-    if (pendingReqCount > 0) {
-      switchScreen("add-friends");
-      return;
-    }
-    if (unreadMessagesCount > 0) {
-      const unreadSenderKeys = Object.keys(unreadCountsBySender || {}).filter(
-        (k) => Number(unreadCountsBySender[k]) > 0,
-      );
-      if (lastUnreadSender?.id && unreadSenderKeys.length <= 3 && typeof setActiveChatFriend === "function") {
-        setActiveChatFriend({
-          id: lastUnreadSender.id,
-          name: lastUnreadSender.name || "Friend",
-          avatar: lastUnreadSender.avatar || "",
-        });
-        switchScreen("chat");
-        return;
-      }
-      switchScreen("my-friends");
-      return;
-    }
-    if (Array.isArray(friendsOnCourse) && friendsOnCourse.length > 0) {
-      switchScreen("my-friends");
-      return;
-    }
-    if (Array.isArray(dbAcceptedFriends) && dbAcceptedFriends.length === 0) {
-      switchScreen("add-friends");
-      return;
-    }
+  const handleFriendsNavigation = useCallback(() => {
     switchScreen("my-friends");
-  }, [
-    pendingReqCount,
-    unreadMessagesCount,
-    unreadCountsBySender,
-    lastUnreadSender,
-    setActiveChatFriend,
-    friendsOnCourse,
-    dbAcceptedFriends,
-    switchScreen,
-  ]);
+  }, [switchScreen]);
 
   const [playGolfSessions, setPlayGolfSessions] = useState<{ rounds: any[]; minis: any[] }>(() => {
     const cached = getCachedPlayGolfSessions();
@@ -564,10 +524,10 @@ export function HubScreen({ ctx }: { ctx: any }) {
                 }`}
               >
                 <div className="pointer-events-auto inline-flex items-center gap-2 sm:gap-2.5">
-                  {/* User Plus (Smart Priority Friends & Requests) */}
+                  {/* User Plus (Add Friends & Pending Requests) */}
                   <button
                     type="button"
-                    onClick={handleSmartFriendsNavigation}
+                    onClick={() => switchScreen("add-friends")}
                     className="w-11 h-11 rounded-full bg-black/30 hover:bg-black/45 active:scale-95 border border-white/25 shadow-sm backdrop-blur-md flex items-center justify-center text-white transition-all cursor-pointer relative"
                     title={pendingReqCount > 0 ? `${pendingReqCount} Pending Friend Request${pendingReqCount > 1 ? "s" : ""}` : "Friends & Requests"}
                     aria-label="Friends & Requests"
@@ -734,10 +694,10 @@ export function HubScreen({ ctx }: { ctx: any }) {
             {/* --- 2. DUAL FLOATING ACTION CARDS (EDITORIAL PAPER STYLE) --- */}
             <div className="-mt-5 px-4 relative z-10 w-full">
               <div className="grid grid-cols-2 gap-2.5">
-                {/* Left Card: Friends (Smart Priority Routing) */}
+                {/* Left Card: Friends (Opens My Friends directly) */}
                 <button
                   type="button"
-                  onClick={handleSmartFriendsNavigation}
+                  onClick={handleFriendsNavigation}
                   className="min-h-[68px] bg-[#fffdf7] rounded-[20px] px-3 py-3 shadow-[0_6px_18px_rgba(15,61,46,0.06)] border border-[#0f3d2e]/10 flex items-center gap-2.5 hover:border-[#1f6b4f]/30 transition-all cursor-pointer group active:scale-[0.98] min-w-0 overflow-hidden"
                   title="My Friends"
                 >
