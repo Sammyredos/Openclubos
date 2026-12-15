@@ -926,6 +926,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
         status: true,
         madeCut: true,
         extraStrokes: true,
+        playerType: true,
         user: {
           select: {
             id: true,
@@ -934,6 +935,8 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
             handicap: true,
             classification: true,
             isPro: true,
+            gender: true,
+            dob: true,
             profilePhoto: true,
             country: true,
             phone: true,

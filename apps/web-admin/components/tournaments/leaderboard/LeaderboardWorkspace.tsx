@@ -1921,27 +1921,56 @@ function LeaderboardWorkspaceInner({ role }: { role: LeaderboardRole }) {
             const genderLeaderboard = leaderboardData.filter(
               (entry: any) => String(entry.user?.gender || "MALE").toUpperCase() === leaderboardGenderFilter
             );
-            const activeLeader = genderLeaderboard.find(
+            const activeDivisionName = leaderboardCategoryFilter || availableDivisions[0] || "";
+            const divisionScopedLeaderboard = activeDivisionName
+              ? genderLeaderboard.filter((entry: any) => {
+                  if (!matchesTournamentDivision(entry, activeDivisionName)) return false;
+                  if (activeDivisionName === "Amateur" && amateurCategoryFilter !== "ALL") {
+                    return getGolfCategory(entry?.user?.handicap, entry?.user) === amateurCategoryFilter;
+                  }
+                  return true;
+                })
+              : genderLeaderboard;
+            const activeLeader = divisionScopedLeaderboard.find(
               (entry: any) => entry.status !== "DISQUALIFIED" && entry.madeCut !== false && entry.grossStrokes > 0
             );
+            const isProActive = /pro/i.test(activeDivisionName);
+            const effectiveSort = isProActive ? "GROSS" : leaderboardSortBy;
             const leaderScore = activeLeader
-              ? leaderboardSortBy === "NET"
+              ? effectiveSort === "NET"
                 ? activeLeader.netStrokes
                 : activeLeader.grossStrokes
               : null;
             const leaderName = activeLeader
               ? formatPlayerName(`${activeLeader.user?.firstName || ""} ${activeLeader.user?.lastName || ""}`.trim(), activeLeader.user)
               : "";
-            const playersEnteredCount = genderLeaderboard.length;
+            const divisionLabelDisplay = activeDivisionName
+              ? activeDivisionName === "Amateur" && amateurCategoryFilter !== "ALL"
+                ? `Amateur · ${amateurCategoryFilter}`
+                : activeDivisionName
+              : "All Divisions";
 
             return (
-              <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#E1EFE5] overflow-hidden">
+              <div className="w-full bg-white rounded-3xl border border-[#E1EFE5] shadow-xs grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#E1EFE5] overflow-hidden">
                 <div className="px-6 py-5 flex flex-col justify-between">
-                  <span className="text-[13px] font-medium text-[#64748B]">Players Entered</span>
-                  <span className="text-[30px] font-semibold text-[#009A60] tracking-tight leading-tight mt-2">
-                    {formatWithCommas(playersEnteredCount)}
+                  <span className="text-[13px] font-medium text-[#64748B]">Active Division</span>
+                  <span className="text-[24px] sm:text-[26px] font-semibold text-[#0F172A] tracking-tight leading-tight mt-2 truncate">
+                    {divisionLabelDisplay}
                   </span>
-                  <span className="text-[12px] font-normal text-[#94A3B8] mt-1">Registered</span>
+                  <span className="text-[12px] font-normal text-[#94A3B8] mt-1">
+                    {formatWithCommas(divisionScopedLeaderboard.length)} of {formatWithCommas(leaderboardData.length)} total players
+                  </span>
+                </div>
+                <div className="px-6 py-5 flex flex-col justify-between">
+                  <span className="text-[13px] font-medium text-[#64748B]">Division Leader</span>
+                  <span className="text-[24px] sm:text-[26px] font-semibold text-[#009A60] tracking-tight leading-tight mt-2 truncate">
+                    {leaderName || "—"}
+                  </span>
+                  <span className="text-[12px] font-normal text-[#94A3B8] mt-1 truncate">
+                    {leaderScore !== null
+                      ? `${leaderScore} (${effectiveSort === "NET" ? "Net Total" : "Gross Total"})`
+                      : "No scores recorded yet"}
+                  </span>
                 </div>
                 <div className="px-6 py-5 flex flex-col justify-between">
                   <span className="text-[13px] font-medium text-[#64748B]">Rounds Played</span>
@@ -1949,17 +1978,6 @@ function LeaderboardWorkspaceInner({ role }: { role: LeaderboardRole }) {
                     {roundsPlayed}/{totalRounds}
                   </span>
                   <span className="text-[12px] font-normal text-[#94A3B8] mt-1">Of scheduled rounds</span>
-                </div>
-                <div className="px-6 py-5 flex flex-col justify-between">
-                  <span className="text-[13px] font-medium text-[#64748B]">Leader</span>
-                  <span className="text-[30px] font-semibold text-[#009A60] tracking-tight leading-tight mt-2">
-                    {leaderScore !== null ? leaderScore : "—"}
-                  </span>
-                  <span className="text-[12px] font-normal text-[#94A3B8] mt-1 truncate">
-                    {leaderName
-                      ? `${leaderName} · ${leaderboardSortBy === "NET" ? "net total" : "gross total"}`
-                      : "No scores recorded yet"}
-                  </span>
                 </div>
                 <div className="px-6 py-5 flex flex-col justify-between">
                   <span className="text-[13px] font-medium text-[#64748B]">Par Total</span>
@@ -2009,142 +2027,203 @@ function LeaderboardWorkspaceInner({ role }: { role: LeaderboardRole }) {
                     <span>{isAutoScrolling ? "Auto-Scroll: ON" : "Auto-Scroll"}</span>
                   </button>
 
-                  <div className="inline-flex items-center p-1 bg-[#E8F1EC]/60 rounded-xl border border-[#E1EFE5] gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setLeaderboardSortBy("GROSS")}
-                      className={cn(
-                        "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer",
-                        leaderboardSortBy === "GROSS"
-                          ? "bg-white text-[#009A60] font-semibold shadow-xs"
-                          : "text-[#475569] hover:text-[#0F172A] font-medium"
-                      )}
-                    >
-                      Gross
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setLeaderboardSortBy("NET")}
-                      className={cn(
-                        "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer",
-                        leaderboardSortBy === "NET"
-                          ? "bg-white text-[#009A60] font-semibold shadow-xs"
-                          : "text-[#475569] hover:text-[#0F172A] font-medium"
-                      )}
-                    >
-                      Net
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Search & Filter Controls Row */}
-              <div className="p-4 sm:p-5 border-b border-[#E1EFE5] bg-[#F8FBF9] flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div className="relative flex-1">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#94A3B8] stroke-[2.2]" />
-                  <Input
-                    placeholder="Search player name or email..."
-                    value={leaderboardSearch}
-                    onChange={(e) => {
-                      setLeaderboardSearch(e.target.value);
-                      setLeaderboardPage(1);
-                    }}
-                    className="pl-10 h-10 rounded-xl text-[15px] font-normal border-[#E1EFE5] bg-white text-[#0F172A] focus:bg-white placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all shadow-xs"
-                  />
-                </div>
-                <div className="flex flex-wrap items-center gap-3">
-                  <SearchableSelect
-                    value={leaderboardGenderFilter}
-                    onValueChange={(v) => {
-                      setLeaderboardGenderFilter(v as "MALE" | "FEMALE");
-                      setLeaderboardPage(1);
-                    }}
-                    options={[
-                      { value: "MALE", label: "Male" },
-                      { value: "FEMALE", label: "Female" },
-                    ]}
-                    className="min-w-[130px]"
-                    triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#475569] font-normal text-[15px] shadow-xs hover:border-[#009A60]"
-                    placeholder="Male"
-                    searchable={false}
-                  />
-                  <SearchableSelect
-                    value={leaderboardCategoryFilter || availableDivisions[0] || ""}
-                    onValueChange={(v) => {
-                      setLeaderboardCategoryFilter(v);
-                      setAmateurCategoryFilter("ALL");
-                      setLeaderboardPage(1);
-                      if (v && leaderboardData.length > 0) {
-                        const hasInCurrentGender = leaderboardData.some(
-                          (entry: any) =>
-                            String(entry.user?.gender || "MALE").toUpperCase() === leaderboardGenderFilter &&
-                            matchesTournamentDivision(entry, v)
-                        );
-                        if (!hasInCurrentGender) {
-                          const otherGender = leaderboardGenderFilter === "MALE" ? "FEMALE" : "MALE";
-                          const hasInOtherGender = leaderboardData.some(
-                            (entry: any) =>
-                              String(entry.user?.gender || "MALE").toUpperCase() === otherGender &&
-                              matchesTournamentDivision(entry, v)
-                          );
-                          if (hasInOtherGender) {
-                            setLeaderboardGenderFilter(otherGender);
-                          }
-                        }
-                      }
-                    }}
-                    options={availableDivisions.map((div) => ({ value: div, label: div }))}
-                    className="min-w-[155px]"
-                    triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#475569] font-normal text-[15px] shadow-xs hover:border-[#009A60]"
-                    placeholder="Select Division"
-                  />
-                </div>
-              </div>
-
-              {/* Amateur Handicap Category Segmented Tab Bar */}
-              {leaderboardCategoryFilter === "Amateur" && (
-                <div className="px-5 sm:px-6 py-3 bg-[#F4F7F5] border-b border-[#E1EFE5] flex items-center overflow-x-auto">
-                  <div className="inline-flex items-center gap-1.5 overflow-x-auto max-w-full">
-                    {AMATEUR_HANDICAP_CATEGORIES.map((cat) => {
-                      const active = amateurCategoryFilter === cat.value;
-                      const count = (leaderboardData || []).filter((entry: any) => {
-                        if (String(entry.user?.gender || "MALE").toUpperCase() !== leaderboardGenderFilter) return false;
-                        if (!matchesTournamentDivision(entry, "Amateur")) return false;
-                        if (cat.value === "ALL") return true;
-                        return getGolfCategory(entry?.user?.handicap, entry?.user) === cat.value;
-                      }).length;
-                      return (
+                  {(() => {
+                    const isProDivisionActive = /pro/i.test(leaderboardCategoryFilter || "");
+                    return (
+                      <div className="inline-flex items-center p-1 bg-[#E8F1EC]/60 rounded-xl border border-[#E1EFE5] gap-1">
                         <button
-                          key={cat.value}
                           type="button"
+                          onClick={() => setLeaderboardSortBy("GROSS")}
+                          className={cn(
+                            "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer",
+                            leaderboardSortBy === "GROSS" || isProDivisionActive
+                              ? "bg-[#009A60] text-white font-semibold shadow-xs"
+                              : "text-[#475569] hover:text-[#0F172A] font-medium"
+                          )}
+                        >
+                          Gross
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isProDivisionActive}
+                          title={isProDivisionActive ? "Professional division is scored Gross only" : "Sort by Net score"}
+                          onClick={() => !isProDivisionActive && setLeaderboardSortBy("NET")}
+                          className={cn(
+                            "px-3.5 py-2 rounded-lg text-[14px] transition-all inline-flex items-center gap-1.5",
+                            isProDivisionActive
+                              ? "text-[#94A3B8] font-medium cursor-not-allowed opacity-70"
+                              : leaderboardSortBy === "NET"
+                                ? "bg-[#009A60] text-white font-semibold shadow-xs cursor-pointer"
+                                : "text-[#475569] hover:text-[#0F172A] font-medium cursor-pointer"
+                          )}
+                        >
+                          {isProDivisionActive && <Lock className="w-3.5 h-3.5" />}
+                          <span>Net</span>
+                        </button>
+                      </div>
+                    );
+                  })()}
+                </div>
+              </div>
+
+              {/* Full-Width Gender Segmented Control + Division Dropdown + Search Toolbar */}
+              {(() => {
+                const maleTotal = leaderboardData.filter(
+                  (entry: any) => String(entry.user?.gender || "MALE").toUpperCase() === "MALE"
+                ).length;
+                const femaleTotal = leaderboardData.filter(
+                  (entry: any) => String(entry.user?.gender || "MALE").toUpperCase() === "FEMALE"
+                ).length;
+                const showGenderToggle = maleTotal > 0 && femaleTotal > 0;
+
+                // Only list divisions that have >= 1 player in the active gender (never 0-player divisions)
+                const activeGenderRows = leaderboardData.filter(
+                  (entry: any) => String(entry.user?.gender || "MALE").toUpperCase() === leaderboardGenderFilter
+                );
+                const divisionSelectOptions = availableDivisions
+                  .map((div) => {
+                    const count = activeGenderRows.filter((entry: any) =>
+                      matchesTournamentDivision(entry, div)
+                    ).length;
+                    return { value: div, label: `${div} · ${count} ${count === 1 ? "player" : "players"}`, count };
+                  })
+                  .filter((opt) => opt.count > 0);
+
+                return (
+                  <div className="p-4 sm:p-5 border-b border-[#E1EFE5] bg-[#F8FBF9] flex flex-wrap items-center gap-3 w-full">
+                    {/* Gender Segmented Control — completely hidden when only 1 gender played */}
+                    {showGenderToggle && (
+                      <div
+                        role="tablist"
+                        aria-label="Filter by gender"
+                        className="inline-flex h-10 rounded-xl bg-white border border-[#E1EFE5] overflow-hidden divide-x divide-[#E1EFE5] shadow-xs shrink-0"
+                      >
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={leaderboardGenderFilter === "MALE"}
                           onClick={() => {
-                            setAmateurCategoryFilter(cat.value);
+                            setLeaderboardGenderFilter("MALE");
                             setLeaderboardPage(1);
                           }}
                           className={cn(
-                            "px-3.5 py-2 rounded-xl text-[14px] transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5",
-                            active
-                              ? "bg-white text-[#009A60] font-semibold shadow-xs border border-[#E1EFE5]"
-                              : "text-[#475569] font-medium hover:text-[#0F172A] hover:bg-white/60 border border-transparent"
+                            "px-4 h-full text-[13.5px] transition-colors cursor-pointer whitespace-nowrap",
+                            leaderboardGenderFilter === "MALE"
+                              ? "bg-[#009A60] text-white font-semibold"
+                              : "bg-white text-[#475569] font-medium hover:bg-[#F5FAF6]"
                           )}
                         >
-                          <span>{cat.label}</span>
-                          <span
+                          Men ({maleTotal})
+                        </button>
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={leaderboardGenderFilter === "FEMALE"}
+                          onClick={() => {
+                            setLeaderboardGenderFilter("FEMALE");
+                            setLeaderboardPage(1);
+                          }}
+                          className={cn(
+                            "px-4 h-full text-[13.5px] transition-colors cursor-pointer whitespace-nowrap",
+                            leaderboardGenderFilter === "FEMALE"
+                              ? "bg-[#009A60] text-white font-semibold"
+                              : "bg-white text-[#475569] font-medium hover:bg-[#F5FAF6]"
+                          )}
+                        >
+                          Ladies ({femaleTotal})
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Division Dropdown — only populated with divisions that have >= 1 player */}
+                    {divisionSelectOptions.length > 1 ? (
+                      <SearchableSelect
+                        value={leaderboardCategoryFilter || divisionSelectOptions[0]?.value || ""}
+                        onValueChange={(v) => {
+                          setLeaderboardCategoryFilter(v);
+                          if (/pro/i.test(v)) setLeaderboardSortBy("GROSS");
+                          setAmateurCategoryFilter("ALL");
+                          setLeaderboardPage(1);
+                        }}
+                        options={divisionSelectOptions.map(({ value, label }) => ({ value, label }))}
+                        className="min-w-[240px]"
+                        triggerClassName="h-10 rounded-xl bg-white border-[#009A60]/40 text-[#0F172A] font-medium text-[14px] shadow-xs hover:border-[#009A60]"
+                        placeholder="Select Division"
+                      />
+                    ) : divisionSelectOptions.length === 1 ? (
+                      <span className="h-10 px-4 rounded-xl bg-[#E8F5ED] border border-[#009A60]/20 text-[#009A60] text-[13.5px] font-semibold inline-flex items-center shrink-0">
+                        {divisionSelectOptions[0].label}
+                      </span>
+                    ) : null}
+
+                    {/* Expanding Search Input */}
+                    <div className="relative flex-1 min-w-[220px]">
+                      <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#94A3B8] stroke-[2.2]" />
+                      <Input
+                        placeholder="Search player name or email..."
+                        value={leaderboardSearch}
+                        onChange={(e) => {
+                          setLeaderboardSearch(e.target.value);
+                          setLeaderboardPage(1);
+                        }}
+                        className="pl-10 h-10 rounded-xl text-[15px] font-normal border-[#E1EFE5] bg-white text-[#0F172A] focus:bg-white placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all shadow-xs"
+                      />
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Amateur Handicap Category Segmented Tab Bar (only shows categories with >= 1 player) */}
+              {leaderboardCategoryFilter === "Amateur" && (() => {
+                const populatedCats = AMATEUR_HANDICAP_CATEGORIES.map((cat) => {
+                  const count = (leaderboardData || []).filter((entry: any) => {
+                    if (String(entry.user?.gender || "MALE").toUpperCase() !== leaderboardGenderFilter) return false;
+                    if (!matchesTournamentDivision(entry, "Amateur")) return false;
+                    if (cat.value === "ALL") return true;
+                    return getGolfCategory(entry?.user?.handicap, entry?.user) === cat.value;
+                  }).length;
+                  return { ...cat, count };
+                }).filter((cat) => cat.count > 0);
+
+                if (populatedCats.length <= 2) return null;
+                return (
+                  <div className="px-5 sm:px-6 py-3 bg-[#F4F7F5] border-b border-[#E1EFE5] flex items-center overflow-x-auto">
+                    <div className="inline-flex items-center gap-1.5 overflow-x-auto max-w-full">
+                      {populatedCats.map((cat) => {
+                        const active = amateurCategoryFilter === cat.value;
+                        return (
+                          <button
+                            key={cat.value}
+                            type="button"
+                            onClick={() => {
+                              setAmateurCategoryFilter(cat.value);
+                              setLeaderboardPage(1);
+                            }}
                             className={cn(
-                              "text-[11px] px-1.5 py-0.5 rounded-full font-medium leading-none",
+                              "px-3.5 py-2 rounded-xl text-[14px] transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5",
                               active
-                                ? "bg-[#E8F5ED] text-[#009A60]"
-                                : "bg-black/5 text-[#64748B]"
+                                ? "bg-white text-[#009A60] font-semibold shadow-xs border border-[#E1EFE5]"
+                                : "text-[#475569] font-medium hover:text-[#0F172A] hover:bg-white/60 border border-transparent"
                             )}
                           >
-                            {count}
-                          </span>
-                        </button>
-                      );
-                    })}
+                            <span>{cat.label}</span>
+                            <span
+                              className={cn(
+                                "text-[11px] px-1.5 py-0.5 rounded-full font-medium leading-none",
+                                active
+                                  ? "bg-[#E8F5ED] text-[#009A60]"
+                                  : "bg-black/5 text-[#64748B]"
+                              )}
+                            >
+                              {cat.count}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {leaderboardLoading ? (
                 <div className="overflow-hidden">

@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
   ArrowLeft,
+  Check,
   ChevronDown,
   Clock,
   ExternalLink,
@@ -14,7 +15,13 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { formatHandicap, formatTitleCase } from "@/lib/utils";
+import {
+  formatHandicap,
+  formatTitleCase,
+  matchesTournamentDivision,
+  normalizeTournamentDivisions,
+  getGolfCategory,
+} from "@/lib/utils";
 import { getTwoInitials } from "../../_lib/helpers";
 import { CountryFlag, resolvePlayerCountryIso } from "../CountryFlag";
 import { SmartImage } from "@/components/ui/smart-image";
@@ -60,6 +67,13 @@ interface StandingEntry {
   club: string;
   countryIso: string | null;
   handicap: number;
+  gender: "MALE" | "FEMALE";
+  playerType?: string | null;
+  isPro?: boolean;
+  classification?: string | null;
+  dob?: string | null;
+  divisionBadge: string;
+  matchEntry: any;
   isCurrentUser: boolean;
   madeCut: boolean | null;
   rounds: Record<number, PlayerRoundStats>;
@@ -165,6 +179,9 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
   const [hasLoadedFromApi, setHasLoadedFromApi] = useState(false);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
   const [selectedTab, setSelectedTab] = useState<"total" | number>("total");
+  const [genderFilter, setGenderFilter] = useState<"ALL" | "MALE" | "FEMALE">("ALL");
+  const [divisionFilter, setDivisionFilter] = useState<string>("ALL");
+  const [showDivisionSheet, setShowDivisionSheet] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedPlayerId, setExpandedPlayerId] = useState<string | null>(null);
   const [expandedRoundByPlayer, setExpandedRoundByPlayer] = useState<Record<string, number>>({});
@@ -208,6 +225,9 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
   useEffect(() => {
     if (targetScreen !== "leaderboard" || !tournamentId) return;
     setSelectedTab("total");
+    setGenderFilter("ALL");
+    setDivisionFilter("ALL");
+    setShowDivisionSheet(false);
     setExpandedPlayerId(null);
     setExpandedRoundByPlayer({});
     const cached = cachedLeaderboardByTournamentId.get(tournamentId);
@@ -277,8 +297,8 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
     return Math.max(...Array.from(activeRoundsSet));
   }, [activeRoundsSet]);
 
-  // Build normalized player standings + 18-hole per-round scorecards
-  const standings = useMemo<StandingEntry[]>(() => {
+  // Build normalized player standings + 18-hole per-round scorecards (before gender/division slicing)
+  const allStandings = useMemo<StandingEntry[]>(() => {
     const sourcePlayers: Array<{
       id: string;
       name: string;
@@ -287,8 +307,30 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
       club: string;
       countryIso: string | null;
       handicap: number;
+      gender: "MALE" | "FEMALE";
+      playerType?: string | null;
+      isPro?: boolean;
+      classification?: string | null;
+      dob?: string | null;
+      divisionBadge: string;
+      matchEntry: any;
       madeCut: boolean | null;
     }> = [];
+
+    const resolveDivisionBadge = (matchEntry: any, isPro?: boolean, playerType?: string | null, handicap?: number, userObj?: any) => {
+      if (isPro || String(userObj?.classification || "").toUpperCase() === "PRO" || String(playerType || "").toUpperCase() === "PRO") {
+        return "PRO";
+      }
+      if (String(playerType || "").toUpperCase() === "GUEST") return "GUEST";
+      if (matchesTournamentDivision(matchEntry, "Junior")) return "JNR";
+      if (matchesTournamentDivision(matchEntry, "Senior")) return "SNR";
+      const cat = getGolfCategory(handicap, userObj);
+      if (cat === "Category 1") return "CAT 1";
+      if (cat === "Category 2") return "CAT 2";
+      if (cat === "Category 3") return "CAT 3";
+      if (cat === "Category 4") return "CAT 4";
+      return "AM";
+    };
 
     const seen = new Set<string>();
 
@@ -300,6 +342,17 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
         const fullName = reg.user
           ? `${reg.user.firstName || ""} ${reg.user.lastName || ""}`.trim() || `Player ${idx + 1}`
           : `Player ${idx + 1}`;
+        const genderRaw = String(reg.user?.gender || "MALE").toUpperCase();
+        const gender: "MALE" | "FEMALE" = genderRaw === "FEMALE" ? "FEMALE" : "MALE";
+        const handicap = Number(reg.user?.handicap ?? reg.extraStrokes ?? 0);
+        const matchEntry = {
+          playerType: reg.playerType ?? null,
+          user: {
+            ...(reg.user || {}),
+            gender,
+            handicap,
+          },
+        };
         sourcePlayers.push({
           id: uid,
           name: fullName,
@@ -307,7 +360,14 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
           avatar: reg.user?.profilePhoto || reg.user?.avatar || undefined,
           club: reg.user?.club?.name || "",
           countryIso: resolvePlayerCountryIso(reg.user),
-          handicap: Number(reg.user?.handicap ?? reg.extraStrokes ?? 0),
+          handicap,
+          gender,
+          playerType: reg.playerType ?? null,
+          isPro: Boolean(reg.user?.isPro),
+          classification: reg.user?.classification ?? null,
+          dob: reg.user?.dob ?? null,
+          divisionBadge: resolveDivisionBadge(matchEntry, Boolean(reg.user?.isPro), reg.playerType, handicap, matchEntry.user),
+          matchEntry,
           madeCut: typeof reg.madeCut === "boolean" ? reg.madeCut : null,
         });
       });
@@ -317,6 +377,19 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
         if (seen.has(uid)) return;
         seen.add(uid);
         const fullName = p.name || `Player ${idx + 1}`;
+        const genderRaw = String(p.gender || "MALE").toUpperCase();
+        const gender: "MALE" | "FEMALE" = genderRaw === "FEMALE" ? "FEMALE" : "MALE";
+        const handicap = Number(p.handicap ?? 0);
+        const matchEntry = {
+          playerType: p.playerType ?? null,
+          user: {
+            gender,
+            handicap,
+            isPro: Boolean(p.isPro),
+            classification: p.classification ?? null,
+            dob: p.dob ?? null,
+          },
+        };
         sourcePlayers.push({
           id: uid,
           name: fullName,
@@ -324,7 +397,14 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
           avatar: p.profilePhoto || p.avatar || undefined,
           club: p.clubName || p.club || "",
           countryIso: resolvePlayerCountryIso(p),
-          handicap: Number(p.handicap ?? 0),
+          handicap,
+          gender,
+          playerType: p.playerType ?? null,
+          isPro: Boolean(p.isPro),
+          classification: p.classification ?? null,
+          dob: p.dob ?? null,
+          divisionBadge: resolveDivisionBadge(matchEntry, Boolean(p.isPro), p.playerType, handicap, matchEntry.user),
+          matchEntry,
           madeCut: typeof p.madeCut === "boolean" ? p.madeCut : null,
         });
       });
@@ -482,6 +562,171 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
     authenticatedPlayer,
     activeTournament,
   ]);
+
+  // Gender counts — hide Gender segmented control completely when only 1 gender played
+  const { maleCount, femaleCount, hasBothGenders } = useMemo(() => {
+    let m = 0;
+    let f = 0;
+    for (const p of allStandings) {
+      if (p.gender === "FEMALE") f++;
+      else m++;
+    }
+    return { maleCount: m, femaleCount: f, hasBothGenders: m > 0 && f > 0 };
+  }, [allStandings]);
+
+  const effectiveGenderFilter: "ALL" | "MALE" | "FEMALE" = hasBothGenders ? genderFilter : "ALL";
+
+  const genderScopedStandings = useMemo(() => {
+    if (effectiveGenderFilter === "ALL") return allStandings;
+    return allStandings.filter((p) => p.gender === effectiveGenderFilter);
+  }, [allStandings, effectiveGenderFilter]);
+
+  // Build Division + Amateur Category dropdown options ONLY for configured divisions with >= 1 player
+  const divisionOptions = useMemo(() => {
+    const rawDivs = Array.isArray((activeTournament as any)?.divisions)
+      ? (activeTournament as any).divisions
+      : [];
+    const configuredDivs = normalizeTournamentDivisions(rawDivs);
+    const candidateDivs =
+      configuredDivs.length > 0
+        ? configuredDivs
+        : ["Professional", "Amateur", "Senior", "Junior", "Guest"];
+
+    const opts: Array<{
+      id: string;
+      label: string;
+      shortBadge: string;
+      count: number;
+      scoringNote: string;
+    }> = [];
+
+    for (const div of candidateDivs) {
+      const matching = genderScopedStandings.filter((p) =>
+        matchesTournamentDivision(p.matchEntry, div)
+      );
+      if (matching.length === 0) continue;
+      const isProDiv = /pro/i.test(div);
+      const shortBadge = isProDiv
+        ? "PRO"
+        : /amateur/i.test(div)
+          ? "AM"
+          : /senior/i.test(div)
+            ? "SNR"
+            : /junior/i.test(div)
+              ? "JNR"
+              : /guest/i.test(div)
+                ? "GST"
+                : div.slice(0, 3).toUpperCase();
+      opts.push({
+        id: `DIV:${div}`,
+        label: div,
+        shortBadge,
+        count: matching.length,
+        scoringNote: isProDiv ? "Gross Only" : "Gross & Net",
+      });
+
+      // Add Amateur handicap sub-categories (Cat 1–4) ONLY if they have >= 1 player
+      if (div === "Amateur") {
+        const cats = [
+          { key: "Category 1", label: "Amateur — Category 1 (HCP 0–5)", badge: "CAT 1" },
+          { key: "Category 2", label: "Amateur — Category 2 (HCP 6–12)", badge: "CAT 2" },
+          { key: "Category 3", label: "Amateur — Category 3 (HCP 13–20)", badge: "CAT 3" },
+          { key: "Category 4", label: "Amateur — Category 4 (HCP 21–28)", badge: "CAT 4" },
+        ];
+        for (const cat of cats) {
+          const catCount = matching.filter(
+            (p) => getGolfCategory(p.handicap, p.matchEntry?.user) === cat.key
+          ).length;
+          if (catCount > 0) {
+            opts.push({
+              id: `CAT:${cat.key}`,
+              label: cat.label,
+              shortBadge: cat.badge,
+              count: catCount,
+              scoringNote: "Handicap Division",
+            });
+          }
+        }
+      }
+    }
+
+    if (opts.length <= 1) return opts;
+    return [
+      {
+        id: "ALL",
+        label: "All Divisions",
+        shortBadge: "ALL",
+        count: genderScopedStandings.length,
+        scoringNote: "Overall Field",
+      },
+      ...opts,
+    ];
+  }, [activeTournament, genderScopedStandings]);
+
+  // Auto-reset divisionFilter if switching gender leaves the previous selection empty
+  useEffect(() => {
+    if (divisionFilter === "ALL") return;
+    const stillExists = divisionOptions.some((o) => o.id === divisionFilter);
+    if (!stillExists) {
+      setDivisionFilter("ALL");
+    }
+  }, [divisionFilter, divisionOptions]);
+
+  const activeDivisionMeta = useMemo(
+    () => divisionOptions.find((o) => o.id === divisionFilter) || divisionOptions[0] || null,
+    [divisionOptions, divisionFilter]
+  );
+
+  // Recalculate independent tie ranks (1, 2, T3...) for the active Gender + Division slice
+  const standings = useMemo<StandingEntry[]>(() => {
+    const sliced = genderScopedStandings.filter((p) => {
+      if (divisionFilter === "ALL") return true;
+      if (divisionFilter.startsWith("DIV:")) {
+        return matchesTournamentDivision(p.matchEntry, divisionFilter.slice(4));
+      }
+      if (divisionFilter.startsWith("CAT:")) {
+        return (
+          matchesTournamentDivision(p.matchEntry, "Amateur") &&
+          getGolfCategory(p.handicap, p.matchEntry?.user) === divisionFilter.slice(4)
+        );
+      }
+      return true;
+    });
+
+    const cloned = sliced.map((e) => ({ ...e }));
+    const scoreCounts = new Map<number, number>();
+    for (const e of cloned) {
+      if (e.madeCut !== false && e.displayToPar !== null) {
+        scoreCounts.set(e.displayToPar, (scoreCounts.get(e.displayToPar) || 0) + 1);
+      }
+    }
+    let currentRank = 1;
+    cloned.forEach((e, idx) => {
+      if (e.madeCut === false) {
+        e.rankLabel = "MC";
+        e.numericRank = 998;
+        return;
+      }
+      if (e.displayToPar === null) {
+        e.rankLabel = "—";
+        e.numericRank = 999;
+        return;
+      }
+      if (
+        idx > 0 &&
+        cloned[idx - 1].madeCut !== false &&
+        cloned[idx - 1].displayToPar === e.displayToPar
+      ) {
+        e.numericRank = cloned[idx - 1].numericRank;
+      } else {
+        currentRank = idx + 1;
+        e.numericRank = currentRank;
+      }
+      const isTied = (scoreCounts.get(e.displayToPar) || 0) > 1;
+      e.rankLabel = isTied ? `T${e.numericRank}` : `${e.numericRank}`;
+    });
+    return cloned;
+  }, [genderScopedStandings, divisionFilter]);
 
   const isSelectedRoundUnstarted =
     typeof selectedTab === "number" && !activeRoundsSet.has(selectedTab) && rawScores.length > 0;
@@ -785,6 +1030,67 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
         <p className="text-[12px] text-[#0f3d2e]/60 mt-2 px-1 leading-snug">{tabHintText}</p>
       </section>
 
+      {/* 3.5 Gender Segmented Control + Division Dropdown Selector (Hidden when single gender / single division) */}
+      {hasLoadedFromApi && (hasBothGenders || divisionOptions.length > 1) && (
+        <section className="px-4 mt-4 space-y-2.5">
+          {hasBothGenders && (
+            <div
+              role="tablist"
+              aria-label="Filter by gender"
+              className="grid grid-cols-3 h-11 rounded-xl bg-[#fffdf7] border border-[#0f3d2e]/15 overflow-hidden divide-x divide-[#0f3d2e]/10 shadow-2xs"
+            >
+              {(
+                [
+                  { id: "ALL", label: `All (${allStandings.length})` },
+                  { id: "MALE", label: `Men (${maleCount})` },
+                  { id: "FEMALE", label: `Ladies (${femaleCount})` },
+                ] as const
+              ).map((tab) => {
+                const isActive = effectiveGenderFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setGenderFilter(tab.id)}
+                    className={`h-full text-[13px] transition-colors cursor-pointer ${
+                      isActive
+                        ? "bg-[#0f3d2e] text-[#f5f1e6] font-semibold"
+                        : "bg-[#fffdf7] text-[#0f3d2e]/70 font-medium hover:text-[#0f3d2e]"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {divisionOptions.length > 1 && activeDivisionMeta && (
+            <button
+              type="button"
+              onClick={() => setShowDivisionSheet(true)}
+              className="w-full h-12 px-4 rounded-xl bg-[#fffdf7] border border-[#1f6b4f]/35 shadow-2xs flex items-center justify-between gap-2 cursor-pointer active:scale-[0.99] transition-all"
+              aria-label="Select division"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="px-2 py-0.5 rounded-md bg-[#c9f26b] text-[#0f3d2e] text-[10.5px] font-extrabold tracking-wide shrink-0">
+                  {activeDivisionMeta.shortBadge}
+                </span>
+                <span className="text-[13.5px] font-semibold text-[#0f3d2e] truncate">
+                  {activeDivisionMeta.label}
+                </span>
+                <span className="text-[12px] text-[#0f3d2e]/55 shrink-0">
+                  ({activeDivisionMeta.count})
+                </span>
+              </div>
+              <ChevronDown className="w-4 h-4 text-[#0f3d2e]/70 shrink-0" />
+            </button>
+          )}
+        </section>
+      )}
+
       {/* 4. Dark Hero CURRENT LEADER Card */}
       {!isSelectedRoundUnstarted && leader && leader.displayToPar !== null && (
         <section className="px-4 mt-4">
@@ -793,11 +1099,18 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
             <div className="relative flex items-center justify-between gap-4">
               <div className="min-w-0">
                 <span className="text-[10px] font-bold tracking-[0.16em] text-[#c9f26b] uppercase block">
-                  {selectedTab === "total"
-                    ? isTournamentCompleted
-                      ? "WINNER"
-                      : "CURRENT LEADER"
-                    : `ROUND ${selectedTab} LEADER`}
+                  {(() => {
+                    const scopePrefix =
+                      divisionFilter !== "ALL" && activeDivisionMeta
+                        ? `${effectiveGenderFilter === "MALE" ? "MEN'S " : effectiveGenderFilter === "FEMALE" ? "LADIES' " : ""}${activeDivisionMeta.label.toUpperCase()} `
+                        : effectiveGenderFilter === "MALE"
+                          ? "MEN'S "
+                          : effectiveGenderFilter === "FEMALE"
+                            ? "LADIES' "
+                            : "";
+                    if (selectedTab !== "total") return `${scopePrefix}ROUND ${selectedTab} LEADER`;
+                    return isTournamentCompleted ? `${scopePrefix}WINNER` : `${scopePrefix}LEADER`;
+                  })()}
                 </span>
                 <div
                   className="font-serif text-[20px] font-bold text-[#f5f1e6] mt-1 flex items-center gap-2.5 min-w-0"
@@ -1305,6 +1618,93 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
               >
                 Got it
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Division Selector Bottom Sheet */}
+      {showDivisionSheet && (
+        <div
+          className="fixed inset-0 z-50 bg-[#0f3d2e]/50 backdrop-blur-xs flex items-end justify-center"
+          onClick={() => setShowDivisionSheet(false)}
+        >
+          <div
+            className="w-full max-w-[430px] max-h-[75vh] rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/10 shadow-2xl flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-[#0f3d2e]/10 flex items-center justify-between gap-3 shrink-0">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] block">
+                  {effectiveGenderFilter === "MALE"
+                    ? "MEN'S DIVISIONS"
+                    : effectiveGenderFilter === "FEMALE"
+                      ? "LADIES' DIVISIONS"
+                      : "TOURNAMENT DIVISIONS"}
+                </span>
+                <h3
+                  className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-tight mt-0.5"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  Select Division Standings
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDivisionSheet(false)}
+                className="w-9 h-9 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/12 flex items-center justify-center text-[#0f3d2e] cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-4 py-3 space-y-2">
+              {divisionOptions.map((opt) => {
+                const isSelected = (activeDivisionMeta?.id || "ALL") === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setDivisionFilter(opt.id);
+                      setShowDivisionSheet(false);
+                    }}
+                    className={`w-full px-4 py-3.5 rounded-2xl border flex items-center justify-between gap-3 text-left transition-all cursor-pointer ${
+                      isSelected
+                        ? "bg-[#0f3d2e] border-[#0f3d2e] text-[#f5f1e6] shadow-xs"
+                        : "bg-[#f5f1e6]/60 border-[#0f3d2e]/10 text-[#0f3d2e] hover:border-[#1f6b4f]/35"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className={`px-2 py-1 rounded-lg text-[10.5px] font-extrabold tracking-wide shrink-0 ${
+                          isSelected
+                            ? "bg-[#c9f26b] text-[#0f3d2e]"
+                            : "bg-[#c9f26b]/70 text-[#0f3d2e]"
+                        }`}
+                      >
+                        {opt.shortBadge}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-[14px] font-semibold truncate">{opt.label}</div>
+                        <div
+                          className={`text-[11.5px] mt-0.5 ${
+                            isSelected ? "text-[#f5f1e6]/70" : "text-[#0f3d2e]/55"
+                          }`}
+                        >
+                          {opt.count} {opt.count === 1 ? "player" : "players"} · {opt.scoringNote}
+                        </div>
+                      </div>
+                    </div>
+                    {isSelected && (
+                      <span className="w-6 h-6 rounded-full bg-[#c9f26b] text-[#0f3d2e] flex items-center justify-center shrink-0">
+                        <Check className="w-3.5 h-3.5 stroke-[2.8]" />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
