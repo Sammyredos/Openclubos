@@ -1107,7 +1107,15 @@ export class PlayGolfService {
           stablefordPoints += calcStablefordPoints(entry.strokes, holePar);
           thru += 1;
         }
-        const toPar = thru > 0 ? gross - parPlayed : 0;
+        const penaltyStrokes = Math.max(0, Number((p as any).penaltyStrokes || 0));
+        const participantStatus = p.withdrawnAt
+          ? 'WITHDRAWN'
+          : String((p as any).status || 'ACTIVE').toUpperCase();
+        const isDisqualified = participantStatus === 'DISQUALIFIED';
+        const isForfeited = participantStatus === 'FORFEITED';
+        const isOut = Boolean(p.withdrawnAt) || isDisqualified || isForfeited;
+        const adjustedGross = gross + penaltyStrokes;
+        const toPar = thru > 0 ? adjustedGross - parPlayed : penaltyStrokes;
         const name = `${p.user.firstName || ''} ${p.user.lastName || ''}`.trim() || 'Player';
         return {
           participantId: p.id,
@@ -1118,17 +1126,22 @@ export class PlayGolfService {
           isPro: Boolean(p.user.isPro || p.user.classification === 'PROFESSIONAL'),
           isHost: p.isHost,
           isCurrentUser: p.userId === userId,
-          gross,
+          status: participantStatus as 'ACTIVE' | 'DISQUALIFIED' | 'FORFEITED' | 'WITHDRAWN',
+          penaltyStrokes,
+          penaltyReason: (p as any).penaltyReason || null,
+          disqualifiedReason: (p as any).disqualifiedReason || null,
+          gross: adjustedGross,
           toPar,
-          stablefordPoints,
+          stablefordPoints: Math.max(0, stablefordPoints - penaltyStrokes),
           thru,
           holeScores: scoresObj,
           joinedAt: p.joinedAt,
           isWithdrawn: Boolean(p.withdrawnAt),
+          _isOut: isOut,
         };
       })
       .sort((a, b) => {
-        if (a.isWithdrawn !== b.isWithdrawn) return a.isWithdrawn ? 1 : -1;
+        if (a._isOut !== b._isOut) return a._isOut ? 1 : -1;
         if (a.thru === 0 && b.thru === 0) return a.isHost ? -1 : b.isHost ? 1 : 0;
         if (a.thru === 0) return 1;
         if (b.thru === 0) return -1;
@@ -1140,7 +1153,7 @@ export class PlayGolfService {
         if (a.toPar !== b.toPar) return a.toPar - b.toPar;
         return a.gross - b.gross;
       })
-      .map((row, idx) => ({ ...row, rank: idx + 1 }));
+      .map(({ _isOut, ...row }, idx) => ({ ...row, rank: _isOut ? 999 : idx + 1 }));
 
     const activeParticipantsCount = standings.filter((s) => !s.isWithdrawn).length;
     const myEntry = standings.find((s) => s.userId === userId) || null;
@@ -1460,6 +1473,116 @@ export class PlayGolfService {
 
   async leaveMiniTournament(userId: string, id: string) {
     return this.cancelOrLeaveMiniTournament(userId, id);
+  }
+
+  /**
+   * Host-only golfing officiating actions for a Mini Tournament:
+   * Add/Clear Penalty Strokes, Disqualify (DQ), Forfeit, or Reinstate a player.
+   */
+  async officiateMiniParticipant(
+    hostUserId: string,
+    miniId: string,
+    participantUserId: string,
+    body: {
+      action: 'ADD_PENALTY' | 'CLEAR_PENALTY' | 'DISQUALIFY' | 'FORFEIT' | 'REINSTATE';
+      strokes?: number;
+      reason?: string;
+    },
+  ) {
+    const mt = await this.prisma.miniTournament.findUnique({
+      where: { id: miniId },
+      select: { id: true, name: true, hostId: true, status: true },
+    });
+    if (!mt) throw new NotFoundException('Mini Tournament not found.');
+    if (mt.hostId !== hostUserId) {
+      throw new ForbiddenException('Only the Mini Tournament host can officiate players.');
+    }
+
+    const participant = await this.prisma.miniTournamentParticipant.findUnique({
+      where: { miniTournamentId_userId: { miniTournamentId: miniId, userId: participantUserId } },
+    });
+    if (!participant) {
+      throw new NotFoundException('Player is not a participant in this Mini Tournament.');
+    }
+
+    const cleanReason = body.reason ? String(body.reason).trim().slice(0, 180) : null;
+    let notifyTitle = '';
+    let notifyMsg = '';
+
+    if (body.action === 'ADD_PENALTY') {
+      const addStrokes = Math.min(10, Math.max(1, Math.round(Number(body.strokes || 1))));
+      const nextPenalty = Math.max(0, Number((participant as any).penaltyStrokes || 0)) + addStrokes;
+      await this.prisma.miniTournamentParticipant.update({
+        where: { id: participant.id },
+        data: {
+          penaltyStrokes: nextPenalty,
+          penaltyReason: cleanReason || (participant as any).penaltyReason || 'Rule penalty applied by host',
+        } as any,
+      });
+      notifyTitle = `Penalty Applied (+${addStrokes})`;
+      notifyMsg = `The host applied a +${addStrokes} stroke penalty in ${mt.name}${cleanReason ? ` (${cleanReason})` : ''}.`;
+    } else if (body.action === 'CLEAR_PENALTY') {
+      await this.prisma.miniTournamentParticipant.update({
+        where: { id: participant.id },
+        data: { penaltyStrokes: 0, penaltyReason: null } as any,
+      });
+      notifyTitle = 'Penalty Cleared';
+      notifyMsg = `Your penalty strokes in ${mt.name} were cleared by the host.`;
+    } else if (body.action === 'DISQUALIFY') {
+      if (participant.isHost) {
+        throw new BadRequestException('The host cannot disqualify themselves.');
+      }
+      await this.prisma.miniTournamentParticipant.update({
+        where: { id: participant.id },
+        data: {
+          status: 'DISQUALIFIED',
+          disqualifiedReason: cleanReason || 'Disqualified by host',
+        } as any,
+      });
+      notifyTitle = 'Disqualified from Mini Tournament';
+      notifyMsg = `You have been disqualified from ${mt.name}${cleanReason ? `: ${cleanReason}` : '.'}`;
+    } else if (body.action === 'FORFEIT') {
+      if (participant.isHost) {
+        throw new BadRequestException('The host cannot forfeit themselves here. Cancel the tournament instead.');
+      }
+      await this.prisma.miniTournamentParticipant.update({
+        where: { id: participant.id },
+        data: {
+          status: 'FORFEITED',
+          disqualifiedReason: cleanReason || 'Forfeited round',
+        } as any,
+      });
+      notifyTitle = 'Round Marked Forfeit';
+      notifyMsg = `Your round in ${mt.name} was marked as forfeited by the host${cleanReason ? `: ${cleanReason}` : '.'}`;
+    } else if (body.action === 'REINSTATE') {
+      await this.prisma.miniTournamentParticipant.update({
+        where: { id: participant.id },
+        data: {
+          status: 'ACTIVE',
+          disqualifiedReason: null,
+          withdrawnAt: null,
+        } as any,
+      });
+      notifyTitle = 'Reinstated to Mini Tournament';
+      notifyMsg = `The host has reinstated you into ${mt.name}.`;
+    } else {
+      throw new BadRequestException('Unsupported officiating action.');
+    }
+
+    if (participantUserId !== hostUserId && notifyTitle) {
+      this.prisma.notification
+        .create({
+          data: {
+            userId: participantUserId,
+            title: notifyTitle,
+            message: notifyMsg,
+            type: 'TOURNAMENT',
+          },
+        })
+        .catch(() => {});
+    }
+
+    return this.getMiniTournament(hostUserId, miniId);
   }
 
   async listFriendsPlayingNow(userId: string) {

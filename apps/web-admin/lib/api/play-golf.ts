@@ -68,6 +68,10 @@ export interface MiniTournamentStanding {
   holeScores: Record<string, HoleScoreEntry>;
   joinedAt: string;
   isWithdrawn?: boolean;
+  status?: "ACTIVE" | "DISQUALIFIED" | "FORFEITED" | "WITHDRAWN";
+  penaltyStrokes?: number;
+  penaltyReason?: string | null;
+  disqualifiedReason?: string | null;
 }
 
 export interface MiniTournamentDetail {
@@ -482,6 +486,22 @@ export const playGolfApi = {
     playGolfFetch<MiniTournamentDetail>(
       `/play-golf/mini-tournaments/${id}/complete`,
       { method: "PATCH" },
+      token,
+    ),
+
+  officiateMiniParticipant: (
+    miniId: string,
+    participantUserId: string,
+    payload: {
+      action: "ADD_PENALTY" | "CLEAR_PENALTY" | "DISQUALIFY" | "FORFEIT" | "REINSTATE";
+      strokes?: number;
+      reason?: string;
+    },
+    token?: string | null,
+  ) =>
+    playGolfFetch<MiniTournamentDetail>(
+      `/play-golf/mini-tournaments/${miniId}/participants/${participantUserId}/officiate`,
+      { method: "PATCH", body: JSON.stringify(payload) },
       token,
     ),
 

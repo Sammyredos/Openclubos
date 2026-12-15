@@ -189,6 +189,27 @@ export class PlayGolfController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Patch('mini-tournaments/:id/participants/:participantUserId/officiate')
+  officiateMiniParticipant(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Param('participantUserId') participantUserId: string,
+    @Body()
+    body: {
+      action: 'ADD_PENALTY' | 'CLEAR_PENALTY' | 'DISQUALIFY' | 'FORFEIT' | 'REINSTATE';
+      strokes?: number;
+      reason?: string;
+    },
+  ) {
+    return this.playGolfService.officiateMiniParticipant(
+      req.user.id,
+      id,
+      participantUserId,
+      body,
+    );
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Delete('mini-tournaments/:id/leave')
   leaveMiniTournament(@Req() req: any, @Param('id') id: string) {
     return this.playGolfService.leaveMiniTournament(req.user.id, id);

@@ -2519,7 +2519,12 @@ export default function MobilePreviewPage() {
       }
     >();
 
-    if (registeredPlayers && registeredPlayers.length > 0 && acceptedFriendIds.length > 0) {
+    const activeTourStatus = String(
+      (activeTournament as any)?.rawStatus || activeTournament?.status || "",
+    ).toUpperCase();
+    const isActiveTournamentOngoing = activeTourStatus === "ONGOING";
+
+    if (isActiveTournamentOngoing && registeredPlayers && registeredPlayers.length > 0 && acceptedFriendIds.length > 0) {
       // Pending sent requests can NEVER be counted as accepted friends!
       const strictlyAccepted = acceptedFriendIds.filter((id) => !sentFriendRequests.includes(id));
       const friendSet = new Set(strictlyAccepted);
@@ -2530,11 +2535,11 @@ export default function MobilePreviewPage() {
         const isFriend = friendSet.has(p.id) || friendSet.has(p.registrationId);
         if (!isFriend) return false;
 
-        // User requirement: if a player has not started playing on the golfing course meaning if the player has not started a round dont let it display on friends playing now
+        // Only show friends who are actively playing a live round right now (never finished/unstarted)
         const pThru = typeof p.thru === "number" ? p.thru : 0;
         const isSimulated = simulatedActiveFriendIds.includes(p.id) || simulatedActiveFriendIds.includes(p.registrationId);
-        const hasStarted = (p.gross && p.gross !== "--") || pThru > 0 || Boolean(p.roundStarted) || isSimulated;
-        return hasStarted;
+        const isMidRound = (pThru > 0 && pThru < 18) || Boolean(p.roundStarted) || isSimulated;
+        return isMidRound;
       });
 
       for (const p of friendsPlaying) {
@@ -2584,6 +2589,7 @@ export default function MobilePreviewPage() {
     playGolfFriendsPlaying,
     blockedUserIds,
     authenticatedPlayer?.id,
+    activeTournament,
     isAccountUser,
   ]);
 

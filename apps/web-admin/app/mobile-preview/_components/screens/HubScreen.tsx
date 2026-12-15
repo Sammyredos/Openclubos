@@ -747,7 +747,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                   className="font-serif text-[21px] font-bold text-[#0f3d2e] tracking-tight leading-tight"
                   style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                 >
-                  On the Course
+                  Friends on the Course
                 </h3>
               </div>
 
@@ -915,47 +915,48 @@ export function HubScreen({ ctx }: { ctx: any }) {
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="px-2.5 py-1 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[11px] font-bold leading-none">
-                            {holeLabel}
-                          </span>
-                          <span
-                            className={`font-serif text-[20px] font-bold tabular-nums leading-none ${
-                              computedToPar.startsWith("-")
-                                ? "text-[#1f6b4f]"
-                                : computedToPar.startsWith("+")
-                                  ? "text-rose-600"
-                                  : "text-[#0f3d2e]"
-                            }`}
-                            style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                          >
-                            {computedToPar}
-                          </span>
+                        <div className="space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="px-2.5 py-1 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[11px] font-bold leading-none">
+                              {holeLabel}
+                            </span>
+                            <span
+                              className={`font-serif text-[20px] font-bold tabular-nums leading-none ${
+                                computedToPar.startsWith("-")
+                                  ? "text-[#1f6b4f]"
+                                  : computedToPar.startsWith("+")
+                                    ? "text-rose-600"
+                                    : "text-[#0f3d2e]"
+                              }`}
+                              style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                            >
+                              {computedToPar}
+                            </span>
+                          </div>
+                          <div className="pt-1 border-t border-[#0f3d2e]/8 flex items-center justify-between">
+                            <span className="text-[11.5px] font-semibold text-[#1f6b4f] underline underline-offset-2">
+                              View scorecard
+                            </span>
+                            <ChevronRight className="w-3.5 h-3.5 text-[#1f6b4f]" />
+                          </div>
                         </div>
                       </button>
                     );
                   })}
                 </div>
               ) : (
-                /* Empty State Card with Lime Icon Tile */
-                <div className="w-full rounded-2xl border-2 border-dashed border-[#0f3d2e]/20 bg-[#fffdf7] p-4 flex flex-col gap-3 shadow-2xs select-none">
-                  <div className="flex items-center gap-3">
-                    <div className="w-11 h-11 rounded-2xl border border-[#0f3d2e]/10 bg-[#c9f26b] flex items-center justify-center shrink-0 text-[#0f3d2e] shadow-xs">
-                      <Users className="w-5 h-5 text-[#0f3d2e]" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <h4 className="text-[14.5px] font-bold text-[#0f3d2e] leading-tight">
-                        No friends on the course right now
-                      </h4>
-                      <p className="text-[12px] text-[#64748B] font-medium leading-tight mt-1">
-                        Add fellow golfers to follow their live rounds.
-                      </p>
-                    </div>
+                /* Empty State Card matching UX Pilot vertical dashed card */
+                <div className="w-full rounded-[24px] border-2 border-dashed border-[#0f3d2e]/20 bg-[#fffdf7] p-5 flex flex-col items-start gap-3.5 shadow-2xs select-none">
+                  <div className="w-12 h-12 rounded-2xl border border-[#0f3d2e]/10 bg-[#c9f26b] flex items-center justify-center shrink-0 text-[#0f3d2e] shadow-xs">
+                    <Users className="w-6 h-6 text-[#0f3d2e]" />
                   </div>
+                  <h4 className="text-[16px] font-bold text-[#0f3d2e] leading-snug max-w-[240px]">
+                    No friends on the course right now
+                  </h4>
                   <button
                     type="button"
                     onClick={() => switchScreen("add-friends")}
-                    className="w-full py-2.5 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.99] text-[13px] font-bold text-white flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs"
+                    className="w-full h-11 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.99] text-[13.5px] font-bold text-white flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs"
                   >
                     + Add Friends
                   </button>

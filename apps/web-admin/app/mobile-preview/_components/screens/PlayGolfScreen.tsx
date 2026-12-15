@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Award,
+  Ban,
   Calendar,
   Check,
   ChevronLeft,
@@ -16,11 +17,14 @@ import {
   KeyRound,
   Lock,
   Minus,
+  MoreHorizontal,
   Pencil,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   Share2,
+  ShieldAlert,
   Trash2,
   Trophy,
   Users,
@@ -48,6 +52,7 @@ import {
   type HoleScoreEntry,
   type MiniTournamentDetail,
   type MiniTournamentFormat,
+  type MiniTournamentStanding,
   type MiniTournamentLookup,
   type PlayGolfCourseItem,
   type PlayGolfHolesMode,
@@ -256,6 +261,9 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
   const [refreshingLobby, setRefreshingLobby] = useState(false);
   const [cancelTargetMini, setCancelTargetMini] = useState<any | null>(null);
   const [cancellingMini, setCancellingMini] = useState(false);
+  const [officiateTarget, setOfficiateTarget] = useState<MiniTournamentStanding | null>(null);
+  const [officiateReason, setOfficiateReason] = useState("");
+  const [officiating, setOfficiating] = useState(false);
   const [showStartMiniConfirm, setShowStartMiniConfirm] = useState(false);
   const [showRemoveRegConfirm, setShowRemoveRegConfirm] = useState(false);
   const [removingReg, setRemovingReg] = useState(false);
@@ -1410,66 +1418,326 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
             )}
 
             <div className="space-y-2.5">
-              {activeMini.standings.map((row) => (
-                <div
-                  key={row.participantId}
-                  className={`rounded-[22px] p-3.5 flex items-center justify-between gap-3 border transition-all ${
-                    row.isCurrentUser
-                      ? "bg-[#f5faf6] border-2 border-[#0f3d2e]"
-                      : "bg-[#fffdf7] border-[#0f3d2e]/10"
-                  }`}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span
-                      className="w-6 text-center font-serif text-[16px] font-bold text-[#0f3d2e]/70 shrink-0 tabular-nums"
-                      style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                    >
-                      {row.rank}
-                    </span>
-                    <div className="w-10 h-10 rounded-full bg-[#0f3d2e] text-white text-[12px] font-bold overflow-hidden grid place-items-center shrink-0">
-                      <SmartImage
-                        src={row.profilePhoto || undefined}
-                        alt={row.name}
-                        className="w-full h-full object-cover"
-                        fallback={<span>{getTwoInitials(row.name)}</span>}
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="text-[14px] font-bold text-[#0f3d2e] truncate">
-                          {row.name}
-                        </span>
-                        {row.isCurrentUser && (
-                          <span className="px-1.5 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[9px] font-bold uppercase shrink-0">
-                            YOU
-                          </span>
-                        )}
-                      </div>
-                      <span className="text-[11.5px] text-[#0f3d2e]/55">
-                        {row.thru > 0 ? `Thru ${row.thru} · Gross ${row.gross}` : "Not started"}
-                      </span>
-                    </div>
-                  </div>
-                  <span
-                    className={`px-3 py-1 rounded-full text-[12.5px] font-bold tabular-nums shrink-0 ${
-                      row.thru === 0
-                        ? "bg-[#ebe6da] text-[#0f3d2e]/60"
-                        : row.toPar < 0
-                          ? "bg-[#009A60] text-white"
-                          : row.toPar === 0
-                            ? "bg-[#0f3d2e] text-white"
-                            : "bg-[#ebe6da] text-[#0f3d2e]"
+              {activeMini.standings.map((row) => {
+                const isDq = row.status === "DISQUALIFIED";
+                const isForfeit = row.status === "FORFEITED";
+                const isOut = isDq || isForfeit || Boolean(row.isWithdrawn);
+                const penCount = Number(row.penaltyStrokes || 0);
+                return (
+                  <div
+                    key={row.participantId}
+                    className={`rounded-[22px] p-3.5 flex items-center justify-between gap-2.5 border transition-all ${
+                      row.isCurrentUser
+                        ? "bg-[#f5faf6] border-2 border-[#0f3d2e]"
+                        : isOut
+                          ? "bg-[#fffdf7]/70 border-rose-200/70 opacity-85"
+                          : "bg-[#fffdf7] border-[#0f3d2e]/10"
                     }`}
                   >
-                    {activeMini.format === "STABLEFORD"
-                      ? `${row.stablefordPoints} pts`
-                      : row.thru > 0
-                        ? formatToPar(row.toPar)
-                        : "—"}
-                  </span>
-                </div>
-              ))}
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <span
+                        className={`w-7 text-center font-serif text-[15px] font-bold shrink-0 tabular-nums ${
+                          isOut ? "text-rose-600" : "text-[#0f3d2e]/70"
+                        }`}
+                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                      >
+                        {isDq ? "DQ" : isForfeit ? "FOR" : row.isWithdrawn ? "WD" : row.rank}
+                      </span>
+                      <div className="w-10 h-10 rounded-full bg-[#0f3d2e] text-white text-[12px] font-bold overflow-hidden grid place-items-center shrink-0">
+                        <SmartImage
+                          src={row.profilePhoto || undefined}
+                          alt={row.name}
+                          className="w-full h-full object-cover"
+                          fallback={<span>{getTwoInitials(row.name)}</span>}
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                          <span className="text-[14px] font-bold text-[#0f3d2e] truncate">
+                            {row.name}
+                          </span>
+                          {row.isCurrentUser && (
+                            <span className="px-1.5 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[9px] font-bold uppercase shrink-0">
+                              YOU
+                            </span>
+                          )}
+                          {penCount > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[9.5px] font-bold shrink-0">
+                              +{penCount} Pen
+                            </span>
+                          )}
+                          {(isDq || isForfeit) && (
+                            <span className="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[9.5px] font-bold uppercase shrink-0">
+                              {isDq ? "DQ" : "Forfeit"}
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[11.5px] text-[#0f3d2e]/55 block truncate">
+                          {isDq || isForfeit
+                            ? row.disqualifiedReason || (isDq ? "Disqualified by host" : "Forfeited round")
+                            : row.thru > 0
+                              ? `Thru ${row.thru} · Gross ${row.gross}`
+                              : "Not started"}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span
+                        className={`px-3 py-1 rounded-full text-[12.5px] font-bold tabular-nums ${
+                          isOut
+                            ? "bg-rose-50 text-rose-600"
+                            : row.thru === 0
+                              ? "bg-[#ebe6da] text-[#0f3d2e]/60"
+                              : row.toPar < 0
+                                ? "bg-[#009A60] text-white"
+                                : row.toPar === 0
+                                  ? "bg-[#0f3d2e] text-white"
+                                  : "bg-[#ebe6da] text-[#0f3d2e]"
+                        }`}
+                      >
+                        {isDq
+                          ? "DQ"
+                          : isForfeit
+                            ? "FOR"
+                            : activeMini.format === "STABLEFORD"
+                              ? `${row.stablefordPoints} pts`
+                              : row.thru > 0
+                                ? formatToPar(row.toPar)
+                                : "—"}
+                      </span>
+                      {activeMini.isHost && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOfficiateTarget(row);
+                            setOfficiateReason(row.penaltyReason || row.disqualifiedReason || "");
+                          }}
+                          className="w-8 h-8 rounded-full bg-[#f5f1e6] hover:bg-[#c9f26b]/50 border border-[#0f3d2e]/12 flex items-center justify-center text-[#0f3d2e] cursor-pointer active:scale-95 transition-all"
+                          title="Host officiating controls"
+                          aria-label={`Officiate ${row.name}`}
+                        >
+                          <MoreHorizontal className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
+
+            {/* Host Officiating Bottom Sheet (Editorial Warm Paper + Deep Forest + Lime) */}
+            {officiateTarget && activeMini.isHost && (
+              <div
+                className="fixed inset-0 z-50 bg-[#0f3d2e]/50 backdrop-blur-xs flex items-end justify-center"
+                onClick={() => !officiating && setOfficiateTarget(null)}
+              >
+                <div
+                  className="w-full max-w-[430px] rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/10 shadow-2xl p-5 space-y-4"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-11 h-11 rounded-2xl bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e] shrink-0">
+                        <ShieldAlert className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] block">
+                          HOST OFFICIATING
+                        </span>
+                        <h3
+                          className="font-serif text-[19px] font-bold text-[#0f3d2e] truncate leading-tight"
+                          style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                        >
+                          {officiateTarget.name}
+                        </h3>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={officiating}
+                      onClick={() => setOfficiateTarget(null)}
+                      className="w-9 h-9 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/12 flex items-center justify-center text-[#0f3d2e] cursor-pointer"
+                      aria-label="Close"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div>
+                    <label className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] block mb-1.5">
+                      Rule Note / Reason (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={officiateReason}
+                      onChange={(e) => setOfficiateReason(e.target.value)}
+                      placeholder="e.g. Out of Bounds, Lost Ball, Slow Play..."
+                      className="w-full h-11 px-3.5 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/15 text-[13.5px] text-[#0f3d2e] placeholder:text-[#0f3d2e]/45 focus:outline-none focus:border-[#1f6b4f]"
+                    />
+                  </div>
+
+                  {/* Stroke Penalty Controls */}
+                  <div className="space-y-2">
+                    <span className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#0f3d2e]/55 block">
+                      Stroke Penalties {Number(officiateTarget.penaltyStrokes || 0) > 0 ? `(Current: +${officiateTarget.penaltyStrokes})` : ""}
+                    </span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {([1, 2] as const).map((st) => (
+                        <button
+                          key={st}
+                          type="button"
+                          disabled={officiating}
+                          onClick={async () => {
+                            setOfficiating(true);
+                            try {
+                              const updated = await playGolfApi.officiateMiniParticipant(
+                                activeMini.id,
+                                officiateTarget.userId,
+                                { action: "ADD_PENALTY", strokes: st, reason: officiateReason.trim() || undefined },
+                                token,
+                              );
+                              setActiveMini(updated);
+                              setCachedMiniDetail(updated);
+                              upsertCachedMiniTournament(updated);
+                              showToast?.(`Added +${st} penalty stroke${st > 1 ? "s" : ""} to ${officiateTarget.name}.`, "info", "PENALTY APPLIED");
+                              setOfficiateTarget(null);
+                            } catch (err: any) {
+                              showToast?.(err?.message || "Failed to apply penalty", "error", "ERROR");
+                            } finally {
+                              setOfficiating(false);
+                            }
+                          }}
+                          className="h-11 rounded-xl bg-[#f5f1e6] hover:bg-[#c9f26b]/45 border border-[#0f3d2e]/15 text-[13px] font-bold text-[#0f3d2e] cursor-pointer active:scale-95 transition-all disabled:opacity-50"
+                        >
+                          +{st} Stroke{st > 1 ? "s" : ""}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        disabled={officiating || Number(officiateTarget.penaltyStrokes || 0) === 0}
+                        onClick={async () => {
+                          setOfficiating(true);
+                          try {
+                            const updated = await playGolfApi.officiateMiniParticipant(
+                              activeMini.id,
+                              officiateTarget.userId,
+                              { action: "CLEAR_PENALTY" },
+                              token,
+                            );
+                            setActiveMini(updated);
+                            setCachedMiniDetail(updated);
+                            upsertCachedMiniTournament(updated);
+                            showToast?.(`Cleared penalty strokes for ${officiateTarget.name}.`, "success", "PENALTY CLEARED");
+                            setOfficiateTarget(null);
+                          } catch (err: any) {
+                            showToast?.(err?.message || "Failed to clear penalty", "error", "ERROR");
+                          } finally {
+                            setOfficiating(false);
+                          }
+                        }}
+                        className="h-11 rounded-xl bg-white border border-[#0f3d2e]/15 text-[12.5px] font-semibold text-[#1f6b4f] cursor-pointer active:scale-95 transition-all disabled:opacity-40"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* DQ / Forfeit / Reinstate Actions (non-host players) */}
+                  {!officiateTarget.isHost && (
+                    <div className="pt-2 border-t border-[#0f3d2e]/10 space-y-2">
+                      {officiateTarget.status === "DISQUALIFIED" || officiateTarget.status === "FORFEITED" || officiateTarget.isWithdrawn ? (
+                        <button
+                          type="button"
+                          disabled={officiating}
+                          onClick={async () => {
+                            setOfficiating(true);
+                            try {
+                              const updated = await playGolfApi.officiateMiniParticipant(
+                                activeMini.id,
+                                officiateTarget.userId,
+                                { action: "REINSTATE" },
+                                token,
+                              );
+                              setActiveMini(updated);
+                              setCachedMiniDetail(updated);
+                              upsertCachedMiniTournament(updated);
+                              showToast?.(`${officiateTarget.name} has been reinstated.`, "success", "REINSTATED");
+                              setOfficiateTarget(null);
+                            } catch (err: any) {
+                              showToast?.(err?.message || "Failed to reinstate player", "error", "ERROR");
+                            } finally {
+                              setOfficiating(false);
+                            }
+                          }}
+                          className="w-full h-11 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[13.5px] font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                        >
+                          <RotateCcw className="w-4 h-4" />
+                          <span>Reinstate Player</span>
+                        </button>
+                      ) : (
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <button
+                            type="button"
+                            disabled={officiating}
+                            onClick={async () => {
+                              setOfficiating(true);
+                              try {
+                                const updated = await playGolfApi.officiateMiniParticipant(
+                                  activeMini.id,
+                                  officiateTarget.userId,
+                                  { action: "FORFEIT", reason: officiateReason.trim() || undefined },
+                                  token,
+                                );
+                                setActiveMini(updated);
+                                setCachedMiniDetail(updated);
+                                upsertCachedMiniTournament(updated);
+                                showToast?.(`${officiateTarget.name} marked as Forfeit.`, "info", "FORFEIT");
+                                setOfficiateTarget(null);
+                              } catch (err: any) {
+                                showToast?.(err?.message || "Failed to forfeit player", "error", "ERROR");
+                              } finally {
+                                setOfficiating(false);
+                              }
+                            }}
+                            className="h-11 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-[13px] font-semibold cursor-pointer disabled:opacity-50"
+                          >
+                            Mark Forfeit
+                          </button>
+                          <button
+                            type="button"
+                            disabled={officiating}
+                            onClick={async () => {
+                              setOfficiating(true);
+                              try {
+                                const updated = await playGolfApi.officiateMiniParticipant(
+                                  activeMini.id,
+                                  officiateTarget.userId,
+                                  { action: "DISQUALIFY", reason: officiateReason.trim() || undefined },
+                                  token,
+                                );
+                                setActiveMini(updated);
+                                setCachedMiniDetail(updated);
+                                upsertCachedMiniTournament(updated);
+                                showToast?.(`${officiateTarget.name} has been disqualified (DQ).`, "info", "DISQUALIFIED");
+                                setOfficiateTarget(null);
+                              } catch (err: any) {
+                                showToast?.(err?.message || "Failed to disqualify player", "error", "ERROR");
+                              } finally {
+                                setOfficiating(false);
+                              }
+                            }}
+                            className="h-11 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[13px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          >
+                            <Ban className="w-4 h-4" />
+                            <span>Disqualify (DQ)</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
             <div className="space-y-2.5 pt-2">
               <button

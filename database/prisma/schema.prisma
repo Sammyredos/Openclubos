@@ -1196,18 +1196,22 @@ model MiniTournament {
 }
 
 model MiniTournamentParticipant {
-  id               String   @id @default(uuid(7))
-  miniTournamentId String
-  userId           String
-  isHost           Boolean  @default(false)
-  handicapSnapshot Float?
-  totalStrokes     Int      @default(0)
-  totalPutts       Int      @default(0)
-  holesCompleted   Int      @default(0)
-  holeScores       Json?
-  joinedAt         DateTime  @default(now())
-  withdrawnAt      DateTime?
-  updatedAt        DateTime  @updatedAt
+  id                 String    @id @default(uuid(7))
+  miniTournamentId   String
+  userId             String
+  isHost             Boolean   @default(false)
+  status             String    @default("ACTIVE")
+  penaltyStrokes     Int       @default(0)
+  penaltyReason      String?
+  disqualifiedReason String?
+  handicapSnapshot   Float?
+  totalStrokes       Int       @default(0)
+  totalPutts         Int       @default(0)
+  holesCompleted     Int       @default(0)
+  holeScores         Json?
+  joinedAt           DateTime  @default(now())
+  withdrawnAt        DateTime?
+  updatedAt          DateTime  @updatedAt
 
   miniTournament MiniTournament @relation(fields: [miniTournamentId], references: [id], onDelete: Cascade)
   user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
