@@ -429,24 +429,28 @@ export function HubScreen({ ctx }: { ctx: any }) {
 
   const myRoundsSection = (
     <div
-      className="w-full px-4 pt-3.5 pb-5"
+      className="w-full px-4 pt-2 pb-4"
       id="rounds"
     >
       {/* Section Header */}
-      <div className="flex items-center justify-between mb-2.5">
-        <h3 className="font-serif text-[20px] font-bold text-[#0f3d2e] tracking-tight">
+      <div className="flex items-center justify-between mb-3">
+        <h3
+          className="font-serif text-[21px] font-bold text-[#0f3d2e] tracking-tight"
+          style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+        >
           My Rounds ({totalUpcomingRoundsCount})
         </h3>
         <button
           type="button"
           onClick={() => switchScreen("my-rounds")}
-          className="text-[13px] font-semibold text-[#132247] hover:text-[#1A2E5F] transition-colors cursor-pointer"
+          className="text-[12.5px] font-semibold text-[#1f6b4f] hover:text-[#0f3d2e] transition-colors cursor-pointer inline-flex items-center gap-1"
         >
-          View Schedule
+          <span>View all</span>
+          <ArrowRight className="w-3.5 h-3.5" />
         </button>
       </div>
 
-      {/* Upcoming / Ongoing Rounds Card (Regal Deep Navy #132247 + Champagne Gold #E5C158) */}
+      {/* Upcoming / Ongoing Rounds Card (Preserved Regal Deep Navy #132247 + Champagne Gold #E5C158) */}
       <div
         role="button"
         tabIndex={0}
@@ -457,50 +461,48 @@ export function HubScreen({ ctx }: { ctx: any }) {
             switchScreen("my-rounds");
           }
         }}
-        className="relative bg-[#132247] hover:bg-[#1A2E5F] text-[#F9F6F0] rounded-[28px] p-5 overflow-hidden shadow-xs border border-[#1E3365] transition-colors cursor-pointer group"
+        className="relative bg-[#132247] hover:bg-[#1A2E5F] text-[#F9F6F0] rounded-[28px] p-5 overflow-hidden shadow-[0_10px_24px_rgba(19,34,71,0.18)] border border-[#1E3365] transition-colors cursor-pointer group"
       >
-        <div className="relative z-10 flex items-center justify-between gap-3.5">
-          <div className="flex items-center gap-3.5 min-w-0 flex-1">
-            {/* Count Tile */}
-            <div className="w-13 h-13 rounded-2xl border border-white/15 bg-white/10 flex items-center justify-center shrink-0">
-              <span
-                className="font-serif text-[24px] font-bold text-[#fffdf7] select-none leading-none tabular-nums"
-                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-              >
-                {totalUpcomingRoundsCount}
-              </span>
-            </div>
-
-            {/* Titles — Smartly switches to Ongoing Round & Venue when playing */}
-            <div className="min-w-0 flex-1">
-              <h4
-                className="font-serif text-[16.5px] font-bold text-[#fffdf7] tracking-tight leading-snug truncate"
-                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-              >
-                {ongoingRoundVenue ? "Ongoing Round" : "Upcoming Rounds"}
-              </h4>
-              <p className="text-[13px] font-normal text-white/75 mt-0.5 truncate">
-                {ongoingRoundVenue
-                  ? `Venue: ${ongoingRoundVenue}`
-                  : nextUpcomingEventLabel
-                    ? `Next: ${nextUpcomingEventLabel}`
-                    : "No upcoming rounds scheduled yet"}
-              </p>
-            </div>
+        <div className="relative z-10 flex items-center justify-between gap-4">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#E5C158] block">
+              {ongoingRoundVenue
+                ? "ONGOING ROUND · IN PROGRESS"
+                : totalUpcomingRoundsCount > 0
+                  ? `UPCOMING ROUND · ${totalUpcomingRoundsCount} SCHEDULED`
+                  : "MY ROUNDS · SCHEDULE"}
+            </span>
+            <h4
+              className="font-serif text-[20px] font-bold text-[#F9F6F0] tracking-tight leading-snug line-clamp-2"
+              style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+            >
+              {ongoingRoundVenue
+                ? ongoingRoundVenue
+                : nextUpcomingEventLabel
+                  ? nextUpcomingEventLabel
+                  : "No Upcoming Rounds Yet"}
+            </h4>
+            <p className="text-[12.5px] font-normal text-[#F9F6F0]/70 truncate">
+              {ongoingRoundVenue
+                ? "Tap to resume live scoring"
+                : nextUpcomingEventLabel
+                  ? "Tap to view tee times, lobby & schedule"
+                  : "Join a tournament or start a casual round"}
+            </p>
           </div>
 
-          {/* Champagne Gold Action Button */}
+          {/* Signature Champagne Gold Action Button */}
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              switchScreen("tournaments");
+              switchScreen("my-rounds");
             }}
-            className="w-11 h-11 bg-[#E5C158] hover:bg-[#ECCE74] active:scale-95 text-[#132247] rounded-full flex items-center justify-center shadow-md shadow-black/20 transition-transform cursor-pointer shrink-0"
-            title="Browse Tournaments to Join"
-            aria-label="Browse Tournaments to Join"
+            className="w-11 h-11 bg-[#E5C158] hover:bg-[#ECCE74] active:scale-95 text-[#132247] rounded-full flex items-center justify-center shadow-md shadow-black/25 transition-transform cursor-pointer shrink-0 group-hover:translate-x-0.5"
+            title="Open My Rounds"
+            aria-label="Open My Rounds"
           >
-            <Plus className="w-5 h-5 stroke-[2.2]" />
+            <ArrowRight className="w-5 h-5 stroke-[2.4]" />
           </button>
         </div>
       </div>
@@ -592,101 +594,97 @@ export function HubScreen({ ctx }: { ctx: any }) {
               <div className="relative z-10 px-4 pt-16 pb-8 flex flex-col justify-end h-full w-full">
 
                 {/* Competitor Profile Block: Avatar positioned directly at the top of the welcome text */}
-                <div className="flex flex-col items-start min-w-0 pb-1">
-                  {/* Player Avatar at Top of Sporty Welcome Text with Green Verified Check Badge */}
-                  <button
-                    type="button"
-                    onClick={() => openPlayerProfile?.(authenticatedPlayer)}
-                    className="relative mb-2.5 shrink-0 cursor-pointer active:scale-95 transition-transform"
-                    title="View My Profile"
-                    aria-label="View My Profile"
-                  >
-                    <div className="w-[56px] h-[56px] rounded-full border-2 border-white overflow-hidden shadow-xl bg-gradient-to-br from-[#009A60] to-[#0A5536] flex items-center justify-center select-none">
-                      {authenticatedPlayer?.avatar && (authenticatedPlayer.avatar.startsWith('/') || authenticatedPlayer.avatar.startsWith('http') || authenticatedPlayer.avatar.startsWith('data:')) ? (
-                        <img
-                          src={authenticatedPlayer.avatar}
-                          alt={currentDisplayName}
-                          className="w-full h-full object-cover"
-                          onError={(e) => {
-                            const target = e.target as HTMLElement;
-                            target.style.display = "none";
-                            const parent = target.parentElement;
-                            if (parent && !parent.querySelector('.fallback-initials')) {
-                              const span = document.createElement('span');
-                              span.className = 'fallback-initials text-[19px] font-bold tracking-tight text-white drop-shadow-sm select-none';
-                              span.innerText = currentInitials;
-                              parent.appendChild(span);
-                            }
-                          }}
-                        />
-                      ) : (
-                        <span className="text-[19px] font-bold tracking-tight text-white drop-shadow-sm select-none">
-                          {currentInitials}
-                        </span>
-                      )}
-                    </div>
-                    {/* Green Check Status Badge — shown ONLY for verified players */}
-                    {Boolean(authenticatedPlayer?.isVerifiedPro) && (
-                      <div className="absolute -bottom-0.5 -right-0.5 w-4.5 h-4.5 rounded-full bg-[#0f3d2e] border-2 border-white flex items-center justify-center shadow-xs">
-                        <Check className="w-2.5 h-2.5 text-white stroke-[2.5]" />
-                      </div>
-                    )}
-                  </button>
-
-                  {/* Sporty Welcome Eyebrow Text */}
-                  <span className="text-[10.5px] font-semibold uppercase tracking-widest text-white/95 block mb-1 drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)]">
-                    READY TO TEE OFF
-                  </span>
-
-                  {/* Player First Name & Faded White QR Code Action Button */}
-                  <div className="w-full max-w-full overflow-hidden min-w-0">
-                    <div
-                      className="flex items-center gap-2.5 sm:gap-3 whitespace-nowrap min-w-0"
-                      title={`${currentIsPro ? "PRO. " : ""}${currentFirstName}`}
+                {/* Horizontal Hero Identity Row: Avatar | Greeting + PRO + Name + Club | QR Code Button */}
+                <div className="w-full flex items-center justify-between gap-3 pb-1.5">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    {/* Player Avatar with Lime Ring & Verified Check Badge */}
+                    <button
+                      type="button"
+                      onClick={() => openPlayerProfile?.(authenticatedPlayer)}
+                      className="relative shrink-0 cursor-pointer active:scale-95 transition-transform"
+                      title="View My Profile"
+                      aria-label="View My Profile"
                     >
-                      {currentIsPro && (
-                        <span className="shrink-0 text-[11px] font-bold uppercase px-2 py-0.5 rounded-md bg-emerald-500/35 text-emerald-300 border border-emerald-400/50 tracking-wider shadow-xs">
-                          PRO.
-                        </span>
+                      <div className="w-[54px] h-[54px] rounded-2xl border-2 border-[#c9f26b] overflow-hidden shadow-xl bg-gradient-to-br from-[#009A60] to-[#0A5536] flex items-center justify-center select-none">
+                        {authenticatedPlayer?.avatar && (authenticatedPlayer.avatar.startsWith('/') || authenticatedPlayer.avatar.startsWith('http') || authenticatedPlayer.avatar.startsWith('data:')) ? (
+                          <img
+                            src={authenticatedPlayer.avatar}
+                            alt={currentDisplayName}
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              const target = e.target as HTMLElement;
+                              target.style.display = "none";
+                              const parent = target.parentElement;
+                              if (parent && !parent.querySelector('.fallback-initials')) {
+                                const span = document.createElement('span');
+                                span.className = 'fallback-initials text-[18px] font-bold tracking-tight text-white drop-shadow-sm select-none';
+                                span.innerText = currentInitials;
+                                parent.appendChild(span);
+                              }
+                            }}
+                          />
+                        ) : (
+                          <span className="text-[18px] font-bold tracking-tight text-white drop-shadow-sm select-none">
+                            {currentInitials}
+                          </span>
+                        )}
+                      </div>
+                      {Boolean(authenticatedPlayer?.isVerifiedPro) && (
+                        <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#c9f26b] border-2 border-[#0f3d2e] flex items-center justify-center shadow-xs">
+                          <Check className="w-2.5 h-2.5 text-[#0f3d2e] stroke-[3]" />
+                        </div>
                       )}
-                      {currentFirstName ? (
+                    </button>
+
+                    {/* Greeting + PRO Pill + Full Name + Home Club */}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 mb-0.5">
+                        <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#c9f26b] drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]">
+                          {(() => {
+                            const h = new Date().getHours();
+                            if (h < 12) return "GOOD MORNING";
+                            if (h < 17) return "GOOD AFTERNOON";
+                            return "GOOD EVENING";
+                          })()}
+                        </span>
+                        {currentIsPro && (
+                          <span className="shrink-0 text-[9.5px] font-extrabold uppercase px-1.5 py-0.5 rounded-md bg-[#c9f26b] text-[#0f3d2e] tracking-wider leading-none shadow-xs">
+                            PRO
+                          </span>
+                        )}
+                      </div>
+
+                      {currentDisplayName ? (
                         <h2
-                          className="font-bold text-white tracking-tight leading-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)] truncate min-w-0"
-                          style={{
-                            fontSize: "clamp(18px, 5.5vw, 25px)",
-                          }}
+                          className="font-serif text-[22px] font-bold text-white tracking-tight leading-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)] truncate"
+                          style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                          title={currentDisplayName}
                         >
-                          {currentFirstName}
+                          {currentDisplayName}
                         </h2>
                       ) : (
-                        <span className="inline-block h-6 w-28 rounded-lg bg-white/25 animate-pulse" />
+                        <span className="inline-block h-6 w-32 rounded-lg bg-white/25 animate-pulse" />
                       )}
 
-                      {/* Compact Faded White QR Code Action Button: Player card radius (rounded-2xl), icon-only display with extra left padding/spacing */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setQrModalTab("display");
-                          setShowQrCodeModal(true);
-                        }}
-                        className="ml-3 sm:ml-4 w-9 h-9 sm:w-[38px] sm:h-[38px] rounded-2xl bg-white/20 hover:bg-white/30 active:scale-95 border border-white/25 shadow-xs backdrop-blur-xs flex items-center justify-center text-white transition-all cursor-pointer shrink-0 group"
-                        title="My QR Code & Scanner"
-                        aria-label="My QR Code & Scanner"
-                      >
-                        <SolidQrCode className="h-[18px] w-[18px] sm:h-5 sm:w-5 text-white group-hover:scale-105 transition-transform shrink-0" />
-                      </button>
+                      <div className="mt-0.5 flex items-center gap-1 text-[12px] font-medium text-white/85 truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]">
+                        <span className="truncate">{currentLocation}</span>
+                      </div>
                     </div>
                   </div>
 
-                  {/* Location Badge */}
-                  <div className="mt-2 flex items-center gap-2 flex-wrap">
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/40 backdrop-blur-md border border-white/25 shadow-xs">
-                      <MapPin className="h-3 w-3 text-white/90 shrink-0 stroke-[1.8]" />
-                      <span className="text-[10px] font-semibold text-white uppercase tracking-wider">
-                        {currentLocation}
-                      </span>
-                    </div>
-                  </div>
+                  {/* Right: Frosted-White Glass QR Code Action Button */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQrModalTab("display");
+                      setShowQrCodeModal(true);
+                    }}
+                    className="w-11 h-11 rounded-2xl bg-white/20 hover:bg-white/30 active:scale-95 border border-white/30 shadow-sm backdrop-blur-md flex items-center justify-center text-white transition-all cursor-pointer shrink-0 group"
+                    title="My QR Code & Scanner"
+                    aria-label="My QR Code & Scanner"
+                  >
+                    <SolidQrCode className="h-5 w-5 text-white group-hover:scale-105 transition-transform shrink-0" />
+                  </button>
                 </div>
               </div>
             </div>
@@ -735,16 +733,24 @@ export function HubScreen({ ctx }: { ctx: any }) {
               </div>
             </div>
 
-            {/* --- 2.5 PLAYING NOW SECTION (ENHANCED VERTICAL SPACING & EMPTY STATE) --- */}
-            <div className="w-full px-4 pt-6 pb-4">
-              <div className="flex items-center justify-between mb-1.5 mt-0.5">
-                <h3 className="text-[18px] font-bold text-[#0f3d2e] tracking-tight">
-                  Friends Playing Now
+            {/* --- 2.5 PLAYING NOW — ON THE COURSE (NO "See all" / "View more" link) --- */}
+            <div className="w-full px-4 pt-6 pb-3">
+              <div className="mb-3">
+                <div className="flex items-center gap-1.5 mb-0.5">
+                  <span className="w-2 h-2 rounded-full bg-[#22c55e] animate-pulse shrink-0" />
+                  <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f]">
+                    PLAYING NOW
+                  </span>
+                </div>
+                <h3
+                  className="font-serif text-[21px] font-bold text-[#0f3d2e] tracking-tight leading-tight"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  On the Course
                 </h3>
               </div>
 
               {friendsOnCourse.length > 0 ? (
-                /* Circular Display Row (Interactive Drag-to-Scroll & Mouse Wheel Support) */
                 <div
                   ref={playingNowCarouselRef}
                   onWheel={(e) => {
@@ -778,102 +784,101 @@ export function HubScreen({ ctx }: { ctx: any }) {
                     }
                     el.scrollLeft = scrollLeftStart - walk;
                   }}
-                  className="flex items-start gap-3.5 overflow-x-auto scrollbar-hide no-scrollbar pt-0.5 pb-1 scroll-smooth cursor-grab active:cursor-grabbing select-none"
+                  className="flex items-stretch gap-3 overflow-x-auto scrollbar-hide no-scrollbar pb-1 scroll-smooth cursor-grab active:cursor-grabbing select-none"
                   style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
                 >
-                  {/* Circle 1: OpenClub Brand / Invite Action */}
-                  <div className="flex flex-col items-center shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (playingNowCarouselRef.current?.dataset.moved === "true") {
-                          playingNowCarouselRef.current.dataset.moved = "false";
-                          return;
-                        }
-                        switchScreen("add-friends");
-                      }}
-                      className="w-[54px] h-[54px] rounded-full border-2 border-[#1f6b4f] bg-white flex flex-col items-center justify-center shrink-0 shadow-[0_2px_10px_rgba(0,154,96,0.12)] hover:bg-emerald-50/40 transition-all cursor-pointer group active:scale-95"
-                      title="Invite Friends"
-                    >
-                      <span className="text-[8px] font-bold tracking-wider text-[#1f6b4f] leading-none">OPEN</span>
-                      <span className="text-[8.5px] font-bold tracking-wider text-[#1f6b4f] my-0.5 leading-none">CLUB</span>
-                      <span className="text-[7px] font-bold tracking-widest text-[#1f6b4f]/75 leading-none">GOLF</span>
-                    </button>
-                    <span className="text-[11px] font-semibold text-[#1f6b4f] mt-1.5 max-w-[56px] truncate text-center leading-tight">
-                      Invite
-                    </span>
-                  </div>
-
-                  {/* Friends on Course Avatars with Player First Name Underneath (5 Max) */}
-                  {friendsOnCourse.slice(0, 5).map((friend: any) => {
-                    const friendFirstName = friend.name ? friend.name.split(" ")[0] : "";
+                  {friendsOnCourse.slice(0, 8).map((friend: any) => {
+                    const pg = friend.playGolfScorecard;
+                    const eventSub = pg?.tournamentLabel || pg?.courseName || friend.tournament || friend.club || "Live Round";
+                    const holeNum = pg?.holesCompleted || friend.thru || friend.holeNumber || 1;
+                    const scoreText = pg?.toPar || friend.score || "E";
                     return (
-                      <div key={friend.id} className="flex flex-col items-center shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (playingNowCarouselRef.current?.dataset.moved === "true") {
-                              playingNowCarouselRef.current.dataset.moved = "false";
-                              return;
-                            }
-                            const pg = friend.playGolfScorecard;
-                            if (pg) {
-                              setSelectedPlayerForScorecard({
-                                id: pg.id,
-                                sessionId: pg.sessionId || friend.sessionId || null,
-                                tournamentId: pg.tournamentId || null,
-                                name: pg.name,
-                                initials: pg.initials,
-                                avatar: pg.avatar,
-                                hcp: pg.hcp ?? 0,
-                                isPro: Boolean(pg.isPro),
-                                club: pg.courseName || "Golf Course",
-                                tournament: pg.tournamentLabel || pg.courseName || "Live Round",
-                                flight: pg.mode === "mini" ? `Code ${pg.joinCode || ""}`.trim() : "Normal Round",
-                                scoringFormat: pg.scoringFormat || "STROKE_PLAY",
-                                stablefordPoints: pg.stablefordPoints ?? null,
-                                mode: pg.mode || "casual",
-                                position: "LIVE",
-                                toPar: pg.toPar || "E",
-                                thru: pg.holesCompleted || 0,
-                                gross: pg.totalStrokes > 0 ? pg.totalStrokes : "--",
-                                holes: Array.isArray(pg.holes) ? pg.holes : [],
-                              });
-                              setScorecardViewSection("all");
-                              switchScreen("player-scorecard");
-                              return;
-                            }
-                            const competitor = activeCompetitorsData.find(
-                              (c: any) =>
-                                c.id === friend.id ||
-                                c.name?.toLowerCase() === friend.name?.toLowerCase(),
-                            );
-                            if (competitor) {
-                              setSelectedPlayerForScorecard(competitor);
-                              setScorecardViewSection("all");
-                              switchScreen("player-scorecard");
-                            } else {
-                              showToast?.(`${friend.name}'s live scorecard is syncing...`, "info", "LIVE ROUND");
-                            }
-                          }}
-                          className={`w-[54px] h-[54px] rounded-full border-2 border-white shadow-[0_4px_12px_rgba(0,154,96,0.18)] ${friend.bg || "bg-gradient-to-b from-[#009A60] to-[#0A5536] text-white"} flex items-center justify-center shrink-0 font-bold text-[14px] relative hover:scale-105 transition-all cursor-pointer active:scale-95`}
-                          title={`${friend.name} (${friend.score}) - Tap to view scorecard`}
-                        >
-                          {(friend as any).avatar ? (
-                            <img src={(friend as any).avatar} alt={friend.name} loading="lazy" decoding="async" className="w-full h-full rounded-full object-cover" />
-                          ) : (
-                            <span className="text-white font-bold text-[14px]">
-                              {friend.initials || (friend.name ? friend.name.split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase() : "")}
-                            </span>
-                          )}
-                          {isPlayerOnline(friend) && (
-                            <span className="absolute bottom-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-[#00E676] border-2 border-white shadow-2xs pointer-events-none" />
-                          )}
-                        </button>
-                        <span className="text-[12px] font-medium text-slate-700 mt-1.5 max-w-[56px] truncate text-center leading-tight">
-                          {friendFirstName}
-                        </span>
-                      </div>
+                      <button
+                        key={friend.id}
+                        type="button"
+                        onClick={() => {
+                          if (playingNowCarouselRef.current?.dataset.moved === "true") {
+                            playingNowCarouselRef.current.dataset.moved = "false";
+                            return;
+                          }
+                          if (pg) {
+                            setSelectedPlayerForScorecard({
+                              id: pg.id,
+                              sessionId: pg.sessionId || friend.sessionId || null,
+                              tournamentId: pg.tournamentId || null,
+                              name: pg.name,
+                              initials: pg.initials,
+                              avatar: pg.avatar,
+                              hcp: pg.hcp ?? 0,
+                              isPro: Boolean(pg.isPro),
+                              club: pg.courseName || "Golf Course",
+                              tournament: pg.tournamentLabel || pg.courseName || "Live Round",
+                              flight: pg.mode === "mini" ? `Code ${pg.joinCode || ""}`.trim() : "Normal Round",
+                              scoringFormat: pg.scoringFormat || "STROKE_PLAY",
+                              stablefordPoints: pg.stablefordPoints ?? null,
+                              mode: pg.mode || "casual",
+                              position: "LIVE",
+                              toPar: pg.toPar || "E",
+                              thru: pg.holesCompleted || 0,
+                              gross: pg.totalStrokes > 0 ? pg.totalStrokes : "--",
+                              holes: Array.isArray(pg.holes) ? pg.holes : [],
+                            });
+                            setScorecardViewSection("all");
+                            switchScreen("player-scorecard");
+                            return;
+                          }
+                          const competitor = activeCompetitorsData.find(
+                            (c: any) =>
+                              c.id === friend.id ||
+                              c.name?.toLowerCase() === friend.name?.toLowerCase(),
+                          );
+                          if (competitor) {
+                            setSelectedPlayerForScorecard(competitor);
+                            setScorecardViewSection("all");
+                            switchScreen("player-scorecard");
+                          } else {
+                            showToast?.(`${friend.name}'s live scorecard is syncing...`, "info", "LIVE ROUND");
+                          }
+                        }}
+                        className="w-[216px] shrink-0 text-left rounded-[22px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 shadow-[0_6px_18px_rgba(15,61,46,0.05)] hover:border-[#1f6b4f]/30 active:scale-[0.98] transition-all cursor-pointer flex flex-col justify-between gap-4"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="relative shrink-0">
+                            <div className={`w-11 h-11 rounded-2xl border border-[#0f3d2e]/10 overflow-hidden ${friend.bg || "bg-[#0f3d2e] text-white"} flex items-center justify-center font-bold text-[13px]`}>
+                              {(friend as any).avatar ? (
+                                <img src={(friend as any).avatar} alt={friend.name} loading="lazy" decoding="async" className="w-full h-full object-cover" />
+                              ) : (
+                                <span>
+                                  {friend.initials || (friend.name ? friend.name.split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase() : "")}
+                                </span>
+                              )}
+                            </div>
+                            {isPlayerOnline(friend) && (
+                              <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-[#00E676] border-2 border-[#fffdf7]" />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[14px] font-bold text-[#0f3d2e] truncate leading-tight">
+                              {friend.name}
+                            </div>
+                            <div className="text-[11.5px] font-medium text-[#0f3d2e]/55 truncate mt-0.5">
+                              {eventSub}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="px-2.5 py-1 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[11px] font-bold leading-none">
+                            Hole {holeNum}
+                          </span>
+                          <span
+                            className="font-serif text-[20px] font-bold text-[#0f3d2e] tabular-nums leading-none"
+                            style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                          >
+                            {scoreText}
+                          </span>
+                        </div>
+                      </button>
                     );
                   })}
                 </div>
@@ -885,11 +890,11 @@ export function HubScreen({ ctx }: { ctx: any }) {
                       <Users className="w-5 h-5 text-[#0f3d2e]" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <h4 className="text-[15px] font-bold text-[#0f3d2e] leading-tight">
-                        No Friends Playing Yet
+                      <h4 className="text-[14.5px] font-bold text-[#0f3d2e] leading-tight">
+                        No friends on the course right now
                       </h4>
                       <p className="text-[12px] text-[#64748B] font-medium leading-tight mt-1">
-                        Add fellow golfers to see when they're playing.
+                        Add fellow golfers to follow their live rounds.
                       </p>
                     </div>
                   </div>
@@ -904,190 +909,130 @@ export function HubScreen({ ctx }: { ctx: any }) {
               )}
             </div>
 
-            {/* --- 2.75 OPENCLUBOS LIVE / SPONSORED SPOTLIGHT CARD (AUTO-SCROLL + SWIPEABLE, NO DOTS) --- */}
-            <div className="w-full px-4 pb-2.5">
+            {/* --- 2.65 MY ROUNDS SECTION (PRESERVED ROYAL NAVY #132247 + GOLD #E5C158) --- */}
+            {myRoundsSection}
+
+            {/* --- 2.75 SPOTLIGHT CARD (WITH FULL-WIDTH COVER IMAGE + CAROUSEL DOTS) --- */}
+            <div className="w-full px-4 pb-4">
               {spotlightAds.length > 0 ? (
-                <div
-                  ref={spotlightCarouselRef}
-                  onTouchStart={() => {
-                    spotlightPausedRef.current = true;
-                  }}
-                  onTouchEnd={() => {
-                    spotlightPausedRef.current = false;
-                  }}
-                  onMouseEnter={() => {
-                    spotlightPausedRef.current = true;
-                  }}
-                  onMouseLeave={() => {
-                    spotlightPausedRef.current = false;
-                  }}
-                  onScroll={(e) => {
-                    const el = e.currentTarget;
-                    if (el.clientWidth <= 0) return;
-                    const idx = Math.round(el.scrollLeft / el.clientWidth);
-                    if (idx !== spotlightIdx && idx >= 0 && idx < spotlightAds.length) {
-                      setSpotlightIdx(idx);
-                    }
-                  }}
-                  className="flex overflow-x-auto snap-x snap-mandatory scrollbar-hide no-scrollbar rounded-[24px] scroll-smooth"
-                  style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
-                >
-                  {spotlightAds.map((ad) => {
-                    const adTheme = getSpotlightTheme(ad.theme);
-                    return (
+                <div>
+                  <div
+                    ref={spotlightCarouselRef}
+                    onTouchStart={() => {
+                      spotlightPausedRef.current = true;
+                    }}
+                    onTouchEnd={() => {
+                      spotlightPausedRef.current = false;
+                    }}
+                    onMouseEnter={() => {
+                      spotlightPausedRef.current = true;
+                    }}
+                    onMouseLeave={() => {
+                      spotlightPausedRef.current = false;
+                    }}
+                    onScroll={(e) => {
+                      const el = e.currentTarget;
+                      if (el.clientWidth <= 0) return;
+                      const idx = Math.round(el.scrollLeft / el.clientWidth);
+                      if (idx !== spotlightIdx && idx >= 0 && idx < spotlightAds.length) {
+                        setSpotlightIdx(idx);
+                      }
+                    }}
+                    className="flex overflow-x-auto snap-x snap-mandatory scrollbar-hide no-scrollbar rounded-[24px] scroll-smooth"
+                    style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
+                  >
+                    {spotlightAds.map((ad) => (
                       <div key={ad.id} className="w-full shrink-0 snap-center">
-                        <div
-                          className={`w-full rounded-[24px] border shadow-[0_6px_20px_rgba(15,61,46,0.08)] p-5 flex items-center justify-between gap-4 select-none transition-colors ${adTheme.cardBg} ${adTheme.cardBorder}`}
-                        >
-                          {/* Left Column — Exact 4-text-slot layout */}
-                          <div className="flex flex-col min-w-0 flex-1">
-                            <div className="flex items-center gap-2 mb-1.5">
-                              <span
-                                className={`text-[11px] font-bold tracking-[0.14em] uppercase truncate ${adTheme.eyebrowText}`}
-                              >
-                                {ad.eyebrow}
-                              </span>
-                              <span
-                                className={`inline-flex items-center px-2 py-0.5 rounded-md text-[9.5px] font-bold uppercase tracking-wider shrink-0 ${adTheme.pillBg} ${adTheme.pillText}`}
-                              >
-                                {ad.badgeText}
-                              </span>
-                            </div>
-
-                            <h3
-                              className={`font-serif text-[21px] font-bold tracking-tight leading-tight break-words ${adTheme.headlineText}`}
-                            >
-                              {ad.headline}
-                            </h3>
-
-                            <p
-                              className={`text-[13.5px] font-semibold tracking-tight mt-1 mb-3.5 truncate ${adTheme.subtitleText}`}
-                            >
-                              {ad.subtitle}
-                            </p>
-
-                            <div>
-                              <button
-                                type="button"
-                                onClick={() => handleOpenSpotlightAd(ad)}
-                                className={`h-10 px-5 rounded-xl active:scale-95 font-bold text-[11px] tracking-[0.1em] uppercase transition-all cursor-pointer inline-flex items-center justify-center ${adTheme.buttonBg} ${adTheme.buttonHover} ${adTheme.buttonText}`}
-                              >
-                                {ad.ctaLabel}
-                              </button>
-                            </div>
+                        <div className="w-full rounded-[24px] bg-[#fffdf7] border border-[#0f3d2e]/10 shadow-[0_6px_20px_rgba(15,61,46,0.06)] overflow-hidden select-none">
+                          {/* Top Cover Image */}
+                          <div className="relative h-[132px] w-full bg-[#0f3d2e] overflow-hidden">
+                            <img
+                              src={ad.imageUrl ? resolveMediaUrl(ad.imageUrl) : "/images/tournaments/course_banner_01.jpg"}
+                              alt={ad.headline}
+                              loading="lazy"
+                              decoding="async"
+                              className="w-full h-full object-cover"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/15" />
+                            <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#0f3d2e] text-[#c9f26b] text-[10px] font-bold uppercase tracking-[0.14em] shadow-xs">
+                              {ad.badgeText || "SPOTLIGHT"}
+                            </span>
                           </div>
-
-                          {/* Right Column: Tournament / Sponsor Logo or Mint Preview Tile */}
-                          <div
-                            className={`w-[100px] h-[104px] rounded-[18px] border p-2.5 flex flex-col justify-center items-center gap-2.5 shrink-0 overflow-hidden ${adTheme.tileBg} ${adTheme.tileBorder}`}
-                          >
-                            {ad.imageUrl ? (
-                              <div
-                                className={`w-full h-full rounded-xl p-1.5 flex items-center justify-center overflow-hidden ${adTheme.logoFrameBg}`}
+                          {/* Bottom Text + CTA Row */}
+                          <div className="p-4 flex items-center justify-between gap-3">
+                            <div className="min-w-0 flex-1">
+                              <h3
+                                className="font-serif text-[17.5px] font-bold text-[#0f3d2e] tracking-tight leading-tight truncate"
+                                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                               >
-                                <img
-                                  src={resolveMediaUrl(ad.imageUrl)}
-                                  alt={ad.headline}
-                                  loading="lazy"
-                                  decoding="async"
-                                  className="w-full h-full object-contain"
-                                />
-                              </div>
-                            ) : (
-                              <div className="w-full flex flex-col justify-start gap-2.5">
-                                <span className="h-2.5 rounded-full bg-[#9FB3A6] w-full" />
-                                <span className="h-2.5 rounded-full bg-[#7DD3FC] w-4/5" />
-                                <span className="h-2.5 rounded-full bg-[#CAD6CE] w-3/5" />
-                              </div>
-                            )}
+                                {ad.headline}
+                              </h3>
+                              <p className="text-[12px] font-medium text-[#0f3d2e]/60 mt-0.5 truncate">
+                                {ad.subtitle}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenSpotlightAd(ad)}
+                              className="h-9 px-4 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-95 text-white font-semibold text-[12px] transition-all cursor-pointer shrink-0"
+                            >
+                              {ad.ctaLabel || "Explore"}
+                            </button>
                           </div>
                         </div>
                       </div>
-                    );
-                  })}
+                    ))}
+                  </div>
+                  {spotlightAds.length > 1 && (
+                    <div className="flex items-center justify-center gap-1.5 mt-2.5">
+                      {spotlightAds.map((ad, idx) => (
+                        <span
+                          key={ad.id}
+                          className={`h-1.5 rounded-full transition-all ${
+                            idx === spotlightIdx ? "w-5 bg-[#0f3d2e]" : "w-1.5 bg-[#0f3d2e]/20"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  )}
                 </div>
               ) : (
-                <div className="w-full bg-[#fffdf7] rounded-[24px] border border-[#0f3d2e]/10 shadow-[0_6px_20px_rgba(15,61,46,0.06)] p-5 flex items-center justify-between gap-4 select-none">
-                  {/* Left Column */}
-                  <div className="flex flex-col min-w-0 flex-1">
-                    {/* Brand Tag + LIVE Pill */}
-                    <div className="flex items-center gap-2 mb-1.5">
-                      <span className="text-[11px] font-bold tracking-[0.14em] text-[#0f3d2e] uppercase">
-                        OPENCLUBOS
-                      </span>
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[9.5px] font-bold uppercase tracking-wider bg-[#0f3d2e] text-white">
-                        LIVE
-                      </span>
-                    </div>
-
-                    {/* Title */}
-                    <h3 className="font-serif text-[21px] font-bold text-[#0f3d2e] tracking-tight leading-tight">
-                      Score. Track. Win.
-                    </h3>
-
-                    {/* Subtitle */}
-                    <p className="text-[13.5px] font-semibold text-[#F97316] tracking-tight mt-1 mb-3.5">
-                      Live leaderboard
-                    </p>
-
-                    {/* Action Button */}
-                    <div>
-                      <button
-                        type="button"
-                        onClick={() => switchScreen("leaderboard")}
-                        className="h-10 px-5 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-95 text-white font-bold text-[11px] tracking-[0.1em] uppercase transition-all cursor-pointer inline-flex items-center justify-center"
-                      >
-                        LEADERBOARD
-                      </button>
-                    </div>
+                <div className="w-full rounded-[24px] bg-[#fffdf7] border border-[#0f3d2e]/10 shadow-[0_6px_20px_rgba(15,61,46,0.06)] overflow-hidden select-none">
+                  <div className="relative h-[132px] w-full bg-[#0f3d2e] overflow-hidden">
+                    <img
+                      src="/images/tournaments/course_banner_01.jpg"
+                      alt="OpenClubOS Live Leaderboard"
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/15" />
+                    <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#0f3d2e] text-[#c9f26b] text-[10px] font-bold uppercase tracking-[0.14em] shadow-xs">
+                      SPOTLIGHT
+                    </span>
                   </div>
-
-                  {/* Right Column: Soft Mint Leaderboard Preview Card */}
-                  <div className="w-[100px] h-[104px] rounded-[18px] bg-[#E8F5ED] border border-[#C6F0DB] p-3.5 flex flex-col justify-start gap-2.5 shrink-0">
-                    <span className="h-2.5 rounded-full bg-[#9FB3A6] w-full" />
-                    <span className="h-2.5 rounded-full bg-[#7DD3FC] w-4/5" />
-                    <span className="h-2.5 rounded-full bg-[#CAD6CE] w-3/5" />
+                  <div className="p-4 flex items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <h3
+                        className="font-serif text-[17.5px] font-bold text-[#0f3d2e] tracking-tight leading-tight truncate"
+                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                      >
+                        Score. Track. Win.
+                      </h3>
+                      <p className="text-[12px] font-medium text-[#0f3d2e]/60 mt-0.5 truncate">
+                        Follow live tournament standings
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => switchScreen("leaderboard")}
+                      className="h-9 px-4 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-95 text-white font-semibold text-[12px] transition-all cursor-pointer shrink-0"
+                    >
+                      Leaderboard
+                    </button>
                   </div>
                 </div>
               )}
-            </div>
-
-            {/* --- 2.85 BOOK A PRO COACHING CARD --- */}
-            <div className="w-full px-4 pb-2.5">
-              <button
-                type="button"
-                onClick={() => switchScreen("pro-coaching")}
-                className="w-full text-left bg-[#fffdf7] rounded-[24px] border border-[#0f3d2e]/10 shadow-[0_6px_20px_rgba(15,61,46,0.06)] p-4 flex items-center justify-between gap-3.5 hover:border-[#1f6b4f]/30 active:scale-[0.99] transition-all cursor-pointer group"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-12 h-12 rounded-2xl bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center shrink-0 text-[#0f3d2e] group-hover:scale-105 transition-transform">
-                    <GraduationCap className="w-6 h-6 text-[#0f3d2e]" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f]">
-                        PRO COACHING
-                      </span>
-                      {authenticatedPlayer?.isVerifiedPro && (
-                        <span className="px-1.5 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[9px] font-bold uppercase tracking-wider">
-                          Verified Pro
-                        </span>
-                      )}
-                    </div>
-                    <h3 className="font-serif text-[18px] font-bold text-[#0f3d2e] tracking-tight leading-tight mt-0.5">
-                      Book a Club Pro
-                    </h3>
-                    <p className="text-[12px] text-[#0f3d2e]/65 mt-0.5 truncate">
-                      {authenticatedPlayer?.isVerifiedPro
-                        ? "Book lessons or manage your coaching studio"
-                        : "Select a golf club & train with verified pros"}
-                    </p>
-                  </div>
-                </div>
-                <div className="w-9 h-9 rounded-full bg-[#0f3d2e] text-[#c9f26b] flex items-center justify-center shrink-0 group-hover:bg-[#1f6b4f] transition-colors">
-                  <ChevronRight className="w-4 h-4" />
-                </div>
-              </button>
             </div>
 
             {/* --- 3. CLUB TOURNAMENTS SECTION (PRECEDENCE: CLUB -> CITY/LGA -> STATE -> COUNTRY) --- */}
@@ -1549,9 +1494,6 @@ export function HubScreen({ ctx }: { ctx: any }) {
                 </div>
               </div>
             </div>
-
-            {/* --- 3.5 MY ROUNDS SECTION (BOTTOM OF HOME PAGE) --- */}
-            {myRoundsSection}
 
             {/* Consistent Persistent Bottom Navigation Bar */}
             {renderBottomNav("hub")}
