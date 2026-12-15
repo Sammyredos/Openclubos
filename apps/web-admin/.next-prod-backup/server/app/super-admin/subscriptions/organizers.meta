@@ -1,0 +1,17 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/super-admin/layout,_N_T_/super-admin/subscriptions/layout,_N_T_/super-admin/subscriptions/organizers/layout,_N_T_/super-admin/subscriptions/organizers/page,_N_T_/super-admin/subscriptions/organizers"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_full",
+    "/super-admin/subscriptions/organizers/__PAGE__",
+    "/super-admin/subscriptions/organizers",
+    "/super-admin/subscriptions",
+    "/super-admin",
+    "/_index",
+    "/_head"
+  ]
+}

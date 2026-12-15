@@ -1,0 +1,16 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/organizer-admin/layout,_N_T_/organizer-admin/payments/layout,_N_T_/organizer-admin/payments/page,_N_T_/organizer-admin/payments"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_full",
+    "/organizer-admin/payments/__PAGE__",
+    "/organizer-admin/payments",
+    "/organizer-admin",
+    "/_index",
+    "/_head"
+  ]
+}

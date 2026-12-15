@@ -585,26 +585,6 @@ export function MyFriendsScreen({ ctx }: { ctx: any }) {
                       <span className="text-[11px] font-bold tracking-[0.14em] text-[#64748B] uppercase block">
                         YOUR FRIENDS ({sortedConnected.length})
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNetworkSortMode((curr: any) =>
-                            curr === "default" ? "name_asc" : curr === "name_asc" ? "hcp_asc" : curr === "hcp_asc" ? "hcp_desc" : "default"
-                          );
-                        }}
-                        className="text-[11px] font-bold tracking-wider text-[#1f6b4f] hover:text-[#008251] uppercase flex items-center gap-1 cursor-pointer transition-colors"
-                      >
-                        <span>
-                          {networkSortMode === "default"
-                            ? "SORT BY DATE"
-                            : networkSortMode === "name_asc"
-                              ? "SORT BY NAME"
-                              : networkSortMode === "hcp_asc"
-                                ? "HCP: LOW TO HIGH"
-                                : "HCP: HIGH TO LOW"}
-                        </span>
-                        <ChevronDown className="w-3.5 h-3.5 text-[#1f6b4f]" />
-                      </button>
                     </div>
 
                     {sortedConnected.length > 0 ? (

@@ -1,0 +1,17 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/organizer-admin/layout,_N_T_/organizer-admin/payments/layout,_N_T_/organizer-admin/payments/withdrawals/layout,_N_T_/organizer-admin/payments/withdrawals/page,_N_T_/organizer-admin/payments/withdrawals"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_full",
+    "/organizer-admin/payments/withdrawals/__PAGE__",
+    "/organizer-admin/payments/withdrawals",
+    "/organizer-admin/payments",
+    "/organizer-admin",
+    "/_index",
+    "/_head"
+  ]
+}

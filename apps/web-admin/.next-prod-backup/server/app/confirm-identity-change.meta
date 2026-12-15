@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/confirm-identity-change/layout,_N_T_/confirm-identity-change/page,_N_T_/confirm-identity-change"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_full",
+    "/confirm-identity-change/__PAGE__",
+    "/confirm-identity-change",
+    "/_index",
+    "/_head"
+  ]
+}
