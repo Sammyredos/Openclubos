@@ -112,7 +112,7 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
   const [sendingRequest, setSendingRequest] = useState(false);
 
   const profileTarget = selectedPlayerForProfile || authenticatedPlayer || null;
-  const targetUserId: string | null = profileTarget?.id || null;
+  const targetUserId: string | null = profileTarget?.userId || profileTarget?.id || null;
   const isSelf = Boolean(
     authenticatedPlayer?.id && targetUserId && authenticatedPlayer.id === targetUserId,
   );
@@ -421,6 +421,9 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
 
   const isAlreadyFriend = useMemo(() => {
     if (!targetUserId || isSelf) return false;
+    if (fetchedMember?.isFriend === true || fetchedMember?.friendshipStatus === "ACCEPTED") {
+      return true;
+    }
     if (Array.isArray(acceptedFriendIds) && acceptedFriendIds.includes(targetUserId)) {
       return true;
     }
@@ -438,10 +441,13 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
       }
       return false;
     });
-  }, [acceptedFriendIds, dbAcceptedFriends, acceptedFriends, targetUserId, targetEmailLower, isSelf]);
+  }, [fetchedMember?.isFriend, fetchedMember?.friendshipStatus, acceptedFriendIds, dbAcceptedFriends, acceptedFriends, targetUserId, targetEmailLower, isSelf]);
 
   const hasPendingRequest = useMemo(() => {
     if (!targetUserId || isSelf) return false;
+    if (fetchedMember?.friendshipStatus === "PENDING_SENT") {
+      return true;
+    }
     const mergedPending = [
       ...(Array.isArray(sentFriendRequests) ? sentFriendRequests : []),
       ...(Array.isArray(outgoingFriendRequests) ? outgoingFriendRequests : []),
@@ -450,7 +456,7 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
       if (typeof r === "string") return r === targetUserId;
       return r?.receiverId === targetUserId || r?.id === targetUserId || r?.targetUserId === targetUserId;
     });
-  }, [sentFriendRequests, outgoingFriendRequests, targetUserId, isSelf]);
+  }, [fetchedMember?.friendshipStatus, sentFriendRequests, outgoingFriendRequests, targetUserId, isSelf]);
 
   if (targetScreen !== "player-profile") return null;
 

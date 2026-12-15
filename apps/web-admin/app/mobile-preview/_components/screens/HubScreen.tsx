@@ -389,16 +389,12 @@ export function HubScreen({ ctx }: { ctx: any }) {
 
   const ongoingRoundVenue = React.useMemo(() => {
     const liveMini = upcomingPlayGolfMinis.find(
-      (m: any) =>
-        String(m?.status || "").toUpperCase() === "IN_PROGRESS" &&
-        Number(m?.myHolesCompleted || 0) > 0,
+      (m: any) => String(m?.status || "").toUpperCase() === "IN_PROGRESS",
     );
     if (liveMini) {
       return liveMini.course?.name || liveMini.name || "Golf Course";
     }
-    const liveCasual = inProgressPlayGolfRounds.find(
-      (r: any) => Number(r?.holesCompleted || 0) > 0,
-    ) || inProgressPlayGolfRounds[0];
+    const liveCasual = inProgressPlayGolfRounds[0];
     if (liveCasual) {
       return liveCasual.course?.name || "Golf Course";
     }
@@ -909,11 +905,11 @@ export function HubScreen({ ctx }: { ctx: any }) {
                             showToast?.(`${friend.name}'s live scorecard is syncing...`, "info", "LIVE ROUND");
                           }
                         }}
-                        className="w-[216px] shrink-0 text-left rounded-[22px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 shadow-[0_6px_18px_rgba(15,61,46,0.05)] hover:border-[#1f6b4f]/30 active:scale-[0.98] transition-all cursor-pointer flex flex-col justify-between gap-4"
+                        className="w-[206px] shrink-0 text-left rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3 shadow-[0_4px_14px_rgba(15,61,46,0.05)] hover:border-[#1f6b4f]/30 active:scale-[0.98] transition-all cursor-pointer flex flex-col justify-between gap-2.5"
                       >
-                        <div className="flex items-center gap-3 min-w-0">
+                        <div className="flex items-center gap-2.5 min-w-0">
                           <div className="relative shrink-0">
-                            <div className={`w-11 h-11 rounded-2xl border border-[#0f3d2e]/10 overflow-hidden ${friend.bg || "bg-[#0f3d2e] text-white"} flex items-center justify-center font-bold text-[13px]`}>
+                            <div className={`w-9 h-9 rounded-xl border border-[#0f3d2e]/10 overflow-hidden ${friend.bg || "bg-[#0f3d2e] text-white"} flex items-center justify-center font-bold text-[12px]`}>
                               {(friend as any).avatar ? (
                                 <img src={(friend as any).avatar} alt={friend.name} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                               ) : (
@@ -923,43 +919,35 @@ export function HubScreen({ ctx }: { ctx: any }) {
                               )}
                             </div>
                             {isPlayerOnline(friend) && (
-                              <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-[#00E676] border-2 border-[#fffdf7]" />
+                              <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#00E676] border-2 border-[#fffdf7]" />
                             )}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <div className="text-[14px] font-bold text-[#0f3d2e] truncate leading-tight">
+                            <div className="text-[13px] font-bold text-[#0f3d2e] truncate leading-tight">
                               {friend.name}
                             </div>
-                            <div className="text-[11.5px] font-medium text-[#0f3d2e]/55 truncate mt-0.5">
+                            <div className="text-[11px] font-medium text-[#0f3d2e]/55 truncate mt-0.5">
                               {eventSub}
                             </div>
                           </div>
                         </div>
 
-                        <div className="space-y-2.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="px-2.5 py-1 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[11px] font-bold leading-none">
-                              {holeLabel}
-                            </span>
-                            <span
-                              className={`font-serif text-[20px] font-bold tabular-nums leading-none ${
-                                computedToPar.startsWith("-")
-                                  ? "text-[#1f6b4f]"
-                                  : computedToPar.startsWith("+")
-                                    ? "text-rose-600"
-                                    : "text-[#0f3d2e]"
-                              }`}
-                              style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                            >
-                              {computedToPar}
-                            </span>
-                          </div>
-                          <div className="pt-1 border-t border-[#0f3d2e]/8 flex items-center justify-between">
-                            <span className="text-[11.5px] font-semibold text-[#1f6b4f] underline underline-offset-2">
-                              View scorecard
-                            </span>
-                            <ChevronRight className="w-3.5 h-3.5 text-[#1f6b4f]" />
-                          </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="px-2.5 py-1 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[10.5px] font-bold leading-none">
+                            {holeLabel}
+                          </span>
+                          <span
+                            className={`font-serif text-[18px] font-bold tabular-nums leading-none ${
+                              computedToPar.startsWith("-")
+                                ? "text-[#1f6b4f]"
+                                : computedToPar.startsWith("+")
+                                  ? "text-rose-600"
+                                  : "text-[#0f3d2e]"
+                            }`}
+                            style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                          >
+                            {computedToPar}
+                          </span>
                         </div>
                       </button>
                     );

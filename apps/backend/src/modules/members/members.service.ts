@@ -1304,16 +1304,40 @@ export class MembersService {
       throw new NotFoundException('Player profile not found');
     }
     const isSelf = Boolean(viewerId && viewerId === user.id);
+    let friendshipStatus: 'ACCEPTED' | 'PENDING_SENT' | 'PENDING_RECEIVED' | 'NONE' = 'NONE';
+    if (viewerId && !isSelf) {
+      const rel = await this.prisma.friendship.findFirst({
+        where: {
+          OR: [
+            { senderId: viewerId, receiverId: user.id },
+            { senderId: user.id, receiverId: viewerId },
+          ],
+        },
+        select: { senderId: true, status: true },
+      });
+      if (rel) {
+        if (rel.status === 'ACCEPTED') {
+          friendshipStatus = 'ACCEPTED';
+        } else if (rel.status === 'PENDING') {
+          friendshipStatus = rel.senderId === viewerId ? 'PENDING_SENT' : 'PENDING_RECEIVED';
+        }
+      }
+    }
+    const isFriend = friendshipStatus === 'ACCEPTED';
     if (user.showHandicapOnProfile === false && !isSelf) {
       return {
         ...user,
         handicap: null,
         handicapHidden: true,
+        isFriend,
+        friendshipStatus,
       };
     }
     return {
       ...user,
       handicapHidden: false,
+      isFriend,
+      friendshipStatus,
     };
   }
 

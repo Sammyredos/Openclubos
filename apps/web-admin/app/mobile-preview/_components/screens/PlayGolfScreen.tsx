@@ -422,14 +422,12 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     }
   }, [token, authenticatedPlayer?.id]);
 
-  // Split active sessions: ONLY scored IN_PROGRESS games appear as ONGOING on Play Golf;
-  // WAITING / scheduled / unstarted tours live cleanly in My Rounds → Upcoming via "View my Tours →"
+  // Split active sessions: ANY started IN_PROGRESS game (even 0 holes scored yet) appears as ONGOING on Play Golf;
+  // WAITING / LOBBY scheduled tours live cleanly in My Rounds → Upcoming via "View my Tours →"
   const ongoingScoredRound = useMemo(
     () =>
       inProgressRounds.find(
-        (r: any) =>
-          String(r?.status || "").toUpperCase() === "IN_PROGRESS" &&
-          Number(r?.holesCompleted || 0) > 0,
+        (r: any) => String(r?.status || "").toUpperCase() === "IN_PROGRESS",
       ) || null,
     [inProgressRounds],
   );
@@ -437,9 +435,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
   const ongoingScoredMini = useMemo(
     () =>
       activeMinis.find(
-        (m: any) =>
-          String(m?.status || "").toUpperCase() === "IN_PROGRESS" &&
-          Number(m?.myHolesCompleted || 0) > 0,
+        (m: any) => String(m?.status || "").toUpperCase() === "IN_PROGRESS",
       ) || null,
     [activeMinis],
   );
@@ -448,9 +444,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     () =>
       activeMinis.filter((m: any) => {
         const st = String(m?.status || "").toUpperCase();
-        if (st === "WAITING" || st === "LOBBY") return true;
-        if (st === "IN_PROGRESS" && Number(m?.myHolesCompleted || 0) === 0) return true;
-        return false;
+        return st === "WAITING" || st === "LOBBY";
       }),
     [activeMinis],
   );
