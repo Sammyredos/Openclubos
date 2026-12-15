@@ -25,6 +25,9 @@ export interface MemberActor {
   managerScope?: string | null;
 }
 
+/** Marks a confirmed home-club change that should clear the club (Independent Golfer). */
+const INDEPENDENT_CLUB_SENTINEL = '__INDEPENDENT__';
+
 @Injectable()
 export class MembersService {
   constructor(
@@ -1508,9 +1511,9 @@ export class MembersService {
 
     if (body.clubName !== undefined) {
       const requestedClub = String(body.clubName || '').trim();
-      if (!requestedClub || /^independent\s*golfer$/i.test(requestedClub)) {
-        data.clubId = null;
-      } else {
+      let nextClubId: string | null = null;
+      let nextClubName = 'Independent Golfer';
+      if (requestedClub && !/^independent\s*golfer$/i.test(requestedClub)) {
         let club = await this.prisma.club.findFirst({
           where: { name: { equals: requestedClub, mode: 'insensitive' } },
         });
@@ -1523,7 +1526,30 @@ export class MembersService {
             },
           });
         }
-        data.clubId = club.id;
+        nextClubId = club.id;
+        nextClubName = club.name;
+      }
+
+      // Home club changes require email confirmation before they take effect
+      if ((nextClubId || null) !== (existing.clubId || null)) {
+        const currentClub = existing.clubId
+          ? await this.prisma.club.findUnique({
+              where: { id: existing.clubId },
+              select: { name: true },
+            })
+          : null;
+        identityChangePending = true;
+        if (!pendingToken) {
+          pendingToken = crypto.randomBytes(24).toString('hex');
+          data.identityChangeToken = pendingToken;
+          data.identityChangeExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
+        }
+        data.pendingClubId = nextClubId || INDEPENDENT_CLUB_SENTINEL;
+        pendingChanges.push({
+          label: 'Home Golf Club',
+          from: currentClub?.name || 'Independent Golfer',
+          to: nextClubName,
+        });
       }
     }
 
@@ -1555,6 +1581,7 @@ export class MembersService {
     return {
       ...this.sanitizeMember(updated),
       identityChangePending,
+      pendingChangeLabels: pendingChanges.map((c) => c.label),
     };
   }
 
@@ -1575,6 +1602,7 @@ export class MembersService {
         email: true,
         pendingDob: true,
         pendingGender: true,
+        pendingClubId: true,
         identityChangeExpires: true,
         updatedAt: true,
       },
@@ -1590,6 +1618,7 @@ export class MembersService {
         data: {
           pendingDob: null,
           pendingGender: null,
+          pendingClubId: null,
           identityChangeToken: null,
           identityChangeExpires: null,
           updatedAt: user.updatedAt,
@@ -1606,6 +1635,7 @@ export class MembersService {
         data: {
           pendingDob: null,
           pendingGender: null,
+          pendingClubId: null,
           identityChangeToken: null,
           identityChangeExpires: null,
           updatedAt: user.updatedAt,
@@ -1613,13 +1643,14 @@ export class MembersService {
       });
       return {
         status: 'REJECTED',
-        message: 'Your pending Date of Birth / Gender change request has been cancelled. Your existing details remain unchanged.',
+        message: 'Your pending profile change request has been cancelled. Your existing details remain unchanged.',
       };
     }
 
     const updateData: any = {
       pendingDob: null,
       pendingGender: null,
+      pendingClubId: null,
       identityChangeToken: null,
       identityChangeExpires: null,
       updatedAt: user.updatedAt,
@@ -1630,6 +1661,10 @@ export class MembersService {
     if (user.pendingGender === 'MALE' || user.pendingGender === 'FEMALE') {
       updateData.gender = user.pendingGender;
     }
+    if (user.pendingClubId) {
+      updateData.clubId =
+        user.pendingClubId === INDEPENDENT_CLUB_SENTINEL ? null : user.pendingClubId;
+    }
 
     await (this.prisma.user as any).update({
       where: { id: user.id },
@@ -1639,8 +1674,8 @@ export class MembersService {
     try {
       await this.notificationsService.createNotification({
         userId: user.id,
-        title: 'Profile Identity Updated',
-        body: 'Your confirmed Date of Birth / Gender update has been applied to your OpenClubOS profile.',
+        title: 'Profile Update Confirmed',
+        body: 'Your confirmed profile change has been applied to your OpenClubOS profile.',
         type: 'SYSTEM' as any,
       });
     } catch {
@@ -1649,7 +1684,7 @@ export class MembersService {
 
     return {
       status: 'APPROVED',
-      message: 'Confirmed! Your Date of Birth / Gender update has been applied to your OpenClubOS profile.',
+      message: 'Confirmed! Your profile change has been applied to your OpenClubOS profile.',
     };
   }
 

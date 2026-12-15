@@ -59,7 +59,19 @@ function generateBookingCode(): string {
 @Injectable()
 export class CoachingService {
   private clubsCache: { data: any[]; expiresAt: number; version: number } | null = null;
+  private clubsInflight: Promise<any[]> | null = null;
+  private platformConfigCache: { data: any; expiresAt: number } | null = null;
+  private readonly clubProsCache = new Map<string, { data: any; expiresAt: number; version: number }>();
+  private readonly proProfileCache = new Map<string, { data: any; expiresAt: number }>();
   private readonly proWalletLocks = new Map<string, Promise<unknown>>();
+
+  /** Drop cached Book a Pro discovery data (call after any pro/service/availability change). */
+  private invalidateDiscoveryCaches(proId?: string) {
+    this.clubsCache = null;
+    this.clubProsCache.clear();
+    if (proId) this.proProfileCache.delete(proId);
+    else this.proProfileCache.clear();
+  }
 
   constructor(
     private readonly prisma: PrismaService,
@@ -88,7 +100,7 @@ export class CoachingService {
   }
 
   private invalidateClubsCache() {
-    this.clubsCache = null;
+    this.invalidateDiscoveryCaches();
   }
 
   private isExcludedOrgOrDummyClub(club: { name?: string | null; type?: string | null }, verifiedProsCount: number): boolean {
@@ -118,10 +130,16 @@ export class CoachingService {
   }
 
   async getPlatformConfig() {
+    if (this.platformConfigCache && this.platformConfigCache.expiresAt > Date.now()) {
+      return this.platformConfigCache.data;
+    }
     const existing = await this.prisma.coachingPlatformConfig.findUnique({
       where: { id: 'default' },
     });
-    if (existing) return existing;
+    if (existing) {
+      this.platformConfigCache = { data: existing, expiresAt: Date.now() + 5 * 60_000 };
+      return existing;
+    }
     return this.prisma.coachingPlatformConfig.create({
       data: {
         id: 'default',
@@ -159,6 +177,8 @@ export class CoachingService {
         : undefined;
 
     await this.getPlatformConfig();
+    this.platformConfigCache = null;
+    this.proProfileCache.clear();
     return this.prisma.coachingPlatformConfig.update({
       where: { id: 'default' },
       data: {
@@ -215,7 +235,31 @@ export class CoachingService {
       this.clubsCache.version === version
     ) {
       allClubs = this.clubsCache.data;
+    } else if (this.clubsInflight) {
+      // Coalesce concurrent cold-cache requests into one DB round-trip
+      allClubs = await this.clubsInflight;
     } else {
+      this.clubsInflight = this.buildClubsDirectory(version);
+      try {
+        allClubs = await this.clubsInflight;
+      } finally {
+        this.clubsInflight = null;
+      }
+    }
+
+    if (!q) return allClubs;
+    return allClubs.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        String(c.city || '').toLowerCase().includes(q) ||
+        String(c.state || '').toLowerCase().includes(q) ||
+        String(c.location || '').toLowerCase().includes(q),
+    );
+  }
+
+  private async buildClubsDirectory(version: number): Promise<any[]> {
+    let allClubs: any[];
+    {
       const [clubs, courses, verifiedPros] = await Promise.all([
         this.prisma.club.findMany({
           where: {
@@ -233,19 +277,24 @@ export class CoachingService {
           },
           orderBy: { name: 'asc' },
         }),
-        this.prisma.course.findMany({
-          where: { status: 'ACTIVE' },
-          select: {
-            id: true,
-            clubId: true,
-            name: true,
-            city: true,
-            state: true,
-            country: true,
-            coverImage: true,
-            updatedAt: true,
-          },
-        }),
+        // Project base64 cover images to a tiny sentinel so we never pull MBs of image data just to build logo URLs
+        this.prisma.$queryRaw<
+          Array<{
+            id: string;
+            clubId: string | null;
+            name: string;
+            city: string | null;
+            state: string | null;
+            country: string | null;
+            coverImage: string | null;
+            updatedAt: Date;
+          }>
+        >`
+          SELECT id, "clubId", name, city, state, country, "updatedAt",
+            CASE WHEN "coverImage" LIKE 'data:image/%' THEN '__DATA_URI__' ELSE "coverImage" END AS "coverImage"
+          FROM "Course"
+          WHERE status = 'ACTIVE'
+        `,
         this.prisma.user.findMany({
           where: {
             deletedAt: null,
@@ -397,22 +446,27 @@ export class CoachingService {
 
       this.clubsCache = {
         data: allClubs,
-        expiresAt: Date.now() + 60_000,
+        expiresAt: Date.now() + 5 * 60_000,
         version,
       };
     }
-
-    if (!q) return allClubs;
-    return allClubs.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        String(c.city || '').toLowerCase().includes(q) ||
-        String(c.state || '').toLowerCase().includes(q) ||
-        String(c.location || '').toLowerCase().includes(q),
-    );
+    return allClubs;
   }
 
   async listClubPros(clubId: string, specialty?: string) {
+    const version = getCoursesDataVersion();
+    const cacheKey = `${clubId}::${String(specialty || 'all').trim().toLowerCase()}`;
+    const hit = this.clubProsCache.get(cacheKey);
+    if (hit && hit.expiresAt > Date.now() && hit.version === version) {
+      return hit.data;
+    }
+    const data = await this.loadClubPros(clubId, specialty);
+    if (this.clubProsCache.size > 500) this.clubProsCache.clear();
+    this.clubProsCache.set(cacheKey, { data, expiresAt: Date.now() + 60_000, version });
+    return data;
+  }
+
+  private async loadClubPros(clubId: string, specialty?: string) {
     let resolvedClubId = clubId;
     if (clubId.startsWith('course:')) {
       const courseId = clubId.slice('course:'.length);
@@ -507,17 +561,19 @@ export class CoachingService {
       return matchesProSpec || matchesSvcCat;
     });
 
-    const matchedCourse = await this.prisma.course.findFirst({
-      where: {
-        OR: [
-          { name: { equals: club.name, mode: 'insensitive' } },
-          { name: { contains: club.name.split(' ')[0], mode: 'insensitive' } },
-        ],
-        coverImage: { not: null },
-      },
-      select: { coverImage: true },
-    });
-    const resolvedClubLogo = matchedCourse?.coverImage || club.logo || null;
+    // Resolve the club logo as a lightweight URL (never inline the base64 cover image into every pro row)
+    const linkedCourse =
+      (await this.prisma.course.findFirst({
+        where: { clubId: club.id, coverImage: { not: null } },
+        select: { id: true, updatedAt: true },
+      })) ||
+      (await this.prisma.course.findFirst({
+        where: { name: { equals: club.name, mode: 'insensitive' }, coverImage: { not: null } },
+        select: { id: true, updatedAt: true },
+      }));
+    const resolvedClubLogo = linkedCourse
+      ? buildCourseLogoUrl(linkedCourse.id, '__DATA_URI__', linkedCourse.updatedAt)
+      : club.logo || null;
 
     return {
       club: { ...club, logo: resolvedClubLogo },
@@ -545,6 +601,15 @@ export class CoachingService {
   }
 
   async getProProfile(proId: string) {
+    const hit = this.proProfileCache.get(proId);
+    if (hit && hit.expiresAt > Date.now()) return hit.data;
+    const data = await this.loadProProfile(proId);
+    if (this.proProfileCache.size > 1000) this.proProfileCache.clear();
+    this.proProfileCache.set(proId, { data, expiresAt: Date.now() + 60_000 });
+    return data;
+  }
+
+  private async loadProProfile(proId: string) {
     const pro = await this.prisma.user.findUnique({
       where: { id: proId },
       select: {
@@ -1510,6 +1575,7 @@ export class CoachingService {
         }),
       ),
     );
+    this.proProfileCache.delete(pro.id);
 
     return this.prisma.proAvailability.findMany({
       where: { proId: pro.id },

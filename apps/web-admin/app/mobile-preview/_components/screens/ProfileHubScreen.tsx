@@ -231,7 +231,17 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
       }
       const updated = await res.json();
       syncPlayerProfile?.(updated);
-      if (successMsg) {
+      if (updated?.identityChangePending) {
+        const labels: string[] = Array.isArray(updated.pendingChangeLabels)
+          ? updated.pendingChangeLabels
+          : [];
+        const what = labels.length > 0 ? labels.join(" / ") : "profile";
+        showToast?.(
+          `Check your email to confirm your ${what} change. It will apply once you approve it.`,
+          "info",
+          "CONFIRM BY EMAIL",
+        );
+      } else if (successMsg) {
         showToast?.(successMsg, "success", "PROFILE UPDATED");
       }
       return true;

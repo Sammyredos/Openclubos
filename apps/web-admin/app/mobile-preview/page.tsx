@@ -6820,6 +6820,7 @@ export default function MobilePreviewPage() {
       role: dbUser?.role || "PLAYER",
       dob: dbUser?.dob || regDob.trim() || undefined,
       club: resolvedClub,
+      country: dbUser?.country || dbUser?.club?.country || regCountry || undefined,
       city: resolvedCity,
       state: resolvedState,
       avatar: resolvedAvatar,
@@ -8238,6 +8239,7 @@ export default function MobilePreviewPage() {
           ? user.club.name
           : (user.homeClub || regHomeClub.trim() || user.club?.name || ""),
         clubId: user.clubId || user.club?.id || undefined,
+        country: user.country || user.club?.country || undefined,
         city: user.city || "",
         state: user.state || "",
         avatar: user.profilePhoto || user.avatarUrl || user.avatar || initials,
@@ -9474,6 +9476,10 @@ export default function MobilePreviewPage() {
             gender: updated.gender !== undefined ? updated.gender : prev?.gender,
             city: updated.city !== undefined ? updated.city : prev?.city,
             state: updated.state !== undefined ? updated.state : prev?.state,
+            country:
+              updated.country !== undefined && updated.country !== null
+                ? updated.country
+                : (prev as any)?.country,
             club: nextClub,
             clubId: updated.clubId !== undefined ? updated.clubId : prev?.clubId,
             avatar: nextPhoto,

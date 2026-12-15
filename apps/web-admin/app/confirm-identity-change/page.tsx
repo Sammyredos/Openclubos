@@ -39,7 +39,7 @@ function ConfirmIdentityChangeInner() {
           setMessage(data.message || "Your pending identity change request has been cancelled.");
         } else {
           setState("approved");
-          setMessage(data.message || "Your Date of Birth / Gender update has been applied.");
+          setMessage(data.message || "Your profile change has been applied.");
         }
       })
       .catch(() => {

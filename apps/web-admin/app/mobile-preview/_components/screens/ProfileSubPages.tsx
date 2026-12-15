@@ -1009,6 +1009,9 @@ export function ProfileSubPages({
         </div>
 
         <footer className="px-5 py-3.5 bg-[#F4F2EC]/95 backdrop-blur-md border-t border-[#E5E1D8] shrink-0">
+          <p className="text-[12px] text-[#6E756F] text-center mb-2.5 leading-snug">
+            For your security, we&apos;ll email you a link to confirm a new home club before it takes effect.
+          </p>
           <button
             type="button"
             disabled={savingProfile || !selectedClub.trim()}

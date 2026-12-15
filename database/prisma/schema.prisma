@@ -61,6 +61,7 @@ model User {
   // Email-confirmed DOB / Gender identity change
   pendingDob            String?
   pendingGender         String?
+  pendingClubId         String?
   identityChangeToken   String?
   identityChangeExpires DateTime?
 
