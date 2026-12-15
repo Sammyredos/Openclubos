@@ -300,7 +300,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
     recordSpotlightImpression(activeSpotlightAd.id);
   }, [activeSpotlightAd?.id, targetScreen]);
 
-  const handleOpenSpotlightAd = (ad: SpotlightAdItem) => {
+  const handleOpenSpotlightAd = async (ad: SpotlightAdItem) => {
     recordSpotlightClick(ad.id);
     if (ad.tournamentId) {
       const matched = (Array.isArray(liveTournaments) ? liveTournaments : []).find(
@@ -309,6 +309,27 @@ export function HubScreen({ ctx }: { ctx: any }) {
       if (matched && typeof openTournamentDetails === "function") {
         openTournamentDetails(matched);
         return;
+      }
+      try {
+        const apiBase = process.env.NEXT_PUBLIC_API_URL || "/api";
+        const res = await fetch(`${apiBase}/tournaments/${encodeURIComponent(ad.tournamentId)}`, {
+          cache: "no-store",
+        });
+        if (res.ok) {
+          const data = await res.json().catch(() => null);
+          if (data?.id && typeof openTournamentDetails === "function") {
+            openTournamentDetails({
+              ...data,
+              venue: data.course?.name || data.venue || data.club?.name || "",
+              courseName: data.course?.name || data.venue || "",
+              organizerClub: data.club?.name || "",
+              clubLogo: data.club?.logo || null,
+            });
+            return;
+          }
+        }
+      } catch {
+        // fallback below
       }
       switchScreen("tournaments");
       return;
@@ -517,12 +538,12 @@ export function HubScreen({ ctx }: { ctx: any }) {
             {/* 1px Scroll Sentinel to toggle full-width transparent black bar on scroll */}
             <div ref={hubTopSentinelRef} className="w-full h-[12px] -mb-[12px] pointer-events-none shrink-0" aria-hidden="true" />
 
-            {/* Static Pinned Top-Right 3 Action Icons (Full-width very transparent black bar on scroll matching exact icon row height) */}
+            {/* Static Pinned Top-Right 3 Action Icons (Full-width light transparent black bar on scroll matching exact icon row height) */}
             <div className="sticky top-0 z-30 h-0 overflow-visible pointer-events-none">
               <div
                 className={`w-full px-4 py-2.5 flex items-center justify-end transition-all duration-200 ${
                   isHubScrolled
-                    ? "bg-black/45 backdrop-blur-md pointer-events-auto"
+                    ? "bg-black/15 backdrop-blur-sm pointer-events-auto"
                     : "bg-transparent pointer-events-none"
                 }`}
               >
@@ -531,7 +552,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                   <button
                     type="button"
                     onClick={() => switchScreen("add-friends")}
-                    className="w-11 h-11 rounded-full bg-black/30 hover:bg-black/45 active:scale-95 border border-white/25 shadow-sm backdrop-blur-md flex items-center justify-center text-white transition-all cursor-pointer relative"
+                    className="w-11 h-11 rounded-full bg-black/15 hover:bg-black/25 active:scale-95 border border-white/30 shadow-xs backdrop-blur-sm flex items-center justify-center text-white transition-all cursor-pointer relative"
                     title={pendingReqCount > 0 ? `${pendingReqCount} Pending Friend Request${pendingReqCount > 1 ? "s" : ""}` : "Friends & Requests"}
                     aria-label="Friends & Requests"
                   >
@@ -547,7 +568,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                   <button
                     type="button"
                     onClick={() => switchScreen("notifications")}
-                    className="w-11 h-11 rounded-full bg-black/30 hover:bg-black/45 active:scale-95 border border-white/25 shadow-sm backdrop-blur-md flex items-center justify-center text-white transition-all cursor-pointer relative"
+                    className="w-11 h-11 rounded-full bg-black/15 hover:bg-black/25 active:scale-95 border border-white/30 shadow-xs backdrop-blur-sm flex items-center justify-center text-white transition-all cursor-pointer relative"
                     title="Notifications"
                     aria-label="Notifications"
                   >
@@ -565,7 +586,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                   <button
                     type="button"
                     onClick={() => switchScreen("my-friends")}
-                    className="w-11 h-11 rounded-full bg-black/30 hover:bg-black/45 active:scale-95 border border-white/25 shadow-sm backdrop-blur-md flex items-center justify-center text-white transition-all cursor-pointer relative"
+                    className="w-11 h-11 rounded-full bg-black/15 hover:bg-black/25 active:scale-95 border border-white/30 shadow-xs backdrop-blur-sm flex items-center justify-center text-white transition-all cursor-pointer relative"
                     title="Direct Messages"
                     aria-label="Direct Messages"
                   >
@@ -945,18 +966,24 @@ export function HubScreen({ ctx }: { ctx: any }) {
                   })}
                 </div>
               ) : (
-                /* Empty State Card matching UX Pilot vertical dashed card */
-                <div className="w-full rounded-[24px] border-2 border-dashed border-[#0f3d2e]/20 bg-[#fffdf7] p-5 flex flex-col items-start gap-3.5 shadow-2xs select-none">
-                  <div className="w-12 h-12 rounded-2xl border border-[#0f3d2e]/10 bg-[#c9f26b] flex items-center justify-center shrink-0 text-[#0f3d2e] shadow-xs">
-                    <Users className="w-6 h-6 text-[#0f3d2e]" />
+                /* Compact Empty State Card (Inter font, smaller height, filled icon) */
+                <div className="w-full rounded-[20px] border-2 border-dashed border-[#0f3d2e]/20 bg-[#fffdf7] px-4 py-3.5 flex flex-col gap-2.5 shadow-2xs select-none">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl border border-[#0f3d2e]/10 bg-[#c9f26b] flex items-center justify-center shrink-0 text-[#0f3d2e] shadow-2xs">
+                      <SolidUsers className="w-[18px] h-[18px] text-[#0f3d2e]" />
+                    </div>
+                    <p
+                      className="font-sans text-[13px] font-semibold text-[#0f3d2e] leading-snug"
+                      style={{ fontFamily: "'Inter Variable', 'Inter', sans-serif" }}
+                    >
+                      No friends on the course right now
+                    </p>
                   </div>
-                  <h4 className="text-[16px] font-bold text-[#0f3d2e] leading-snug max-w-[240px]">
-                    No friends on the course right now
-                  </h4>
                   <button
                     type="button"
                     onClick={() => switchScreen("add-friends")}
-                    className="w-full h-11 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.99] text-[13.5px] font-bold text-white flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs"
+                    className="w-full h-9 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.99] font-sans text-[12.5px] font-semibold text-white flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-2xs"
+                    style={{ fontFamily: "'Inter Variable', 'Inter', sans-serif" }}
                   >
                     + Add Friends
                   </button>
@@ -970,8 +997,9 @@ export function HubScreen({ ctx }: { ctx: any }) {
             {/* --- 2.75 OPENCLUBOS LIVE / SPONSORED SPOTLIGHT CARD (RESTORED ORIGINAL DESIGN) --- */}
             <div className="w-full px-4 pb-2.5">
               {spotlightAds.length > 0 ? (
-                <div
-                  ref={spotlightCarouselRef}
+                <>
+                  <div
+                    ref={spotlightCarouselRef}
                   onTouchStart={() => {
                     spotlightPausedRef.current = true;
                   }}
@@ -1068,7 +1096,29 @@ export function HubScreen({ ctx }: { ctx: any }) {
                       </div>
                     );
                   })}
-                </div>
+                  </div>
+                  {spotlightAds.length > 1 && (
+                    <div className="flex items-center justify-center gap-1.5 mt-2">
+                      {spotlightAds.map((ad, i) => (
+                        <button
+                          key={ad.id}
+                          type="button"
+                          aria-label={`View spotlight ${i + 1}`}
+                          onClick={() => {
+                            setSpotlightIdx(i);
+                            const el = spotlightCarouselRef.current;
+                            if (el && el.clientWidth > 0) {
+                              el.scrollTo({ left: i * el.clientWidth, behavior: "smooth" });
+                            }
+                          }}
+                          className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                            i === spotlightIdx ? "w-5 bg-[#0f3d2e]" : "w-1.5 bg-[#0f3d2e]/25"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </>
               ) : (
                 <div className="w-full bg-[#fffdf7] rounded-[24px] border border-[#0f3d2e]/10 shadow-[0_6px_20px_rgba(15,61,46,0.06)] p-5 flex items-center justify-between gap-4 select-none">
                   {/* Left Column */}

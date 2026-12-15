@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { SpotlightAdStatus } from '@prisma/client';
 import { PrismaService } from '../../common/prisma.service';
+import { CacheService } from '../../common/cache/cache.service';
 import { optimizeImageDataUri } from '../../common/utils/image-optimizer.util';
 
 export interface UpsertSpotlightAdDto {
@@ -62,7 +63,10 @@ function parseOptionalDate(raw?: string | null): Date | null {
 
 @Injectable()
 export class SpotlightAdsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cacheService: CacheService,
+  ) {}
 
   private formatAd(ad: any) {
     const course = ad.tournament?.course;
@@ -127,14 +131,31 @@ export class SpotlightAdsService {
   }
 
   async listActive(country?: string) {
-    const now = new Date();
     const normalizedCountry = String(country || '').trim().toUpperCase();
+    const cacheKey = `spotlight-ads:active:${normalizedCountry || 'ALL'}`;
+    const cached = await this.cacheService.get<any[]>(cacheKey).catch(() => null);
+    if (Array.isArray(cached)) {
+      return cached;
+    }
+
+    const now = new Date();
     const ads = await this.prisma.spotlightAd.findMany({
       where: {
         status: SpotlightAdStatus.ACTIVE,
         AND: [
           { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
           { OR: [{ endsAt: null }, { endsAt: { gte: now } }] },
+          {
+            OR: [
+              { tournamentId: null },
+              {
+                tournament: {
+                  deletedAt: null,
+                  status: { not: 'CANCELLED' },
+                },
+              },
+            ],
+          },
           ...(normalizedCountry
             ? [
                 {
@@ -152,7 +173,9 @@ export class SpotlightAdsService {
       orderBy: [{ priority: 'desc' }, { createdAt: 'desc' }],
       take: 6,
     });
-    return ads.map((a) => this.formatAd(a));
+    const formatted = ads.map((a) => this.formatAd(a));
+    await this.cacheService.set(cacheKey, formatted, 30).catch(() => {});
+    return formatted;
   }
 
   async listAdmin(params?: { status?: string; search?: string }) {
@@ -262,6 +285,7 @@ export class SpotlightAdsService {
       include: this.includeConfig,
     });
 
+    await this.cacheService.invalidatePattern('spotlight-ads:active:*').catch(() => {});
     return this.formatAd(created);
   }
 
@@ -318,6 +342,7 @@ export class SpotlightAdsService {
       data,
       include: this.includeConfig,
     });
+    await this.cacheService.invalidatePattern('spotlight-ads:active:*').catch(() => {});
     return this.formatAd(updated);
   }
 
@@ -325,6 +350,7 @@ export class SpotlightAdsService {
     const existing = await this.prisma.spotlightAd.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Spotlight Ad not found.');
     await this.prisma.spotlightAd.delete({ where: { id } });
+    await this.cacheService.invalidatePattern('spotlight-ads:active:*').catch(() => {});
     return { deleted: true, id };
   }
 
