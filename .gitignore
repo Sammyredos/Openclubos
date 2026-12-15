@@ -12,6 +12,7 @@ yarn-error.log*
 # Build
 dist/
 .next/
+.next-prod-backup/
 out/
 build/
 
