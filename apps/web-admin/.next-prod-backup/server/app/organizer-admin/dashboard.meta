@@ -1,0 +1,16 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/organizer-admin/layout,_N_T_/organizer-admin/dashboard/layout,_N_T_/organizer-admin/dashboard/page,_N_T_/organizer-admin/dashboard"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_full",
+    "/organizer-admin/dashboard/__PAGE__",
+    "/organizer-admin/dashboard",
+    "/organizer-admin",
+    "/_index",
+    "/_head"
+  ]
+}
