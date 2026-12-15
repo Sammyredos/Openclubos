@@ -1,0 +1,1994 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useDebounce } from "@/hooks/use-debounce";
+import { useRouter } from "next/navigation";
+import {
+  Users,
+  UserPlus,
+  ShieldCheck,
+  Ban,
+  Crown,
+  KeyRound,
+  CreditCard,
+  Trophy,
+  Globe,
+  Shield,
+  Clock,
+  Settings,
+  Mail,
+  Clipboard,
+  Check,
+  LogOut,
+  Search,
+  Download,
+  Upload,
+  Eye,
+  Edit2,
+  MoreHorizontal,
+  Trash2,
+  CheckCircle2,
+  AlertTriangle,
+  MapPin,
+  BarChart3,
+  Activity,
+  Target,
+  FileText,
+  FileSpreadsheet,
+} from "lucide-react";
+import { StatCard } from "@/components/dashboard/stat-card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Button } from "@/components/ui/button";
+import { Input, SearchableSelect } from "@/components/ui/input";
+import { broadcastAdminEvent, cn, formatCurrency, formatNumber, subscribeAdminEvents } from "@/lib/utils";
+import { Pagination } from "@/components/ui/pagination";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Modal } from "@/components/ui/modal";
+import { ActionModal } from "@/components/ui/action-modal";
+import { Label } from "@/components/ui/label";
+import { FloatingMenu } from "@/components/ui/floating-menu";
+import { toast } from "sonner";
+import { deleteMember, forceLogoutUser, getMembers, updateMember, inviteManager, type AdminUser } from "@/lib/api/members";
+import { formatPlayerName } from "@/lib/utils";
+import { forgotPasswordRequest, getAuthToken } from "@/lib/api/auth";
+import { exportToCsv, exportToPdf } from "@/lib/export";
+import dynamic from "next/dynamic";
+import { WizardSkeleton } from "@/components/ui/wizard-skeleton";
+
+
+
+function fullName(firstName: string | null, lastName: string | null, user?: { isPro?: boolean | null; classification?: string | null } | null) {
+  const name = `${firstName || ""} ${lastName || ""}`.trim();
+  return name ? formatPlayerName(name, user) : "—";
+}
+
+function formatJoinedDate(iso: string) {
+  const fmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return fmt.format(d);
+}
+
+function generatePassword(length = 12) {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*";
+  const bytes = new Uint32Array(length);
+  if (typeof window !== "undefined" && window.crypto?.getRandomValues) {
+    window.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < length; i += 1) bytes[i] = Math.floor(Math.random() * 2 ** 32);
+  }
+  let out = "";
+  for (let i = 0; i < length; i += 1) {
+    out += alphabet[bytes[i] % alphabet.length];
+  }
+  return out;
+}
+
+function getErrorMessage(e: unknown) {
+  if (e instanceof Error) return e.message;
+  if (typeof e === "string") return e;
+  if (e && typeof e === "object" && "message" in e && typeof (e as { message?: unknown }).message === "string") {
+    return (e as { message: string }).message;
+  }
+  return null;
+}
+
+function RoleBadge({ role, managerScope }: { role: AdminUser["role"]; managerScope?: string | null }) {
+  const meta = (() => {
+    switch (role) {
+      case "SUPER_ADMIN":
+        return { label: "super admin", className: "bg-purple-50 text-purple-700 border-purple-100", dot: "bg-purple-500" };
+      case "CLUB_ADMIN": {
+        // Scope-based titles for invited managers
+        if (managerScope === "FULL") return { label: "admin manager", className: "bg-blue-50 text-blue-700 border-blue-100", dot: "bg-blue-500" };
+        if (managerScope === "TOURNAMENTS") return { label: "tournament manager", className: "bg-teal-50 text-teal-700 border-teal-100", dot: "bg-teal-500" };
+        if (managerScope === "FINANCE") return { label: "finance manager", className: "bg-amber-50 text-amber-700 border-amber-100", dot: "bg-amber-500" };
+        return { label: "organiser admin", className: "bg-blue-50 text-blue-700 border-blue-100", dot: "bg-blue-500" };
+      }
+      case "MARKER":
+        return { label: "marker", className: "bg-indigo-50 text-indigo-700 border-indigo-100", dot: "bg-indigo-500" };
+      default:
+        return { label: "player", className: "bg-emerald-50 text-emerald-700 border-emerald-100", dot: "bg-openclub-700" };
+    }
+  })();
+
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-semibold uppercase whitespace-nowrap", meta.className)}>
+      <span className={cn("w-1.5 h-1.5 rounded-full", meta.dot)} />
+      {meta.label}
+    </span>
+  );
+}
+
+function StatusPill({ status }: { status: AdminUser["status"] | "PENDING" }) {
+  const meta = (() => {
+    switch (status as any) {
+      case "SUSPENDED":
+        return { label: "Suspended", className: "bg-amber-50 text-amber-700 border-amber-200", dot: "bg-amber-500" };
+      case "EXPIRED":
+        return { label: "Expired", className: "bg-red-50 text-red-700 border-red-200", dot: "bg-red-500" };
+      case "PENDING":
+      case "INVITED":
+        return { label: "Pending", className: "bg-orange-50 text-orange-700 border-orange-200", dot: "bg-orange-500" };
+      default:
+        return { label: "Active", className: "bg-[#EAF7EE] text-[#009A60] border-[#C6F0DB]", dot: "bg-[#009A60]" };
+    }
+  })();
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-semibold uppercase whitespace-nowrap", meta.className)}>
+      <span className={cn("h-1.5 w-1.5 rounded-full", meta.dot)} />
+      {meta.label}
+    </span>
+  );
+}
+
+import { useAuth } from '@/lib/auth/AuthContext';
+
+export default function OrganizerAdminMembersPage() {
+  const { user } = useAuth();
+  const router = useRouter();
+  const [loading, setLoading] = useState(true);
+  const [mutating, setMutating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [allUsers, setAllUsers] = useState<AdminUser[]>([]);
+  const [stats, setStats] = useState<{
+    totalUsers: number;
+    activeUsers: number;
+    suspendedUsers: number;
+    newThisMonth: number;
+    superAdmins: number;
+    roles: Record<string, number>;
+  } | null>(null);
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const debouncedSearchQuery = useDebounce(searchQuery, 300);
+  const [roleFilter, setRoleFilter] = useState("All Roles");
+  const [statusFilter, setStatusFilter] = useState("All Status");
+  const [handicapFilter, setHandicapFilter] = useState("All Handicaps");
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
+
+  const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
+  const [dropdownAnchorEl, setDropdownAnchorEl] = useState<HTMLButtonElement | null>(null);
+  const [dropdownUser, setDropdownUser] = useState<AdminUser | null>(null);
+  const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
+  const [statusAction, setStatusAction] = useState<"suspend" | "activate">("suspend");
+  const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
+  const [suspendReason, setSuspendReason] = useState("");
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [isMakeAdminModalOpen, setIsMakeAdminModalOpen] = useState(false);
+  const [isRemoveAdminModalOpen, setIsRemoveAdminModalOpen] = useState(false);
+  const [isResetPasswordModalOpen, setIsResetPasswordModalOpen] = useState(false);
+  const [isForceLogoutModalOpen, setIsForceLogoutModalOpen] = useState(false);
+  const [isCreateWizardOpen, setIsCreateWizardOpen] = useState(false);
+  const [isChangeRoleModalOpen, setIsChangeRoleModalOpen] = useState(false);
+  const [newManagerScope, setNewManagerScope] = useState<"FULL" | "TOURNAMENTS" | "FINANCE">("FULL");
+  const [resetTab, setResetTab] = useState<"link" | "generate">("link");
+  const [resetEmail, setResetEmail] = useState("");
+  const [generatedPassword, setGeneratedPassword] = useState<string | null>(null);
+  const [copiedPassword, setCopiedPassword] = useState(false);
+
+  // Invite Manager State
+  const [isInviteManagerModalOpen, setIsInviteManagerModalOpen] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteFirstName, setInviteFirstName] = useState("");
+  const [inviteMiddleName, setInviteMiddleName] = useState("");
+  const [inviteLastName, setInviteLastName] = useState("");
+  const [inviteScope, setInviteScope] = useState<"FULL" | "TOURNAMENTS" | "FINANCE" | "MARKER">("FULL");
+
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editFullName, setEditFullName] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editRole, setEditRole] = useState<AdminUser["role"]>("PLAYER");
+  const [editStatus, setEditStatus] = useState<AdminUser["status"]>("ACTIVE");
+  const [editHandicap, setEditHandicap] = useState("");
+
+  const [isViewModalOpen, setIsViewModalOpen] = useState(false);
+  const [viewTab, setViewTab] = useState<"overview" | "permissions" | "activity" | "payments" | "tournaments" | "settings">(
+    "overview",
+  );
+  const [viewLoading, setViewLoading] = useState(false);
+  const [viewRegistrations, setViewRegistrations] = useState<any[]>([]);
+  const [activitySearch, setActivitySearch] = useState("");
+  const debouncedActivitySearch = useDebounce(activitySearch, 300);
+  const [paymentSearch, setPaymentSearch] = useState("");
+  const debouncedPaymentSearch = useDebounce(paymentSearch, 300);
+  const [tournamentSearch, setTournamentSearch] = useState("");
+  const debouncedTournamentSearch = useDebounce(tournamentSearch, 300);
+  const [activityPage, setActivityPage] = useState(1);
+  const [paymentPage, setPaymentPage] = useState(1);
+  const [tournamentPage, setTournamentPage] = useState(1);
+  const modalItemsPerPage = 5;
+
+  const [exportAnchorEl, setExportAnchorEl] = useState<HTMLElement | null>(null);
+  const closeTimeoutRef = useRef<number | null>(null);
+  const closeDropdown = () => {
+    setActiveDropdown(null);
+    if (closeTimeoutRef.current != null) window.clearTimeout(closeTimeoutRef.current);
+    closeTimeoutRef.current = window.setTimeout(() => {
+      setDropdownAnchorEl(null);
+      setDropdownUser(null);
+      closeTimeoutRef.current = null;
+    }, 160);
+  };
+
+
+
+
+  useEffect(() => {
+    if (user?.managerScope) {
+      router.replace('/organizer-admin/dashboard');
+    }
+  }, [user, router]);
+
+  if (user?.managerScope) {
+    return null;
+  }
+
+  const filteredUsers = useMemo(() => {
+    return allUsers; // The backend now handles filtering
+  }, [allUsers]);
+
+  const total = stats?.totalUsers || 0;
+  const totalPages = Math.max(1, Math.ceil(total / itemsPerPage));
+  const pageSafe = Math.min(currentPage, totalPages);
+  const paginatedUsers = allUsers;
+
+  const requestSeqRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const hasLoadedOnceRef = useRef(false);
+
+  async function reload(silent = false) {
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    const reqId = ++requestSeqRef.current;
+
+    if (!silent && !hasLoadedOnceRef.current) {
+      setLoading(true);
+    }
+    setError(null);
+    try {
+      const data = await getMembers({
+        skip: (currentPage - 1) * itemsPerPage,
+        take: itemsPerPage,
+        search: debouncedSearchQuery || undefined,
+        status: statusFilter !== 'All Status' ? statusFilter : undefined,
+        role: roleFilter !== 'All Roles' ? roleFilter : undefined,
+        signal: controller.signal,
+      });
+      if (reqId !== requestSeqRef.current) return;
+      hasLoadedOnceRef.current = true;
+      setAllUsers(Array.isArray(data.items) ? (data.items as unknown as AdminUser[]) : []);
+      const fetchedStats = data.stats || { totalUsers: data.total, activeUsers: data.total, suspendedUsers: 0, newThisMonth: 0, superAdmins: 0, roles: {} };
+      setStats(fetchedStats as any);
+    } catch (e: any) {
+      if (e?.name === "AbortError" || controller.signal.aborted) return;
+      if (reqId !== requestSeqRef.current) return;
+      if (!silent) {
+        setError(getErrorMessage(e) || "Failed to load users");
+        setAllUsers([]);
+        setStats(null);
+      }
+    } finally {
+      if (reqId === requestSeqRef.current && !silent) {
+        setLoading(false);
+      }
+    }
+  }
+
+  useEffect(() => {
+    void reload();
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, [debouncedSearchQuery, roleFilter, statusFilter, handicapFilter, currentPage]);
+
+  useEffect(() => {
+    const unsub = subscribeAdminEvents((evt) => {
+      if (
+        evt.type === "users-changed" ||
+        evt.type === "members-changed" ||
+        evt.type === "clubs-changed"
+      ) {
+        reload(true);
+      }
+    });
+    return () => unsub();
+  }, [debouncedSearchQuery, roleFilter, statusFilter, handicapFilter, currentPage]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        reload(true);
+      }
+    }, 6000);
+    return () => clearInterval(interval);
+  }, [debouncedSearchQuery, roleFilter, statusFilter, handicapFilter, currentPage]);
+
+  useEffect(() => {
+    if (!isViewModalOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setIsViewModalOpen(false);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isViewModalOpen]);
+
+  const roleSelectOptions = useMemo(
+    () =>
+      ["All Roles", "CLUB_ADMIN", "MANAGER", "MARKER", "STAFF"].map((v: any) => ({
+        value: v,
+        label: v === "All Roles" ? "All Roles" :
+          v === "CLUB_ADMIN" ? "Organiser Admin" :
+            v.split('_').map((w: string) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' '),
+      })),
+    [],
+  );
+
+  const statusSelectOptions = useMemo(
+    () =>
+      ["All Status", "ACTIVE", "SUSPENDED", "EXPIRED"].map((v: any) => ({
+        value: v,
+        label: v === "All Status" ? "All Status" : v[0] + v.slice(1).toLowerCase(),
+      })),
+    [],
+  );
+
+  const skeletonRows = Array.from({ length: itemsPerPage }, (_, idx) => idx);
+
+  const organizerAdminCount = useMemo(() => {
+    const baseClubAdmins = stats?.roles?.CLUB_ADMIN ?? 0;
+    const scopedManagers = allUsers.filter(
+      (u) => u.role === "CLUB_ADMIN" && Boolean((u as any).managerScope),
+    ).length;
+    return Math.max(0, baseClubAdmins - scopedManagers);
+  }, [stats, allUsers]);
+
+  const openStatusModal = (u: AdminUser) => {
+    if (u.role === "SUPER_ADMIN") {
+      toast.error("Super admin accounts cannot be suspended here");
+      return;
+    }
+    setSelectedUser(u);
+    setStatusAction(u.status === "SUSPENDED" ? "activate" : "suspend");
+    setSuspendReason("");
+    setIsStatusModalOpen(true);
+    closeDropdown();
+  };
+
+  const openDeleteModal = (u: AdminUser) => {
+    if (u.role === "SUPER_ADMIN") {
+      toast.error("Super admin accounts cannot be deleted here");
+      return;
+    }
+    setSelectedUser(u);
+    setDeleteConfirmText("");
+    setIsDeleteModalOpen(true);
+    closeDropdown();
+  };
+
+  const canManageUser = (u: AdminUser) => {
+    if (u.role === "SUPER_ADMIN") return false;
+    if (u.role === "CLUB_ADMIN" && !(u as any).managerScope) {
+      return organizerAdminCount > 1;
+    }
+    return true;
+  };
+
+  const handleChangeRole = async () => {
+    if (!selectedUser?.id || !newManagerScope) return;
+    setMutating(true);
+    try {
+      await updateMember(selectedUser.id, { managerScope: newManagerScope });
+      toast.success("Manager role updated successfully");
+      setIsChangeRoleModalOpen(false);
+      reload();
+    } catch (e: any) {
+      toast.error(e.message || "Failed to change manager role");
+    } finally {
+      setMutating(false);
+    }
+  };
+
+  const handleMakeAdmin = async () => {
+    if (!selectedUser?.id) return;
+    setMutating(true);
+    try {
+      await updateMember(selectedUser.id, { role: "CLUB_ADMIN", managerScope: "" });
+      toast.success("User is now an Organizer Admin");
+      setIsMakeAdminModalOpen(false);
+      reload();
+    } catch (e: any) {
+      toast.error(e.message || "Failed to make user Organizer Admin");
+    } finally {
+      setMutating(false);
+    }
+  };
+
+  const handleRemoveAdmin = async () => {
+    if (!selectedUser?.id) return;
+    setMutating(true);
+    try {
+      await updateMember(selectedUser.id, { role: "PLAYER" });
+      toast.success("Organizer Admin role removed");
+      setIsRemoveAdminModalOpen(false);
+      reload();
+    } catch (e: any) {
+      toast.error(e.message || "Failed to remove Organizer Admin role");
+    } finally {
+      setMutating(false);
+    }
+  };
+
+  const openViewModal = async (u: AdminUser) => {
+    setSelectedUser(u);
+    setViewTab("overview");
+    setActivitySearch("");
+    setPaymentSearch("");
+    setTournamentSearch("");
+    setActivityPage(1);
+    setPaymentPage(1);
+    setTournamentPage(1);
+    setIsViewModalOpen(true);
+    setViewLoading(true);
+    closeDropdown();
+
+    try {
+      const { getRegistrations } = await import("@/lib/api/registrations");
+      const res = await getRegistrations({ userId: u.id, take: 100 });
+      setViewRegistrations(res.items || []);
+    } catch (e: unknown) {
+      toast.error(getErrorMessage(e) || "Failed to load user activity");
+    } finally {
+      setViewLoading(false);
+    }
+  };
+
+  const openEditModal = (u: AdminUser) => {
+    closeDropdown();
+    router.push(`/organizer-admin/users/${u.id}/edit`);
+  };
+
+  const openResetPasswordModal = (u: AdminUser) => {
+    setSelectedUser(u);
+    setResetEmail(u.email || "");
+    setResetTab("link");
+    setGeneratedPassword(null);
+    setCopiedPassword(false);
+    setIsResetPasswordModalOpen(true);
+    closeDropdown();
+  };
+
+  const handleMoreAction = (action: string, u: AdminUser) => {
+    closeDropdown();
+    if (action === "view-analytics") {
+      openViewModal(u);
+      return;
+    }
+    if (action === "force-logout") {
+      if (!canManageUser(u)) {
+        toast.error("You can't force logout this account");
+        return;
+      }
+      setSelectedUser(u);
+      setIsForceLogoutModalOpen(true);
+      return;
+    }
+    if (action === "reset-password") {
+      openResetPasswordModal(u);
+      return;
+    }
+    if (action === "audit-logs") {
+      toast.success("Opening audit logs");
+      return;
+    }
+    if (action === "export") {
+      exportToCsv([u], [
+        { header: "Name", key: "firstName" },
+        { header: "Email", key: "email" },
+        { header: "Role", key: "role" },
+        { header: "Status", key: "status" },
+        { header: "Joined Date", key: "createdAt" },
+      ], `${(u.email || "user").toString().replaceAll(" ", "-").toLowerCase()}-export.csv`);
+      toast.success("User data exported");
+      return;
+    }
+    if (action === "delete") {
+      openDeleteModal(u);
+      return;
+    }
+  };
+
+  const saveEdit = async () => {
+    if (!selectedUser?.id) return;
+    const nameParts = editFullName.trim().split(/\s+/).filter(Boolean);
+    const firstName = nameParts[0] || null;
+    const lastName = nameParts.length > 1 ? nameParts.slice(1).join(" ") : null;
+    const payload: Record<string, unknown> = {
+      email: editEmail.trim(),
+      firstName,
+      lastName,
+      phone: editPhone.trim(),
+      role: editRole,
+    };
+    if (editRole === "PLAYER") {
+      const raw = editHandicap.trim();
+      if (raw.length === 0) {
+        toast.error("Playing handicap is required for players");
+        return;
+      }
+      const nextHandicap = Number(raw);
+      if (!Number.isFinite(nextHandicap) || nextHandicap < 0 || nextHandicap > 54) {
+        toast.error("Handicap must be a valid WHS index between 0.0 and 54.0");
+        return;
+      }
+      payload.handicap = Number(nextHandicap.toFixed(1));
+    }
+    setMutating(true);
+    try {
+      await updateMember(selectedUser.id, payload);
+      toast.success("User updated");
+      setIsEditModalOpen(false);
+      await reload();
+    } catch (e: unknown) {
+      toast.error(getErrorMessage(e) || "Failed to update user");
+    } finally {
+      setMutating(false);
+    }
+  };
+
+  const confirmStatusChange = async () => {
+    if (!selectedUser?.id) return;
+    setMutating(true);
+    try {
+      const nextStatus = statusAction === "activate" ? "ACTIVE" : "SUSPENDED";
+      await updateMember(selectedUser.id, { status: nextStatus });
+      toast.success(statusAction === "activate" ? "User activated" : "User suspended");
+      setIsStatusModalOpen(false);
+      await reload();
+    } catch (e: unknown) {
+      toast.error(getErrorMessage(e) || "Failed to update user status");
+    } finally {
+      setMutating(false);
+    }
+  };
+
+  const confirmForceLogout = async () => {
+    if (!selectedUser?.id) return;
+    setMutating(true);
+    try {
+      await forceLogoutUser(selectedUser.id);
+      toast.success("User has been logged out");
+      setIsForceLogoutModalOpen(false);
+      await reload();
+    } catch (e: unknown) {
+      toast.error(getErrorMessage(e) || "Failed to force logout user");
+    } finally {
+      setMutating(false);
+    }
+  };
+
+  const sendResetLink = async () => {
+    const targetEmail = (resetEmail || selectedUser?.email || "").trim();
+    if (!targetEmail) {
+      toast.error("Please enter a valid email address");
+      return;
+    }
+    setMutating(true);
+    try {
+      const r = await forgotPasswordRequest(targetEmail, "admin");
+      toast.success(r?.message || `Password reset link sent to ${targetEmail}`);
+      setIsResetPasswordModalOpen(false);
+    } catch (e: unknown) {
+      toast.error(getErrorMessage(e) || "Failed to send reset email");
+    } finally {
+      setMutating(false);
+    }
+  };
+
+  const generateAndSetPassword = async () => {
+    if (!selectedUser?.id) return;
+    const pw = generatePassword(12);
+    setMutating(true);
+    try {
+      await updateMember(selectedUser.id, { password: pw });
+      setGeneratedPassword(pw);
+      setCopiedPassword(false);
+      toast.success("Password generated");
+      await reload();
+    } catch (e: unknown) {
+      toast.error(getErrorMessage(e) || "Failed to update password");
+    } finally {
+      setMutating(false);
+    }
+  };
+
+  const copyGeneratedPassword = async () => {
+    if (!generatedPassword) return;
+    try {
+      await navigator.clipboard.writeText(generatedPassword);
+      setCopiedPassword(true);
+      window.setTimeout(() => setCopiedPassword(false), 1200);
+    } catch {
+      toast.error("Failed to copy password");
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!selectedUser?.id) return;
+    if (deleteConfirmText.trim().toUpperCase() !== "DELETE") return;
+    setMutating(true);
+    try {
+      await deleteMember(selectedUser.id);
+      toast.success("User deleted");
+      setIsDeleteModalOpen(false);
+      broadcastAdminEvent("users-changed");
+      broadcastAdminEvent("clubs-changed");
+      await reload();
+    } catch (e: unknown) {
+      toast.error(getErrorMessage(e) || "Failed to delete user");
+    } finally {
+      setMutating(false);
+    }
+  };
+
+  return (
+    <div className="space-y-8 w-full max-w-full px-2 pb-10 font-sans">
+
+      {error && (
+        <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-[13px] font-normal text-red-700">
+          {error}
+        </div>
+      )}
+
+      {loading || !stats ? (
+        <div className="w-full bg-white rounded-2xl border border-[#E1EFE5] shadow-xs overflow-x-auto animate-pulse">
+          <div className="grid grid-cols-2 xl:grid-cols-4 divide-x divide-[#E1EFE5]/70 min-w-[760px]">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="p-5 flex flex-col space-y-3">
+                <div className="flex items-center gap-2">
+                  <Skeleton className="h-3.5 w-28" />
+                  {(i === 2 || i === 4) && <Skeleton className="h-4 w-16 rounded-md" />}
+                </div>
+                <Skeleton className="h-8 w-16" />
+                <Skeleton className="h-3 w-24" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="w-full bg-white rounded-2xl border border-[#E1EFE5] shadow-xs overflow-x-auto font-sans">
+          <div className="grid grid-cols-2 xl:grid-cols-4 divide-x divide-[#E1EFE5]/70 min-w-[760px]">
+            {/* Stat 1: Total Users */}
+            <div className="p-5 flex flex-col">
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Total Team</span>
+              </div>
+              <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatNumber(stats.totalUsers)}</div>
+              <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">All Time</div>
+            </div>
+
+            {/* Stat 2: Active Users */}
+            <div className="p-5 flex flex-col">
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Active</span>
+                <span className="px-1.5 py-0.5 bg-[#E8F5ED] text-[#009A60] rounded-md text-[11px] font-semibold whitespace-nowrap">
+                  {stats.totalUsers ? `${Math.round((stats.activeUsers / stats.totalUsers) * 100)}% of total` : "0%"}
+                </span>
+              </div>
+              <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatNumber(stats.activeUsers)}</div>
+              <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Active & Operational</div>
+            </div>
+
+            {/* Stat 3: New This Month */}
+            <div className="p-5 flex flex-col">
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">New This Month</span>
+              </div>
+              <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatNumber(stats.newThisMonth)}</div>
+              <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Recent Signups</div>
+            </div>
+
+            {/* Stat 4: Managers */}
+            <div className="p-5 flex flex-col">
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Managers</span>
+                <span className="px-1.5 py-0.5 bg-[#E8F5ED] text-[#009A60] rounded-md text-[11px] font-semibold whitespace-nowrap">
+                  {stats.totalUsers ? `${Math.round((stats.superAdmins / stats.totalUsers) * 100)}% of total` : "0%"}
+                </span>
+              </div>
+              <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatNumber(stats.superAdmins)}</div>
+              <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Team Managers</div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Main Table Card */}
+      <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden font-sans">
+        {/* Top Header Row with Segmented Tabs & Action Buttons */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 border-b border-[#E1EFE5]">
+          <div className="inline-flex items-center bg-[#E8F1EC]/60 border border-[#E1EFE5] p-1 rounded-xl gap-1 overflow-x-auto max-w-full">
+            {["All Team", "Active", "Suspended", "Expired"].map((tab) => {
+              const val = tab === "All Team" ? "All Status" : tab.toUpperCase();
+              const isSelected = statusFilter === val;
+              return (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter(val);
+                    setCurrentPage(1);
+                  }}
+                  className={cn(
+                    "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap",
+                    isSelected
+                      ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                      : "text-[#475569] hover:text-[#0F172A] font-medium"
+                  )}
+                >
+                  {tab}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={(e: any) => setExportAnchorEl(e.currentTarget)}
+              className="h-10 px-4 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#334155] hover:text-[#009A60] hover:border-[#009A60] font-medium text-[14px] flex items-center gap-2 shadow-xs transition-colors cursor-pointer active:scale-95"
+            >
+              <Upload className="w-4 h-4 stroke-[2.2]" />
+              <span>Export</span>
+            </button>
+            <FloatingMenu
+              open={exportAnchorEl != null}
+              anchorEl={exportAnchorEl}
+              onClose={() => setExportAnchorEl(null)}
+              placement="bottom-end"
+              className="w-48 bg-white rounded-2xl shadow-xl border border-[#E1EFE5] py-2"
+            >
+              <button
+                onClick={() => {
+                  setExportAnchorEl(null);
+                  exportToCsv(
+                    filteredUsers,
+                    [
+                      { header: "First Name", key: "firstName" },
+                      { header: "Last Name", key: "lastName" },
+                      { header: "Email", key: "email" },
+                      { header: "Phone", key: "phone" },
+                      { header: "Role", key: "role" },
+                      { header: "Status", key: "status" },
+                      { header: "Handicap", key: "handicap" },
+                      { header: "Joined Date", key: "createdAt" },
+                    ],
+                    "users-export.csv"
+                  );
+                }}
+                className="w-full text-left px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] transition-colors flex items-center gap-3"
+              >
+                <FileSpreadsheet className="w-4 h-4 text-[#009A60]" />
+                Export CSV
+              </button>
+              <button
+                onClick={() => {
+                  setExportAnchorEl(null);
+                  exportToPdf(
+                    filteredUsers,
+                    [
+                      { header: "Name", key: "firstName" },
+                      { header: "Email", key: "email" },
+                      { header: "Role", key: "role" },
+                      { header: "Status", key: "status" },
+                    ],
+                    "users-export.pdf",
+                    "Users Export"
+                  );
+                }}
+                className="w-full text-left px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] transition-colors flex items-center gap-3"
+              >
+                <FileText className="w-4 h-4 text-rose-600" />
+                Export PDF
+              </button>
+            </FloatingMenu>
+            <button
+              type="button"
+              onClick={() => setIsInviteManagerModalOpen(true)}
+              className="h-10 px-5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white font-medium text-[14px] flex items-center gap-2 shadow-lg shadow-[#009A60]/25 transition-colors cursor-pointer active:scale-95"
+            >
+              <UserPlus className="w-4 h-4 stroke-[2.5]" />
+              <span>Invite Manager</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Filter & Search Controls Row */}
+        <div className="p-4 sm:p-5 border-b border-[#E1EFE5] bg-[#F8FBF9] flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#94A3B8] stroke-[2.2]" />
+            <Input
+              placeholder="Search users by name or email..."
+              className="pl-10 h-10 rounded-xl text-[15px] font-normal border-[#E1EFE5] bg-white text-[#0F172A] focus:bg-white placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all shadow-xs"
+              value={searchQuery}
+              onChange={(e: any) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <SearchableSelect
+              value={roleFilter}
+              onValueChange={(v: any) => {
+                setRoleFilter(v);
+                setCurrentPage(1);
+              }}
+              options={roleSelectOptions}
+              className="min-w-[160px]"
+              triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#475569] font-normal text-[15px] shadow-xs hover:border-[#009A60]"
+              placeholder="All Roles"
+            />
+            <SearchableSelect
+              value={handicapFilter}
+              onValueChange={(v: any) => {
+                setHandicapFilter(v);
+                setCurrentPage(1);
+              }}
+              options={["All Handicaps", "0 - 9.9", "10 - 19.9", "20 - 29.9", "30+"].map((v: any) => ({
+                value: v,
+                label: v,
+              }))}
+              className="min-w-[160px]"
+              triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#475569] font-normal text-[15px] shadow-xs hover:border-[#009A60]"
+              placeholder="All Handicaps"
+            />
+          </div>
+        </div>
+
+        {/* Data Table */}
+        <div className="overflow-x-auto relative">
+          <table className="w-full text-left border-collapse text-sm whitespace-nowrap">
+            <thead>
+              <tr className="text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] bg-[#FAFCFB] border-b border-[#E1EFE5]/70">
+                <th className="pl-6 pr-4 py-4 font-medium">User Profile</th>
+                <th className="px-4 py-4 font-medium">Role</th>
+                <th className="px-4 py-4 font-medium">Status</th>
+                <th className="px-4 py-4 font-medium">Joined Date</th>
+                <th className="px-4 py-4 text-right pr-6 font-medium">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
+              {loading ? (
+                skeletonRows.map((i) => (
+                  <tr key={`sk-${i}`} className="hover:bg-[#F8FBF9] border-b border-[#E1EFE5]/50 transition-colors">
+                    <td className="pl-6 pr-4 py-4">
+                      <div className="flex items-center gap-3.5">
+                        <Skeleton className="w-10 h-10 rounded-full shrink-0" />
+                        <div className="space-y-1.5">
+                          <Skeleton className="h-4 w-32 rounded" />
+                          <Skeleton className="h-3 w-28 rounded" />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-4">
+                      <Skeleton className="h-6 w-16 rounded-md" />
+                    </td>
+                    <td className="px-4 py-4">
+                      <Skeleton className="h-6 w-20 rounded-full" />
+                    </td>
+                    <td className="px-4 py-4">
+                      <Skeleton className="h-4 w-20 rounded" />
+                    </td>
+                    <td className="px-4 py-4 text-right pr-6">
+                      <div className="flex items-center justify-end gap-2">
+                        <Skeleton className="h-9 w-9 rounded-xl" />
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              ) : paginatedUsers.length > 0 ? (
+                paginatedUsers.map((u) => (
+                  <tr key={u.id} className="hover:bg-[#F8FBF9] border-b border-[#E1EFE5]/50 transition-colors group">
+                    <td className="pl-6 pr-4 py-4">
+                      <div className="flex items-center gap-3.5 min-w-[240px]">
+                        <img
+                          src={u.profilePhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(u.email || u.id)}`}
+                          alt={u.email}
+                          className="w-10 h-10 rounded-full object-cover bg-gray-100 border border-[#E1EFE5] shrink-0 shadow-xs group-hover:scale-105 transition-transform"
+                        />
+                        <div className="flex flex-col min-w-0">
+                          <span className="text-[16px] font-medium text-[#0F172A] leading-snug truncate max-w-[200px]">
+                            {fullName(u.firstName, u.lastName, u)}
+                          </span>
+                          <span className="text-[12px] text-[#94A3B8] font-normal mt-0.5 truncate max-w-[200px]">
+                            {u.email}
+                          </span>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-4">
+                      <RoleBadge role={u.role} managerScope={(u as any).managerScope} />
+                    </td>
+                    <td className="px-4 py-4">
+                      <StatusPill status={u.status} />
+                    </td>
+                    <td className="px-4 py-4 text-[14px] text-[#64748B] font-normal whitespace-nowrap">
+                      {formatJoinedDate(u.createdAt)}
+                    </td>
+                    <td className="px-4 py-4 text-right pr-6">
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          onClick={(e: any) => {
+                            if (activeDropdown === u.id) {
+                              closeDropdown();
+                            } else {
+                              if (closeTimeoutRef.current != null) {
+                                window.clearTimeout(closeTimeoutRef.current);
+                                closeTimeoutRef.current = null;
+                              }
+                              setActiveDropdown(u.id);
+                              setDropdownAnchorEl(e.currentTarget);
+                              setDropdownUser(u);
+                            }
+                          }}
+                          className="h-9 w-9 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#64748B] hover:text-[#009A60] flex items-center justify-center shadow-xs transition-colors cursor-pointer"
+                          title="More Actions"
+                        >
+                          <MoreHorizontal className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={5} className="px-6 py-20 text-center">
+                    <EmptyState
+                      icon={Users}
+                      title="No users found"
+                      description="Try adjusting your filters or search query to find what you're looking for."
+                    />
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination Footer */}
+        <div className="px-6 py-4 border-t border-[#E1EFE5]/50 bg-[#FAFCFB] flex flex-col sm:flex-row items-center justify-between gap-3 font-sans">
+          <p className="text-[12px] text-[#64748B] font-normal">
+            Showing <strong className="text-[#0F172A] font-semibold">{total === 0 ? 0 : (pageSafe - 1) * itemsPerPage + 1}</strong> to <strong className="text-[#0F172A] font-semibold">{Math.min(pageSafe * itemsPerPage, total)}</strong> of <strong className="text-[#0F172A] font-semibold">{total}</strong> users
+          </p>
+          <Pagination currentPage={pageSafe} totalPages={totalPages} onPageChange={setCurrentPage} />
+        </div>
+      </div>
+
+      <FloatingMenu
+        open={activeDropdown != null}
+        anchorEl={dropdownAnchorEl}
+        onClose={closeDropdown}
+        placement="top-end"
+        className="w-60 bg-white rounded-xl shadow-xl border border-[#efefef] py-2"
+      >
+        {dropdownUser ? (
+          <>
+            <button
+              disabled={!canManageUser(dropdownUser)}
+              onClick={() => openStatusModal(dropdownUser)}
+              className={cn(
+                "w-full text-left px-4 py-2 text-[13px] hover:text-gray-900 transition-colors hover:bg-gray-50 flex items-center gap-3",
+                !canManageUser(dropdownUser)
+                  ? "text-gray-300 cursor-not-allowed"
+                  : dropdownUser.status === "SUSPENDED"
+                    ? "text-gray-700 hover:bg-emerald-50"
+                    : "text-gray-700 hover:bg-red-50",
+              )}
+            >
+              {dropdownUser.status === "SUSPENDED" ? (
+                <CheckCircle2 className="w-4 h-4 text-openclub-800" />
+              ) : (
+                <Ban className="w-4 h-4 text-red-600" />
+              )}
+              {dropdownUser.status === "SUSPENDED" ? "Activate User" : "Suspend User"}
+            </button>
+            <div className="h-px bg-background my-1" />
+            {dropdownUser.managerScope || dropdownUser.role === "CLUB_ADMIN" ? (
+              <button
+                disabled={!canManageUser(dropdownUser)}
+                onClick={() => {
+                  setSelectedUser(dropdownUser);
+                  setNewManagerScope((dropdownUser.managerScope as any) || "FULL");
+                  setIsChangeRoleModalOpen(true);
+                  closeDropdown();
+                }}
+                className={cn(
+                  "w-full text-left px-4 py-2 text-[13px] hover:text-gray-900 transition-colors hover:bg-gray-50 flex items-center gap-3",
+                  !canManageUser(dropdownUser) ? "text-gray-300 cursor-not-allowed" : "text-gray-700",
+                )}
+              >
+                <Shield className="w-4 h-4 text-blue-500" />
+                {dropdownUser.role === "CLUB_ADMIN" && !dropdownUser.managerScope ? "Switch to Manager" : "Change Manager Role"}
+              </button>
+            ) : null}
+            {dropdownUser.role !== "SUPER_ADMIN" && (dropdownUser.role !== "CLUB_ADMIN" || dropdownUser.managerScope) ? (
+              <button
+                disabled={!canManageUser(dropdownUser)}
+                onClick={() => {
+                  setSelectedUser(dropdownUser);
+                  setIsMakeAdminModalOpen(true);
+                  closeDropdown();
+                }}
+                className={cn(
+                  "w-full text-left px-4 py-2 text-[13px] hover:text-gray-900 transition-colors hover:bg-gray-50 flex items-center gap-3",
+                  !canManageUser(dropdownUser) ? "text-gray-300 cursor-not-allowed" : "text-gray-700",
+                )}
+              >
+                <Crown className="w-4 h-4 text-openclub-800" />
+                Make Organizer Admin
+              </button>
+            ) : null}
+            {dropdownUser.role === "CLUB_ADMIN" && !dropdownUser.managerScope ? (
+              <button
+                onClick={() => {
+                  if (organizerAdminCount <= 1) {
+                    toast.error("Cannot remove the only Organizer Admin.");
+                    return;
+                  }
+                  setSelectedUser(dropdownUser);
+                  setIsRemoveAdminModalOpen(true);
+                  closeDropdown();
+                }}
+                className="w-full text-left px-4 py-2 text-[13px] font-normal hover:bg-red-50 flex items-center gap-3 text-gray-700"
+              >
+                <Ban className="w-4 h-4 text-red-500" />
+                Remove Organizer Admin
+              </button>
+            ) : null}
+            <div className="h-px bg-background my-1" />
+            <button
+              disabled={!canManageUser(dropdownUser)}
+              onClick={() => handleMoreAction("delete", dropdownUser)}
+              className={cn(
+                "w-full text-left px-4 py-2 text-[13px] font-normal hover:bg-red-50 flex items-center gap-3",
+                !canManageUser(dropdownUser) ? "text-gray-300 cursor-not-allowed" : "text-red-600",
+              )}
+            >
+              <Trash2 className="w-4 h-4 text-red-500" />
+              Delete User
+            </button>
+          </>
+        ) : null}
+      </FloatingMenu>
+
+      <ActionModal
+        isOpen={isForceLogoutModalOpen}
+        onClose={() => setIsForceLogoutModalOpen(false)}
+        title="Force Logout User"
+        subtitle="User Management · OpenClubOS"
+        iconType="danger"
+        headerIcon={<LogOut className="w-5 h-5" />}
+        heroIcon={<LogOut className="w-6 h-6" />}
+        heading="Force logout this user?"
+        description={
+          <>
+            This will immediately end all active sessions for{" "}
+            <strong className="font-semibold text-[#0F172A]">{selectedUser?.email ?? "this user"}</strong>.
+          </>
+        }
+        actionLabel="Force Logout"
+        actionVariant="destructive"
+        isActionLoading={mutating}
+        onAction={confirmForceLogout}
+      />
+
+      <ActionModal
+        isOpen={isStatusModalOpen}
+        onClose={() => setIsStatusModalOpen(false)}
+        title={statusAction === "activate" ? "Activate User" : "Suspend User"}
+        subtitle="User Management · OpenClubOS"
+        iconType={statusAction === "activate" ? "success" : "danger"}
+        heading={statusAction === "activate" ? "Activate this user?" : "Suspend this user?"}
+        description={
+          statusAction === "activate"
+            ? "This user will regain full access to the platform."
+            : "This user will be unable to access the platform until reactivated."
+        }
+        actionLabel={statusAction === "activate" ? "Yes, Activate" : "Yes, Suspend"}
+        actionVariant={statusAction === "activate" ? "default" : "destructive"}
+        isActionLoading={mutating}
+        onAction={confirmStatusChange}
+      >
+        <div className="space-y-4 text-left">
+          <div className="rounded-2xl border border-[#E1EFE5] bg-[#F5FAF6] px-4 py-3 flex items-center gap-3">
+            <img
+              src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(selectedUser?.email || selectedUser?.id || "user")}`}
+              alt={selectedUser?.email || "User"}
+              className="h-10 w-10 rounded-full border border-[#E1EFE5] bg-white shrink-0"
+            />
+            <div className="min-w-0">
+              <p className="text-[14px] font-semibold text-[#0F172A] truncate">
+                {fullName(selectedUser?.firstName ?? null, selectedUser?.lastName ?? null, selectedUser)}
+              </p>
+              <p className="text-[12px] text-[#64748B] truncate">{selectedUser?.email || "—"}</p>
+            </div>
+          </div>
+
+          {statusAction === "suspend" && (
+            <div className="space-y-1.5">
+              <Label className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B]">Reason (optional)</Label>
+              <Input
+                value={suspendReason}
+                onChange={(e: any) => setSuspendReason(e.target.value)}
+                placeholder="Enter reason for suspension..."
+                className="h-10 rounded-xl bg-[#F5F7F6] border-[#E8ECEA]"
+              />
+            </div>
+          )}
+        </div>
+      </ActionModal>
+
+      {(() => {
+        const isSoleAdmin =
+          selectedUser?.role === "CLUB_ADMIN" &&
+          (stats?.roles?.CLUB_ADMIN ?? allUsers.filter((u) => u.role === "CLUB_ADMIN").length) <= 1;
+
+        return isSoleAdmin ? (
+          <ActionModal
+            isOpen={isDeleteModalOpen}
+            onClose={() => setIsDeleteModalOpen(false)}
+            title="Cannot Delete Administrator"
+            subtitle="User Management · OpenClubOS"
+            iconType="warning"
+            heading="At Least One Administrator Required"
+            description="You must have at least one organizer administrator to manage this organization. Please invite or assign another administrator before deleting this user."
+            cancelLabel="Got It"
+            hideAction
+          />
+        ) : (
+          <ActionModal
+            isOpen={isDeleteModalOpen}
+            onClose={() => setIsDeleteModalOpen(false)}
+            title="Delete User Permanently"
+            subtitle="User Management · OpenClubOS"
+            iconType="danger"
+            heading="Delete User Permanently?"
+            description="Deleting this user will permanently remove their profile, authentication records, and all associated platform data. This action cannot be undone."
+            actionLabel={mutating ? "Deleting..." : "Delete User"}
+            actionVariant="destructive"
+            actionDisabled={deleteConfirmText.trim().toUpperCase() !== "DELETE" || mutating}
+            isActionLoading={mutating}
+            onAction={confirmDelete}
+          >
+            <div className="space-y-2 text-left">
+              <Label className="text-[12px] font-semibold text-[#0F172A]">
+                Type <span className="text-rose-600 font-bold">&quot;DELETE&quot;</span> to confirm:
+              </Label>
+              <Input
+                value={deleteConfirmText}
+                onChange={(e: any) => setDeleteConfirmText(e.target.value)}
+                placeholder="DELETE"
+                className="h-10 rounded-xl bg-[#F5F7F6] border-[#E8ECEA] focus:border-rose-500"
+              />
+            </div>
+          </ActionModal>
+        );
+      })()}
+
+      <ActionModal
+        isOpen={isMakeAdminModalOpen}
+        onClose={() => setIsMakeAdminModalOpen(false)}
+        title="Make Organizer Admin"
+        subtitle="Role & Permissions · OpenClubOS"
+        iconType="success"
+        headerIcon={<Crown className="w-5 h-5" />}
+        heroIcon={<Crown className="w-6 h-6" />}
+        heading="Promote to Organizer Admin?"
+        description={
+          <>
+            This will give <strong className="font-semibold text-[#0F172A]">{selectedUser?.email ?? "this user"}</strong> full access to manage the organization, its users, and tournaments. Assigning this role will transfer your Organizer Admin status to the new user, and you will automatically become an Admin Manager with Full Access.
+          </>
+        }
+        actionLabel="Confirm"
+        actionVariant="default"
+        isActionLoading={mutating}
+        onAction={handleMakeAdmin}
+      />
+
+      <ActionModal
+        isOpen={isRemoveAdminModalOpen}
+        onClose={() => setIsRemoveAdminModalOpen(false)}
+        title="Remove Organizer Admin"
+        subtitle="Role & Permissions · OpenClubOS"
+        iconType="danger"
+        headerIcon={<Ban className="w-5 h-5" />}
+        heroIcon={<Ban className="w-6 h-6" />}
+        heading="Revoke Admin Privileges?"
+        description={
+          <>
+            This will remove Organizer Admin rights from{" "}
+            <strong className="font-semibold text-[#0F172A]">{selectedUser?.email ?? "this user"}</strong>. They will remain a player on the platform.
+          </>
+        }
+        actionLabel="Revoke Admin"
+        actionVariant="destructive"
+        isActionLoading={mutating}
+        onAction={handleRemoveAdmin}
+      />
+
+      <ActionModal
+        isOpen={isChangeRoleModalOpen}
+        onClose={() => setIsChangeRoleModalOpen(false)}
+        title={selectedUser?.role === "CLUB_ADMIN" && !(selectedUser as any)?.managerScope ? "Switch to Manager" : "Change Manager Role"}
+        subtitle="Role & Permissions · OpenClubOS"
+        iconType="info"
+        headerIcon={<ShieldCheck className="w-5 h-5" />}
+        heroIcon={<ShieldCheck className="w-6 h-6" />}
+        heading="Update Manager Access Level"
+        description={
+          <>
+            Choose the management scope for{" "}
+            <strong className="font-semibold text-[#0F172A]">{selectedUser?.email ?? "this user"}</strong>.
+          </>
+        }
+        actionLabel="Save Changes"
+        actionVariant="default"
+        isActionLoading={mutating}
+        onAction={handleChangeRole}
+      >
+        <div className="space-y-1.5 text-left">
+          <Label className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B]">Select Manager Role</Label>
+          <select
+            value={newManagerScope}
+            onChange={(e: any) => setNewManagerScope(e.target.value as any)}
+            className="w-full h-10 rounded-xl border border-[#E8ECEA] bg-[#F5F7F6] px-3.5 text-[14px] text-[#0F172A] focus:outline-none focus:ring-[3px] focus:ring-[#12A862]/25"
+          >
+            <option value="FULL">Admin Manager (Full Access)</option>
+            <option value="TOURNAMENTS">Tournament Manager</option>
+            <option value="FINANCE">Finance Manager</option>
+          </select>
+        </div>
+      </ActionModal>
+
+      <ActionModal
+        isOpen={isResetPasswordModalOpen}
+        onClose={() => setIsResetPasswordModalOpen(false)}
+        title="Reset Password"
+        subtitle="User Management · OpenClubOS"
+        iconType="info"
+        headerIcon={resetTab === "link" ? <Mail className="w-5 h-5" /> : <KeyRound className="w-5 h-5" />}
+        heroIcon={resetTab === "link" ? <Mail className="w-6 h-6" /> : <KeyRound className="w-6 h-6" />}
+        heading={resetTab === "link" ? "Send Password Reset Link" : "Generate a New Password"}
+        description={
+          resetTab === "link" ? (
+            "The user will receive an email with secure instructions to reset their password."
+          ) : (
+            <>
+              Generates a secure password and updates it for{" "}
+              <strong className="font-semibold text-[#0F172A]">{selectedUser?.email || "—"}</strong>.
+            </>
+          )
+        }
+        actionLabel={resetTab === "link" ? "Send Reset Link" : "Generate Password"}
+        actionVariant="default"
+        isActionLoading={mutating}
+        onAction={resetTab === "link" ? sendResetLink : generateAndSetPassword}
+      >
+        <div className="space-y-4">
+          <div className="flex justify-center">
+            <div className="inline-flex p-1 bg-[#E8F1EC]/60 rounded-xl gap-1 border border-[#E1EFE5]">
+              <button
+                type="button"
+                onClick={() => setResetTab("link")}
+                className={cn(
+                  "px-3.5 py-2 rounded-lg text-[13px] transition-all cursor-pointer",
+                  resetTab === "link"
+                    ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                    : "text-[#475569] font-medium hover:text-[#0F172A]"
+                )}
+              >
+                Send Reset Link
+              </button>
+              <button
+                type="button"
+                onClick={() => setResetTab("generate")}
+                className={cn(
+                  "px-3.5 py-2 rounded-lg text-[13px] transition-all cursor-pointer",
+                  resetTab === "generate"
+                    ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                    : "text-[#475569] font-medium hover:text-[#0F172A]"
+                )}
+              >
+                Generate Password
+              </button>
+            </div>
+          </div>
+
+          {resetTab === "link" ? (
+            <div className="w-full text-left space-y-1.5">
+              <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B]">
+                Recipient Email Address
+              </label>
+              <input
+                type="email"
+                value={resetEmail}
+                onChange={(e) => setResetEmail(e.target.value)}
+                placeholder="user@example.com"
+                className="w-full h-10 px-3.5 bg-[#F5F7F6] border border-[#E8ECEA] rounded-xl text-[14px] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-[3px] focus:ring-[#12A862]/25"
+              />
+            </div>
+          ) : (
+            generatedPassword && (
+              <div className="rounded-2xl border border-[#E1EFE5] bg-[#F5FAF6] px-4 py-3 flex items-center justify-between gap-3 text-left">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B]">Generated Password</p>
+                  <p className="text-[15px] font-semibold text-[#0F172A] break-all mt-0.5">{generatedPassword}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={copyGeneratedPassword}
+                  className="h-9 w-9 inline-flex items-center justify-center rounded-xl border border-[#E1EFE5] bg-white text-[#475569] hover:text-[#009A60] transition-colors shrink-0 cursor-pointer"
+                  title="Copy password"
+                >
+                  {copiedPassword ? <Check className="h-4 w-4 text-[#009A60]" /> : <Clipboard className="h-4 w-4" />}
+                </button>
+              </div>
+            )
+          )}
+        </div>
+      </ActionModal>
+
+      <Modal
+        isOpen={isViewModalOpen}
+        onClose={() => setIsViewModalOpen(false)}
+        title=""
+        size="lg"
+        footer={
+          <div className="flex items-center justify-between w-full">
+            <span className="text-[11px] text-gray-400 font-normal italic">
+              User UUID: {selectedUser?.id || "—"}
+            </span>
+            <Button
+              variant="outline"
+              onClick={() => setIsViewModalOpen(false)}
+              className="rounded-lg font-normal border-[#e1efe5]"
+            >
+              Close Profile
+            </Button>
+          </div>
+        }
+      >
+        {(() => {
+          const filteredActivity = viewRegistrations.filter((r) =>
+            r.tournament.name.toLowerCase().includes(debouncedActivitySearch.toLowerCase()),
+          );
+          const paginatedActivity = filteredActivity.slice(
+            (activityPage - 1) * modalItemsPerPage,
+            activityPage * modalItemsPerPage,
+          );
+          const totalActivityPages = Math.ceil(filteredActivity.length / modalItemsPerPage);
+
+          const filteredPayments = viewRegistrations.filter((r) =>
+            r.tournament.name.toLowerCase().includes(debouncedPaymentSearch.toLowerCase()) ||
+            (r.paymentReference || "").toLowerCase().includes(debouncedPaymentSearch.toLowerCase())
+          );
+          const paginatedPayments = filteredPayments.slice(
+            (paymentPage - 1) * modalItemsPerPage,
+            paymentPage * modalItemsPerPage,
+          );
+          const totalPaymentPages = Math.ceil(filteredPayments.length / modalItemsPerPage);
+
+          const filteredTournaments = viewRegistrations.filter((r) =>
+            r.tournament.name.toLowerCase().includes(debouncedTournamentSearch.toLowerCase()),
+          );
+          const paginatedTournaments = filteredTournaments.slice(
+            (tournamentPage - 1) * modalItemsPerPage,
+            tournamentPage * modalItemsPerPage,
+          );
+          const totalTournamentPages = Math.ceil(filteredTournaments.length / modalItemsPerPage);
+
+          return (
+            <div className="space-y-8">
+              {/* Header Section */}
+              <div className="flex flex-col sm:flex-row sm:items-center gap-6 pb-8 border-b border-gray-50">
+                <div className="relative">
+                  <img
+                    src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(selectedUser?.email || selectedUser?.id || "user")}`}
+                    alt={selectedUser?.email || "User"}
+                    className="h-24 w-24 rounded-full border-2 border-white shadow-md bg-background object-cover"
+                  />
+                  <div className={cn(
+                    "absolute -bottom-1 -right-1 w-6 h-6 rounded-full border-4 border-white shadow-sm",
+                    selectedUser?.status === "ACTIVE" ? "bg-openclub-700" : "bg-red-500"
+                  )} />
+                </div>
+
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-3 mb-2">
+                    <h4 className="text-[16px] font-normal text-gray-900 truncate">
+                      {fullName(selectedUser?.firstName ?? null, selectedUser?.lastName ?? null, selectedUser)}
+                    </h4>
+                    {selectedUser && <StatusPill status={selectedUser.status} />}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-y-2 gap-x-4">
+                    <div className="flex items-center gap-2 text-[13px] text-gray-500 font-normal">
+                      <Globe className="w-4 h-4 text-gray-400" />
+                      {selectedUser?.email || "No email provided"}
+                    </div>
+                    <div className="w-1 h-1 rounded-full bg-gray-300 hidden sm:block" />
+                    <div className="flex items-center gap-2 text-[13px] text-gray-500 font-normal">
+                      <Shield className="w-4 h-4 text-gray-400" />
+                      <span className="font-normal text-blue-600">
+                        {selectedUser?.role === "CLUB_ADMIN" ? "ORGANISER ADMIN" : (selectedUser?.role?.replaceAll("_", " ") ?? "USER")}
+                      </span>
+                    </div>
+                  </div>
+
+                  <p className="text-[12px] text-gray-400 mt-2 font-normal flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5" />
+                    Joined {formatJoinedDate(selectedUser?.createdAt || "")}
+                  </p>
+                </div>
+              </div>
+
+              {/* Navigation Tabs */}
+              <div className="flex items-center gap-2 p-1.5 bg-background rounded-xl border border-[#efefef] overflow-x-auto scrollbar-hide">
+                {[
+                  { id: "overview", label: "Overview", icon: Users },
+                  { id: "activity", label: "History", icon: Clock },
+                  { id: "payments", label: "Payments", icon: CreditCard },
+                  { id: "tournaments", label: "Tournaments", icon: Trophy },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setViewTab(tab.id as any)}
+                    className={cn(
+                      "flex-1 min-w-fit px-4 py-2.5 rounded-xl text-[13px] font-normal flex items-center justify-center gap-2.5 transition-all whitespace-nowrap",
+                      viewTab === tab.id
+                        ? "bg-white text-blue-600 shadow-sm border border-blue-50"
+                        : "text-gray-500 hover:text-gray-900 hover:bg-gray-100/50"
+                    )}
+                  >
+                    <tab.icon className={cn("h-4 w-4 shrink-0", viewTab === tab.id ? "text-blue-500" : "text-gray-400")} />
+                    <span>{tab.label}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="min-h-[300px]">
+                {viewLoading ? (
+                  <div className="space-y-4">
+                    <Skeleton className="h-20 w-full rounded-xl" />
+                    <Skeleton className="h-40 w-full rounded-xl" />
+                  </div>
+                ) : viewTab === "overview" ? (
+                  <div className="space-y-6">
+                    {/* Player Stats Cards (If Player) */}
+                    {selectedUser?.role === "PLAYER" && (
+                      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div className="bg-emerald-50/50 rounded-xl p-4 border border-emerald-100/50 shadow-sm">
+                          <p className="text-[10px] font-normal text-openclub-800 capitalize tracking-widest mb-2">Handicap</p>
+                          <div className="flex items-end justify-between">
+                            <p className="text-[16px] font-normal text-emerald-900">{selectedUser?.handicap != null ? Number(selectedUser.handicap).toFixed(1) : "0.0"}</p>
+                            <Shield className="w-5 h-5 text-emerald-300" />
+                          </div>
+                        </div>
+                        <div className="bg-blue-50/50 rounded-xl p-4 border border-blue-100/50 shadow-sm">
+                          <p className="text-[10px] font-normal text-blue-600 uppercase tracking-widest mb-2">Tournaments</p>
+                          <div className="flex items-end justify-between">
+                            <p className="text-[16px] font-normal text-blue-900">{viewRegistrations.length}</p>
+                            <Trophy className="w-5 h-5 text-blue-300" />
+                          </div>
+                        </div>
+                        <div className="bg-purple-50/50 rounded-xl p-4 border border-purple-100/50 shadow-sm">
+                          <p className="text-[10px] font-normal text-purple-600 uppercase tracking-widest mb-2">Wins</p>
+                          <div className="flex items-end justify-between">
+                            <p className="text-[16px] font-normal text-purple-900">0</p>
+                            <Trophy className="w-5 h-5 text-purple-300" />
+                          </div>
+                        </div>
+                        <div className="bg-amber-50/50 rounded-xl p-4 border border-amber-100/50 shadow-sm">
+                          <p className="text-[10px] font-normal text-amber-600 uppercase tracking-widest mb-2">Rank</p>
+                          <div className="flex items-end justify-between">
+                            <p className="text-[16px] font-normal text-amber-900">—</p>
+                            <Users className="w-5 h-5 text-amber-300" />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {/* Personal Info */}
+                      <div className="bg-white rounded-xl border border-[#efefef] overflow-hidden shadow-sm">
+                        <div className="px-5 py-4 border-b border-gray-50 bg-background/30">
+                          <h5 className="text-[12px] font-normal text-gray-900 flex items-center gap-2">
+                            <Users className="w-4 h-4 text-gray-400" />
+                            Personal Information
+                          </h5>
+                        </div>
+                        <div className="p-5 space-y-4">
+                          <div className="flex flex-col gap-1">
+                            <span className="text-[11px] text-gray-400 font-normal uppercase tracking-wider">Full Name</span>
+                            <span className="text-[14px] text-gray-900 font-normal">{fullName(selectedUser?.firstName ?? null, selectedUser?.lastName ?? null, selectedUser)}</span>
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            <span className="text-[11px] text-gray-400 font-normal uppercase tracking-wider">Email Address</span>
+                            <span className="text-[14px] text-gray-900 font-normal break-all">{selectedUser?.email || "—"}</span>
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            <span className="text-[11px] text-gray-400 font-normal uppercase tracking-wider">Phone Number</span>
+                            <span className="text-[14px] text-gray-900 font-normal">{selectedUser?.phone || "—"}</span>
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            <span className="text-[11px] text-gray-400 font-normal uppercase tracking-wider">Home Golf Club</span>
+                            <span className="text-[14px] text-gray-900 font-normal">{selectedUser?.club?.name || "—"}</span>
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            <span className="text-[11px] text-gray-400 font-normal uppercase tracking-wider">Location</span>
+                            <span className="text-[14px] text-gray-900 font-normal">{[selectedUser?.city, selectedUser?.state].filter(Boolean).join(", ") || "—"}</span>
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            <span className="text-[11px] text-gray-400 font-normal uppercase tracking-wider">Gender & Date of Birth</span>
+                            <span className="text-[14px] text-gray-900 font-normal">
+                              {[selectedUser?.gender ? selectedUser.gender.charAt(0) + selectedUser.gender.slice(1).toLowerCase() : null, selectedUser?.dob].filter(Boolean).join(" • ") || "—"}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Account Details */}
+                      <div className="bg-white rounded-xl border border-[#efefef] overflow-hidden shadow-sm">
+                        <div className="px-5 py-4 border-b border-gray-50 bg-background/30">
+                          <h5 className="text-[12px] font-normal text-gray-900 flex items-center gap-2">
+                            <Shield className="w-4 h-4 text-gray-400" />
+                            Account Details
+                          </h5>
+                        </div>
+                        <div className="p-5 space-y-4">
+                          <div className="flex items-center justify-between py-1 border-b border-gray-50 last:border-0">
+                            <span className="text-[13px] text-gray-500 font-normal">System Role</span>
+                            <RoleBadge role={selectedUser?.role || "PLAYER"} managerScope={(selectedUser as any)?.managerScope} />
+                          </div>
+                          <div className="flex items-center justify-between py-1 border-b border-gray-50 last:border-0">
+                            <span className="text-[13px] text-gray-500 font-normal">Account Status</span>
+                            <StatusPill status={selectedUser?.status || "ACTIVE"} />
+                          </div>
+                          <div className="flex items-center justify-between py-1 border-b border-gray-50 last:border-0">
+                            <span className="text-[13px] text-gray-500 font-normal">Organizer</span>
+                            <span className="text-[13px] text-gray-900 font-normal">{selectedUser?.club?.name || "None"}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ) : viewTab === "activity" ? (
+                  <div className="space-y-4">
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                      <Input
+                        placeholder="Search activity..."
+                        className="pl-9 h-10 bg-background/50 border-[#e1efe5] rounded-xl text-[12px]"
+                        value={activitySearch}
+                        onChange={(e: any) => {
+                          setActivitySearch(e.target.value);
+                          setActivityPage(1);
+                        }}
+                      />
+                    </div>
+                    <div className="space-y-3">
+                      {paginatedActivity.length > 0 ? (
+                        paginatedActivity.map((r) => (
+                          <div key={r.id} className="flex items-center justify-between p-4 rounded-xl border border-gray-50 bg-white hover:border-blue-100 transition-colors">
+                            <div className="flex items-center gap-3">
+                              <div className="h-10 w-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                                <Trophy className="h-5 w-5" />
+                              </div>
+                              <div>
+                                <p className="text-[14px] font-normal text-gray-900">Registered for {r.tournament.name}</p>
+                                <p className="text-[12px] text-gray-400 font-normal">{formatJoinedDate(r.registeredAt)}</p>
+                              </div>
+                            </div>
+                            <StatusPill status={r.status === "APPROVED" ? "ACTIVE" : r.status === "REJECTED" ? "SUSPENDED" : "ACTIVE"} />
+                          </div>
+                        ))
+                      ) : (
+                        <div className="text-center py-8">
+                          <p className="text-[12px] text-gray-400 font-normal">No activity found</p>
+                        </div>
+                      )}
+                    </div>
+                    {totalActivityPages > 1 && (
+                      <div className="flex justify-end pt-2">
+                        <Pagination currentPage={activityPage} totalPages={totalActivityPages} onPageChange={setActivityPage} />
+                      </div>
+                    )}
+                  </div>
+                ) : viewTab === "payments" ? (
+                  <div className="space-y-4">
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                      <Input
+                        placeholder="Search payments..."
+                        className="pl-9 h-10 bg-background/50 border-[#e1efe5] rounded-xl text-[12px]"
+                        value={paymentSearch}
+                        onChange={(e: any) => {
+                          setPaymentSearch(e.target.value);
+                          setPaymentPage(1);
+                        }}
+                      />
+                    </div>
+                    <div className="overflow-hidden rounded-xl border border-[#efefef]">
+                      <table className="w-full text-left">
+                        <thead className="bg-background text-gray-400">
+                          <tr>
+                            <th className="px-5 py-3">Tournament</th>
+                            <th className="px-5 py-3">Amount</th>
+                            <th className="px-5 py-3">Reference</th>
+                            <th className="px-5 py-3">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-50 text-[13px]">
+                          {paginatedPayments.length > 0 ? (
+                            paginatedPayments.map((r) => (
+                              <tr key={r.id} className="hover:bg-background/50 transition-colors">
+                                <td className="px-5 py-4 font-normal text-gray-900">{r.tournament.name}</td>
+                                <td className="px-5 py-4 font-normal text-gray-700">{r.tournament.entryFee && r.tournament.entryFee > 0 ? formatCurrency(r.tournament.entryFee) : "Free"}</td>
+                                <td className="px-5 py-4 font-normal text-gray-500">{r.paymentReference || "—"}</td>
+                                <td className="px-5 py-4">
+                                  <span className={cn(
+                                    "inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-normal",
+                                    r.paymentStatus === "PAID" ? "bg-emerald-50 text-openclub-800" : "bg-amber-50 text-amber-600"
+                                  )}>
+                                    {r.paymentStatus}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))
+                          ) : (
+                            <tr><td colSpan={4} className="px-5 py-8 text-center text-gray-400 font-normal">No payments found</td></tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                    {totalPaymentPages > 1 && (
+                      <div className="flex justify-end pt-2">
+                        <Pagination currentPage={paymentPage} totalPages={totalPaymentPages} onPageChange={setPaymentPage} />
+                      </div>
+                    )}
+                  </div>
+                ) : viewTab === "tournaments" ? (
+                  <div className="space-y-4">
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                      <Input
+                        placeholder="Search tournaments..."
+                        className="pl-9 h-10 bg-background/50 border-[#e1efe5] rounded-xl text-[12px]"
+                        value={tournamentSearch}
+                        onChange={(e: any) => {
+                          setTournamentSearch(e.target.value);
+                          setTournamentPage(1);
+                        }}
+                      />
+                    </div>
+                    <div className="overflow-hidden rounded-xl border border-[#efefef]">
+                      <table className="w-full text-left">
+                        <thead className="bg-background text-gray-400">
+                          <tr>
+                            <th className="px-5 py-3">Tournament</th>
+                            <th className="px-5 py-3">Date</th>
+                            <th className="px-5 py-3">Status</th>
+                            <th className="px-5 py-3 text-right">Fee</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-50 text-[13px]">
+                          {paginatedTournaments.length > 0 ? (
+                            paginatedTournaments.map((r) => (
+                              <tr key={r.id} className="hover:bg-background/50 transition-colors">
+                                <td className="px-5 py-4 font-normal text-gray-900">{r.tournament.name}</td>
+                                <td className="px-5 py-4 text-gray-500">{formatJoinedDate(r.tournament.startDate)}</td>
+                                <td className="px-5 py-4">
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-normal bg-blue-50 text-blue-600">
+                                    {r.status}
+                                  </span>
+                                </td>
+                                <td className="px-5 py-4 text-right font-normal text-gray-700">{r.tournament.entryFee && r.tournament.entryFee > 0 ? formatCurrency(r.tournament.entryFee) : "Free"}</td>
+                              </tr>
+                            ))
+                          ) : (
+                            <tr><td colSpan={4} className="px-5 py-8 text-center text-gray-400 font-normal">No tournaments found</td></tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                    {totalTournamentPages > 1 && (
+                      <div className="flex justify-end pt-2">
+                        <Pagination currentPage={tournamentPage} totalPages={totalTournamentPages} onPageChange={setTournamentPage} />
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center justify-center py-12 text-center">
+                    <div className="w-12 h-12 rounded-full bg-background flex items-center justify-center mb-4">
+                      <Clock className="h-8 w-8 text-gray-300" />
+                    </div>
+                    <h5 className="text-[14px] font-normal text-gray-900">Coming Soon</h5>
+                    <p className="text-[12px] text-gray-500 max-w-xs mt-1">
+                      This section is currently under development and will be available in a future update.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
+      </Modal>
+
+      {/* Invite Manager Modal */}
+      <Modal
+        isOpen={isInviteManagerModalOpen}
+        onClose={() => setIsInviteManagerModalOpen(false)}
+        title="Invite Manager"
+        size="xl"
+        footer={
+          <>
+            <Button variant="outline" className="h-10 rounded-xl text-xs font-medium px-4" onClick={() => setIsInviteManagerModalOpen(false)}>Cancel</Button>
+            <Button
+              className="h-10 rounded-xl bg-[#15803D] hover:bg-[#116731] text-white text-xs font-medium px-5"
+              disabled={!inviteEmail || !inviteFirstName || !inviteMiddleName || !inviteLastName || (stats?.totalUsers ?? 0) >= 30 || mutating}
+              onClick={async () => {
+                setMutating(true);
+                try {
+                  // Call the real invite API
+                  await inviteManager({
+                    email: inviteEmail,
+                    firstName: inviteFirstName,
+                    middleName: inviteMiddleName,
+                    lastName: inviteLastName,
+                    scope: inviteScope,
+                  });
+                  toast.success("Invitation sent to " + inviteEmail);
+                  // Refresh the team list
+                  setCurrentPage(1);
+                  await reload();
+                  setIsInviteManagerModalOpen(false);
+                  setInviteEmail("");
+                  setInviteFirstName("");
+                  setInviteMiddleName("");
+                  setInviteLastName("");
+                } catch (e: any) {
+                  toast.error(e.message || "Failed to invite manager");
+                } finally {
+                  setMutating(false);
+                }
+              }}
+            >
+              {mutating ? "Sending Invite..." : "Send Invite"}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {/* Team Limit Banner */}
+          {(stats?.totalUsers ?? 0) >= 30 ? (
+            <div className="p-3.5 bg-red-50 border border-red-100 rounded-xl flex flex-col gap-1 text-xs font-normal text-red-800">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold">Team Limit Reached</span>
+                <span className="font-semibold text-red-950">
+                  {stats?.totalUsers ?? 0} / 30 slots used
+                </span>
+              </div>
+              <p className="text-[11px] text-red-600 mt-0.5 leading-relaxed">
+                An organizer cannot have more than 30 team members (admins, managers, and markers). Please remove an existing user before inviting a new one.
+              </p>
+            </div>
+          ) : (
+            <div className="p-3.5 bg-emerald-50/50 border border-emerald-100 rounded-xl flex flex-col gap-1 text-xs font-normal text-emerald-800">
+              <div className="flex items-center font-semibold justify-between">
+                <span>Team Slots Used</span>
+                <span className="font-medium text-emerald-950">
+                  {stats?.totalUsers ?? 0} / 30 Slots Used
+                </span>
+              </div>
+              <p className="text-[11px] text-emerald-600 mt-0.5 leading-relaxed">
+                Organizers are limited to a maximum of 30 team members (admins, managers, and markers).
+              </p>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Left Column: Encapsulated Personal Information Card */}
+            <div className="bg-[#f5faf6] rounded-xl border border-[#e1efe5] p-4 space-y-3.5">
+              <div className="flex items-center gap-2 pb-2 border-b border-[#e1efe5]">
+                <div className="w-6 h-6 rounded-full bg-emerald-100/80 text-[#15803D] flex items-center justify-center">
+                  <UserPlus className="w-3.5 h-3.5" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-medium text-gray-900 leading-tight">Manager Details</h4>
+                  <p className="text-[11px] text-gray-500 font-normal">Personal details of the invited team member</p>
+                </div>
+              </div>
+
+              <div>
+                <Label className="text-xs font-medium text-gray-700">Email Address <span className="text-red-500">*</span></Label>
+                <Input
+                  type="email"
+                  placeholder="manager@example.com"
+                  value={inviteEmail}
+                  onChange={(e: any) => setInviteEmail(e.target.value)}
+                  className="mt-1 h-10 bg-white border-[#e1efe5] rounded-lg text-sm font-normal"
+                />
+              </div>
+              <div>
+                <Label className="text-xs font-medium text-gray-700">First Name <span className="text-red-500">*</span></Label>
+                <Input
+                  placeholder="John"
+                  value={inviteFirstName}
+                  onChange={(e: any) => setInviteFirstName(e.target.value)}
+                  className="mt-1 h-10 bg-white border-[#e1efe5] rounded-lg text-sm font-normal"
+                />
+              </div>
+              <div>
+                <Label className="text-xs font-medium text-gray-700">Middle Name <span className="text-red-500">*</span></Label>
+                <Input
+                  placeholder="Middle name"
+                  value={inviteMiddleName}
+                  onChange={(e: any) => setInviteMiddleName(e.target.value)}
+                  className="mt-1 h-10 bg-white border-[#e1efe5] rounded-lg text-sm font-normal"
+                />
+              </div>
+              <div>
+                <Label className="text-xs font-medium text-gray-700">Surname (Last Name) <span className="text-red-500">*</span></Label>
+                <Input
+                  placeholder="Doe"
+                  value={inviteLastName}
+                  onChange={(e: any) => setInviteLastName(e.target.value)}
+                  className="mt-1 h-10 bg-white border-[#e1efe5] rounded-lg text-sm font-normal"
+                />
+              </div>
+            </div>
+
+            {/* Right Column: Encapsulated Access Scope Card */}
+            <div className="bg-[#f5faf6] rounded-xl border border-[#e1efe5] p-4 space-y-3.5">
+              <div className="flex items-center gap-2 pb-2 border-b border-[#e1efe5]">
+                <div className="w-6 h-6 rounded-full bg-emerald-100/80 text-[#15803D] flex items-center justify-center">
+                  <Shield className="w-3.5 h-3.5" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-medium text-gray-900 leading-tight">Access Scope</h4>
+                  <p className="text-[11px] text-gray-500 font-normal">Define permission boundaries for this user</p>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                {/* Full Access Card */}
+                <div
+                  onClick={() => setInviteScope("FULL")}
+                  className={`relative p-3.5 rounded-xl border-2 cursor-pointer transition-all duration-200 ${inviteScope === "FULL" ? "border-[#15803D] bg-white shadow-sm" : "border-[#e1efe5] bg-white/70 hover:bg-white"}`}
+                >
+                  <div className="flex items-start gap-3">
+                    <div className={`mt-0.5 p-1.5 rounded-lg ${inviteScope === "FULL" ? "bg-[#15803D] text-white" : "bg-[#f5faf6] text-zinc-500 border border-[#e1efe5]"}`}>
+                      <Shield className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h4 className={`text-xs font-medium ${inviteScope === "FULL" ? "text-zinc-900" : "text-zinc-700"}`}>Full Access</h4>
+                      <p className="text-[11px] text-zinc-500 mt-0.5 leading-relaxed pr-6">
+                        Complete control over all operations including team, tournaments, financials, and settings.
+                      </p>
+                    </div>
+                  </div>
+                  {inviteScope === "FULL" && (
+                    <div className="absolute top-3.5 right-3.5">
+                      <CheckCircle2 className="w-4 h-4 text-[#15803D]" />
+                    </div>
+                  )}
+                </div>
+
+                {/* Tournaments Card */}
+                <div
+                  onClick={() => setInviteScope("TOURNAMENTS")}
+                  className={`relative p-3.5 rounded-xl border-2 cursor-pointer transition-all duration-200 ${inviteScope === "TOURNAMENTS" ? "border-[#15803D] bg-white shadow-sm" : "border-[#e1efe5] bg-white/70 hover:bg-white"}`}
+                >
+                  <div className="flex items-start gap-3">
+                    <div className={`mt-0.5 p-1.5 rounded-lg ${inviteScope === "TOURNAMENTS" ? "bg-[#15803D] text-white" : "bg-[#f5faf6] text-zinc-500 border border-[#e1efe5]"}`}>
+                      <Trophy className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h4 className={`text-xs font-medium ${inviteScope === "TOURNAMENTS" ? "text-zinc-900" : "text-zinc-700"}`}>Tournaments Manager</h4>
+                      <p className="text-[11px] text-zinc-500 mt-0.5 leading-relaxed pr-6">
+                        Create, manage and score tournaments, leaderboards, reports, and player handicaps.
+                      </p>
+                    </div>
+                  </div>
+                  {inviteScope === "TOURNAMENTS" && (
+                    <div className="absolute top-3.5 right-3.5">
+                      <CheckCircle2 className="w-4 h-4 text-[#15803D]" />
+                    </div>
+                  )}
+                </div>
+
+                {/* Finance Card */}
+                <div
+                  onClick={() => setInviteScope("FINANCE")}
+                  className={`relative p-3.5 rounded-xl border-2 cursor-pointer transition-all duration-200 ${inviteScope === "FINANCE" ? "border-[#15803D] bg-white shadow-sm" : "border-[#e1efe5] bg-white/70 hover:bg-white"}`}
+                >
+                  <div className="flex items-start gap-3">
+                    <div className={`mt-0.5 p-1.5 rounded-lg ${inviteScope === "FINANCE" ? "bg-[#15803D] text-white" : "bg-[#f5faf6] text-zinc-500 border border-[#e1efe5]"}`}>
+                      <CreditCard className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h4 className={`text-xs font-medium ${inviteScope === "FINANCE" ? "text-zinc-900" : "text-zinc-700"}`}>Finance Manager</h4>
+                      <p className="text-[11px] text-zinc-500 mt-0.5 leading-relaxed pr-6">
+                        Manage player entry fees, payment records, financial reports, and transaction reconciliation.
+                      </p>
+                    </div>
+                  </div>
+                  {inviteScope === "FINANCE" && (
+                    <div className="absolute top-3.5 right-3.5">
+                      <CheckCircle2 className="w-4 h-4 text-[#15803D]" />
+                    </div>
+                  )}
+                </div>
+
+                {/* Marker Card */}
+                <div
+                  onClick={() => setInviteScope("MARKER")}
+                  className={`relative p-3.5 rounded-xl border-2 cursor-pointer transition-all duration-200 ${inviteScope === "MARKER" ? "border-[#15803D] bg-white shadow-sm" : "border-[#e1efe5] bg-white/70 hover:bg-white"}`}
+                >
+                  <div className="flex items-start gap-3">
+                    <div className={`mt-0.5 p-1.5 rounded-lg ${inviteScope === "MARKER" ? "bg-[#15803D] text-white" : "bg-[#f5faf6] text-zinc-500 border border-[#e1efe5]"}`}>
+                      <Globe className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h4 className={`text-xs font-medium ${inviteScope === "MARKER" ? "text-zinc-900" : "text-zinc-700"}`}>Live Scoring Marker</h4>
+                      <p className="text-[11px] text-zinc-500 mt-0.5 leading-relaxed pr-6">
+                        Dedicated live score entry on the course for assigned tournament groups.
+                      </p>
+                    </div>
+                  </div>
+                  {inviteScope === "MARKER" && (
+                    <div className="absolute top-3.5 right-3.5">
+                      <CheckCircle2 className="w-4 h-4 text-[#15803D]" />
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </Modal>
+    </div>
+  );
+}

@@ -623,9 +623,6 @@ export function ProfileSubPages({
                   </div>
                 </div>
               </div>
-              <p className="text-[11px] text-[#1B6B46] font-medium">
-                Changes to Date of Birth or Gender require email confirmation before taking effect.
-              </p>
             </div>
 
             {/* Editable Handicap Index (Reduce-Only) inside Edit Profile Identity Form */}
