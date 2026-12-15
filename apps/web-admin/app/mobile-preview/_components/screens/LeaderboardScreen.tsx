@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import {
   ArrowLeft,
   Check,
@@ -188,10 +188,14 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
   const [showHelp, setShowHelp] = useState(false);
 
   const tournamentId = activeTournament?.id;
+  const inFlightFetchRef = useRef(false);
+  const socketDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const fetchFullLeaderboard = useCallback(
     async (silent = false) => {
       if (!tournamentId) return;
+      if (silent && inFlightFetchRef.current) return;
+      inFlightFetchRef.current = true;
       if (!silent) setIsFetching(true);
       try {
         const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
@@ -215,12 +219,21 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
           }
         }
       } finally {
+        inFlightFetchRef.current = false;
         setHasLoadedFromApi(true);
         if (!silent) setIsFetching(false);
       }
     },
     [tournamentId]
   );
+
+  useEffect(() => {
+    return () => {
+      if (socketDebounceRef.current) {
+        clearTimeout(socketDebounceRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (targetScreen !== "leaderboard" || !tournamentId) return;
@@ -245,12 +258,15 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
     }
   }, [targetScreen, tournamentId, fetchFullLeaderboard]);
 
-  // Real-time Socket.IO room push (zero polling) — refreshes immediately on score/leaderboard/grouping events
+  // Real-time Socket.IO room push (zero polling, 400ms coalesced debounce to avoid burst refetches)
   useTournamentLiveSocket({
     tournamentId,
     enabled: targetScreen === "leaderboard" && Boolean(tournamentId),
     onUpdate: () => {
-      void fetchFullLeaderboard(true);
+      if (socketDebounceRef.current) clearTimeout(socketDebounceRef.current);
+      socketDebounceRef.current = setTimeout(() => {
+        void fetchFullLeaderboard(true);
+      }, 400);
     },
   });
 
@@ -1030,8 +1046,31 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
         <p className="text-[12px] text-[#0f3d2e]/60 mt-2 px-1 leading-snug">{tabHintText}</p>
       </section>
 
-      {/* 3.5 Gender Segmented Control + Division Dropdown Selector (Hidden when single gender / single division) */}
-      {hasLoadedFromApi && (hasBothGenders || divisionOptions.length > 1) && (
+      {/* 3.5 Gender Segmented Control + Division Dropdown Selector (with matching skeleton while loading) */}
+      {!hasLoadedFromApi && (isFetching || isLoadingLeaderboard) ? (
+        <section className="px-4 mt-4 space-y-2.5 animate-pulse">
+          <div className="grid grid-cols-3 h-11 rounded-xl bg-[#fffdf7] border border-[#0f3d2e]/10 overflow-hidden divide-x divide-[#0f3d2e]/8">
+            <div className="bg-[#0f3d2e]/15" />
+            <div className="bg-[#fffdf7]" />
+            <div className="bg-[#fffdf7]" />
+          </div>
+          <div className="w-full h-12 px-4 rounded-xl bg-[#fffdf7] border border-[#0f3d2e]/10 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="w-10 h-5 rounded-md bg-[#c9f26b]/60" />
+              <div className="w-36 h-3.5 rounded bg-[#0f3d2e]/12" />
+            </div>
+            <div className="w-4 h-4 rounded bg-[#0f3d2e]/10" />
+          </div>
+          <div className="rounded-[24px] bg-[#0f3d2e]/90 p-5 flex items-center justify-between gap-4">
+            <div className="space-y-2.5 flex-1">
+              <div className="h-2.5 w-32 rounded bg-[#c9f26b]/35" />
+              <div className="h-5 w-44 rounded bg-white/20" />
+              <div className="h-3 w-28 rounded bg-white/15" />
+            </div>
+            <div className="w-14 h-11 rounded-xl bg-white/15 shrink-0" />
+          </div>
+        </section>
+      ) : hasLoadedFromApi && (hasBothGenders || divisionOptions.length > 1) ? (
         <section className="px-4 mt-4 space-y-2.5">
           {hasBothGenders && (
             <div
@@ -1089,7 +1128,7 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
             </button>
           )}
         </section>
-      )}
+      ) : null}
 
       {/* 4. Dark Hero CURRENT LEADER Card */}
       {!isSelectedRoundUnstarted && leader && leader.displayToPar !== null && (

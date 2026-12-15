@@ -910,57 +910,79 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
   }
 
   async getPublicLeaderboardData(tournamentId: string) {
-    const registrations = await this.prisma.registration.findMany({
-      where: {
-        tournamentId,
-        status: { in: ['APPROVED', 'DISQUALIFIED'] },
-        OR: [
-          { paymentStatus: 'PAID' },
-          { tournament: { requiresPayment: false } },
-          { tournament: { entryFee: null } },
-          { tournament: { entryFee: { lte: 0 } } },
-        ],
-      },
-      select: {
-        id: true,
-        status: true,
-        madeCut: true,
-        extraStrokes: true,
-        playerType: true,
-        user: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            handicap: true,
-            classification: true,
-            isPro: true,
-            gender: true,
-            dob: true,
-            profilePhoto: true,
-            country: true,
-            phone: true,
-            club: { select: { name: true, country: true } },
+    const cacheKey = `lb_public_data:${tournamentId}`;
+    if (this.redisClient && this.redisClient.isOpen) {
+      try {
+        const cached = await this.redisClient.get(cacheKey);
+        if (cached) {
+          return JSON.parse(cached);
+        }
+      } catch {
+        // Fall through to PostgreSQL on cache read error
+      }
+    }
+
+    const [registrations, scores] = await Promise.all([
+      this.prisma.registration.findMany({
+        where: {
+          tournamentId,
+          status: { in: ['APPROVED', 'DISQUALIFIED'] },
+          OR: [
+            { paymentStatus: 'PAID' },
+            { tournament: { requiresPayment: false } },
+            { tournament: { entryFee: null } },
+            { tournament: { entryFee: { lte: 0 } } },
+          ],
+        },
+        select: {
+          id: true,
+          status: true,
+          madeCut: true,
+          extraStrokes: true,
+          playerType: true,
+          user: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              handicap: true,
+              classification: true,
+              isPro: true,
+              gender: true,
+              dob: true,
+              profilePhoto: true,
+              country: true,
+              phone: true,
+              club: { select: { name: true, country: true } },
+            },
           },
         },
-      },
-    });
+      }),
+      this.prisma.score.findMany({
+        where: {
+          group: { tournamentId },
+        },
+        select: {
+          strokes: true,
+          points: true,
+          userId: true,
+          holeId: true,
+          hole: { select: { par: true, number: true, distance: true } },
+          group: { select: { day: true } },
+        },
+      }),
+    ]);
 
-    const scores = await this.prisma.score.findMany({
-      where: {
-        group: { tournamentId },
-      },
-      select: {
-        strokes: true,
-        points: true,
-        userId: true,
-        holeId: true,
-        hole: { select: { par: true, number: true, distance: true } },
-        group: { select: { day: true } },
-      },
-    });
+    const payload = { registrations, scores };
+    if (this.redisClient && this.redisClient.isOpen) {
+      try {
+        await this.redisClient.set(cacheKey, JSON.stringify(payload), { EX: 10 });
+      } catch {
+        // Non-blocking cache write
+      }
+    }
 
-    return { registrations, scores };
+    return payload;
   }
 
   /**
@@ -970,6 +992,9 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
    */
   async reconcileLeaderboard(tournamentId: string) {
     try {
+      if (this.redisClient && this.redisClient.isOpen) {
+        await this.redisClient.del(`lb_public_data:${tournamentId}`);
+      }
       const data = await this.getPublicLeaderboardData(tournamentId);
       const standings = this.computeLeaderboardStandings(tournamentId, data);
 

@@ -2067,7 +2067,13 @@ function LeaderboardWorkspaceInner({ role }: { role: LeaderboardRole }) {
               </div>
 
               {/* Full-Width Gender Segmented Control + Division Dropdown + Search Toolbar */}
-              {(() => {
+              {leaderboardLoading ? (
+                <div className="p-4 sm:p-5 border-b border-[#E1EFE5] bg-[#F8FBF9] flex flex-wrap items-center gap-3 w-full">
+                  <Skeleton className="h-10 w-44 rounded-xl shrink-0" />
+                  <Skeleton className="h-10 w-60 rounded-xl shrink-0" />
+                  <Skeleton className="h-10 flex-1 min-w-[220px] rounded-xl" />
+                </div>
+              ) : (() => {
                 const maleTotal = leaderboardData.filter(
                   (entry: any) => String(entry.user?.gender || "MALE").toUpperCase() === "MALE"
                 ).length;
