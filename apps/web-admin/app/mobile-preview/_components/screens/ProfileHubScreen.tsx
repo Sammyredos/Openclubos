@@ -386,11 +386,20 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
           <div className="relative">
             <Search className="w-4 h-4 text-[#0f3d2e]/45 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
-              type="text"
+              id="profile-hub-search"
+              name="profile-hub-search"
+              type="search"
+              inputMode="search"
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              data-lpignore="true"
+              data-form-type="other"
               value={profileSearch}
               onChange={(e) => setProfileSearch(e.target.value)}
               placeholder="Search profile, handicap, security, club..."
-              className="w-full h-11 pl-10 pr-9 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/12 text-[13.5px] font-medium text-[#0f3d2e] placeholder:text-[#0f3d2e]/45 focus:outline-none focus:border-[#1f6b4f] shadow-2xs transition-all"
+              className="w-full h-11 pl-10 pr-9 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/12 text-[13.5px] font-medium text-[#0f3d2e] placeholder:text-[#0f3d2e]/45 focus:outline-none focus:border-[#1f6b4f] shadow-2xs transition-all [&::-webkit-search-cancel-button]:hidden"
             />
             {profileSearch && (
               <button

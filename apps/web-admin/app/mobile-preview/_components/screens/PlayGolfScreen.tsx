@@ -219,6 +219,18 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
   const [selectedCourse, setSelectedCourse] = useState<PlayGolfCourseItem | null>(null);
   const [holesMode, setHolesMode] = useState<PlayGolfHolesMode | null>(preferredDefaultHoles);
   const [startingRound, setStartingRound] = useState(false);
+
+  // Re-sync default holes & scoring format whenever returning to Play Golf mode picker
+  useEffect(() => {
+    if (view !== "mode-picker") return;
+    const latest = loadPlayerPreferences();
+    const latestHoles: PlayGolfHolesMode = latest?.defaultHolesMode || "FULL_18";
+    const latestFormat: MiniTournamentFormat =
+      latest?.favouriteFormat === "Stableford" ? "STABLEFORD" : "STROKE_PLAY";
+    setHolesMode(latestHoles);
+    setMiniHolesMode(latestHoles);
+    setMiniFormat(latestFormat);
+  }, [view]);
   const [activeCasualRound, setActiveCasualRound] = useState<CasualRoundDetail | null>(
     () => initialCasualDetail,
   );
@@ -3231,7 +3243,9 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
         setView("create-mini");
       } else {
         setSelectedCourse(course);
-        setHolesMode(null);
+        const latestHoles: PlayGolfHolesMode =
+          loadPlayerPreferences()?.defaultHolesMode || "FULL_18";
+        setHolesMode(latestHoles);
         setView("round-setup");
       }
     };

@@ -77,6 +77,7 @@ export class HealthMonitorService {
   private readonly lastAlertSentAt = new Map<string, number>();
   private readonly incidents: HealthIncident[] = [];
   private lastReport: SystemHealthReport | null = null;
+  private dbWarmedUp = false;
   private readonly ALERT_COOLDOWN_MS = 30 * 60 * 1000; // 30 minutes per module
 
   constructor(
@@ -128,6 +129,13 @@ export class HealthMonitorService {
   }
 
   async runFullDiagnostics(notifyOnTransition = false): Promise<SystemHealthReport> {
+    // Warm up the PostgreSQL pool once on cold boot so the very first login
+    // doesn't trigger false DEGRADED alerts from TCP/V8 JIT cold-start latency.
+    if (!this.dbWarmedUp) {
+      await this.prisma.$queryRaw`SELECT 1`.catch(() => {});
+      this.dbWarmedUp = true;
+    }
+
     // Single batched PostgreSQL catalog query (eliminates 17-way COUNT(*) pool contention)
     const dbStart = Date.now();
     let dbOk = false;
@@ -174,7 +182,7 @@ export class HealthMonitorService {
             error: err?.message ? String(err.message).slice(0, 180) : 'Redis unreachable',
           };
         }
-      }, 100),
+      }, 250),
 
       this.runProbe('queue', 'Background Job Queue (BullMQ)', 'Infrastructure', async () => {
         try {
@@ -187,7 +195,7 @@ export class HealthMonitorService {
             error: err?.message ? String(err.message).slice(0, 180) : 'Queue unreachable',
           };
         }
-      }, 100),
+      }, 250),
     ]);
 
     const nowIso = new Date().toISOString();
@@ -211,7 +219,7 @@ export class HealthMonitorService {
         };
       }
       const status: ModuleHealthStatus =
-        override?.status || (dbProbeMs > 100 ? 'DEGRADED' : 'HEALTHY');
+        override?.status || (dbProbeMs > 250 ? 'DEGRADED' : 'HEALTHY');
       return {
         id,
         name,
