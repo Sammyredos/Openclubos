@@ -874,9 +874,8 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
 
   return (
     <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full relative overflow-hidden">
-      <div className="flex-1 overflow-y-auto scrollbar-hide pb-6">
-      {/* 1. Top Bar */}
-      <header className="flex items-center justify-between px-4 pt-4 pb-3 shrink-0">
+      {/* 1. Static Pinned Top Bar */}
+      <header className="flex items-center justify-between px-4 pt-4 pb-3 shrink-0 bg-[#f5f1e6] border-b border-[#0f3d2e]/8 z-20">
         <button
           type="button"
           onClick={() => (typeof goBack === "function" ? goBack(leaderboardReturnScreen || "hub") : switchScreen(leaderboardReturnScreen || "hub"))}
@@ -909,6 +908,7 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
         </button>
       </header>
 
+      <div className="flex-1 overflow-y-auto scrollbar-hide pt-3 pb-6">
       {/* 2. Tournament Event Card with Title Sponsor */}
       <section className="px-4">
         <div className="bg-[#fffdf7] rounded-[24px] shadow-md shadow-[#0f3d2e]/8 border border-[#0f3d2e]/6 p-5">
