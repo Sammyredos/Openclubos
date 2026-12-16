@@ -30,7 +30,7 @@ import {
 } from "lucide-react";
 import { formatHandicap, formatPlayerName } from "@/lib/utils";
 import { SmartImage } from "@/components/ui/smart-image";
-import { getTwoInitials, getAppOrigin, getUserInviteCode, nativeShare, copyTextToClipboard } from "../../_lib/helpers";
+import { getTwoInitials, getAppOrigin, getUserInviteCode, nativeShare, copyTextToClipboard, getMobileApiBase } from "../../_lib/helpers";
 import { loadPlayerPreferences } from "./ProfileHubScreen";
 
 interface ProfileRound {
@@ -131,7 +131,7 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
     if (targetScreen !== "player-profile" || !targetUserId) return;
     let active = true;
     const loadProfileData = async () => {
-      const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+      const backendBase = getMobileApiBase();
       const token =
         (typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null) ||
         (typeof window !== "undefined" ? localStorage.getItem("token") : null);
@@ -497,7 +497,15 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
         holes: Array.isArray(pg.holes) ? pg.holes : [],
       });
     } else {
-      setSelectedPlayerForScorecard?.(liveFriendMatch);
+      setSelectedPlayerForScorecard?.({
+        ...liveFriendMatch,
+        id: liveFriendMatch.id || targetUserId,
+        sessionId: liveFriendMatch.sessionId || null,
+        mode: liveFriendMatch.mode || (liveFriendMatch.sessionId ? "casual" : undefined),
+        holesMode: liveFriendMatch.holesMode || "FULL_18",
+        club: liveFriendMatch.courseName || homeClub,
+        tournament: liveFriendMatch.courseName || "Live Round",
+      });
     }
     setScorecardViewSection?.("all");
     switchScreen("player-scorecard");

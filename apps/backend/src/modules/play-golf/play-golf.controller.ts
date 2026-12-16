@@ -29,6 +29,16 @@ export class PlayGolfController {
     return this.playGolfService.listFriendsPlayingNow(req.user.id);
   }
 
+  @UseGuards(JwtAuthGuard)
+  @Get('friends-playing/:sessionId')
+  getFriendSessionLive(
+    @Req() req: any,
+    @Param('sessionId') sessionId: string,
+    @Query('userId') targetUserId?: string,
+  ) {
+    return this.playGolfService.getFriendSessionLive(req.user.id, sessionId, targetUserId);
+  }
+
   // ── Casual Rounds (Normal Game) ──
 
   @UseGuards(JwtAuthGuard)

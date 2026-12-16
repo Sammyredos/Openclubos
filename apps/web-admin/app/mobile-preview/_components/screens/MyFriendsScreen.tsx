@@ -650,7 +650,6 @@ export function MyFriendsScreen({ ctx }: { ctx: any }) {
                                     avatar: friend.avatar || friend.profilePhoto,
                                     club: friend.club || "Independent Golfer",
                                     hcp: friend.hcp || "12.0",
-                                    isOnline: isPlayerOnline(friend),
                                   });
                                   switchScreen("chat");
                                 }}

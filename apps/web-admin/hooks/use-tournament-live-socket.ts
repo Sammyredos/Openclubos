@@ -41,13 +41,37 @@ export function useTournamentLiveSocket({
       process.env.NEXT_PUBLIC_WS_URL ||
       process.env.NEXT_PUBLIC_API_URL ||
       ""
-    ).replace(/\/api\/?$/, "");
+    )
+      .trim()
+      .replace(/\/api\/?$/i, "")
+      .replace(/\/+$/, "");
 
-    const socketUrl = /^https?:\/\//i.test(rawApiBase)
-      ? rawApiBase
-      : typeof window !== "undefined" && window.location.hostname === "localhost"
-        ? "http://localhost:3001"
-        : rawApiBase || undefined;
+    const host = window.location.hostname;
+    const isLocalHost = host === "localhost" || host === "127.0.0.1";
+    const isCap =
+      process.env.NEXT_PUBLIC_CAPACITOR_APP === "true" ||
+      Boolean(
+        (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } })
+          .Capacitor?.isNativePlatform?.(),
+      );
+
+    let socketUrl: string | undefined;
+    if (isCap) {
+      socketUrl = /^https?:\/\//i.test(rawApiBase) ? rawApiBase : "http://10.0.2.2:3001";
+    } else if (/^https?:\/\//i.test(rawApiBase)) {
+      const pointsToLoopback = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(rawApiBase);
+      socketUrl = !pointsToLoopback || isLocalHost
+        ? rawApiBase
+        : window.location.port === "3000"
+          ? `${window.location.protocol}//${host}:3001`
+          : window.location.origin;
+    } else if (isLocalHost) {
+      socketUrl = "http://localhost:3001";
+    } else if (window.location.port === "3000") {
+      socketUrl = `${window.location.protocol}//${host}:3001`;
+    } else {
+      socketUrl = window.location.origin;
+    }
 
     const socket = io(socketUrl, {
       withCredentials: true,

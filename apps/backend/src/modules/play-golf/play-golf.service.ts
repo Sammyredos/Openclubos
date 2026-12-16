@@ -122,6 +122,7 @@ export class PlayGolfService {
     userId: string,
     payload: {
       isPlaying: boolean;
+      roundCompleted?: boolean;
       sessionId?: string;
       mode?: 'casual' | 'mini';
       holesMode?: PlayGolfHolesMode;
@@ -131,6 +132,7 @@ export class PlayGolfService {
       toPar?: string;
       gross?: number;
       score?: string;
+      holes?: Array<{ hole: number; par: number; yards: number; strokes: number | null }>;
     },
   ) {
     if (!this.friendsGateway) return;
@@ -754,12 +756,21 @@ export class PlayGolfService {
         completedAt: new Date(),
       },
     });
+    const courseInfo = await this.getCourseWithLogoAndHoles(updated.courseId, updated.holesMode);
+    const sc = this.buildScorecardHolesFromSpecs(courseInfo.holes || [], updated.holeScores);
     void this.broadcastPlayingStatusToFriends(userId, {
       isPlaying: false,
+      roundCompleted: true,
       sessionId: updated.id,
       mode: 'casual',
+      holesMode: updated.holesMode,
+      courseName: courseInfo.name,
+      holeNumber: sc.playedCount,
+      thru: sc.playedCount,
+      toPar: sc.toPar,
+      gross: sc.gross,
+      holes: sc.holes,
     });
-    const courseInfo = await this.getCourseWithLogoAndHoles(updated.courseId, updated.holesMode);
     return { ...updated, course: courseInfo };
   }
 
@@ -1537,12 +1548,29 @@ export class PlayGolfService {
       where: { id },
       data: { status: MiniTournamentStatus.COMPLETED, completedAt: new Date() },
     });
-    const detail = await this.getMiniTournament(hostId, id);
+    const [detail, participants] = await Promise.all([
+      this.getMiniTournament(hostId, id),
+      this.prisma.miniTournamentParticipant.findMany({
+        where: { miniTournamentId: id, withdrawnAt: null },
+        select: { userId: true, holeScores: true },
+      }),
+    ]);
+    const holeSpecs = detail.course?.holes || [];
+    const scoresByUser = new Map(participants.map((p) => [p.userId, p.holeScores]));
     for (const s of detail.standings || []) {
+      const sc = this.buildScorecardHolesFromSpecs(holeSpecs, scoresByUser.get(s.userId));
       void this.broadcastPlayingStatusToFriends(s.userId, {
         isPlaying: false,
+        roundCompleted: true,
         sessionId: detail.id,
         mode: 'mini',
+        holesMode: detail.holesMode,
+        courseName: detail.course?.name || detail.name,
+        holeNumber: sc.playedCount,
+        thru: sc.playedCount,
+        toPar: sc.toPar,
+        gross: sc.gross,
+        holes: sc.holes,
       });
     }
     return detail;
@@ -1758,6 +1786,177 @@ export class PlayGolfService {
     return this.getMiniTournament(hostUserId, miniId);
   }
 
+  /** Shared hole-by-hole summary builder for Play Golf live and completed scorecards. */
+  private buildScorecardHolesFromSpecs(
+    holeSpecs: Array<{ holeNumber: number; par: number; yardage?: number | null }>,
+    rawScores: unknown,
+  ) {
+    const scoresObj: Record<string, HoleScoreEntry> =
+      rawScores && typeof rawScores === 'object' && !Array.isArray(rawScores)
+        ? (rawScores as Record<string, any>)
+        : {};
+    let gross = 0;
+    let parOfPlayed = 0;
+    let playedCount = 0;
+    const holes = holeSpecs.map((h) => {
+      const entry = scoresObj[String(h.holeNumber)];
+      const parsed = entry ? Number(entry.strokes) : NaN;
+      const strokes = Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : null;
+      if (strokes !== null) {
+        gross += strokes;
+        parOfPlayed += h.par;
+        playedCount += 1;
+      }
+      return {
+        hole: h.holeNumber,
+        par: h.par,
+        yards: h.yardage || 0,
+        strokes,
+      };
+    });
+    const diff = playedCount > 0 ? gross - parOfPlayed : 0;
+    const toPar = playedCount === 0 ? 'E' : diff === 0 ? 'E' : diff > 0 ? `+${diff}` : `${diff}`;
+    return { holes, gross, playedCount, toPar };
+  }
+
+  private buildInitials(name: string): string {
+    return (
+      name
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((n) => n[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase() || 'PL'
+    );
+  }
+
+  /** Fetch live or completed Play Golf session scorecard for an authorized viewer (owner or friend). */
+  async getFriendSessionLive(viewerUserId: string, sessionId: string, targetUserId?: string) {
+    const casual = await this.prisma.casualRound.findUnique({
+      where: { id: sessionId },
+      include: {
+        user: {
+          select: {
+            id: true,
+            clubId: true,
+            liveScorecardVisibility: true,
+            firstName: true,
+            lastName: true,
+            profilePhoto: true,
+            handicap: true,
+            isPro: true,
+            classification: true,
+          },
+        },
+        course: { select: { name: true, par: true } },
+      },
+    });
+
+    const miniEntry = !casual
+      ? await this.prisma.miniTournamentParticipant.findFirst({
+          where: {
+            miniTournamentId: sessionId,
+            ...(targetUserId ? { userId: targetUserId } : {}),
+            withdrawnAt: null,
+          },
+          include: {
+            user: {
+              select: {
+                id: true,
+                clubId: true,
+                liveScorecardVisibility: true,
+                firstName: true,
+                lastName: true,
+                profilePhoto: true,
+                handicap: true,
+                isPro: true,
+                classification: true,
+              },
+            },
+            miniTournament: {
+              select: {
+                id: true,
+                name: true,
+                joinCode: true,
+                courseId: true,
+                holesMode: true,
+                status: true,
+                course: { select: { name: true, par: true } },
+              },
+            },
+          },
+          orderBy: { updatedAt: 'desc' },
+        })
+      : null;
+
+    if (!casual && !miniEntry) {
+      throw new NotFoundException('Play Golf session not found.');
+    }
+
+    const owner = casual ? casual.user : miniEntry!.user;
+    if (owner.id !== viewerUserId) {
+      const friendship = await this.prisma.friendship.findFirst({
+        where: {
+          status: FriendshipStatus.ACCEPTED,
+          OR: [
+            { senderId: viewerUserId, receiverId: owner.id },
+            { senderId: owner.id, receiverId: viewerUserId },
+          ],
+        },
+        select: { id: true },
+      });
+      if (!friendship) {
+        throw new ForbiddenException('Only accepted friends can view this live scorecard.');
+      }
+      const vis = String(owner.liveScorecardVisibility || 'FRIENDS').toUpperCase();
+      if (vis === 'PRIVATE') {
+        throw new ForbiddenException('This golfer has set their live scorecard to private.');
+      }
+      if (vis === 'CLUB') {
+        const viewer = await this.prisma.user.findUnique({
+          where: { id: viewerUserId },
+          select: { clubId: true },
+        });
+        if (!viewer?.clubId || !owner.clubId || viewer.clubId !== owner.clubId) {
+          throw new ForbiddenException('Live scorecard is restricted to home club members.');
+        }
+      }
+    }
+
+    const courseId = casual ? casual.courseId : miniEntry!.miniTournament.courseId;
+    const holesMode = casual ? casual.holesMode : miniEntry!.miniTournament.holesMode;
+    const rawScores = casual ? casual.holeScores : miniEntry!.holeScores;
+    const courseSpec = await this.getCourseWithLogoAndHoles(courseId, holesMode);
+    const sc = this.buildScorecardHolesFromSpecs(courseSpec.holes || [], rawScores);
+    const fullName = `${owner.firstName || ''} ${owner.lastName || ''}`.trim() || 'Player';
+    const isCompleted = casual
+      ? casual.status === PlayGolfRoundStatus.COMPLETED
+      : miniEntry!.miniTournament.status === MiniTournamentStatus.COMPLETED;
+
+    return {
+      id: owner.id,
+      sessionId,
+      name: fullName,
+      initials: this.buildInitials(fullName),
+      avatar: owner.profilePhoto || undefined,
+      hcp: Number(owner.handicap ?? (!casual ? miniEntry?.handicapSnapshot : 0) ?? 0),
+      isPro: Boolean(owner.isPro || owner.classification === 'PROFESSIONAL'),
+      toPar: sc.toPar,
+      courseName: (casual ? casual.course?.name : miniEntry!.miniTournament.course?.name) || courseSpec.name,
+      tournamentLabel: casual
+        ? `Normal Round · ${casual.course?.name || courseSpec.name}`
+        : `Mini Tournament · ${miniEntry!.miniTournament.name}`,
+      mode: casual ? ('casual' as const) : ('mini' as const),
+      holesMode,
+      holesCompleted: sc.playedCount,
+      totalStrokes: sc.gross,
+      holes: sc.holes,
+      isCompleted,
+      roundCompleted: isCompleted,
+    };
+  }
+
   async listFriendsPlayingNow(userId: string) {
     const friendships = await this.prisma.friendship.findMany({
       where: {
@@ -1884,46 +2083,13 @@ export class PlayGolfService {
       holesMode: PlayGolfHolesMode,
       rawScores: unknown,
     ) => {
-      const scoresObj: Record<string, HoleScoreEntry> =
-        rawScores && typeof rawScores === 'object' && !Array.isArray(rawScores)
-          ? (rawScores as Record<string, any>)
-          : {};
       const courseSpec = courseSpecCache.get(`${courseId}:${holesMode}`);
-      const holeSpecs = courseSpec?.holes || [];
-      let gross = 0;
-      let parOfPlayed = 0;
-      let playedCount = 0;
-      const holes = holeSpecs.map((h) => {
-        const entry = scoresObj[String(h.holeNumber)];
-        const parsed = entry ? Number(entry.strokes) : NaN;
-        const strokes = Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : null;
-        if (strokes !== null) {
-          gross += strokes;
-          parOfPlayed += h.par;
-          playedCount += 1;
-        }
-        return {
-          hole: h.holeNumber,
-          par: h.par,
-          yards: h.yardage || 0,
-          strokes,
-        };
-      });
-      const diff = playedCount > 0 ? gross - parOfPlayed : 0;
-      const toPar = playedCount === 0 ? 'E' : diff === 0 ? 'E' : diff > 0 ? `+${diff}` : `${diff}`;
-      return { holes, gross, playedCount, toPar };
+      return this.buildScorecardHolesFromSpecs(courseSpec?.holes || [], rawScores);
     };
 
     const byUser = new Map<string, any>();
 
-    const buildInitials = (name: string) =>
-      name
-        .split(/\s+/)
-        .filter(Boolean)
-        .map((n) => n[0])
-        .join('')
-        .slice(0, 2)
-        .toUpperCase() || 'PL';
+    const buildInitials = (name: string) => this.buildInitials(name);
 
     for (const entry of activeMinis) {
       if (byUser.has(entry.userId)) continue;

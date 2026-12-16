@@ -1,17 +1,19 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import {
   ChevronLeft,
   Share2,
   Flag,
   RefreshCw,
   MessageCircle,
+  CheckCircle2,
 } from "lucide-react";
 import { formatHandicap, formatPlayerName } from "@/lib/utils";
 import { SmartImage } from "@/components/ui/smart-image";
 import { useTournamentLiveSocket } from "@/hooks/use-tournament-live-socket";
-import { nativeShare } from "../../_lib/helpers";
+import { playGolfApi } from "@/lib/api/play-golf";
+import { nativeShare, getMobileApiBase } from "../../_lib/helpers";
 
 interface ScorecardHole {
   hole: number;
@@ -67,6 +69,7 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
     setActiveChatFriend,
     refreshLiveLeaderboard,
     getInMemoryMobileToken,
+    lastPlayGolfSocketEvent,
   } = ctx;
 
   const [liveSessionOverride, setLiveSessionOverride] = useState<any | null>(null);
@@ -74,6 +77,8 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
   const [selectedHoleNum, setSelectedHoleNum] = useState<number | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [justFinishedBanner, setJustFinishedBanner] = useState(false);
+  const wasFinishedRef = useRef<boolean | null>(null);
 
   // Always prefer the freshest live competitor object from activeCompetitorsData ONLY for official tournament scorecards
   // (never overwrite a Play Golf casual/mini scorecard with a tournament stub!)
@@ -108,8 +113,10 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
   useEffect(() => {
     setLiveSessionOverride(null);
     setSelectedHoleNum(null);
+    setJustFinishedBanner(false);
+    wasFinishedRef.current = null;
     setLastUpdatedAt(new Date());
-  }, [selectedPlayerForScorecard?.id, selectedPlayerForScorecard?.name]);
+  }, [selectedPlayerForScorecard?.id, selectedPlayerForScorecard?.sessionId, selectedPlayerForScorecard?.name]);
 
   // Relative timestamp ticker (pauses when tab is hidden)
   useEffect(() => {
@@ -121,24 +128,68 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
     return () => clearInterval(timer);
   }, [targetScreen]);
 
-  // Live Play Golf / Mini-Tournament friend scorecard refresh via GET /play-golf/friends-playing
+  // Live Play Golf / Mini-Tournament friend scorecard refresh via GET /play-golf/friends-playing (+ completed session fallback)
   const fetchPlayGolfLive = useCallback(
     async (silent = true) => {
       if (!isPlayGolfCard && !sessionId) return;
       if (!silent) setIsSyncing(true);
       try {
-        const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+        const backendBase = getMobileApiBase();
         const memToken =
           typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null;
         const token =
           memToken || (typeof window !== "undefined" ? localStorage.getItem("token") : null);
         const headers: Record<string, string> = {};
         if (token) headers.Authorization = `Bearer ${token}`;
+
+        const applyMatchSnapshot = (match: any) => {
+          const rawHoles = Array.isArray(match.holes) ? match.holes : [];
+          const matchHolesMode: "FULL_18" | "FRONT_9" | "BACK_9" =
+            match.holesMode === "FRONT_9" || match.holesMode === "BACK_9"
+              ? match.holesMode
+              : rawHoles.length > 0 && rawHoles.length <= 9
+                ? Number(rawHoles[0]?.hole ?? rawHoles[0]?.holeNumber ?? 1) >= 10
+                  ? "BACK_9"
+                  : "FRONT_9"
+                : "FULL_18";
+          const startNum = matchHolesMode === "BACK_9" ? 10 : 1;
+          const len = matchHolesMode === "FULL_18" ? 18 : 9;
+          const nextHoles: ScorecardHole[] = Array.from({ length: len }, (_, i) => {
+            const holeNum = startNum + i;
+            const found = rawHoles.find((h: any) => Number(h.hole ?? h.holeNumber) === holeNum);
+            return {
+              hole: holeNum,
+              par: Number(found?.par ?? 4),
+              yards: Number(found?.yards ?? found?.yardage ?? 380),
+              strokes: found?.strokes != null ? Number(found.strokes) : null,
+            };
+          });
+          setLiveSessionOverride({
+            sessionId: match.sessionId || match.casualRoundId || match.miniTournamentId || sessionId,
+            mode: match.mode || competitor?.mode,
+            holesMode: matchHolesMode,
+            holes: nextHoles,
+            scoringFormat: match.scoringFormat || competitor?.scoringFormat,
+            stablefordPoints: match.stablefordPoints ?? competitor?.stablefordPoints,
+            club: match.courseName || competitor?.club,
+            courseName: match.courseName || competitor?.courseName,
+            tournament: match.tournamentLabel || match.courseName || competitor?.tournament,
+            toPar: match.toPar ?? competitor?.toPar,
+            thru: match.holesCompleted ?? competitor?.thru,
+            gross: match.totalStrokes > 0 ? match.totalStrokes : "--",
+            isCompleted: Boolean(match.isCompleted || match.roundCompleted),
+            roundCompleted: Boolean(match.roundCompleted || match.isCompleted),
+          });
+          setLastUpdatedAt(new Date());
+          setNowTick(Date.now());
+        };
+
         const res = await fetch(`${backendBase}/play-golf/friends-playing`, {
           credentials: "include",
           headers,
           cache: "no-store",
         }).catch(() => null);
+        let matched = false;
         if (res && res.ok) {
           const list = await res.json().catch(() => null);
           const items = Array.isArray(list) ? list : [];
@@ -151,43 +202,17 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
               (competitor?.id && (item.id === competitor.id || item.userId === competitor.id)),
           );
           if (match) {
-            const rawHoles = Array.isArray(match.holes) ? match.holes : [];
-            const matchHolesMode: "FULL_18" | "FRONT_9" | "BACK_9" =
-              match.holesMode === "FRONT_9" || match.holesMode === "BACK_9"
-                ? match.holesMode
-                : rawHoles.length > 0 && rawHoles.length <= 9
-                  ? Number(rawHoles[0]?.hole ?? rawHoles[0]?.holeNumber ?? 1) >= 10
-                    ? "BACK_9"
-                    : "FRONT_9"
-                  : "FULL_18";
-            const startNum = matchHolesMode === "BACK_9" ? 10 : 1;
-            const len = matchHolesMode === "FULL_18" ? 18 : 9;
-            const nextHoles: ScorecardHole[] = Array.from({ length: len }, (_, i) => {
-              const holeNum = startNum + i;
-              const found = rawHoles.find((h: any) => Number(h.hole ?? h.holeNumber) === holeNum);
-              return {
-                hole: holeNum,
-                par: Number(found?.par ?? 4),
-                yards: Number(found?.yards ?? found?.yardage ?? 380),
-                strokes: found?.strokes != null ? Number(found.strokes) : null,
-              };
-            });
-            setLiveSessionOverride({
-              sessionId: match.sessionId || match.casualRoundId || match.miniTournamentId || sessionId,
-              mode: match.mode || competitor?.mode,
-              holesMode: matchHolesMode,
-              holes: nextHoles,
-              scoringFormat: match.scoringFormat || competitor?.scoringFormat,
-              stablefordPoints: match.stablefordPoints ?? competitor?.stablefordPoints,
-              club: match.courseName || competitor?.club,
-              courseName: match.courseName || competitor?.courseName,
-              tournament: match.tournamentLabel || match.courseName || competitor?.tournament,
-              toPar: match.toPar ?? competitor?.toPar,
-              thru: match.holesCompleted ?? competitor?.thru,
-              gross: match.totalStrokes > 0 ? match.totalStrokes : "--",
-            });
-            setLastUpdatedAt(new Date());
-            setNowTick(Date.now());
+            matched = true;
+            applyMatchSnapshot(match);
+          }
+        }
+        // If round transitioned from IN_PROGRESS -> COMPLETED, fetch the final session snapshot directly
+        if (!matched && sessionId) {
+          const completedMatch = await playGolfApi
+            .getFriendSessionLive(sessionId, competitor?.id, token)
+            .catch(() => null);
+          if (completedMatch) {
+            applyMatchSnapshot(completedMatch);
           }
         }
       } finally {
@@ -196,6 +221,65 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
     },
     [isPlayGolfCard, sessionId, getInMemoryMobileToken, competitor?.id, competitor?.mode, competitor?.scoringFormat, competitor?.stablefordPoints, competitor?.club, competitor?.courseName, competitor?.tournament, competitor?.toPar, competitor?.thru],
   );
+
+  // Instant WebSocket updates for Play Golf / Mini-Tournament rounds (including Round Finished events)
+  useEffect(() => {
+    if (targetScreen !== "player-scorecard" || !lastPlayGolfSocketEvent?.payload) return;
+    const payload = lastPlayGolfSocketEvent.payload;
+    const matchesSession = Boolean(sessionId && payload.sessionId && payload.sessionId === sessionId);
+    const matchesPlayer = Boolean(competitor?.id && payload.friendId && payload.friendId === competitor.id);
+    if (!matchesSession && !matchesPlayer) return;
+
+    const rawHoles = Array.isArray(payload.holes) ? payload.holes : [];
+    const payloadCompleted = Boolean(payload.roundCompleted || payload.isPlaying === false);
+    if (rawHoles.length > 0) {
+      const nextHolesMode: "FULL_18" | "FRONT_9" | "BACK_9" =
+        payload.holesMode === "FRONT_9" || payload.holesMode === "BACK_9"
+          ? payload.holesMode
+          : rawHoles.length <= 9
+            ? Number(rawHoles[0]?.hole ?? rawHoles[0]?.holeNumber ?? 1) >= 10
+              ? "BACK_9"
+              : "FRONT_9"
+            : "FULL_18";
+      const startNum = nextHolesMode === "BACK_9" ? 10 : 1;
+      const len = nextHolesMode === "FULL_18" ? 18 : 9;
+      const normalizedHoles: ScorecardHole[] = Array.from({ length: len }, (_, i) => {
+        const holeNum = startNum + i;
+        const found = rawHoles.find((h: any) => Number(h.hole ?? h.holeNumber) === holeNum);
+        return {
+          hole: holeNum,
+          par: Number(found?.par ?? 4),
+          yards: Number(found?.yards ?? found?.yardage ?? 380),
+          strokes: found?.strokes != null ? Number(found.strokes) : null,
+        };
+      });
+      setLiveSessionOverride((prev: any) => ({
+        ...(prev || {}),
+        sessionId: payload.sessionId || sessionId,
+        mode: payload.mode || competitor?.mode,
+        holesMode: nextHolesMode,
+        holes: normalizedHoles,
+        courseName: payload.courseName || competitor?.courseName,
+        club: payload.courseName || competitor?.club,
+        toPar: payload.toPar ?? payload.score ?? competitor?.toPar,
+        thru: typeof payload.thru === "number" ? payload.thru : competitor?.thru,
+        gross: typeof payload.gross === "number" && payload.gross > 0 ? payload.gross : competitor?.gross,
+        isCompleted: payloadCompleted,
+        roundCompleted: payloadCompleted,
+      }));
+      setLastUpdatedAt(new Date());
+      setNowTick(Date.now());
+    } else {
+      if (payloadCompleted) {
+        setLiveSessionOverride((prev: any) => ({
+          ...(prev || {}),
+          isCompleted: true,
+          roundCompleted: true,
+        }));
+      }
+      void fetchPlayGolfLive(true);
+    }
+  }, [targetScreen, lastPlayGolfSocketEvent, sessionId, competitor?.id, competitor?.mode, competitor?.courseName, competitor?.club, competitor?.toPar, competitor?.thru, competitor?.gross, fetchPlayGolfLive]);
 
   // Real-time Socket.IO auto-updates for official tournament rounds
   useTournamentLiveSocket({
@@ -221,30 +305,10 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
     return () => clearInterval(interval);
   }, [targetScreen, isPlayGolfCard, fetchPlayGolfLive]);
 
-  if (targetScreen !== "player-scorecard") return null;
-
-  if (!competitor) {
-    return (
-      <div className="h-full bg-[#f5f1e6] text-[#0f3d2e] flex flex-col items-center justify-center p-8 text-center">
-        <p className="text-[16px] font-bold text-[#0f3d2e] font-serif">No Live Scorecard Selected</p>
-        <p className="text-[13px] text-[#0f3d2e]/60 mt-1">
-          Tap a friend currently playing on the course to view their live round.
-        </p>
-        <button
-          type="button"
-          onClick={() => (typeof goBack === "function" ? goBack("hub") : switchScreen("hub"))}
-          className="mt-4 px-5 py-2.5 rounded-full bg-[#0f3d2e] text-[#fffdf7] text-[13px] font-semibold cursor-pointer"
-        >
-          Back to Home
-        </button>
-      </div>
-    );
-  }
-
   // Detect whether player is actively playing Full 18, Front 9, or Back 9
-  const rawCompetitorHoles = Array.isArray(competitor.holes) ? competitor.holes : [];
+  const rawCompetitorHoles = Array.isArray(competitor?.holes) ? competitor.holes : [];
   const resolvedHolesMode: "FULL_18" | "FRONT_9" | "BACK_9" = (() => {
-    if (competitor.holesMode === "FRONT_9" || competitor.holesMode === "BACK_9" || competitor.holesMode === "FULL_18") {
+    if (competitor?.holesMode === "FRONT_9" || competitor?.holesMode === "BACK_9" || competitor?.holesMode === "FULL_18") {
       return competitor.holesMode;
     }
     if (rawCompetitorHoles.length > 0 && rawCompetitorHoles.length <= 9) {
@@ -292,7 +356,11 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
   const totalStats = calcSplit(holes);
 
   const thruCount = totalStats.playedCount > 0 ? totalStats.playedCount : 0;
-  const isFinished = totalStats.playedCount >= totalHolesCount;
+  const isFinished = Boolean(
+    competitor?.roundCompleted ||
+    competitor?.isCompleted ||
+    totalStats.playedCount >= totalHolesCount,
+  );
   const lastScoredHole = [...holes].reverse().find((h) => h.strokes !== null)?.hole ?? null;
   const activePlayingHole = isFinished
     ? holes[holes.length - 1]?.hole ?? (resolvedHolesMode === "FRONT_9" ? 9 : 18)
@@ -302,15 +370,15 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
   const focusedHole = holes.find((h) => h.hole === focusedHoleNum) || holes[0];
   const focusedHoleMeta = getScoreLabel(focusedHole.strokes, focusedHole.par);
 
-  const hcpNum = Number(competitor.hcp ?? 0);
-  const displayGross = totalStats.playedCount > 0 ? totalStats.gross : (competitor.gross ?? "—");
+  const hcpNum = Number(competitor?.hcp ?? 0);
+  const displayGross = totalStats.playedCount > 0 ? totalStats.gross : (competitor?.gross ?? "—");
   const computedNet =
     totalStats.playedCount > 0
       ? Math.max(0, totalStats.gross - Math.round((hcpNum * totalStats.playedCount) / 18))
-      : competitor.net ?? "—";
-  const toParDisplay = formatToParValue(competitor.toPar, totalStats.playedCount, totalStats.diff);
+      : competitor?.net ?? "—";
+  const toParDisplay = formatToParValue(competitor?.toPar, totalStats.playedCount, totalStats.diff);
 
-  const rawFormat = String(competitor.scoringFormat || activeTournament?.format || "STROKE_PLAY")
+  const rawFormat = String(competitor?.scoringFormat || activeTournament?.format || "STROKE_PLAY")
     .replace(/_/g, " ")
     .toLowerCase();
   const formatDisplay = rawFormat.includes("stableford")
@@ -319,7 +387,7 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
       ? "Match Play"
       : "Stroke Play";
   const stablefordPts =
-    competitor.stablefordPoints != null
+    competitor?.stablefordPoints != null
       ? competitor.stablefordPoints
       : rawFormat.includes("stableford")
         ? holes.reduce((pts, h) => {
@@ -329,9 +397,47 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
           }, 0)
         : null;
 
-  const displayName = formatPlayerName(competitor.name || "Golfer", competitor);
-  const firstName = (competitor.name || "Friend").trim().split(/\s+/)[0];
-  const courseSubtitle = competitor.club || competitor.courseName || competitor.tournament || "Golf Course";
+  const displayName = formatPlayerName(competitor?.name || "Golfer", competitor || {});
+  const firstName = (competitor?.name || "Friend").trim().split(/\s+/)[0];
+  const courseSubtitle = competitor?.club || competitor?.courseName || competitor?.tournament || "Golf Course";
+
+  // Notify spectator the moment a watched player transitions from in-progress to finished
+  useEffect(() => {
+    if (targetScreen !== "player-scorecard" || !competitor) return;
+    if (wasFinishedRef.current === null) {
+      wasFinishedRef.current = isFinished;
+      return;
+    }
+    if (!wasFinishedRef.current && isFinished) {
+      wasFinishedRef.current = true;
+      setJustFinishedBanner(true);
+      showToast?.(
+        `${displayName} finished their round · Gross ${displayGross} (${toParDisplay})`,
+        "success",
+        "ROUND FINISHED",
+      );
+    }
+  }, [targetScreen, competitor, isFinished, displayName, displayGross, toParDisplay, showToast]);
+
+  if (targetScreen !== "player-scorecard") return null;
+
+  if (!competitor) {
+    return (
+      <div className="h-full bg-[#f5f1e6] text-[#0f3d2e] flex flex-col items-center justify-center p-8 text-center">
+        <p className="text-[16px] font-bold text-[#0f3d2e] font-serif">No Live Scorecard Selected</p>
+        <p className="text-[13px] text-[#0f3d2e]/60 mt-1">
+          Tap a friend currently playing on the course to view their live round.
+        </p>
+        <button
+          type="button"
+          onClick={() => (typeof goBack === "function" ? goBack("hub") : switchScreen("hub"))}
+          className="mt-4 px-5 py-2.5 rounded-full bg-[#0f3d2e] text-[#fffdf7] text-[13px] font-semibold cursor-pointer"
+        >
+          Back to Home
+        </button>
+      </div>
+    );
+  }
 
   const handleShare = async () => {
     const shareText = `${displayName} is ${toParDisplay} (Gross ${displayGross}, Thru ${thruCount}/${totalHolesCount}) at ${courseSubtitle} on OpenClubOS.`;
@@ -477,7 +583,7 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
         <div className="flex items-center gap-2 shrink-0">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[10.5px] font-bold uppercase tracking-wide">
             <span className={`w-1.5 h-1.5 rounded-full bg-[#0f3d2e] ${!isFinished ? "animate-pulse" : ""}`} />
-            {isFinished ? "FINAL · 18" : `LIVE · THRU ${thruCount}`}
+            {isFinished ? `FINAL · ${totalHolesCount}` : `LIVE · THRU ${thruCount}`}
           </span>
           <button
             type="button"
@@ -492,6 +598,24 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
 
       {/* Scrollable Body */}
       <div className="flex-1 overflow-y-auto px-4 pb-5 space-y-3.5 scrollbar-hide">
+        {/* Round Finished Notification Banner (Appears when watched player completes their round) */}
+        {(justFinishedBanner || isFinished) && (
+          <div className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/15 px-3.5 py-3 flex items-center gap-3 shadow-[0_4px_14px_rgba(15,61,46,0.06)]">
+            <div className="w-10 h-10 rounded-[14px] bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-5 h-5 text-[#0f3d2e]" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] leading-tight">
+                Round Finished
+              </p>
+              <p className="text-[12.5px] font-medium text-[#0f3d2e] mt-0.5 leading-snug">
+                {displayName} completed all {totalHolesCount} holes · Gross{" "}
+                <span className="font-bold tabular-nums">{displayGross}</span> ({toParDisplay})
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* 1. Deep Forest Editorial Hero Card */}
         <div className="rounded-[24px] bg-[#0f3d2e] text-[#fffdf7] p-4 shadow-[0_10px_24px_rgba(15,61,46,0.16)]">
           <div className="flex items-center justify-between gap-3">

@@ -180,6 +180,80 @@ export function getAppHostname(): string {
   return "openclub.com";
 }
 
+function isCapacitorRuntimeEnv(): boolean {
+  if (typeof window === "undefined") {
+    return process.env.NEXT_PUBLIC_CAPACITOR_APP === "true";
+  }
+  return (
+    process.env.NEXT_PUBLIC_CAPACITOR_APP === "true" ||
+    Boolean(
+      (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } })
+        .Capacitor?.isNativePlatform?.(),
+    )
+  );
+}
+
+/**
+ * Resolves the REST API base URL safely across desktop localhost, mobile LAN browsers,
+ * reverse-proxied production origins, and native Capacitor WebViews.
+ */
+export function getMobileApiBase(): string {
+  const configured = (process.env.NEXT_PUBLIC_API_URL || "").trim().replace(/\/+$/, "");
+  if (typeof window === "undefined") {
+    return configured || "/api";
+  }
+  if (isCapacitorRuntimeEnv()) {
+    return configured || "http://10.0.2.2:3001/api";
+  }
+  const host = window.location.hostname;
+  const isLocalHost = host === "localhost" || host === "127.0.0.1";
+  if (configured && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(configured) && !isLocalHost) {
+    return "/api";
+  }
+  return configured || "/api";
+}
+
+/**
+ * Resolves the Socket.IO server origin safely across desktop, phone LAN browsers,
+ * reverse-proxied HTTPS hosts, and Capacitor apps.
+ */
+export function getMobileSocketUrl(): string {
+  const raw = (
+    process.env.NEXT_PUBLIC_WS_URL ||
+    process.env.NEXT_PUBLIC_API_URL ||
+    ""
+  )
+    .trim()
+    .replace(/\/api\/?$/i, "")
+    .replace(/\/+$/, "");
+
+  if (typeof window === "undefined") {
+    return /^https?:\/\//i.test(raw) ? raw : "http://localhost:3001";
+  }
+
+  const host = window.location.hostname;
+  const isLocalHost = host === "localhost" || host === "127.0.0.1";
+
+  if (isCapacitorRuntimeEnv()) {
+    return /^https?:\/\//i.test(raw) ? raw : "http://10.0.2.2:3001";
+  }
+
+  if (/^https?:\/\//i.test(raw)) {
+    const pointsToLoopback = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(raw);
+    if (!pointsToLoopback || isLocalHost) {
+      return raw;
+    }
+  }
+
+  if (isLocalHost) {
+    return "http://localhost:3001";
+  }
+  if (window.location.port === "3000") {
+    return `${window.location.protocol}//${host}:3001`;
+  }
+  return window.location.origin;
+}
+
 export function getUserInviteCode(player?: Partial<AuthenticatedPlayer> | { id?: string; name?: string; email?: string } | null): string {
   if (!player) return "";
   if (player.id && String(player.id).trim()) {

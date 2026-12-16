@@ -934,7 +934,25 @@ export function HubScreen({ ctx }: { ctx: any }) {
                             setScorecardViewSection("all");
                             switchScreen("player-scorecard");
                           } else {
-                            showToast?.(`${friend.name}'s live scorecard is syncing...`, "info", "LIVE ROUND");
+                            setSelectedPlayerForScorecard({
+                              id: friend.id,
+                              sessionId: friend.sessionId || null,
+                              tournamentId: null,
+                              mode: friend.mode || "casual",
+                              holesMode: friend.holesMode || "FULL_18",
+                              name: friend.name,
+                              initials: friend.initials,
+                              avatar: friend.avatar,
+                              hcp: friend.hcp ?? 0,
+                              club: eventSub,
+                              tournament: eventSub,
+                              toPar: computedToPar,
+                              thru: rawThru,
+                              gross: "--",
+                              holes: [],
+                            });
+                            setScorecardViewSection("all");
+                            switchScreen("player-scorecard");
                           }
                         }}
                         className="w-[206px] shrink-0 text-left rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3 shadow-[0_4px_14px_rgba(15,61,46,0.05)] hover:border-[#1f6b4f]/30 active:scale-[0.98] transition-all cursor-pointer flex flex-col justify-between gap-2.5"

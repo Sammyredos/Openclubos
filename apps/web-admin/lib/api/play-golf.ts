@@ -1,4 +1,20 @@
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api";
+function resolvePlayGolfApiBase(): string {
+  const configured = (process.env.NEXT_PUBLIC_API_URL || "").trim().replace(/\/+$/, "");
+  if (typeof window === "undefined") return configured || "/api";
+  const isCap =
+    process.env.NEXT_PUBLIC_CAPACITOR_APP === "true" ||
+    Boolean(
+      (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } })
+        .Capacitor?.isNativePlatform?.(),
+    );
+  if (isCap) return configured || "http://10.0.2.2:3001/api";
+  const host = window.location.hostname;
+  const isLocal = host === "localhost" || host === "127.0.0.1";
+  if (configured && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(configured) && !isLocal) {
+    return "/api";
+  }
+  return configured || "/api";
+}
 
 export type PlayGolfHolesMode = "FULL_18" | "FRONT_9" | "BACK_9";
 export type MiniTournamentFormat = "STROKE_PLAY" | "STABLEFORD";
@@ -114,6 +130,8 @@ export interface FriendPlayingNowItem {
   miniTournamentId?: string;
   joinCode?: string;
   casualRoundId?: string;
+  isCompleted?: boolean;
+  roundCompleted?: boolean;
 }
 
 export interface MiniTournamentLookup {
@@ -146,7 +164,7 @@ async function playGolfFetch<T>(
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetch(`${resolvePlayGolfApiBase()}${path}`, {
     ...options,
     headers,
     credentials: "include",
@@ -524,6 +542,15 @@ export const playGolfApi = {
       return inflight;
     };
   })(),
+
+  getFriendSessionLive: (sessionId: string, targetUserId?: string, token?: string | null) => {
+    const qs = targetUserId ? `?userId=${encodeURIComponent(targetUserId)}` : "";
+    return playGolfFetch<FriendPlayingNowItem>(
+      `/play-golf/friends-playing/${encodeURIComponent(sessionId)}${qs}`,
+      {},
+      token,
+    );
+  },
 };
 
 // ── Play Golf Offline Hole Score Queue (localStorage-backed auto-sync) ──

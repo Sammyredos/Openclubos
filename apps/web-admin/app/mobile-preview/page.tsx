@@ -155,6 +155,8 @@ import {
   formatCompactFee,
   formatTournamentDuration,
   nativeShare,
+  getMobileApiBase,
+  getMobileSocketUrl,
 } from "./_lib/helpers";
 import { DART_CODE_MAP } from "./_lib/dart-snippets";
 import { GroupPlayerAvatarItem } from "./_components/GroupPlayerAvatarItem";
@@ -1230,6 +1232,10 @@ export default function MobilePreviewPage() {
   }[]>([]);
   const [simulatedActiveFriendIds, setSimulatedActiveFriendIds] = useState<string[]>([]);
   const [playGolfFriendsPlaying, setPlayGolfFriendsPlaying] = useState<FriendPlayingNowItem[]>([]);
+  const [lastPlayGolfSocketEvent, setLastPlayGolfSocketEvent] = useState<{
+    payload: any;
+    receivedAt: number;
+  } | null>(null);
 
   // --- Online Status Detection System (Loaded dynamically from database / API / socket) ---
   const [onlinePlayerIds, setOnlinePlayerIds] = useState<Set<string>>(new Set());
@@ -1564,14 +1570,16 @@ export default function MobilePreviewPage() {
     });
   }, [registeredPlayers, courseHoles, activeTournament, simulatedActiveFriendIds]);
 
-  // Keep scorecard competitor in sync
+  // Keep tournament default scorecard competitor in sync without ever wiping Play Golf or actively viewed scorecards
   useEffect(() => {
-    if (!selectedPlayerForScorecard && activeCompetitorsData.length > 0) {
+    if (
+      !selectedPlayerForScorecard &&
+      activeCompetitorsData.length > 0 &&
+      activeScreen !== "player-scorecard"
+    ) {
       setSelectedPlayerForScorecard(activeCompetitorsData[0]);
-    } else if (activeCompetitorsData.length === 0) {
-      setSelectedPlayerForScorecard(null);
     }
-  }, [activeCompetitorsData, selectedPlayerForScorecard]);
+  }, [activeCompetitorsData, selectedPlayerForScorecard, activeScreen]);
 
   // --- Real Player Authentication State ---
   const [loginEmail, setLoginEmail] = useState("");
@@ -2229,10 +2237,6 @@ export default function MobilePreviewPage() {
 
   const isPlayerOnline = useCallback((player: any): boolean => {
     if (!player) return false;
-    // Explicit offline flag takes highest precedence
-    if (player.isOnline === false || player.online === false) return false;
-    // Explicit verified online flag
-    if (player.isOnline === true || player.online === true) return true;
 
     const pId = String(player.id || player.userId || "").toLowerCase().trim();
     const pName = String(player.name || [player.firstName, player.lastName].filter(Boolean).join(" ")).toLowerCase().trim();
@@ -2241,10 +2245,13 @@ export default function MobilePreviewPage() {
     // Authenticated user themselves is always online in this active session
     if (isAccountUser(player)) return true;
 
-    // Real-time verified presence registry
+    // Live verified presence registry always beats any stale/frozen object property
     if (pId && onlinePlayerIds.has(pId)) return true;
     if (pName && onlinePlayerIds.has(pName)) return true;
     if (pEmail && onlinePlayerIds.has(pEmail)) return true;
+
+    // Fallback to explicit online flag only when present
+    if (player.isOnline === true || player.online === true) return true;
 
     return false;
   }, [onlinePlayerIds, isAccountUser]);
@@ -2283,7 +2290,7 @@ export default function MobilePreviewPage() {
       setUnreadMessagesCount((prev) => Math.max(0, prev - currentCount));
     }
 
-    const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+    const backendBase = getMobileApiBase();
     const currentUserId = authenticatedPlayer?.id || "player-user";
     const token = typeof window !== "undefined" ? getInMemoryMobileToken() : null;
     const headers: Record<string, string> = { "Content-Type": "application/json", "x-user-id": currentUserId };
@@ -2291,6 +2298,7 @@ export default function MobilePreviewPage() {
 
     fetch(`${backendBase}/friends/messages/mark-read`, {
       method: "POST",
+      credentials: "include",
       headers,
       body: JSON.stringify({ friendId: friend.id || friend.userId || friend.name }),
     }).catch(() => null);
@@ -2324,13 +2332,18 @@ export default function MobilePreviewPage() {
     const fetchOnlinePresence = async () => {
       if (typeof document !== "undefined" && document.hidden) return;
       try {
-        const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-        const token = typeof window !== "undefined" ? (getInMemoryMobileToken()) : null;
-        if (!token) return;
-        const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+        const backendBase = getMobileApiBase();
+        const token = typeof window !== "undefined" ? getInMemoryMobileToken() : null;
+        if (!token && !authenticatedPlayer?.id) return;
+        const headers: Record<string, string> = {};
+        if (token) headers["Authorization"] = `Bearer ${token}`;
         if (authenticatedPlayer?.id) headers["x-user-id"] = authenticatedPlayer.id;
 
-        const res = await fetch(`${backendBase}/friends/online`, { headers }).catch(() => null);
+        const res = await fetch(`${backendBase}/friends/online`, {
+          credentials: "include",
+          headers,
+          cache: "no-store",
+        }).catch(() => null);
         if (res && res.ok) {
           const data = await res.json().catch(() => null);
           if (isMounted && Array.isArray(data?.onlineUserIds)) {
@@ -2351,7 +2364,7 @@ export default function MobilePreviewPage() {
       isMounted = false;
       clearInterval(interval);
     };
-  }, [authenticatedPlayer?.id]);
+  }, [authenticatedPlayer?.id, acceptedFriendIds.length]);
 
   // Fetch unread direct messages count authoritatively from backend database/API on mount and interval
   useEffect(() => {
@@ -2923,24 +2936,19 @@ export default function MobilePreviewPage() {
       typeof window !== "undefined"
         ? getInMemoryMobileToken()
         : null;
-    if (!token || !authenticatedPlayer?.id) return;
+    if (!authenticatedPlayer?.id) return;
     const userId = authenticatedPlayer.id;
 
-    const getSocketUrl = () => {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-      try {
-        const parsed = new URL(apiUrl);
-        return `${parsed.protocol}//${parsed.host}`;
-      } catch {
-        return "http://localhost:3001";
-      }
-    };
-
-    const socketUrl = getSocketUrl();
+    const socketUrl = getMobileSocketUrl();
     const socket = io(socketUrl, {
       query: { userId },
-      auth: { token },
-      extraHeaders: { Authorization: `Bearer ${token}` },
+      ...(token
+        ? {
+            auth: { token },
+            extraHeaders: { Authorization: `Bearer ${token}` },
+          }
+        : {}),
+      withCredentials: true,
       transports: ["websocket", "polling"],
       reconnection: true,
       reconnectionAttempts: 10,
@@ -2950,12 +2958,12 @@ export default function MobilePreviewPage() {
 
     socket.on("connect", () => {
       socket.emit("subscribe:user", { userId });
-      if (authenticatedPlayer?.id) socket.emit("subscribe:user", { userId: authenticatedPlayer.id });
       if (authenticatedPlayer?.email) socket.emit("subscribe:user", { userId: authenticatedPlayer.email });
-      if (authenticatedPlayer?.name) socket.emit("subscribe:user", { userId: authenticatedPlayer.name });
       socket.emit("presence:get_online", {}, (res: any) => {
         if (Array.isArray(res?.onlineUserIds)) {
-          setOnlinePlayerIds(new Set(res.onlineUserIds.map((id: string) => String(id).toLowerCase().trim())));
+          const next = new Set<string>(res.onlineUserIds.map((id: string) => String(id).toLowerCase().trim()));
+          next.add(String(userId).toLowerCase().trim());
+          setOnlinePlayerIds(next);
         }
       });
     });
@@ -3315,9 +3323,10 @@ export default function MobilePreviewPage() {
       }
     });
 
-    // 8. Live Friend Playing Status Update — keep hole, score, and full scorecard atomically synchronized
+    // 8. Live Friend Playing Status Update — keep hole, score, completion, and scorecard atomically synchronized
     socket.on("friend:playing_update", (payload: any) => {
       if (!payload || !payload.friendId) return;
+      setLastPlayGolfSocketEvent({ payload, receivedAt: Date.now() });
       if (payload.isPlaying) {
         const nextThru =
           typeof payload.thru === "number"
@@ -3334,12 +3343,14 @@ export default function MobilePreviewPage() {
               ? {
                   ...p,
                   sessionId: payload.sessionId || p.sessionId,
+                  mode: payload.mode || p.mode,
                   holesMode: payload.holesMode || p.holesMode,
                   courseName: payload.courseName || p.courseName,
                   holesCompleted: nextThru !== undefined ? nextThru : p.holesCompleted,
                   toPar: nextToPar ?? p.toPar,
                   totalStrokes: typeof payload.gross === "number" ? payload.gross : p.totalStrokes,
                   score: nextToPar ?? p.score,
+                  ...(Array.isArray(payload.holes) ? { holes: payload.holes } : {}),
                 }
               : p,
           );
@@ -3352,6 +3363,8 @@ export default function MobilePreviewPage() {
                 ? {
                     ...f,
                     sessionId: payload.sessionId || (f as any).sessionId,
+                    mode: payload.mode || (f as any).mode || "casual",
+                    holesMode: payload.holesMode || (f as any).holesMode,
                     thru: nextThru !== undefined ? nextThru : (f as any).thru,
                     holeNumber: nextThru !== undefined ? nextThru : (f as any).holeNumber,
                     courseName: payload.courseName || (f as any).courseName,
@@ -3368,6 +3381,8 @@ export default function MobilePreviewPage() {
             {
               id: payload.friendId,
               sessionId: payload.sessionId,
+              mode: payload.mode || "casual",
+              holesMode: payload.holesMode,
               name: payload.name || "Friend",
               initials,
               score: nextToPar || "E",
@@ -7169,7 +7184,7 @@ export default function MobilePreviewPage() {
     let cancelled = false;
     (async () => {
       try {
-        const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+        const backendBase = getMobileApiBase();
         const res = await fetch(`${backendBase}/registrations/my`, {
           credentials: "include",
           headers: token ? { Authorization: `Bearer ${token}` } : undefined,
@@ -8095,8 +8110,8 @@ export default function MobilePreviewPage() {
     async function fetchLeaderboard() {
       setIsLoadingLeaderboard(true);
       try {
-        const backendBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
-        const res = await fetch(`${backendBase}/scores/tournament/${tournamentId}/leaderboard-data`).catch(() => null);
+        const backendBase = getMobileApiBase();
+        const res = await fetch(`${backendBase}/scores/tournament/${tournamentId}/leaderboard-data`, { credentials: "include" }).catch(() => null);
         if (res && res.ok) {
           const data = await res.json().catch(() => null);
           if (isMounted && Array.isArray(data?.registrations)) {
@@ -9511,6 +9526,7 @@ export default function MobilePreviewPage() {
       setActivePlayersSearchQuery,
       selectedPlayerForScorecard,
       setSelectedPlayerForScorecard,
+      lastPlayGolfSocketEvent,
       refreshLiveLeaderboard: () => setRegistrationRefreshTick((t) => t + 1),
       selectedPlayerForProfile,
       setSelectedPlayerForProfile,
