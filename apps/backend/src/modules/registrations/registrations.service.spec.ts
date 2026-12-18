@@ -42,10 +42,14 @@ describe('RegistrationsService', () => {
       registration: {
         count: jest.fn(),
         findFirst: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
         findUnique: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
         delete: jest.fn(),
+      },
+      coachingBooking: {
+        findMany: jest.fn().mockResolvedValue([]),
       },
       clubWallet: {
         findUnique: jest.fn(),

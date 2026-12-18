@@ -225,6 +225,11 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
             'Player is disqualified for this tournament',
           );
         }
+        if (String(registration.status) === 'NO_RETURN') {
+          throw new ForbiddenException(
+            'Your tournament round was closed as No Return (NR) and can no longer be scored.',
+          );
+        }
 
         const isAdmin =
           currentUser.role === UserRole.SUPER_ADMIN ||
@@ -1063,7 +1068,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
       this.prisma.registration.findMany({
         where: {
           tournamentId,
-          status: { in: ['APPROVED', 'DISQUALIFIED'] },
+          status: { in: ['APPROVED', 'DISQUALIFIED', 'NO_RETURN'] },
           OR: [
             { paymentStatus: 'PAID' },
             { tournament: { requiresPayment: false } },
@@ -1555,12 +1560,12 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
       };
     });
 
-    // Separate active players from disqualified / withdrawn players
+    // Separate active players from disqualified / withdrawn / no-return (NR) players
     const activePlayers = playerScores.filter(
-      (p) => p.status !== 'DISQUALIFIED',
+      (p) => p.status !== 'DISQUALIFIED' && p.status !== 'NO_RETURN',
     );
     const disqualifiedPlayers = playerScores.filter(
-      (p) => p.status === 'DISQUALIFIED',
+      (p) => p.status === 'DISQUALIFIED' || p.status === 'NO_RETURN',
     );
 
     // Sort active players by Net Score asc
@@ -1814,7 +1819,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
       this.prisma.registration.findMany({
         where: {
           userId,
-          status: RegistrationStatus.DISQUALIFIED,
+          status: { in: [RegistrationStatus.DISQUALIFIED, RegistrationStatus.NO_RETURN] },
         },
         select: { tournamentId: true },
       }),

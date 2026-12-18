@@ -10,12 +10,14 @@ import {
 } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import {
+  CoachingBookingStatus,
   CourseStatus,
   FriendshipStatus,
   MiniTournamentFormat,
   MiniTournamentStatus,
   PlayGolfHolesMode,
   PlayGolfRoundStatus,
+  RegistrationStatus,
   TournamentStatus,
 } from '@prisma/client';
 import { PrismaService } from '../../common/prisma.service';
@@ -562,10 +564,126 @@ export class PlayGolfService {
 
   // ── NORMAL GAME (CASUAL ROUND) ──
 
+  /**
+   * Hard-blocks starting a Normal Round or creating/joining/scheduling a Mini Tour
+   * on any calendar day the player already has an Official Club Tournament or Pro Coaching Booking.
+   */
+  private async assertNoScheduleConflictForDate(userId: string, targetDate: Date) {
+    const toDayStartUtc = (d: Date) =>
+      new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 0, 0, 0, 0));
+    const toDayEndUtc = (d: Date) =>
+      new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 23, 59, 59, 999));
+
+    const dayStart = toDayStartUtc(targetDate);
+    const dayEnd = toDayEndUtc(targetDate);
+
+    const [regs, bookings] = await Promise.all([
+      this.prisma.registration.findMany({
+        where: {
+          userId,
+          status: { in: [RegistrationStatus.PENDING, RegistrationStatus.APPROVED] },
+          tournament: {
+            deletedAt: null,
+            status: { in: [TournamentStatus.REGISTRATION_OPEN, TournamentStatus.ONGOING] },
+          },
+        },
+        select: {
+          tournament: {
+            select: {
+              id: true,
+              name: true,
+              startDate: true,
+              endDate: true,
+              entryFee: true,
+              currency: true,
+              status: true,
+            },
+          },
+        },
+      }),
+      this.prisma.coachingBooking.findMany({
+        where: {
+          playerId: userId,
+          scheduledStart: { gte: dayStart, lte: dayEnd },
+          OR: [
+            { status: CoachingBookingStatus.CONFIRMED },
+            {
+              status: CoachingBookingStatus.PENDING_PAYMENT,
+              createdAt: { gte: new Date(Date.now() - 30 * 60 * 1000) },
+            },
+          ],
+        },
+        select: {
+          id: true,
+          scheduledStart: true,
+          scheduledEnd: true,
+          totalPaidAmount: true,
+          grossAmount: true,
+          currency: true,
+          status: true,
+          service: { select: { title: true } },
+          pro: { select: { firstName: true, lastName: true } },
+        },
+        orderBy: { scheduledStart: 'asc' },
+        take: 1,
+      }),
+    ]);
+
+    const tournClash = regs.find((r) => {
+      if (!r.tournament?.startDate) return false;
+      const tStart = toDayStartUtc(new Date(r.tournament.startDate));
+      const tEnd = toDayEndUtc(new Date(r.tournament.endDate || r.tournament.startDate));
+      return dayStart <= tEnd && tStart <= dayEnd;
+    });
+
+    if (tournClash) {
+      const t = tournClash.tournament;
+      const isOngoing = t.status === TournamentStatus.ONGOING;
+      throw new ConflictException({
+        code: 'SCHEDULE_CONFLICT',
+        conflictType: 'TOURNAMENT',
+        id: t.id,
+        title: t.name,
+        startDate: t.startDate,
+        endDate: t.endDate || t.startDate,
+        amount: Number(t.entryFee ?? 0),
+        currency: t.currency || 'NGN',
+        status: t.status,
+        isOngoing,
+        message: isOngoing
+          ? `You have an ongoing tournament (${t.name}) on this day.`
+          : `You already have a registered tournament (${t.name}) on this day.`,
+      });
+    }
+
+    const bookingClash = bookings[0];
+    if (bookingClash) {
+      const proName =
+        `${bookingClash.pro?.firstName || ''} ${bookingClash.pro?.lastName || ''}`.trim() ||
+        'Club Pro';
+      const title = bookingClash.service?.title || 'Pro Coaching Session';
+      throw new ConflictException({
+        code: 'SCHEDULE_CONFLICT',
+        conflictType: 'COACHING_BOOKING',
+        id: bookingClash.id,
+        title,
+        proName,
+        startDate: bookingClash.scheduledStart,
+        endDate: bookingClash.scheduledEnd,
+        amount: Number(bookingClash.totalPaidAmount ?? bookingClash.grossAmount ?? 0),
+        currency: bookingClash.currency || 'NGN',
+        status: bookingClash.status,
+        isOngoing: false,
+        message: `You have a Pro lesson (${title} with ${proName}) booked on this day.`,
+      });
+    }
+  }
+
   async startCasualRound(
     userId: string,
     dto: { courseId: string; holesMode?: PlayGolfHolesMode },
   ) {
+    await this.assertNoScheduleConflictForDate(userId, new Date());
     const existingScoredRound = await this.prisma.casualRound.findFirst({
       where: { userId, status: PlayGolfRoundStatus.IN_PROGRESS, holesCompleted: { gt: 0 } },
       include: { course: { select: { name: true } } },
@@ -869,6 +987,7 @@ export class PlayGolfService {
         ? dto.format
         : MiniTournamentFormat.STROKE_PLAY;
     const scheduledAt = this.parseScheduledAt(dto.scheduledAt);
+    await this.assertNoScheduleConflictForDate(hostId, scheduledAt || new Date());
 
     const [courseInfo, hostUser] = await Promise.all([
       this.getCourseWithLogoAndHoles(dto.courseId, holesMode),
@@ -986,7 +1105,9 @@ export class PlayGolfService {
     }
 
     if (dto.scheduledAt !== undefined) {
-      updateData.scheduledAt = this.parseScheduledAt(dto.scheduledAt);
+      const parsedScheduled = this.parseScheduledAt(dto.scheduledAt);
+      await this.assertNoScheduleConflictForDate(hostId, parsedScheduled || new Date());
+      updateData.scheduledAt = parsedScheduled;
     }
 
     const updated = await this.prisma.miniTournament.update({
@@ -1123,6 +1244,7 @@ export class PlayGolfService {
 
     const alreadyJoined = mt.participants.some((p) => p.userId === userId);
     if (!alreadyJoined) {
+      await this.assertNoScheduleConflictForDate(userId, mt.scheduledAt || new Date());
       // Players can join unlimited WAITING/scheduled tours.
       // Only check ongoing conflict if the target tour is ALREADY IN_PROGRESS (ongoing).
       if (mt.status === MiniTournamentStatus.IN_PROGRESS) {

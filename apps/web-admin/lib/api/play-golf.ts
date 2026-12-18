@@ -172,7 +172,11 @@ async function playGolfFetch<T>(
   });
   const data = await res.json().catch(() => null);
   if (!res.ok) {
-    throw new Error(data?.message || `Request failed (${res.status})`);
+    const error = new Error(data?.message || `Request failed (${res.status})`);
+    if (data?.code === "SCHEDULE_CONFLICT") {
+      (error as any).conflict = data;
+    }
+    throw error;
   }
   return data as T;
 }

@@ -125,6 +125,7 @@ export interface CoachingBookingItem {
   status: "PENDING_PAYMENT" | "CONFIRMED" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
   rescheduleCount: number;
   canReschedule?: boolean;
+  isTeaching?: boolean;
   rescheduleCutoffHours?: number;
   proposedStart?: string | null;
   proposedEnd?: string | null;

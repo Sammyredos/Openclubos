@@ -300,12 +300,7 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
             if (isCoachingOrProNotif) {
               const isProStudioTarget =
                 parsedData?.type === "PRO_VERIFICATION" ||
-                parsedData?.type === "COACHING_PAYOUT" ||
-                titleLower.includes("new lesson booking") ||
-                titleLower.includes("pack lesson booked") ||
-                titleLower.includes("review") ||
-                titleLower.includes("auto-completed") ||
-                titleLower.includes("upcoming lesson (24h)");
+                parsedData?.type === "COACHING_PAYOUT";
               ctx?.setPendingCoachingView?.(isProStudioTarget ? "my-coaching" : "my-lessons");
               switchScreen("pro-coaching");
             }

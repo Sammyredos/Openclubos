@@ -1478,17 +1478,18 @@ export class CoachingService {
     return confirmed;
   }
 
-  async getMyPlayerBookings(playerId: string) {
+  async getMyPlayerBookings(userId: string) {
     const config = await this.getPlatformConfig();
     const bookings = await this.prisma.coachingBooking.findMany({
       where: {
-        playerId,
+        OR: [{ playerId: userId }, { proId: userId }],
         status: { not: CoachingBookingStatus.PENDING_PAYMENT },
       },
       include: {
         service: { select: { id: true, title: true, durationMinutes: true, category: true, sessionCount: true, maxPlayers: true } },
         club: { select: { id: true, name: true, logo: true } },
         pro: { select: { id: true, firstName: true, lastName: true, profilePhoto: true } },
+        player: { select: { id: true, firstName: true, lastName: true, email: true, profilePhoto: true, handicap: true } },
         review: true,
         pack: { select: { id: true, totalSessions: true, usedSessions: true, expiresAt: true } },
       },
@@ -1499,18 +1500,22 @@ export class CoachingService {
     const cutoffMs = config.rescheduleCutoffHours * 60 * 60 * 1000;
 
     return bookings.map((b) => {
+      const isTeaching = b.proId === userId;
       const msUntil = b.scheduledStart.getTime() - nowMs;
-      const canReschedule =
-        b.status === CoachingBookingStatus.CONFIRMED &&
-        msUntil >= cutoffMs &&
-        b.rescheduleCount < config.maxReschedules;
+      const canReschedule = isTeaching
+        ? b.status === CoachingBookingStatus.CONFIRMED && msUntil > 0
+        : b.status === CoachingBookingStatus.CONFIRMED &&
+          msUntil >= cutoffMs &&
+          b.rescheduleCount < config.maxReschedules;
       const completedRef = b.completedAt || b.updatedAt;
       const canDispute =
+        !isTeaching &&
         b.status === CoachingBookingStatus.COMPLETED &&
         !b.disputedAt &&
         nowMs - completedRef.getTime() <= DISPUTE_WINDOW_MS;
       return {
         ...b,
+        isTeaching,
         canReschedule,
         canDispute,
         rescheduleCutoffHours: config.rescheduleCutoffHours,

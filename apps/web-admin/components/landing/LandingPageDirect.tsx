@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { BrandLogo } from "@/components/ui/brand-logo";
+import { LiveLeaderboardsHub } from "@/components/landing/LiveLeaderboardsHub";
+import { ClubEventVsMiniTourSection } from "@/components/landing/ClubEventVsMiniTourSection";
 import {
   Lightbulb,
   ChevronDown,
@@ -107,6 +109,19 @@ export function LandingPageDirect() {
 
             {/* Nav Links */}
             <div className="hidden lg:flex items-center gap-8">
+              <Link
+                href="#leaderboards"
+                className="text-sm font-semibold text-[#5B6B7F] hover:text-[#009A60] transition-colors flex items-center gap-1.5 no-underline"
+              >
+                <span className="w-2 h-2 rounded-full bg-[#009A60] animate-pulse" />
+                Live Leaderboards
+              </Link>
+              <Link
+                href="#play-modes"
+                className="text-sm font-semibold text-[#5B6B7F] hover:text-[#009A60] transition-colors no-underline"
+              >
+                Club Event vs Mini Tour
+              </Link>
               <div className="group relative">
                 <Link
                   href="#features"
@@ -115,30 +130,23 @@ export function LandingPageDirect() {
                   Features <ChevronDown className="w-3 h-3 transition-transform group-hover:translate-y-0.5" />
                 </Link>
               </div>
-              <div className="group relative">
-                <Link
-                  href="#how-it-works"
-                  className="text-sm font-semibold text-[#5B6B7F] hover:text-[#009A60] transition-colors flex items-center gap-1 no-underline"
-                >
-                  Solutions <ChevronDown className="w-3 h-3 transition-transform group-hover:translate-y-0.5" />
-                </Link>
-              </div>
               <Link
                 href="#pricing"
                 className="text-sm font-semibold text-[#5B6B7F] hover:text-[#009A60] transition-colors no-underline"
               >
                 Pricing
               </Link>
-              <Link
-                href="#features"
-                className="text-sm font-semibold text-[#5B6B7F] hover:text-[#009A60] transition-colors no-underline"
-              >
-                Changelog
-              </Link>
             </div>
           </div>
 
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-4 sm:gap-6">
+            <Link
+              href="/mobile-preview"
+              className="hidden sm:inline-flex items-center gap-1.5 text-sm font-semibold text-[#009A60] hover:text-[#008754] transition-colors no-underline"
+            >
+              <Smartphone className="w-4 h-4" />
+              Player App
+            </Link>
             <Link
               href="/login"
               className="text-sm font-bold text-[#0F172A] hover:text-[#009A60] transition-colors no-underline"
@@ -147,7 +155,7 @@ export function LandingPageDirect() {
             </Link>
             <Link
               href="/signup-organisation"
-              className="bg-[#009A60] hover:bg-[#008754] text-white px-6 py-3 rounded-xl font-bold text-sm transition-all shadow-lg shadow-[#009A60]/10 no-underline"
+              className="bg-[#009A60] hover:bg-[#008754] text-white px-5 sm:px-6 py-3 rounded-xl font-bold text-sm transition-all shadow-lg shadow-[#009A60]/10 no-underline"
             >
               Get Started Free
             </Link>
@@ -483,6 +491,12 @@ export function LandingPageDirect() {
           </div>
         </div>
       </section>
+
+      {/* 3.5 Live Public Leaderboards Hub */}
+      <LiveLeaderboardsHub />
+
+      {/* 3.6 Official Club Event vs Mini Tour Comparison */}
+      <ClubEventVsMiniTourSection />
 
       {/* 4. Metrics & Impact Stats */}
       <section className="py-20 bg-white">

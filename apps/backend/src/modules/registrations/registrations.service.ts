@@ -5,6 +5,7 @@ import {
   ConflictException,
   ForbiddenException,
 } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import {
   CoachingBookingStatus,
   RegistrationStatus,
@@ -1549,9 +1550,188 @@ export class RegistrationsService {
     };
   }
 
+  /**
+   * Computes a player's per-round official tournament phase (strictly for Official Club Tournaments,
+   * never Mini Tournaments or Casual Rounds):
+   * - 0 holes scored within 1 hour of tee time -> CAN_START ("Start Round")
+   * - 0 holes scored > 1 hour past tee time -> NR (No Return, closes entire tournament for player)
+   * - 1..totalHoles-1 holes scored within 6h (18-hole) / 3h (9-hole) -> IN_PROGRESS ("Resume Round")
+   * - totalHoles scored -> COMPLETED
+   */
+  private computeOfficialRoundState(params: {
+    registrationStatus: RegistrationStatus;
+    tournamentStatus: TournamentStatus;
+    tournamentStartDate?: Date | null;
+    tournamentHoles?: number | null;
+    groupings?: Array<{ group?: { id: string; day?: number | null; startTime?: Date | null } | null }>;
+    holesCompleted: number;
+    now?: Date;
+  }) {
+    const now = params.now || new Date();
+    const totalHoles = Math.max(9, Number(params.tournamentHoles || 18));
+    const startWindowMs = 60 * 60 * 1000; // Strict 1-hour start window
+    const finishWindowMs = totalHoles <= 9 ? 3 * 60 * 60 * 1000 : 6 * 60 * 60 * 1000;
+
+    // Determine player's tee time for their active/earliest group, falling back to 08:00 UTC on tournament startDate
+    const sortedGroups = [...(params.groupings || [])]
+      .map((g) => g?.group)
+      .filter((g): g is NonNullable<typeof g> => Boolean(g))
+      .sort((a, b) => Number(b.day ?? 1) - Number(a.day ?? 1));
+    const activeGroup = sortedGroups[0] || null;
+
+    let teeTime: Date | null = activeGroup?.startTime ? new Date(activeGroup.startTime) : null;
+    if (!teeTime || isNaN(teeTime.getTime())) {
+      if (params.tournamentStartDate) {
+        const s = new Date(params.tournamentStartDate);
+        if (!isNaN(s.getTime())) {
+          // If startDate was stored at midnight, default tee-off to 08:00 UTC
+          const hasExplicitTime = s.getUTCHours() !== 0 || s.getUTCMinutes() !== 0;
+          teeTime = hasExplicitTime
+            ? s
+            : new Date(Date.UTC(s.getUTCFullYear(), s.getUTCMonth(), s.getUTCDate(), 8, 0, 0, 0));
+        }
+      }
+    }
+
+    const holesCompleted = Math.max(0, Number(params.holesCompleted || 0));
+    const startWindowEndsAt = teeTime ? new Date(teeTime.getTime() + startWindowMs) : null;
+    const finishWindowEndsAt = teeTime ? new Date(teeTime.getTime() + finishWindowMs) : null;
+
+    let phase: 'BEFORE_TEE_TIME' | 'CAN_START' | 'IN_PROGRESS' | 'COMPLETED' | 'NR' | 'DQ' =
+      'BEFORE_TEE_TIME';
+
+    if (params.registrationStatus === RegistrationStatus.NO_RETURN) {
+      phase = 'NR';
+    } else if (params.registrationStatus === RegistrationStatus.DISQUALIFIED) {
+      phase = 'DQ';
+    } else if (params.tournamentStatus === TournamentStatus.COMPLETED) {
+      phase = holesCompleted >= totalHoles ? 'COMPLETED' : 'NR';
+    } else if (params.tournamentStatus !== TournamentStatus.ONGOING) {
+      phase = 'BEFORE_TEE_TIME';
+    } else if (holesCompleted >= totalHoles) {
+      phase = 'COMPLETED';
+    } else if (holesCompleted > 0) {
+      if (finishWindowEndsAt && now.getTime() > finishWindowEndsAt.getTime()) {
+        phase = 'NR';
+      } else {
+        phase = 'IN_PROGRESS';
+      }
+    } else {
+      // 0 holes scored on an ONGOING official tournament
+      if (teeTime && now.getTime() < teeTime.getTime() - 15 * 60 * 1000) {
+        phase = 'BEFORE_TEE_TIME';
+      } else if (startWindowEndsAt && now.getTime() > startWindowEndsAt.getTime()) {
+        phase = 'NR';
+      } else {
+        phase = 'CAN_START';
+      }
+    }
+
+    return {
+      phase,
+      holesCompleted,
+      totalHoles,
+      nextHole: Math.min(totalHoles, holesCompleted + 1),
+      teeTime: teeTime ? teeTime.toISOString() : null,
+      startWindowEndsAt: startWindowEndsAt ? startWindowEndsAt.toISOString() : null,
+    };
+  }
+
+  /**
+   * Every 10 minutes, closes Official Club Tournament registrations as NO_RETURN (NR)
+   * if the player did not start within 1 hour of their tee time (or abandoned mid-round past cutoff).
+   * Strictly applies ONLY to Official Tournaments — Mini Tournaments & Normal Rounds are untouched.
+   */
+  @Cron(CronExpression.EVERY_10_MINUTES)
+  async enforceOfficialTournamentNoReturn() {
+    const now = new Date();
+    const ongoingRegs = await this.prisma.registration.findMany({
+      where: {
+        status: RegistrationStatus.APPROVED,
+        tournament: { status: TournamentStatus.ONGOING, deletedAt: null },
+      },
+      select: {
+        id: true,
+        userId: true,
+        tournamentId: true,
+        status: true,
+        groupings: {
+          select: {
+            group: { select: { id: true, day: true, startTime: true } },
+          },
+        },
+        tournament: {
+          select: { id: true, name: true, status: true, startDate: true, holes: true },
+        },
+      },
+    });
+    if (ongoingRegs.length === 0) return;
+
+    const userIds = Array.from(new Set(ongoingRegs.map((r) => r.userId)));
+    const tournIds = Array.from(new Set(ongoingRegs.map((r) => r.tournamentId)));
+    const scores = await this.prisma.score.findMany({
+      where: {
+        userId: { in: userIds },
+        group: { tournamentId: { in: tournIds } },
+      },
+      select: {
+        userId: true,
+        hole: { select: { number: true } },
+        group: { select: { tournamentId: true, day: true } },
+      },
+    });
+
+    const scoresByKey = new Map<string, Array<{ holeNum: number; day: number }>>();
+    for (const s of scores) {
+      const tId = s.group?.tournamentId;
+      if (!tId) continue;
+      const k = `${s.userId}:${tId}`;
+      const list = scoresByKey.get(k) || [];
+      list.push({ holeNum: s.hole.number, day: Number(s.group?.day ?? 1) });
+      scoresByKey.set(k, list);
+    }
+
+    for (const reg of ongoingRegs) {
+      const all = scoresByKey.get(`${reg.userId}:${reg.tournamentId}`) || [];
+      let holesCompleted = 0;
+      if (all.length > 0) {
+        const maxDay = Math.max(...all.map((x) => x.day));
+        holesCompleted = new Set(all.filter((x) => x.day === maxDay).map((x) => x.holeNum)).size;
+      }
+      const state = this.computeOfficialRoundState({
+        registrationStatus: reg.status,
+        tournamentStatus: reg.tournament.status,
+        tournamentStartDate: reg.tournament.startDate,
+        tournamentHoles: reg.tournament.holes,
+        groupings: reg.groupings,
+        holesCompleted,
+        now,
+      });
+
+      if (state.phase === 'NR') {
+        await this.prisma.registration.updateMany({
+          where: { id: reg.id, status: RegistrationStatus.APPROVED },
+          data: { status: RegistrationStatus.NO_RETURN },
+        });
+        await this.notificationsService
+          .createNotification({
+            userId: reg.userId,
+            title: 'No Return (NR) Recorded',
+            body:
+              holesCompleted === 0
+                ? `You did not start ${reg.tournament.name} within 1 hour of your tee time. Your event has been closed as No Return (NR).`
+                : `Your round in ${reg.tournament.name} was not completed before cutoff and has been closed as No Return (NR).`,
+            type: NotificationType.TOURNAMENT_UPDATE,
+            data: { tournamentId: reg.tournamentId, status: 'NO_RETURN' },
+          })
+          .catch(() => {});
+      }
+    }
+  }
+
   async getMyRegistrations(userId: string, skip = 0, take = 100) {
     const safeTake = Math.min(take, 100);
-    return this.prisma.registration.findMany({
+    const regs = await this.prisma.registration.findMany({
       where: { userId },
       skip,
       take: safeTake,
@@ -1588,6 +1768,7 @@ export class RegistrationsService {
             name: true,
             startDate: true,
             endDate: true,
+            holes: true,
             status: true,
             club: {
               select: {
@@ -1599,6 +1780,79 @@ export class RegistrationsService {
         },
       },
     });
+
+    const ongoingTournIds = regs
+      .filter((r) => r.tournament?.status === TournamentStatus.ONGOING)
+      .map((r) => r.tournamentId);
+
+    const holesByTourn = new Map<string, number>();
+    if (ongoingTournIds.length > 0) {
+      const userScores = await this.prisma.score.findMany({
+        where: {
+          userId,
+          group: { tournamentId: { in: ongoingTournIds } },
+        },
+        select: {
+          hole: { select: { number: true } },
+          group: { select: { tournamentId: true, day: true } },
+        },
+      });
+      const grouped = new Map<string, Array<{ holeNum: number; day: number }>>();
+      for (const s of userScores) {
+        const tId = s.group?.tournamentId;
+        if (!tId) continue;
+        const arr = grouped.get(tId) || [];
+        arr.push({ holeNum: s.hole.number, day: Number(s.group?.day ?? 1) });
+        grouped.set(tId, arr);
+      }
+      for (const [tId, arr] of grouped.entries()) {
+        const maxDay = Math.max(...arr.map((x) => x.day));
+        holesByTourn.set(
+          tId,
+          new Set(arr.filter((x) => x.day === maxDay).map((x) => x.holeNum)).size,
+        );
+      }
+    }
+
+    const now = new Date();
+    const enriched = await Promise.all(
+      regs.map(async (r) => {
+        const holesCompleted = holesByTourn.get(r.tournamentId) || 0;
+        const officialRoundState = this.computeOfficialRoundState({
+          registrationStatus: r.status,
+          tournamentStatus: r.tournament.status,
+          tournamentStartDate: r.tournament.startDate,
+          tournamentHoles: r.tournament.holes,
+          groupings: r.groupings,
+          holesCompleted,
+          now,
+        });
+
+        let effectiveStatus = r.status;
+        // Immediately persist NR if 1-hour no-start or completion window already elapsed
+        if (
+          r.status === RegistrationStatus.APPROVED &&
+          r.tournament.status === TournamentStatus.ONGOING &&
+          officialRoundState.phase === 'NR'
+        ) {
+          effectiveStatus = RegistrationStatus.NO_RETURN;
+          await this.prisma.registration
+            .updateMany({
+              where: { id: r.id, status: RegistrationStatus.APPROVED },
+              data: { status: RegistrationStatus.NO_RETURN },
+            })
+            .catch(() => {});
+        }
+
+        return {
+          ...r,
+          status: effectiveStatus,
+          officialRoundState,
+        };
+      }),
+    );
+
+    return enriched;
   }
 
   async findAll(query: {

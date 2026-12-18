@@ -174,6 +174,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     renderBottomNav,
     liveTournaments = [],
     registeredTournamentIds = [],
+    myRegistrationsMap = {},
     setSelectedTournamentIndex,
     pendingPlayGolfTarget = null,
     setPendingPlayGolfTarget,
@@ -351,19 +352,54 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
   const [showShareInviteSheet, setShowShareInviteSheet] = useState(false);
   const [shareInviteQrUrl, setShareInviteQrUrl] = useState<string>("");
 
-  // Official live registered tournament shortcut (if player has one today)
-  const activeOfficialTournament = useMemo(() => {
+  // Official live registered tournament shortcut (strictly for Official Club Tournaments, never Mini Tours):
+  // - Hidden when NR / DQ / Completed / Before tee time
+  // - Shows "Start Round →" when 0 holes scored within the 1-hour start window
+  // - Shows "Resume Round · Hole X →" when 1..17 holes scored
+  const activeOfficialShortcut = useMemo(() => {
     const regSet = new Set(Array.isArray(registeredTournamentIds) ? registeredTournamentIds : []);
-    return (
-      liveTournaments.find(
-        (t: any) =>
-          regSet.has(t.id) &&
-          (t.status === "LIVE" ||
-            String(t.rawStatus || "").toUpperCase() === "ONGOING" ||
-            String(t.rawStatus || "").toUpperCase() === "IN_PROGRESS"),
-      ) || null
-    );
-  }, [liveTournaments, registeredTournamentIds]);
+    for (const t of liveTournaments) {
+      if (!t?.id || !regSet.has(t.id)) continue;
+      const rawSt = String(t.rawStatus || "").toUpperCase();
+      const isLive = t.status === "LIVE" || rawSt === "ONGOING" || rawSt === "IN_PROGRESS";
+      if (!isLive) continue;
+
+      const regInfo = myRegistrationsMap?.[t.id];
+      const regStatus = String(regInfo?.status || "").toUpperCase();
+      if (regStatus === "NO_RETURN" || regStatus === "DISQUALIFIED" || regStatus === "REJECTED") {
+        continue;
+      }
+
+      const rs = regInfo?.officialRoundState;
+      if (rs) {
+        if (
+          rs.phase === "NR" ||
+          rs.phase === "DQ" ||
+          rs.phase === "COMPLETED" ||
+          rs.phase === "BEFORE_TEE_TIME"
+        ) {
+          continue;
+        }
+        return {
+          tournament: t,
+          isResume: rs.phase === "IN_PROGRESS" && rs.holesCompleted > 0,
+          ctaLabel:
+            rs.phase === "IN_PROGRESS" && rs.holesCompleted > 0
+              ? `Resume · Hole ${rs.nextHole} →`
+              : "Start Round →",
+        };
+      }
+
+      // Fallback before /registrations/my settles: show Start Round (never false Resume)
+      return {
+        tournament: t,
+        isResume: false,
+        ctaLabel: "Start Round →",
+      };
+    }
+    return null;
+  }, [liveTournaments, registeredTournamentIds, myRegistrationsMap]);
+  const activeOfficialTournament = activeOfficialShortcut?.tournament || null;
 
   const loadCourses = useCallback(async (force = false) => {
     if (!force && cachedPlayGolfCourses && Date.now() - cachedPlayGolfCoursesAt < 120_000) {
@@ -827,6 +863,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
       setView("scorecard");
       showToast?.(`Round started at ${selectedCourse.name}`, "success", "TEE OFF");
     } catch (e: any) {
+      if (e?.conflict?.code === "SCHEDULE_CONFLICT") {
+        ctx?.setScheduleClash?.(e.conflict);
+        return;
+      }
       showToast?.(e?.message || "Could not start round", "error", "ERROR");
     } finally {
       setStartingRound(false);
@@ -905,6 +945,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
         showToast?.(`Join code ${created.joinCode} ready to share!`, "success", "MINI TOURNAMENT");
       }
     } catch (e: any) {
+      if (e?.conflict?.code === "SCHEDULE_CONFLICT") {
+        ctx?.setScheduleClash?.(e.conflict);
+        return;
+      }
       showToast?.(e?.message || "Could not save Mini Tournament", "error", "ERROR");
     } finally {
       setCreatingMini(false);
@@ -957,6 +1001,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
       }
       showToast?.(`Joined "${joined.name}"!`, "success", "JOINED");
     } catch (e: any) {
+      if (e?.conflict?.code === "SCHEDULE_CONFLICT") {
+        ctx?.setScheduleClash?.(e.conflict);
+        return;
+      }
       showToast?.(e?.message || "Could not join Mini Tournament", "error", "JOIN FAILED");
     } finally {
       setJoiningMini(false);
@@ -3789,7 +3837,9 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 Official Event Today · {activeOfficialTournament.name}
               </span>
             </div>
-            <span className="text-[12px] font-bold text-[#c9f26b] shrink-0">Resume →</span>
+            <span className="text-[12px] font-bold text-[#c9f26b] shrink-0">
+              {activeOfficialShortcut?.ctaLabel || "Start Round →"}
+            </span>
           </button>
         )}
 
