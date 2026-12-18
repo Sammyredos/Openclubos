@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { ArrowLeft } from "lucide-react";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -23,6 +24,7 @@ import {
   removeCachedCasualRound,
 } from "@/lib/api/play-golf";
 import { SmartImage } from "@/components/ui/smart-image";
+import { useAutoRevealCount } from "../../_lib/use-auto-reveal";
 
 function getTwoInitials(name?: string | null): string {
   const parts = String(name || "")
@@ -97,8 +99,6 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
   const [tab, setTab] = useState<"upcoming" | "completed">("upcoming");
   const [featuredGroupings, setFeaturedGroupings] = useState<any>(null);
   const [selectedCompletedRound, setSelectedCompletedRound] = useState<any | null>(null);
-  const [upcomingDisplayLimit, setUpcomingDisplayLimit] = useState(2);
-  const [completedDisplayLimit, setCompletedDisplayLimit] = useState(5);
   const buildPlayGolfSlices = (roundsRes: any[], minisRes: any[]) => {
     const allRounds = Array.isArray(roundsRes) ? roundsRes : [];
     const allMinis = Array.isArray(minisRes) ? minisRes : [];
@@ -642,6 +642,12 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
     });
   }, [completedRounds]);
 
+  const completedAutoReveal = useAutoRevealCount(groupedCompletedEvents.length, {
+    initialCount: 15,
+    step: 15,
+    resetKey: tab,
+  });
+
   if (targetScreen !== "my-rounds") return null;
 
   const getScoreBadgeStyle = (strokes: number | null, par: number) => {
@@ -780,7 +786,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
               className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#132247]/20 shadow-xs grid place-items-center text-[#132247] hover:bg-white active:scale-95 transition-all cursor-pointer shrink-0"
               aria-label="Back to My Rounds"
             >
-              <ArrowLeftIcon className="w-5 h-5" />
+              <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
             </button>
             <div className="text-center min-w-0 px-2">
               <h1
@@ -973,7 +979,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
             className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15 shadow-2xs grid place-items-center text-[#0f3d2e] hover:bg-white hover:border-[#0f3d2e]/30 active:scale-95 transition-all cursor-pointer"
             aria-label="Go back"
           >
-            <ArrowLeftIcon className="w-5 h-5" />
+            <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
           </button>
 
           <div className="text-center min-w-0 px-2">
@@ -1018,7 +1024,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                   : "text-[#132247]/65 hover:text-[#132247] font-medium"
               }`}
             >
-              Upcoming ({upcomingRounds.length + upcomingMiniTournaments.length + inProgressNormalRounds.length})
+              Upcoming ({upcomingRounds.length})
             </button>
             <button
               type="button"
@@ -1031,194 +1037,15 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                   : "text-[#132247]/65 hover:text-[#132247] font-medium"
               }`}
             >
-              Completed ({groupedCompletedEvents.length + completedPlayGolfItems.length})
+              Completed ({groupedCompletedEvents.length})
             </button>
           </div>
         </section>
 
         {/* 3. UPCOMING TAB */}
         {tab === "upcoming" ? (
-          featuredRound || upcomingMiniTournaments.length > 0 || inProgressNormalRounds.length > 0 ? (
+          featuredRound ? (
             <>
-              {/* Active Normal Rounds & Scheduled/Active Mini Tournaments (Consistent Regal Navy #132247 + Champagne Gold #E5C158) */}
-              {(upcomingMiniTournaments.length > 0 || inProgressNormalRounds.length > 0) && (
-                <section className="px-4 mt-4 space-y-2.5">
-                  <div className="px-1 space-y-0.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#132247]/60">
-                        PLAY GOLF · ACTIVE ({upcomingMiniTournaments.length + inProgressNormalRounds.length})
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => switchScreen("play-golf")}
-                        className="text-[11.5px] font-semibold text-[#132247] hover:text-[#132247]/75 cursor-pointer"
-                      >
-                        Manage →
-                      </button>
-                    </div>
-                  </div>
-
-                  {inProgressNormalRounds.map((round) => {
-                    const totalHoles = round.holesMode === "FULL_18" ? 18 : 9;
-                    const scored = Number(round.holesCompleted || 0);
-                    return (
-                      <div
-                        key={`normal-${round.id}`}
-                        className="rounded-[22px] bg-[#fffdf7] border border-[#132247]/12 p-3.5 flex items-center justify-between gap-3 shadow-2xs"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-11 h-11 rounded-full bg-white border border-[#132247]/12 p-1 overflow-hidden flex items-center justify-center shrink-0">
-                            <SmartImage
-                              src={round.course?.clubLogo || round.course?.coverImage || undefined}
-                              alt={round.course?.name || "Golf Course"}
-                              className="w-full h-full object-contain"
-                              fallback={
-                                <span className="text-[11px] font-bold text-[#132247]">
-                                  {getTwoInitials(round.course?.name || "NR")}
-                                </span>
-                              }
-                            />
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="px-2 py-0.5 rounded-full bg-[#E5C158]/25 text-[#132247] text-[9px] font-bold uppercase tracking-wider">
-                                NORMAL ROUND
-                              </span>
-                              <span className="text-[10px] font-semibold text-[#132247]/65">
-                                {scored}/{totalHoles} holes
-                              </span>
-                            </div>
-                            <p
-                              className="font-serif text-[15px] font-bold text-[#132247] truncate mt-0.5"
-                              style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                            >
-                              {round.course?.name || "Golf Course"}
-                            </p>
-                            <p className="text-[11.5px] text-[#132247]/60 truncate">
-                              In Progress · Casual Practice Round
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              typeof openPlayGolfSession === "function"
-                                ? openPlayGolfSession({ kind: "casual", id: round.id })
-                                : switchScreen("play-golf")
-                            }
-                            className="h-9 px-3.5 rounded-full bg-[#132247] hover:bg-[#1A2E5F] text-[#F9F6F0] text-[12px] font-semibold cursor-pointer transition-colors"
-                          >
-                            Resume
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setCancelPlayGolfTarget({ kind: "casual", item: round })}
-                            title="End Round"
-                            aria-label="End Round"
-                            className="w-8 h-8 rounded-full bg-[#f5f1e6] hover:bg-rose-50 text-[#132247]/65 hover:text-rose-600 border border-[#132247]/12 flex items-center justify-center cursor-pointer transition-colors"
-                          >
-                            <XMarkIcon className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-
-                  {upcomingMiniTournaments.map((mini) => {
-                    const isLive = String(mini.status || "").toUpperCase() === "IN_PROGRESS";
-                    const schedDate = mini.scheduledAt ? new Date(mini.scheduledAt) : null;
-                    const schedValid = schedDate && !isNaN(schedDate.getTime());
-                    const schedText = schedValid
-                      ? schedDate.toLocaleDateString("en-US", {
-                          weekday: "short",
-                          month: "short",
-                          day: "numeric",
-                          year: "numeric",
-                        })
-                      : isLive
-                        ? "In Progress Now"
-                        : "Open Lobby · Ready to Tee Off";
-                    return (
-                      <div
-                        key={mini.id}
-                        className="rounded-[22px] bg-[#fffdf7] border border-[#132247]/12 p-3.5 flex items-center justify-between gap-3 shadow-2xs"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-11 h-11 rounded-full bg-white border border-[#132247]/12 p-1 overflow-hidden flex items-center justify-center shrink-0">
-                            <SmartImage
-                              src={mini.course?.clubLogo || mini.course?.coverImage || undefined}
-                              alt={mini.course?.name || "Golf Course"}
-                              className="w-full h-full object-contain"
-                              fallback={
-                                <span className="text-[11px] font-bold text-[#132247]">
-                                  {getTwoInitials(mini.course?.name || "MT")}
-                                </span>
-                              }
-                            />
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="px-2 py-0.5 rounded-full bg-[#E5C158]/25 text-[#132247] text-[9px] font-bold uppercase tracking-wider">
-                                MINI TOURNAMENT
-                              </span>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  void copyMiniJoinCode(mini.joinCode);
-                                }}
-                                title={`Copy code ${mini.joinCode}`}
-                                aria-label={`Copy join code ${mini.joinCode}`}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#132247]/8 hover:bg-[#132247]/15 active:scale-95 text-[10px] font-bold tracking-wider text-[#132247] cursor-pointer transition-all"
-                              >
-                                <span>{mini.joinCode}</span>
-                                <ClipboardDocumentIcon className="w-3 h-3 text-[#132247]/70" />
-                              </button>
-                            </div>
-                            <p
-                              className="font-serif text-[15px] font-bold text-[#132247] truncate mt-0.5"
-                              style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                            >
-                              {mini.name}
-                            </p>
-                            <p className="text-[11.5px] text-[#132247]/60 truncate">
-                              {schedText} · {mini.participantsCount || 1}/{mini.maxPlayers} players
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              typeof openPlayGolfSession === "function"
-                                ? openPlayGolfSession({
-                                    kind: "mini",
-                                    id: mini.id,
-                                    preferLobby: !isLive,
-                                  })
-                                : switchScreen("play-golf")
-                            }
-                            className="h-9 px-3.5 rounded-full bg-[#132247] hover:bg-[#1A2E5F] text-[#F9F6F0] text-[12px] font-semibold cursor-pointer transition-colors"
-                          >
-                            {isLive ? "Resume" : "Lobby"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setCancelPlayGolfTarget({ kind: "mini", item: mini })}
-                            title={mini.isHost ? "Cancel Mini Tournament" : "Leave Mini Tournament"}
-                            aria-label={mini.isHost ? "Cancel Mini Tournament" : "Leave Mini Tournament"}
-                            className="w-8 h-8 rounded-full bg-[#f5f1e6] hover:bg-rose-50 text-[#132247]/65 hover:text-rose-600 border border-[#132247]/12 flex items-center justify-center cursor-pointer transition-colors"
-                          >
-                            <XMarkIcon className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </section>
-              )}
-
               {/* Featured Next Round Hero Card (Regal Deep Navy #132247 + Champagne Gold #E5C158) */}
               {featuredRound && (
               <section className="px-4 mt-5">
@@ -1315,7 +1142,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                     UPCOMING SCHEDULE
                   </span>
                   <div className="space-y-2.5">
-                    {remainingUpcoming.slice(0, upcomingDisplayLimit).map((item: any) => (
+                    {remainingUpcoming.map((item: any) => (
                       <button
                         key={item.id}
                         type="button"
@@ -1347,16 +1174,6 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                       </button>
                     ))}
                   </div>
-                  {remainingUpcoming.length > upcomingDisplayLimit && (
-                    <button
-                      type="button"
-                      onClick={() => setUpcomingDisplayLimit((prev) => prev + 5)}
-                      className="w-full py-3 rounded-full bg-[#fffdf7] border border-[#132247]/12 text-[13px] font-semibold text-[#132247] hover:bg-[#132247] hover:text-[#F9F6F0] transition-all cursor-pointer active:scale-[0.98] flex items-center justify-center gap-2 mt-3"
-                    >
-                      <ChevronDownIcon className="w-4 h-4" />
-                      <span>See More ({remainingUpcoming.length - upcomingDisplayLimit} remaining)</span>
-                    </button>
-                  )}
                 </section>
               )}
             </>
@@ -1409,16 +1226,9 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
         ) : (
           /* 4. COMPLETED TAB */
           <section className="px-4 mt-4 space-y-4">
-            {groupedCompletedEvents.length > 0 || completedPlayGolfItems.length > 0 ? (
-              <>
-                {groupedCompletedEvents.length > 0 && (
-                  <div className="space-y-2.5">
-                    {completedPlayGolfItems.length > 0 && (
-                      <span className="text-[10px] font-bold tracking-[0.16em] text-[#132247]/55 uppercase block px-1">
-                        OFFICIAL TOURNAMENTS ({groupedCompletedEvents.length})
-                      </span>
-                    )}
-                    {groupedCompletedEvents.slice(0, completedDisplayLimit).map((item) => (
+            {groupedCompletedEvents.length > 0 ? (
+              <div className="space-y-2.5">
+                {groupedCompletedEvents.slice(0, completedAutoReveal.visibleCount).map((item) => (
                       <button
                         key={item.id}
                         type="button"
@@ -1459,77 +1269,10 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                         </div>
                       </button>
                     ))}
-                    {groupedCompletedEvents.length > completedDisplayLimit && (
-                      <button
-                        type="button"
-                        onClick={() => setCompletedDisplayLimit((prev) => prev + 5)}
-                        className="w-full py-3 rounded-full bg-[#fffdf7] border border-[#132247]/12 text-[13px] font-semibold text-[#132247] hover:bg-[#132247] hover:text-[#F9F6F0] transition-all cursor-pointer active:scale-[0.98] flex items-center justify-center gap-2 mt-3"
-                      >
-                        <ChevronDownIcon className="w-4 h-4" />
-                        <span>See More ({groupedCompletedEvents.length - completedDisplayLimit} remaining)</span>
-                      </button>
+                    {completedAutoReveal.hasMore && (
+                      <div ref={completedAutoReveal.sentinelRef} className="h-2 w-full" aria-hidden="true" />
                     )}
                   </div>
-                )}
-
-                {completedPlayGolfItems.length > 0 && (
-                  <div className="space-y-2.5">
-                    <span className="text-[10px] font-bold tracking-[0.16em] text-[#132247]/55 uppercase block px-1">
-                      PLAY GOLF · NORMAL &amp; MINI TOURNAMENTS ({completedPlayGolfItems.length})
-                    </span>
-                    {completedPlayGolfItems.map((item) => (
-                      <button
-                        key={item.key}
-                        type="button"
-                        onClick={() => void openCompletedPlayGolfDetail(item)}
-                        className="w-full bg-[#fffdf7] hover:bg-white rounded-[20px] border border-[#132247]/12 p-3.5 flex items-center justify-between gap-3 text-left shadow-2xs transition-all cursor-pointer"
-                      >
-                        <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <div className="w-12 h-12 rounded-xl bg-[#f5f1e6] border border-[#132247]/12 flex flex-col items-center justify-center shrink-0">
-                            <span className="text-[9.5px] font-bold text-[#132247]/65 tracking-wider leading-none">
-                              {item.month}
-                            </span>
-                            <span
-                              className="font-serif text-[18px] font-bold text-[#132247] leading-none mt-1"
-                              style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                            >
-                              {item.day}
-                            </span>
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <span
-                              className={`inline-block px-2 py-0.5 rounded-full text-[8.5px] font-bold uppercase tracking-wider mb-0.5 ${
-                                item.kind === "mini"
-                                  ? "bg-[#132247] text-[#E5C158]"
-                                  : "bg-[#E5C158]/25 text-[#132247]"
-                              }`}
-                            >
-                              {item.badge}
-                            </span>
-                            <h3 className="text-[14px] font-bold text-[#132247] truncate leading-snug">
-                              {item.title}
-                            </h3>
-                            <p className="text-[11.5px] text-[#132247]/60 truncate mt-0.5">
-                              {item.subtitle}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="text-right shrink-0">
-                          <span
-                            className="font-serif text-[22px] font-bold text-[#132247] leading-none block tabular-nums"
-                            style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                          >
-                            {item.gross}
-                          </span>
-                          <span className="text-[9px] font-bold tracking-wider text-[#132247]/45 uppercase">
-                            {item.scoreLabel}
-                          </span>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </>
             ) : loadingPlayGolf ? (
               <div className="space-y-3" aria-label="Loading completed rounds">
                 {[0, 1, 2].map((i) => (

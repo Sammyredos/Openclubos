@@ -275,7 +275,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                   title="Back"
                   aria-label="Back"
                 >
-                  <ChevronLeft className="h-5 w-5 text-[#0f3d2e] stroke-[2.2]" />
+                  <ArrowLeft className="h-5 w-5 text-[#0f3d2e] stroke-[2.2]" />
                 </button>
 
                 <div className="flex items-center gap-2">

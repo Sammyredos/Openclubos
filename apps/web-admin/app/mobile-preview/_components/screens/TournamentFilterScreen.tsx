@@ -262,7 +262,7 @@ export function TournamentFilterScreen({ ctx }: { ctx: any }) {
                     title="Back to Tournaments"
                     aria-label="Back"
                   >
-                    <ChevronLeft className="h-5 w-5 text-[#0f3d2e] stroke-[2.2]" />
+                    <ArrowLeft className="h-5 w-5 text-[#0f3d2e] stroke-[2.2]" />
                   </button>
                   <h2
                     className="font-serif text-[18px] font-bold text-[#0f3d2e]"

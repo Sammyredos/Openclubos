@@ -152,6 +152,7 @@ import { GroupPlayerAvatarItem } from "../GroupPlayerAvatarItem";
 import { LuxuryClubCrest } from "../LuxuryClubCrest";
 import { SplashScreen } from "../SplashScreen";
 import { ScoringScreen } from "../ScoringScreen";
+import { useAutoRevealCount } from "../../_lib/use-auto-reveal";
 
 
 
@@ -204,6 +205,12 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
     openPlayerProfile,
     isTablet
   } = ctx;
+
+  const friendsAutoReveal = useAutoRevealCount(200, {
+    initialCount: 15,
+    step: 15,
+    resetKey: friendsSearchQuery,
+  });
 
   return (
     <>
@@ -475,8 +482,87 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                 (p.email && p.email.toLowerCase().includes(q))
             )
             : realGolfersPool;
-          const displayedGolfers = q ? allMatchedGolfers.slice(0, friendsDisplayLimit) : allMatchedGolfers;
-          const hasMoreResults = q && allMatchedGolfers.length > friendsDisplayLimit;
+          const displayedGolfers = q
+            ? allMatchedGolfers.slice(0, friendsAutoReveal.visibleCount)
+            : allMatchedGolfers;
+          const hasMoreResults = Boolean(q && allMatchedGolfers.length > displayedGolfers.length);
+
+          // Populate real contacts list: (1) any real contacts picked via Web Contact Picker API
+          // matched against real DB golfers, plus (2) real OpenClubOS golfers from club & network (zero dummy data)
+          const myClubLower = String(authenticatedPlayer?.club || "").trim().toLowerCase();
+          const seenContactKeys = new Set<string>();
+          let pickedContacts: Array<{ name: string; phone: string; email?: string }> = [];
+          if (typeof window !== "undefined") {
+            try {
+              const raw = sessionStorage.getItem("openclub_real_picked_contacts");
+              if (raw) {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed)) pickedContacts = parsed;
+              }
+            } catch {
+              pickedContacts = [];
+            }
+          }
+          for (const pc of pickedContacts) {
+            const pcEmail = String(pc.email || "").trim().toLowerCase();
+            const pcName = String(pc.name || "").trim().toLowerCase();
+            const match = realGolfersPool.find(
+              (g) =>
+                (pcEmail && g.email && g.email.toLowerCase() === pcEmail) ||
+                (pcName && g.name.toLowerCase() === pcName),
+            );
+            if (match) {
+              const key = `id:${match.id}`;
+              if (!seenContactKeys.has(key)) {
+                seenContactKeys.add(key);
+                phoneAddressBookContacts.push({
+                  id: match.id,
+                  name: match.name,
+                  phone: pc.phone || match.email || "",
+                  isOnOpenclub: true,
+                  club: match.club,
+                  hcp: match.hcp,
+                  email: match.email,
+                  avatar: match.avatar || match.profilePhoto,
+                  source: "phone_match",
+                });
+              }
+            } else if (pc.name || pc.phone) {
+              const key = `phone:${pc.phone || pc.name}`;
+              if (!seenContactKeys.has(key)) {
+                seenContactKeys.add(key);
+                phoneAddressBookContacts.push({
+                  id: `contact-${phoneAddressBookContacts.length}`,
+                  name: pc.name || pc.phone,
+                  phone: pc.phone || pc.email || "",
+                  isOnOpenclub: false,
+                  email: pc.email,
+                  source: "phone_invite",
+                });
+              }
+            }
+          }
+          const sortedRealNetwork = [...realGolfersPool].sort((a, b) => {
+            const aSame = myClubLower && a.club.toLowerCase() === myClubLower ? 0 : 1;
+            const bSame = myClubLower && b.club.toLowerCase() === myClubLower ? 0 : 1;
+            return aSame - bSame;
+          });
+          for (const g of sortedRealNetwork) {
+            const key = `id:${g.id}`;
+            if (seenContactKeys.has(key)) continue;
+            seenContactKeys.add(key);
+            phoneAddressBookContacts.push({
+              id: g.id,
+              name: g.name,
+              phone: g.email || g.club,
+              isOnOpenclub: true,
+              club: g.club,
+              hcp: g.hcp,
+              email: g.email,
+              avatar: g.avatar || g.profilePhoto,
+              source: myClubLower && g.club.toLowerCase() === myClubLower ? "clubmate" : "network",
+            });
+          }
 
           const connectedGolfers = realGolfersPool.filter((p) => (p as any)._isConnected);
           const suggestedGolfers = realGolfersPool.filter((p) => !(p as any)._isIncoming && !(p as any)._isConnected && !sentFriendRequests.includes(p.id)).slice(0, 3);
@@ -507,7 +593,7 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                       title="Back to Hub"
                       aria-label="Back"
                     >
-                      <ChevronLeft className="h-5 w-5 text-[#0f3d2e] stroke-[2.2]" />
+                      <ArrowLeft className="h-5 w-5 text-[#0f3d2e] stroke-[2.2]" />
                     </button>
                     <h2 className="text-base font-bold text-[#0f3d2e]">Add Friends</h2>
                     <div className="w-10 shrink-0 pointer-events-none" />
@@ -840,14 +926,7 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                               </div>
                             )}
                             {hasMoreResults && (
-                              <button
-                                type="button"
-                                onClick={() => setFriendsDisplayLimit((prev: any) => prev + 4)}
-                                className="w-full py-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs text-[13px] font-bold text-[#1f6b4f] hover:bg-[#f5f1e6] hover:border-[#0f3d2e]/15 transition-all cursor-pointer active:scale-[0.98] flex items-center justify-center gap-2"
-                              >
-                                <ChevronDown className="w-4 h-4 stroke-[2.5]" />
-                                Show More ({allMatchedGolfers.length - displayedGolfers.length} remaining)
-                              </button>
+                              <div ref={friendsAutoReveal.sentinelRef} className="h-2 w-full" aria-hidden="true" />
                             )}
                           </div>
                         </div>
@@ -880,45 +959,6 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                               </div>
                             )}
                           </div>
-                        </div>
-
-                        {/* Course QR Connect Card */}
-                        <div className="w-full bg-white rounded-2xl border-2 border-dashed border-[#1f6b4f]/80 hover:border-[#1f6b4f] shadow-2xs p-3.5 text-center transition-all">
-                          {/* Centered QR Squircle Badge with Trigger */}
-                          <div
-                            onClick={() => {
-                              setQrModalTab("display");
-                              setShowQrCodeModal(true);
-                            }}
-                            className="w-12 h-12 rounded-2xl bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center mx-auto mb-2.5 text-[#0f3d2e] shadow-2xs cursor-pointer hover:scale-105 active:scale-95 transition-all group"
-                            title="Course QR Connect"
-                          >
-                            <QrCode className="w-6 h-6 text-[#0f3d2e] group-hover:scale-110 transition-transform" />
-                          </div>
-
-                          {/* Centered Heading */}
-                          <h4 className="text-[13.5px] font-bold text-[#0f3d2e] leading-tight mb-1">
-                            Course QR Connect
-                          </h4>
-
-                          {/* Centered Subtitle */}
-                          <p className="text-[11.5px] text-[#64748B] leading-tight mb-2.5 max-w-[260px] mx-auto">
-                            Scan or present to pair with players on the green
-                          </p>
-
-                          {/* Dedicated QR Code Button */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setQrModalTab("display");
-                              setShowQrCodeModal(true);
-                            }}
-                            className="w-full py-2 px-3.5 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.98] text-white text-xs font-bold transition-all shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer capitalize"
-                            title="Open QR Scanner"
-                          >
-                            <QrCode className="w-3.5 h-3.5 text-white" />
-                            <span>Open QR Scanner</span>
-                          </button>
                         </div>
                       </div>
                     );

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import {
+  ArrowLeft,
   ChevronLeft,
   MoreHorizontal,
   TrendingDown,
@@ -38,6 +39,12 @@ import {
   getCachedMemberProfile,
 } from "../../_lib/mobile-swr-cache";
 import { loadPlayerPreferences } from "./ProfileHubScreen";
+import {
+  computePlayerHonours,
+  HONOUR_CATEGORIES,
+  type HonourCategory,
+} from "../../_lib/player-honours";
+import { useAutoRevealCount } from "../../_lib/use-auto-reveal";
 
 interface ProfileRound {
   id: string;
@@ -115,7 +122,8 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
     authenticatedPlayer?.id && targetUserId && authenticatedPlayer.id === targetUserId,
   );
 
-  const [activeTab, setActiveTab] = useState<"overview" | "rounds" | "trophies">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "rounds" | "honours">("overview");
+  const [honourCategory, setHonourCategory] = useState<HonourCategory>("all");
   const [expandedRoundId, setExpandedRoundId] = useState<string | null>(null);
   const [selectedRoundIdxByGroup, setSelectedRoundIdxByGroup] = useState<Record<string, number>>({});
   const [showMoreSheet, setShowMoreSheet] = useState(false);
@@ -596,61 +604,57 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
     }
   };
 
-  const trophies = [
-    {
-      id: "winner",
-      icon: Trophy,
-      title: "Tournament Winner",
-      subtitle: winsCount > 0 ? `${winsCount} official ${winsCount === 1 ? "win" : "wins"}` : "Not yet",
-      unlocked: winsCount > 0,
-    },
-    {
-      id: "verified",
-      icon: Award,
-      title: "Verified Handicap",
-      subtitle: hcpDisplay !== "—" ? `WHS Index ${hcpDisplay}` : "Not yet",
-      unlocked: hcpDisplay !== "—",
-    },
-    {
-      id: "sub70",
-      icon: Zap,
-      title: "Sub-70 Round",
-      subtitle:
-        sub70Count > 0 && bestGross
-          ? `${homeClub} · ${bestGross}`
-          : "Not yet",
-      unlocked: sub70Count > 0,
-    },
-    {
-      id: "break80",
-      icon: Flame,
-      title: "Break 80 Club",
-      subtitle:
-        sub80Count > 0
-          ? `${sub80Count} ${sub80Count === 1 ? "round" : "rounds"} under 80`
-          : "Not yet",
-      unlocked: sub80Count > 0,
-    },
-    {
-      id: "rounds25",
-      icon: Users,
-      title: "Quarter Century",
-      subtitle:
-        totalRoundsCount >= 25
-          ? `${totalRoundsCount} rounds played`
-          : `${totalRoundsCount} / 25 rounds`,
-      unlocked: totalRoundsCount >= 25,
-    },
-    {
-      id: "hio",
-      icon: Star,
-      title: "Hole-in-One",
-      subtitle: roundsList.some((r) => r.holes?.some((h) => h.strokes === 1))
-        ? "Recorded on OpenClubOS"
-        : "Not yet",
-      unlocked: roundsList.some((r) => r.holes?.some((h) => h.strokes === 1)),
-    },
-  ];
+  const honours = useMemo(
+    () =>
+      computePlayerHonours({
+        roundsList,
+        totalRoundsCount,
+        winsCount,
+        bestGross,
+        sub70Count,
+        sub80Count,
+        uniqueCoursesCount: courseRecords.length,
+        homeClub,
+        hcpDisplay,
+        rawHandicap:
+          rawHandicap !== null && rawHandicap !== undefined && !Number.isNaN(Number(rawHandicap))
+            ? Number(rawHandicap)
+            : null,
+        hcpDelta,
+        isPro,
+      }),
+    [
+      roundsList,
+      totalRoundsCount,
+      winsCount,
+      bestGross,
+      sub70Count,
+      sub80Count,
+      courseRecords.length,
+      homeClub,
+      hcpDisplay,
+      rawHandicap,
+      hcpDelta,
+      isPro,
+    ],
+  );
+
+  const unlockedHonoursCount = useMemo(
+    () => honours.filter((h) => h.unlocked).length,
+    [honours],
+  );
+  const filteredHonours = useMemo(
+    () =>
+      honourCategory === "all"
+        ? honours
+        : honours.filter((h) => h.category === honourCategory),
+    [honours, honourCategory],
+  );
+  const honoursAutoReveal = useAutoRevealCount(filteredHonours.length, {
+    initialCount: 16,
+    step: 16,
+    resetKey: `${activeTab}:${honourCategory}`,
+  });
 
   const getChipClass = (strokes: number, par: number) => {
     const diff = strokes - par;
@@ -671,7 +675,7 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
             className="h-10 w-10 rounded-full bg-white border border-[#E8E4DC] flex items-center justify-center text-[#12412A] active:scale-95 transition-transform cursor-pointer shrink-0 shadow-2xs"
             aria-label="Back"
           >
-            <ChevronLeft className="h-5 w-5 stroke-[2.2]" />
+            <ArrowLeft className="h-5 w-5 stroke-[2.2]" />
           </button>
           <div className="min-w-0">
             <span className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1F6B4F] block leading-tight">
@@ -824,7 +828,7 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
           aria-label="Profile sections"
           className="rounded-full bg-white border border-[#E8E4DC] p-1.5 grid grid-cols-3 gap-1 shadow-2xs"
         >
-          {(["overview", "rounds", "trophies"] as const).map((tab) => {
+          {(["overview", "rounds", "honours"] as const).map((tab) => {
             const active = activeTab === tab;
             return (
               <button
@@ -1374,32 +1378,79 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
           </div>
         )}
 
-        {/* 6. TAB 3: TROPHIES */}
-        {activeTab === "trophies" && (
-          <div className="grid grid-cols-2 gap-3.5">
-            {trophies.map((t) => {
-              const IconComp = t.icon;
-              return (
+        {/* 6. TAB 3: HONOURS (59 Real Data-Backed Golf Honours) */}
+        {activeTab === "honours" && (
+          <div className="space-y-3.5">
+            {/* Unlocked Progress Summary Card */}
+            <div className="rounded-[20px] bg-white border border-[#E8E4DC] px-4 py-3.5 shadow-[0_2px_10px_rgba(18,65,42,0.03)]">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#1F6B4F]">
+                  CAREER HONOURS
+                </span>
+                <span className="text-[12.5px] font-bold text-[#12412A] tabular-nums">
+                  {unlockedHonoursCount} / {honours.length} Unlocked
+                </span>
+              </div>
+              <div className="w-full h-2 rounded-full bg-[#ECE8DD] overflow-hidden">
                 <div
-                  key={t.id}
-                  className={`rounded-[22px] bg-white border border-[#E8E4DC] p-5 shadow-[0_2px_10px_rgba(18,65,42,0.03)] ${
-                    t.unlocked ? "" : "opacity-60"
-                  }`}
-                >
-                  <div
-                    className={`w-11 h-11 rounded-[14px] flex items-center justify-center mb-4 ${
-                      t.unlocked
-                        ? "bg-[#C4F255] text-[#12412A]"
-                        : "bg-[#E8E6DF] text-[#8A8E88]"
+                  className="h-full rounded-full bg-[#12412A] transition-all duration-300"
+                  style={{
+                    width: `${Math.max(4, Math.round((unlockedHonoursCount / Math.max(1, honours.length)) * 100))}%`,
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Horizontal Category Filter Pills */}
+            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pb-0.5">
+              {HONOUR_CATEGORIES.map((cat) => {
+                const active = honourCategory === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setHonourCategory(cat.id)}
+                    className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                      active
+                        ? "bg-[#12412A] text-white shadow-xs"
+                        : "bg-white text-[#6E746F] border border-[#E8E4DC] hover:text-[#12412A]"
                     }`}
                   >
-                    <IconComp className="w-5 h-5" />
+                    {cat.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* 2-Column Honours Grid with Seamless Auto-Reveal */}
+            <div className="grid grid-cols-2 gap-3.5">
+              {filteredHonours.slice(0, honoursAutoReveal.visibleCount).map((t) => {
+                const IconComp = t.icon;
+                return (
+                  <div
+                    key={t.id}
+                    className={`rounded-[22px] bg-white border border-[#E8E4DC] p-5 shadow-[0_2px_10px_rgba(18,65,42,0.03)] ${
+                      t.unlocked ? "" : "opacity-60"
+                    }`}
+                  >
+                    <div
+                      className={`w-11 h-11 rounded-[14px] flex items-center justify-center mb-4 ${
+                        t.unlocked
+                          ? "bg-[#C4F255] text-[#12412A]"
+                          : "bg-[#E8E6DF] text-[#8A8E88]"
+                      }`}
+                    >
+                      <IconComp className="w-5 h-5" />
+                    </div>
+                    <p className="text-[14.5px] font-bold text-[#12412A] leading-snug">{t.title}</p>
+                    <p className="text-[12px] text-[#8A8E88] mt-1.5 leading-snug">{t.subtitle}</p>
                   </div>
-                  <p className="text-[14.5px] font-bold text-[#12412A] leading-snug">{t.title}</p>
-                  <p className="text-[12px] text-[#8A8E88] mt-1.5 leading-snug">{t.subtitle}</p>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
+            {honoursAutoReveal.hasMore && (
+              <div ref={honoursAutoReveal.sentinelRef} className="h-2 w-full" aria-hidden="true" />
+            )}
           </div>
         )}
       </div>

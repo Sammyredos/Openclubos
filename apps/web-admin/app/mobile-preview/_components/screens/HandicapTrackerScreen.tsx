@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { ArrowLeft } from "lucide-react";
 import {
   ArrowLeftIcon,
   ArrowTrendingDownIcon,
@@ -207,7 +208,7 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
     return { pts, polyline, activePoint: pts[activeIdx], activeIdx };
   })();
 
-  const visibleRounds = showAllRounds ? realRounds : realRounds.slice(0, 3);
+  const visibleRounds = realRounds;
 
   const handleShareHandicap = async () => {
     const shareText = `OpenClubOS Handicap Index: ${displayIndex} (${realRoundsCount} rounds · Best ${bestMetric})`;
@@ -250,7 +251,7 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
           aria-label="Go back"
           title="Back to Home"
         >
-          <ArrowLeftIcon className="w-5 h-5" />
+          <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
         </button>
 
         <h1
@@ -577,16 +578,6 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
                   </div>
                 ))}
               </div>
-
-              {realRounds.length > 3 && (
-                <button
-                  type="button"
-                  onClick={() => setShowAllRounds((v) => !v)}
-                  className="mt-3 w-full h-11 rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/10 shadow-2xs text-[13px] font-bold text-[#0f3d2e] transition-all cursor-pointer"
-                >
-                  {showAllRounds ? "Show Less" : `See More (${realRounds.length} rounds)`}
-                </button>
-              )}
             </section>
           )}
         </div>

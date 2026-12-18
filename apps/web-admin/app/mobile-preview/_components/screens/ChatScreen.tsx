@@ -297,7 +297,7 @@ export function ChatScreen({ ctx }: { ctx: any }) {
                       title="Back to Friends"
                       aria-label="Back"
                     >
-                      <ChevronLeft className="h-5 w-5 text-[#0f3d2e] stroke-[2.2]" />
+                      <ArrowLeft className="h-5 w-5 text-[#0f3d2e] stroke-[2.2]" />
                     </button>
                     <h3 className="text-[15.5px] font-bold text-[#0f3d2e]">Direct Messages</h3>
                     <div className="w-10" />
@@ -347,7 +347,7 @@ export function ChatScreen({ ctx }: { ctx: any }) {
                       title="Back to Friends"
                       aria-label="Back"
                     >
-                      <ChevronLeft className="h-5 w-5 text-[#0f3d2e] stroke-[2.2]" />
+                      <ArrowLeft className="h-5 w-5 text-[#0f3d2e] stroke-[2.2]" />
                     </button>
 
                     {/* Recipient Avatar & Name (Tap to view Player Profile) */}

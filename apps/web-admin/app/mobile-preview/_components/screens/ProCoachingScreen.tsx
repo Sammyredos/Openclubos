@@ -888,41 +888,6 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
     }
   };
 
-  const downloadBookingIcs = (b: CoachingBookingItem) => {
-    const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
-    const start = new Date(b.scheduledStart);
-    const end = new Date(b.scheduledEnd || start.getTime() + (b.durationMinutes || 60) * 60_000);
-    const proName = `${b.pro?.firstName || ""} ${b.pro?.lastName || ""}`.trim() || "Club Pro";
-    const summary = `${b.service?.title || "Golf Lesson"} with Pro ${proName}`;
-    const location = b.club?.name || "Golf Club";
-    const desc = `OpenClubOS Booking ${b.bookingCode}${b.coachNotes ? `\\nNotes: ${b.coachNotes}` : ""}`;
-    const ics = [
-      "BEGIN:VCALENDAR",
-      "VERSION:2.0",
-      "PRODID:-//OpenClubOS//Pro Coaching//EN",
-      "BEGIN:VEVENT",
-      `UID:${b.id}@openclubos.com`,
-      `DTSTAMP:${fmt(new Date())}`,
-      `DTSTART:${fmt(start)}`,
-      `DTEND:${fmt(end)}`,
-      `SUMMARY:${summary}`,
-      `LOCATION:${location}`,
-      `DESCRIPTION:${desc}`,
-      "END:VEVENT",
-      "END:VCALENDAR",
-    ].join("\r\n");
-    const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `OpenClubOS-${b.bookingCode || "lesson"}.ics`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showToast?.("Calendar invite (.ics) downloaded", "success", "ADDED TO CALENDAR");
-  };
-
   const handleConfirmAndPay = async () => {
     if (!authenticatedPlayer?.id) {
       showToast?.("Please sign in to book a lesson", "error", "SIGN IN REQUIRED");
@@ -1486,14 +1451,6 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         </div>
 
         <div className="space-y-2.5 pt-6">
-          <button
-            type="button"
-            onClick={() => downloadBookingIcs(confirmedBooking)}
-            className="w-full h-12 rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/15 text-[#0f3d2e] font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-all"
-          >
-            <Calendar className="w-4 h-4 text-[#1f6b4f]" />
-            <span>Add to Calendar (.ics)</span>
-          </button>
           <button
             type="button"
             onClick={() => setShowBookingReceiptSheet(true)}
@@ -3196,7 +3153,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               {(
                 [
                   { id: "all", label: "All" },
-                  { id: "teaching", label: "Teaching" },
+                  { id: "teaching", label: "Coaching" },
                   { id: "booked", label: "Booked" },
                 ] as const
               ).map((rf) => {
@@ -3347,7 +3304,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1.5">
                               <span className="px-2 py-0.5 rounded-full bg-[#0f3d2e] text-[#c9f26b] text-[9px] font-bold uppercase tracking-wider shrink-0">
-                                TEACHING
+                                COACHING
                               </span>
                             </div>
                             <h3
@@ -3644,16 +3601,6 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       >
                         View Receipt
                       </button>
-                      {b.status === "CONFIRMED" && (
-                        <button
-                          type="button"
-                          onClick={() => downloadBookingIcs(b)}
-                          className="col-span-2 h-9 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/12 text-[#0f3d2e] text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[#f5f1e6]"
-                        >
-                          <Calendar className="w-3.5 h-3.5 text-[#1f6b4f]" />
-                          <span>Add to Calendar (.ics)</span>
-                        </button>
-                      )}
                       {b.status === "COMPLETED" && !b.review && (
                         <button
                           type="button"

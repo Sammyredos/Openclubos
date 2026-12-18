@@ -182,7 +182,7 @@ export function SyncContactsScreen({ ctx }: { ctx: any }) {
                   title="Back to Add Friends"
                   aria-label="Back"
                 >
-                  <ChevronLeft className="h-5 w-5 text-[#0f3d2e] stroke-[2.2]" />
+                  <ArrowLeft className="h-5 w-5 text-[#0f3d2e] stroke-[2.2]" />
                 </button>
                 <div className="w-10" />
               </div>
@@ -302,14 +302,40 @@ export function SyncContactsScreen({ ctx }: { ctx: any }) {
                     onClick={async () => {
                       setIsSyncingContacts(true);
                       try {
-                        // Simulate permission request & address book sync
-                        await new Promise((res) => setTimeout(res, 600));
-                        setShowContactsConnected(true);
+                        // Use real native Web Contact Picker API when available (Android Chrome / supported browsers)
+                        let pickedRealContacts: Array<{ name: string; phone: string; email?: string }> = [];
+                        const navAny = typeof navigator !== "undefined" ? (navigator as any) : null;
+                        if (navAny?.contacts && typeof navAny.contacts.select === "function") {
+                          try {
+                            const selected = await navAny.contacts.select(["name", "tel", "email"], { multiple: true });
+                            if (Array.isArray(selected)) {
+                              pickedRealContacts = selected
+                                .map((c: any) => ({
+                                  name: Array.isArray(c.name) ? String(c.name[0] || "").trim() : String(c.name || "").trim(),
+                                  phone: Array.isArray(c.tel) ? String(c.tel[0] || "").trim() : String(c.tel || "").trim(),
+                                  email: Array.isArray(c.email) ? String(c.email[0] || "").trim() : String(c.email || "").trim(),
+                                }))
+                                .filter((c) => c.name || c.phone || c.email);
+                            }
+                          } catch {
+                            // User cancelled picker or device denied; fall back to real OpenClubOS clubmates
+                          }
+                        }
                         try {
+                          if (pickedRealContacts.length > 0) {
+                            sessionStorage.setItem("openclub_real_picked_contacts", JSON.stringify(pickedRealContacts));
+                          }
                           localStorage.setItem("openclub_contacts_synced", "true");
                         } catch { }
-                        showToast("Found 4 contacts already playing on OpenclubOS!", "success", "CONTACTS SYNCED");
-                        setContactsTabFilter("on_app");
+                        setShowContactsConnected(true);
+                        showToast(
+                          pickedRealContacts.length > 0
+                            ? `Synced ${pickedRealContacts.length} real contacts from your phone.`
+                            : "Connected! Showing real golfers from your club & network.",
+                          "success",
+                          "CONTACTS CONNECTED",
+                        );
+                        setContactsTabFilter("all");
                         switchScreen("add-friends");
                         setShowContactsModal(true);
                       } finally {

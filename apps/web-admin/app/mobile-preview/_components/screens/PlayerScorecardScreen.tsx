@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import {
+  ArrowLeft,
   ChevronLeft,
   Share2,
   Flag,
@@ -590,7 +591,7 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
             className="h-9 w-9 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/12 flex items-center justify-center text-[#0f3d2e] active:scale-95 transition-transform cursor-pointer shrink-0"
             aria-label="Back"
           >
-            <ChevronLeft className="h-4.5 w-4.5 stroke-[2.2]" />
+            <ArrowLeft className="h-5 w-5 stroke-[2.2]" />
           </button>
           <div className="min-w-0">
             <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] block leading-tight">

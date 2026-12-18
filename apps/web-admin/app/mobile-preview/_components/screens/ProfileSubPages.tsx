@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
+  ArrowLeft,
   ChevronLeft,
   Check,
   Search,
@@ -468,7 +469,7 @@ export function ProfileSubPages({
         className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/15 shadow-2xs flex items-center justify-center text-[#0f3d2e] active:scale-95 transition-all cursor-pointer"
         aria-label="Back"
       >
-        <ChevronLeft className="w-5 h-5 stroke-[2.2]" />
+        <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
       </button>
       <div className="min-w-0">
         <span className="font-sans text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#2A6B4F] block leading-tight">
