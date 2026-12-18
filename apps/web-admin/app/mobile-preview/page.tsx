@@ -3017,11 +3017,6 @@ export default function MobilePreviewPage() {
           name: senderDisplayName,
           avatar: payload.senderAvatar,
         });
-        showToast(
-          `${senderDisplayName}: ${newMsgItem.text}`,
-          "alert",
-          "NEW MESSAGE"
-        );
       }
     }
   }, [authenticatedPlayer, activeChatFriend, activeScreen]);
@@ -7238,7 +7233,25 @@ export default function MobilePreviewPage() {
   const [registrationRefreshTick, setRegistrationRefreshTick] = useState(0);
   const [registeredTournamentIds, setRegisteredTournamentIds] = useState<string[]>([]);
   const [myRegistrationsMap, setMyRegistrationsMap] = useState<
-    Record<string, { id: string; status: string; regCode: string }>
+    Record<
+      string,
+      {
+        id: string;
+        status: string;
+        regCode: string;
+        playerType?: string | null;
+        groupStartTime?: string | null;
+        groupName?: string | null;
+        officialRoundState?: {
+          phase: "BEFORE_TEE_TIME" | "CAN_START" | "IN_PROGRESS" | "COMPLETED" | "NR" | "DQ";
+          holesCompleted: number;
+          totalHoles: number;
+          nextHole: number;
+          teeTime: string | null;
+          startWindowEndsAt: string | null;
+        } | null;
+      }
+    >
   >({});
 
   useEffect(() => {
@@ -7267,7 +7280,18 @@ export default function MobilePreviewPage() {
               : [];
         if (cancelled) return;
         const ids: string[] = [];
-        const map: Record<string, { id: string; status: string; regCode: string; playerType?: string | null; groupStartTime?: string | null; groupName?: string | null }> = {};
+        const map: Record<
+          string,
+          {
+            id: string;
+            status: string;
+            regCode: string;
+            playerType?: string | null;
+            groupStartTime?: string | null;
+            groupName?: string | null;
+            officialRoundState?: any;
+          }
+        > = {};
         for (const reg of items) {
           const tId = reg.tournamentId || reg.tournament?.id;
           if (!tId) continue;
@@ -7284,6 +7308,7 @@ export default function MobilePreviewPage() {
             playerType: reg.playerType || null,
             groupStartTime: firstGroup?.startTime || null,
             groupName: firstGroup?.name || null,
+            officialRoundState: reg.officialRoundState || null,
           };
         }
         setRegisteredTournamentIds(Array.from(new Set(ids)));

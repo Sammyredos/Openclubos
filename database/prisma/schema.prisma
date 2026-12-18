@@ -481,6 +481,7 @@ enum RegistrationStatus {
   REJECTED
   WAITLISTED
   DISQUALIFIED
+  NO_RETURN
 }
 
 enum PaymentStatus {
