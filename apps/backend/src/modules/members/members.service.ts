@@ -10,6 +10,10 @@ import {
 import { MemberStatus, UserRole, Gender } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
+import {
+  formatUtcDateToIso,
+  parseIsoDateToUtcDate,
+} from '../../common/utils/date-money.util';
 import { PrismaService } from '../../common/prisma.service';
 import { optimizeImageDataUri } from '../../common/utils/image-optimizer.util';
 import { JobsService } from '../jobs/jobs.service';
@@ -295,7 +299,7 @@ export class MembersService {
         profilePhoto:
           (await this.storeImageMedia(createMemberDto.profilePhoto, 'avatar', 'avatar')) ||
           undefined,
-        dob: createMemberDto.dob || null,
+        dob: parseIsoDateToUtcDate(createMemberDto.dob),
         gender: createMemberDto.gender || null,
         state: createMemberDto.state || null,
         city: createMemberDto.city || null,
@@ -1442,7 +1446,7 @@ export class MembersService {
       body.dob !== undefined ? String(body.dob).trim().slice(0, 10) || null : undefined;
     const requestedGender =
       body.gender !== undefined ? String(body.gender).trim().toUpperCase() || null : undefined;
-    const existingDobNorm = existing.dob ? String(existing.dob).trim().slice(0, 10) : null;
+    const existingDobNorm = formatUtcDateToIso(existing.dob);
     const existingGenderNorm = existing.gender ? String(existing.gender).trim().toUpperCase() : null;
 
     const dobChanged = requestedDob !== undefined && requestedDob !== existingDobNorm;
@@ -1461,7 +1465,7 @@ export class MembersService {
       data.identityChangeToken = pendingToken;
       data.identityChangeExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
       if (dobChanged) {
-        data.pendingDob = requestedDob;
+        data.pendingDob = parseIsoDateToUtcDate(requestedDob);
         pendingChanges.push({
           label: 'Date of Birth',
           from: existingDobNorm || 'Not set',

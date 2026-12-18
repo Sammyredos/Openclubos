@@ -109,7 +109,6 @@ import {
   LockClosedIcon as SolidLockClosed,
 } from "@heroicons/react/24/solid";
 import { formatNumber, formatTitleCase, subscribeAdminEvents, broadcastAdminEvent, getCurrencySymbol, formatTournamentFee, formatWithOrdinal, formatShortDate, formatDateRange } from "@/lib/utils";
-import { forfeitTournamentRound } from "@/lib/api/scores";
 import { getGroupings, type GroupingData } from "@/lib/api/tournaments";
 import { COURSE_BANNER_URLS, COURSE_BANNER_PERMUTATION, resolveTournamentBanner, formatFeaturedTournamentTitle } from "@/lib/tournament-banners";
 import { getNigerianStates, getNigerianLGAs, NIGERIAN_STATES_LGAS } from "@/lib/nigerian-states-lgas";
@@ -290,16 +289,24 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
               typeof notif.data === "string"
                 ? (() => { try { return JSON.parse(notif.data); } catch { return {}; } })()
                 : notif.data || {};
+            const titleLower = String(notif.title || "").toLowerCase();
             const isCoachingOrProNotif =
               parsedData?.type === "COACHING_BOOKING" ||
               parsedData?.type === "PRO_VERIFICATION" ||
               parsedData?.type === "COACHING_PAYOUT" ||
-              notif.title?.toLowerCase().includes("lesson booking") ||
-              notif.title?.toLowerCase().includes("lesson confirmed") ||
-              notif.title?.toLowerCase().includes("lesson rescheduled") ||
-              notif.title?.toLowerCase().includes("verified club pro") ||
-              notif.title?.toLowerCase().includes("pro verification");
+              titleLower.includes("lesson") ||
+              titleLower.includes("verified club pro") ||
+              titleLower.includes("pro verification");
             if (isCoachingOrProNotif) {
+              const isProStudioTarget =
+                parsedData?.type === "PRO_VERIFICATION" ||
+                parsedData?.type === "COACHING_PAYOUT" ||
+                titleLower.includes("new lesson booking") ||
+                titleLower.includes("pack lesson booked") ||
+                titleLower.includes("review") ||
+                titleLower.includes("auto-completed") ||
+                titleLower.includes("upcoming lesson (24h)");
+              ctx?.setPendingCoachingView?.(isProStudioTarget ? "my-coaching" : "my-lessons");
               switchScreen("pro-coaching");
             }
           };

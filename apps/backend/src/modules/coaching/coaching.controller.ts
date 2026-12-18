@@ -3,14 +3,18 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Param,
   Patch,
   Post,
   Put,
   Query,
   Req,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
+import { SkipClubGuard } from '../../common/guards/club.guard';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
 import { CoachingService } from './coaching.service';
@@ -23,8 +27,28 @@ export class CoachingController {
 
   @UseGuards(OptionalJwtAuthGuard)
   @Get('clubs')
+  @Header('Cache-Control', 'public, max-age=30, stale-while-revalidate=60')
   listClubs(@Query('search') search?: string) {
     return this.coachingService.listClubsWithPros(search);
+  }
+
+  @Get('clubs/:clubId/logo')
+  @SkipClubGuard()
+  async getClubLogo(
+    @Req() req: any,
+    @Param('clubId') clubId: string,
+    @Res() res: Response,
+  ) {
+    const logo = await this.coachingService.getClubLogo(clubId);
+    if (!logo) return res.status(404).end();
+    if (logo.redirectUrl) return res.redirect(302, logo.redirectUrl);
+    if (logo.etag && req.headers?.['if-none-match'] === logo.etag) {
+      return res.status(304).end();
+    }
+    if (logo.etag) res.setHeader('ETag', logo.etag);
+    res.setHeader('Content-Type', logo.contentType || 'image/webp');
+    res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+    return res.send(logo.buffer);
   }
 
   @UseGuards(OptionalJwtAuthGuard)
@@ -71,6 +95,7 @@ export class CoachingController {
       serviceId: string;
       scheduledStart: string;
       notes?: string;
+      packId?: string;
     },
   ) {
     return this.coachingService.createBooking(req.user.id, body);
@@ -110,6 +135,57 @@ export class CoachingController {
     );
   }
 
+  @UseGuards(JwtAuthGuard)
+  @Post('bookings/:id/reschedule/respond')
+  respondToRescheduleProposal(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() body: { accept: boolean },
+  ) {
+    return this.coachingService.respondToRescheduleProposal(id, req.user.id, body?.accept === true);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('bookings/:id/cancel')
+  cancelBooking(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() body: { reason?: string },
+  ) {
+    return this.coachingService.cancelBooking(id, req.user.id, body?.reason);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('bookings/:id/review')
+  submitReview(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() body: { rating: number; comment?: string },
+  ) {
+    return this.coachingService.submitBookingReview(
+      req.user.id,
+      id,
+      body?.rating,
+      body?.comment,
+    );
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('bookings/:id/dispute')
+  disputeBooking(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() body: { reason: string },
+  ) {
+    return this.coachingService.disputeBooking(req.user.id, id, body?.reason);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('packs/me')
+  getMyPacks(@Req() req: any) {
+    return this.coachingService.getMyPacks(req.user.id);
+  }
+
   // ── Verified Pro Studio Endpoints ──
 
   @UseGuards(JwtAuthGuard)
@@ -128,6 +204,9 @@ export class CoachingController {
       description?: string;
       category?: string;
       durationMinutes: number;
+      bufferMinutes?: number;
+      maxPlayers?: number;
+      sessionCount?: number;
       price: number;
       currency?: string;
     },
@@ -146,6 +225,9 @@ export class CoachingController {
       description?: string;
       category?: string;
       durationMinutes?: number;
+      bufferMinutes?: number;
+      maxPlayers?: number;
+      sessionCount?: number;
       price?: number;
       isActive?: boolean;
     },
@@ -175,8 +257,29 @@ export class CoachingController {
   markBookingCompleted(
     @Req() req: any,
     @Param('bookingId') bookingId: string,
+    @Body() body?: { coachNotes?: string },
   ) {
-    return this.coachingService.markBookingCompleted(req.user.id, bookingId);
+    return this.coachingService.markBookingCompleted(req.user.id, bookingId, body?.coachNotes);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('pro/bookings/:bookingId/no-show')
+  markBookingNoShow(
+    @Req() req: any,
+    @Param('bookingId') bookingId: string,
+    @Body() body?: { reason?: string },
+  ) {
+    return this.coachingService.markBookingNoShow(req.user.id, bookingId, body?.reason);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('pro/bookings/:bookingId/notes')
+  saveCoachNotes(
+    @Req() req: any,
+    @Param('bookingId') bookingId: string,
+    @Body() body: { coachNotes: string },
+  ) {
+    return this.coachingService.saveCoachNotes(req.user.id, bookingId, body?.coachNotes || '');
   }
 
   @UseGuards(JwtAuthGuard)

@@ -609,8 +609,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       final authService = ref.read(authServiceProvider);
       await authService.forgotPassword(email);
       if (mounted) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (context) => CheckInboxScreen(email: email)),
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("We've sent password reset instructions to \$email. Check your inbox.")),
         );
       }
     } finally {
@@ -669,139 +669,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               const SizedBox(height: 20),
               TextField(controller: _emailController),
               ElevatedButton(onPressed: _handleSendResetLink, child: const Text('Send Reset Link')),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}`,
-    },
-    "check-inbox": {
-      path: "apps/mobile-app/lib/screens/check_inbox_screen.dart",
-      summary:
-        "Check Your Inbox confirmation screen with centered green mail badge, dynamic recipient email, open email app action, and resend countdown timer.",
-      snippet: `// Dart & Flutter: check_inbox_screen.dart
-import 'dart:async';
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../services/auth_service.dart';
-
-class CheckInboxScreen extends ConsumerStatefulWidget {
-  final String email;
-  const CheckInboxScreen({super.key, required this.email});
-
-  @override
-  ConsumerState<CheckInboxScreen> createState() => _CheckInboxScreenState();
-}
-
-class _CheckInboxScreenState extends ConsumerState<CheckInboxScreen> {
-  int _countdown = 48;
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (_countdown > 0) {
-        setState(() => _countdown--);
-      } else {
-        timer.cancel();
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Unified Top Navigation Bar (Consistent 16dp top & 24dp horizontal gutter)
-            Container(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 12),
-              color: Colors.white,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  GestureDetector(
-                    onTap: () => Navigator.of(context).pop(),
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: const Color(0xFFE5E7EB), width: 1.2),
-                      ),
-                      child: const Icon(Icons.arrow_back_rounded, size: 18, color: Color(0xFF374151)),
-                    ),
-                  ),
-                  const SizedBox(width: 36),
-                ],
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-                child: Column(
-                  children: [
-              const SizedBox(height: 12),
-              // Centered Mint Squircle + Checkmark Badge (Standardized 76x76)
-              Center(
-                child: SizedBox(
-                  width: 76,
-                  height: 76,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Container(
-                        width: 76,
-                        height: 76,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEAF5EE),
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: const Color(0xFFC6F0DB)),
-                        ),
-                        child: const Icon(Icons.mark_email_read_rounded, size: 36, color: Color(0xFF009A60)),
-                      ),
-                      Positioned(
-                        top: -4,
-                        right: -4,
-                        child: Container(
-                          width: 24,
-                          height: 24,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: const Color(0xFF009A60),
-                            border: Border.all(color: Colors.white, width: 2),
-                          ),
-                          child: const Icon(Icons.check_rounded, size: 14, color: Colors.white),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              const Text(
-                'Check Your Inbox',
-                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                "We've sent password reset instructions to\\n\${widget.email}.",
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 14, color: Color(0xFF64748B)),
-              ),
-              const SizedBox(height: 28),
-              ElevatedButton(
-                onPressed: () {},
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF009A60)),
-                child: const Text('Open Email App'),
-              ),
-              const Spacer(),
             ],
           ),
         ),

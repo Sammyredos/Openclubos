@@ -24,6 +24,10 @@ import {
 } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { CacheService } from '../../common/cache/cache.service';
+import {
+  formatUtcDateToIso,
+  parseIsoDateToUtcDate,
+} from '../../common/utils/date-money.util';
 import { PrismaService } from '../../common/prisma.service';
 import { optimizeImageDataUri } from '../../common/utils/image-optimizer.util';
 import { EmailService } from '../email/email.service';
@@ -390,7 +394,7 @@ export class AuthService implements OnModuleInit {
             country: pending.country || existing.country,
             city: pending.city || existing.city,
             state: pending.state || existing.state,
-            dob: pending.dob || existing.dob,
+            dob: parseIsoDateToUtcDate(pending.dob) ?? existing.dob,
             handicap:
               pending.handicap !== undefined
                 ? pending.handicap
@@ -425,7 +429,7 @@ export class AuthService implements OnModuleInit {
             country: pending.country,
             city: pending.city,
             state: pending.state,
-            dob: pending.dob,
+            dob: parseIsoDateToUtcDate(pending.dob),
             handicap: pending.handicap,
             classification: pending.classification || PlayerClassification.AMATEUR,
             isPro: Boolean(pending.isPro),
@@ -1305,7 +1309,7 @@ export class AuthService implements OnModuleInit {
         city: user.city || undefined,
         state: user.state || undefined,
         phone: user.phone || undefined,
-        dob: user.dob || undefined,
+        dob: formatUtcDateToIso(user.dob) || undefined,
       },
     };
   }

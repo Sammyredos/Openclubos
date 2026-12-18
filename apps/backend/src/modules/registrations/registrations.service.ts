@@ -1631,7 +1631,7 @@ export class RegistrationsService {
     let previousPeriodRev = 0;
 
     for (const reg of registrations) {
-      const fee = reg.tournament?.entryFee || 0;
+      const fee = Number(reg.tournament?.entryFee || 0);
       const isWaived =
         reg.paymentStatus === 'PAID' &&
         this.isWaivedReference(reg.paymentReference);
@@ -2045,7 +2045,7 @@ export class RegistrationsService {
         this.jobsService
           .queueEmail('PAYMENT_RECEIPT', registration.user.email, {
             tournamentName: registration.tournament.name,
-            amount: isWaived ? 0 : (registration.tournament.entryFee || 0),
+            amount: isWaived ? 0 : Number(registration.tournament.entryFee || 0),
             currency: registration.tournament.currency || 'USD',
             reference: normalizedRef,
           })

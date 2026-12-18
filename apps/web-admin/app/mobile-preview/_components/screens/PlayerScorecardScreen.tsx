@@ -441,6 +441,22 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
 
   const handleShare = async () => {
     const shareText = `${displayName} is ${toParDisplay} (Gross ${displayGross}, Thru ${thruCount}/${totalHolesCount}) at ${courseSubtitle} on OpenClubOS.`;
+    if (typeof ctx?.openRichShare === "function") {
+      ctx.openRichShare({
+        eyebrow: "LIVE SCORECARD",
+        title: displayName,
+        subtitle: courseSubtitle,
+        heroLabel: `THRU ${thruCount}/${totalHolesCount} · GROSS ${displayGross}`,
+        heroValue: String(toParDisplay),
+        details: [
+          { label: "Course / Event", value: courseSubtitle },
+          { label: "Score", value: `Gross ${displayGross} (${toParDisplay})` },
+        ],
+        shareText,
+        fileNameBase: "OpenClubOS-Scorecard",
+      });
+      return;
+    }
     const res = await nativeShare({
       title: `${displayName} · Live Scorecard`,
       text: shareText,

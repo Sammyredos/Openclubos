@@ -31,6 +31,10 @@ import {
 import { formatHandicap, formatPlayerName } from "@/lib/utils";
 import { SmartImage } from "@/components/ui/smart-image";
 import { getTwoInitials, getAppOrigin, getUserInviteCode, nativeShare, copyTextToClipboard, getMobileApiBase } from "../../_lib/helpers";
+import {
+  fetchHandicapProfileCached,
+  getCachedHandicapProfile,
+} from "../../_lib/mobile-swr-cache";
 import { loadPlayerPreferences } from "./ProfileHubScreen";
 
 interface ProfileRound {
@@ -138,14 +142,10 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
       const headers: Record<string, string> = {};
       if (token) headers.Authorization = `Bearer ${token}`;
 
+      const cachedHcp = getCachedHandicapProfile(targetUserId);
+      if (cachedHcp) setFetchedProfile(cachedHcp);
       const [hcpRes, memberRes] = await Promise.all([
-        fetch(`${backendBase}/scores/handicap/profile/${encodeURIComponent(targetUserId)}`, {
-          credentials: "include",
-          headers,
-          cache: "no-store",
-        })
-          .then((r) => (r.ok ? r.json() : null))
-          .catch(() => null),
+        fetchHandicapProfileCached(targetUserId, backendBase, token),
         fetch(`${backendBase}/members/profile/${encodeURIComponent(targetUserId)}`, {
           credentials: "include",
           headers,
@@ -514,6 +514,24 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
   const handleShareProfile = async () => {
     const code = getUserInviteCode({ id: targetUserId || undefined, name: displayName });
     const shareUrl = `${getAppOrigin()}/invite/${code}`;
+    setShowMoreSheet(false);
+    if (typeof ctx?.openRichShare === "function") {
+      ctx.openRichShare({
+        eyebrow: "GOLFER PROFILE",
+        title: displayName,
+        subtitle: homeClub,
+        heroLabel: "HANDICAP INDEX",
+        heroValue: String(hcpDisplay),
+        details: [
+          { label: "Home Club", value: homeClub },
+          { label: "Invite Code", value: code },
+        ],
+        shareText: `${displayName} (${homeClub}) · HCP ${hcpDisplay} on OpenClubOS`,
+        shareUrl,
+        fileNameBase: `OpenClubOS-${code}`,
+      });
+      return;
+    }
     const res = await nativeShare({
       title: `${displayName} · OpenClubOS Golf Profile`,
       text: `${displayName} (${homeClub}) · HCP ${hcpDisplay} on OpenClubOS`,
@@ -522,7 +540,6 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
     });
     if (res === "shared") showToast?.("Profile shared!", "success", "SHARED");
     else if (res === "copied") showToast?.("Profile link copied to clipboard", "success", "COPIED");
-    setShowMoreSheet(false);
   };
 
   const handleMessage = () => {

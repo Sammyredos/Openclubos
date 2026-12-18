@@ -41,6 +41,7 @@ import { uploadMediaFileToStorage } from "@/lib/api/uploads";
 import { Country, State } from "country-state-city";
 import { getNigerianStates, getNigerianLGAs } from "@/lib/nigerian-states-lgas";
 import { formatHandicap } from "@/lib/utils";
+import { ConventionalCalendarModal } from "../ConventionalCalendarModal";
 import { SmartImage } from "@/components/ui/smart-image";
 import { getTwoInitials } from "../../_lib/helpers";
 import type { PlayerPreferences } from "./ProfileHubScreen";
@@ -133,6 +134,7 @@ export function ProfileSubPages({
   const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
   const [dob, setDob] = useState("");
+  const [showEditDobCal, setShowEditDobCal] = useState(false);
   const [gender, setGender] = useState<"MALE" | "FEMALE">("MALE");
   const [country, setCountry] = useState("NG");
   const [stateVal, setStateVal] = useState("");
@@ -140,6 +142,7 @@ export function ProfileSubPages({
   const [address, setAddress] = useState("");
   const [handicapInput, setHandicapInput] = useState("");
   const [photo, setPhoto] = useState<string | null>(null);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const photoInputRef = useRef<HTMLInputElement>(null);
 
   // Screen 2: Home Golf Club state
@@ -196,6 +199,7 @@ export function ProfileSubPages({
   const [appCertifications, setAppCertifications] = useState("");
   const [appBio, setAppBio] = useState("");
   const [idDocUrl, setIdDocUrl] = useState<string>("");
+  const [uploadingDoc, setUploadingDoc] = useState(false);
   const [idDocName, setIdDocName] = useState<string>("");
   const [certDocUrl, setCertDocUrl] = useState<string>("");
   const [certDocName, setCertDocName] = useState<string>("");
@@ -461,7 +465,7 @@ export function ProfileSubPages({
       <button
         type="button"
         onClick={onClose}
-        className="w-10 h-10 rounded-full bg-white border border-[#EAE6DF] shadow-2xs flex items-center justify-center text-[#0F3D27] active:scale-95 transition-transform cursor-pointer shrink-0"
+        className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/15 shadow-2xs flex items-center justify-center text-[#0f3d2e] active:scale-95 transition-all cursor-pointer"
         aria-label="Back"
       >
         <ChevronLeft className="w-5 h-5 stroke-[2.2]" />
@@ -489,24 +493,34 @@ export function ProfileSubPages({
         showToast?.("Please select an image under 10MB.", "error", "IMAGE TOO LARGE");
         return;
       }
+      if (uploadingPhoto) return;
+      setUploadingPhoto(true);
       try {
-        const memToken = typeof ctx?.getInMemoryMobileToken === "function" ? ctx.getInMemoryMobileToken() : null;
-        const res = await uploadMediaFileToStorage(file, "avatars", memToken);
-        if (res.url) {
-          setPhoto(res.url);
-          if (res.storedExternally) {
-            showToast?.("Photo uploaded to cloud storage!", "success", "UPLOADED");
+        try {
+          const memToken = typeof ctx?.getInMemoryMobileToken === "function" ? ctx.getInMemoryMobileToken() : null;
+          const res = await uploadMediaFileToStorage(file, "avatars", memToken);
+          if (res.url) {
+            setPhoto(res.url);
+            if (res.storedExternally) {
+              showToast?.("Photo uploaded to cloud storage!", "success", "UPLOADED");
+            }
+            return;
           }
-          return;
+        } catch {
+          // Fallback to local preview data URL below
         }
-      } catch {
-        // Fallback to local preview data URL below
+        await new Promise<void>((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            if (typeof reader.result === "string") setPhoto(reader.result);
+            resolve();
+          };
+          reader.onerror = () => resolve();
+          reader.readAsDataURL(file);
+        });
+      } finally {
+        setUploadingPhoto(false);
       }
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === "string") setPhoto(reader.result);
-      };
-      reader.readAsDataURL(file);
     };
 
     return (
@@ -518,10 +532,12 @@ export function ProfileSubPages({
           <div className="flex flex-col items-center pt-1">
             <button
               type="button"
-              onClick={() => photoInputRef.current?.click()}
+              onClick={() => {
+                if (!uploadingPhoto) photoInputRef.current?.click();
+              }}
               className="relative cursor-pointer active:scale-95 transition-transform"
             >
-              <div className="w-[96px] h-[96px] rounded-full ring-[3px] ring-[#C3F452] overflow-hidden bg-[#0F3D27] flex items-center justify-center shadow-sm">
+              <div className="w-[96px] h-[96px] rounded-full ring-[3px] ring-[#C3F452] overflow-hidden bg-[#0F3D27] flex items-center justify-center shadow-sm relative">
                 {photo ? (
                   <SmartImage src={photo} alt="Avatar" className="w-full h-full object-cover" />
                 ) : (
@@ -529,13 +545,20 @@ export function ProfileSubPages({
                     {getTwoInitials(`${firstName} ${lastName}`)}
                   </span>
                 )}
+                {uploadingPhoto && (
+                  <div className="absolute inset-0 bg-[#0F3D27]/65 flex items-center justify-center">
+                    <div className="w-8 h-8 rounded-full border-[3px] border-[#C3F452] border-t-transparent animate-spin" />
+                  </div>
+                )}
               </div>
               <span className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-[#C3F452] border-2 border-white flex items-center justify-center text-[#0F3D27] shadow-xs">
                 <CameraIcon className="w-4 h-4" />
               </span>
             </button>
             <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoFile} />
-            <p className="text-[12px] text-[#6E756F] mt-2.5">Tap to change photo (JPG, PNG, WebP)</p>
+            <p className="text-[12px] text-[#6E756F] mt-2.5">
+              {uploadingPhoto ? "Uploading photo..." : "Tap to change photo (JPG, PNG, WebP)"}
+            </p>
           </div>
 
           {/* Card 1: IDENTITY */}
@@ -611,11 +634,23 @@ export function ProfileSubPages({
                   <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
                     DATE OF BIRTH
                   </label>
-                  <input
-                    type="date"
-                    value={dob}
-                    onChange={(e) => setDob(e.target.value)}
-                    className="w-full h-11 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3 text-[13px] text-[#103725] focus:outline-none focus:border-[#0F3D27]"
+                  <button
+                    type="button"
+                    onClick={() => setShowEditDobCal(true)}
+                    className="w-full h-11 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3 text-[13px] text-[#103725] flex items-center justify-between gap-1.5 cursor-pointer hover:border-[#0F3D27] transition-colors"
+                  >
+                    <span className={`truncate ${dob ? "text-[#103725] font-medium" : "text-[#6E756F]"}`}>
+                      {dob || "Select date"}
+                    </span>
+                    <Calendar className="w-4 h-4 text-[#1B6B46] shrink-0" />
+                  </button>
+                  <ConventionalCalendarModal
+                    open={showEditDobCal}
+                    valueIso={dob}
+                    title="Select Date of Birth"
+                    subtitle="Choose year, month, and day"
+                    onSelect={(iso) => setDob(iso)}
+                    onClose={() => setShowEditDobCal(false)}
                   />
                 </div>
                 <div>
@@ -628,9 +663,8 @@ export function ProfileSubPages({
                         key={g}
                         type="button"
                         onClick={() => setGender(g)}
-                        className={`rounded-[12px] text-[12.5px] font-semibold transition-all cursor-pointer ${
-                          gender === g ? "bg-[#0F3D27] text-white shadow-2xs" : "text-[#6E756F]"
-                        }`}
+                        className={`rounded-[12px] text-[12.5px] font-semibold transition-all cursor-pointer ${gender === g ? "bg-[#0F3D27] text-white shadow-2xs" : "text-[#6E756F]"
+                          }`}
                       >
                         {g === "MALE" ? "Male" : "Female"}
                       </button>
@@ -673,11 +707,10 @@ export function ProfileSubPages({
                     value={handicapInput}
                     onChange={(e) => setHandicapInput(e.target.value)}
                     placeholder={hcpDisplay}
-                    className={`w-full h-11 rounded-[16px] bg-[#F2EFE9] border px-3.5 text-[14.5px] font-semibold text-[#103725] tabular-nums focus:outline-none ${
-                      hcpTooHigh || hcpInvalid
-                        ? "border-[#C62828] focus:border-[#C62828]"
-                        : "border-[#E6E2D8] focus:border-[#0F3D27]"
-                    }`}
+                    className={`w-full h-11 rounded-[16px] bg-[#F2EFE9] border px-3.5 text-[14.5px] font-semibold text-[#103725] tabular-nums focus:outline-none ${hcpTooHigh || hcpInvalid
+                      ? "border-[#C62828] focus:border-[#C62828]"
+                      : "border-[#E6E2D8] focus:border-[#0F3D27]"
+                      }`}
                   />
                   {hcpTooHigh ? (
                     <p className="text-[11.5px] font-semibold text-[#C62828] mt-1.5 leading-snug">
@@ -798,9 +831,9 @@ export function ProfileSubPages({
             const parsedHcp = Number(handicapInput);
             const confirmedHcpDisplay =
               handicapInput.trim() !== "" &&
-              Number.isFinite(parsedHcp) &&
-              parsedHcp >= 0 &&
-              parsedHcp <= currentHcpNum + 0.0001
+                Number.isFinite(parsedHcp) &&
+                parsedHcp >= 0 &&
+                parsedHcp <= currentHcpNum + 0.0001
                 ? formatHandicap(parsedHcp, "0.0")
                 : hcpDisplay;
             const isVerifiedPlayer = Boolean(authenticatedPlayer?.isVerifiedPro);
@@ -856,8 +889,8 @@ export function ProfileSubPages({
                 parsedHcp > currentHcpNum + 0.0001);
             const canSaveEditProfile =
               !savingProfile &&
-              Boolean(firstName.trim()) &&
-              Boolean(lastName.trim()) &&
+              !uploadingPhoto &&
+              Boolean(firstName.trim()) && Boolean(lastName.trim()) &&
               Boolean(phone.trim()) &&
               !hcpBad;
             return (
@@ -920,7 +953,12 @@ export function ProfileSubPages({
                 }}
                 className="w-full h-[52px] rounded-full bg-[#0F3D27] hover:bg-[#164830] text-white text-[15px] font-bold cursor-pointer active:scale-[0.98] transition-all disabled:opacity-45 disabled:cursor-not-allowed"
               >
-                {savingProfile ? "Saving Changes..." : "Save Changes"}
+                {savingProfile ? "Saving Changes..." : uploadingPhoto ? (
+                  <span className="inline-flex items-center justify-center gap-2">
+                    <span className="w-4 h-4 rounded-full border-2 border-white/80 border-t-transparent animate-spin" />
+                    Uploading photo...
+                  </span>
+                ) : "Save Changes"}
               </button>
             );
           })()}
@@ -988,11 +1026,10 @@ export function ProfileSubPages({
                 key={club.name}
                 type="button"
                 onClick={() => setSelectedClub(club.name)}
-                className={`w-full rounded-[20px] bg-white p-3.5 flex items-center gap-3 text-left cursor-pointer transition-all ${
-                  isSelected
-                    ? "border-[1.5px] border-[#0F3D27] shadow-xs"
-                    : "border border-[#EAE6DF]"
-                }`}
+                className={`w-full rounded-[20px] bg-white p-3.5 flex items-center gap-3 text-left cursor-pointer transition-all ${isSelected
+                  ? "border-[1.5px] border-[#0F3D27] shadow-xs"
+                  : "border border-[#EAE6DF]"
+                  }`}
               >
                 <div className="w-11 h-11 rounded-full bg-[#0F3D27] text-white font-bold text-[13px] overflow-hidden flex items-center justify-center shrink-0">
                   {club.logo ? (
@@ -1111,16 +1148,14 @@ export function ProfileSubPages({
                     key={fmt.key}
                     type="button"
                     onClick={() => setDraftFormat(fmt.key)}
-                    className={`rounded-[18px] bg-white p-4 text-left cursor-pointer transition-all ${
-                      active
-                        ? "border-[1.5px] border-[#0F3D27] shadow-xs"
-                        : "border border-[#EAE6DF]"
-                    }`}
+                    className={`rounded-[18px] bg-white p-4 text-left cursor-pointer transition-all ${active
+                      ? "border-[1.5px] border-[#0F3D27] shadow-xs"
+                      : "border border-[#EAE6DF]"
+                      }`}
                   >
                     <div
-                      className={`w-10 h-10 rounded-[14px] flex items-center justify-center mb-3 ${
-                        active ? "bg-[#C3F452] text-[#0F3D27]" : "bg-[#F2EFE9] text-[#0F3D27]"
-                      }`}
+                      className={`w-10 h-10 rounded-[14px] flex items-center justify-center mb-3 ${active ? "bg-[#C3F452] text-[#0F3D27]" : "bg-[#F2EFE9] text-[#0F3D27]"
+                        }`}
                     >
                       <IconComp className="w-4.5 h-4.5" />
                     </div>
@@ -1154,9 +1189,8 @@ export function ProfileSubPages({
                     key={h.id}
                     type="button"
                     onClick={() => setDraftHoles(h.id)}
-                    className={`py-2 rounded-full text-[12.5px] font-semibold cursor-pointer transition-all ${
-                      draftHoles === h.id ? "bg-[#0F3D27] text-white shadow-2xs" : "text-[#6E756F]"
-                    }`}
+                    className={`py-2 rounded-full text-[12.5px] font-semibold cursor-pointer transition-all ${draftHoles === h.id ? "bg-[#0F3D27] text-white shadow-2xs" : "text-[#6E756F]"
+                      }`}
                   >
                     {h.label}
                   </button>
@@ -1179,9 +1213,8 @@ export function ProfileSubPages({
                     key={u.id}
                     type="button"
                     onClick={() => setDraftUnit(u.id)}
-                    className={`py-2 rounded-full text-[12.5px] font-semibold cursor-pointer transition-all ${
-                      draftUnit === u.id ? "bg-[#0F3D27] text-white shadow-2xs" : "text-[#6E756F]"
-                    }`}
+                    className={`py-2 rounded-full text-[12.5px] font-semibold cursor-pointer transition-all ${draftUnit === u.id ? "bg-[#0F3D27] text-white shadow-2xs" : "text-[#6E756F]"
+                      }`}
                   >
                     {u.label}
                   </button>
@@ -1425,9 +1458,8 @@ export function ProfileSubPages({
                       {[1, 2, 3, 4].map((b) => (
                         <div
                           key={b}
-                          className={`h-1.5 rounded-full ${
-                            b <= strength.bars ? "bg-[#1B6B46]" : "bg-[#E6E2D8]"
-                          }`}
+                          className={`h-1.5 rounded-full ${b <= strength.bars ? "bg-[#1B6B46]" : "bg-[#E6E2D8]"
+                            }`}
                         />
                       ))}
                     </div>
@@ -1445,14 +1477,12 @@ export function ProfileSubPages({
                     ].map((rule) => (
                       <div
                         key={rule.label}
-                        className={`flex items-center gap-1.5 text-[11px] font-medium ${
-                          rule.ok ? "text-[#1B6B46]" : "text-[#6E756F]"
-                        }`}
+                        className={`flex items-center gap-1.5 text-[11px] font-medium ${rule.ok ? "text-[#1B6B46]" : "text-[#6E756F]"
+                          }`}
                       >
                         <CheckCircleIcon
-                          className={`w-3.5 h-3.5 shrink-0 ${
-                            rule.ok ? "text-[#1B6B46]" : "text-[#D1CDC4]"
-                          }`}
+                          className={`w-3.5 h-3.5 shrink-0 ${rule.ok ? "text-[#1B6B46]" : "text-[#D1CDC4]"
+                            }`}
                         />
                         <span>{rule.label}</span>
                       </div>
@@ -1535,9 +1565,8 @@ export function ProfileSubPages({
                       </p>
                       <div className="flex items-center gap-1.5 mt-0.5 text-[12px] text-[#6E756F]">
                         <span
-                          className={`w-2 h-2 rounded-full shrink-0 ${
-                            sess.isCurrent ? "bg-[#009A60]" : "bg-[#94A3B8]"
-                          }`}
+                          className={`w-2 h-2 rounded-full shrink-0 ${sess.isCurrent ? "bg-[#009A60]" : "bg-[#94A3B8]"
+                            }`}
                         />
                         <span className="truncate">
                           {sess.isCurrent ? "Active now" : "Signed in"}
@@ -1602,9 +1631,8 @@ export function ProfileSubPages({
       <div
         role="switch"
         aria-checked={checked}
-        className={`w-12 h-7 rounded-full p-0.5 transition-colors shrink-0 flex items-center ${
-          checked ? "bg-[#0F3D27] justify-end" : "bg-[#D6D2C9] justify-start"
-        }`}
+        className={`w-12 h-7 rounded-full p-0.5 transition-colors shrink-0 flex items-center ${checked ? "bg-[#0F3D27] justify-end" : "bg-[#D6D2C9] justify-start"
+          }`}
       >
         <span className={`w-6 h-6 rounded-full shadow-xs ${checked ? "bg-[#C3F452]" : "bg-white"}`} />
       </div>
@@ -1645,11 +1673,10 @@ export function ProfileSubPages({
                         true,
                       )
                     }
-                    className={`py-2 rounded-full text-[12.5px] font-semibold cursor-pointer transition-all ${
-                      (prefs.liveScorecardVisibility || "FRIENDS") === opt.id
-                        ? "bg-[#0F3D27] text-white shadow-2xs"
-                        : "text-[#6E756F]"
-                    }`}
+                    className={`py-2 rounded-full text-[12.5px] font-semibold cursor-pointer transition-all ${(prefs.liveScorecardVisibility || "FRIENDS") === opt.id
+                      ? "bg-[#0F3D27] text-white shadow-2xs"
+                      : "text-[#6E756F]"
+                      }`}
                   >
                     {opt.label}
                   </button>
@@ -1954,8 +1981,8 @@ export function ProfileSubPages({
     ];
     const isProAccount = Boolean(
       authenticatedPlayer?.isPro ||
-        authenticatedPlayer?.isVerifiedPro ||
-        String((authenticatedPlayer as any)?.classification || "").toUpperCase() === "PROFESSIONAL",
+      authenticatedPlayer?.isVerifiedPro ||
+      String((authenticatedPlayer as any)?.classification || "").toUpperCase() === "PROFESSIONAL",
     );
     const existingApp = coachingAppStatus?.application;
     const isAlreadyVerified = Boolean(
@@ -2003,6 +2030,7 @@ export function ProfileSubPages({
 
     const canSubmitCoachingApp =
       !submittingCoachingApp &&
+      !uploadingDoc &&
       hasProfilePhoto &&
       Boolean(appClubName.trim()) &&
       Boolean(idDocUrl) &&
@@ -2060,6 +2088,7 @@ export function ProfileSubPages({
         showToast?.("Image must be under 10MB.", "error", "FILE TOO LARGE");
         return;
       }
+      setUploadingDoc(true);
       try {
         const memToken = typeof ctx?.getInMemoryMobileToken === "function" ? ctx.getInMemoryMobileToken() : null;
         const uploaded = await uploadMediaFileToStorage(file, "documents", memToken);
@@ -2091,6 +2120,8 @@ export function ProfileSubPages({
         }
       } catch (err: any) {
         showToast?.(err?.message || "Failed to process document. Please try again.", "error", "UPLOAD ERROR");
+      } finally {
+        setUploadingDoc(false);
       }
     };
 
@@ -2314,9 +2345,8 @@ export function ProfileSubPages({
                         )}
                       </div>
                       <span
-                        className={`text-[14px] truncate ${
-                          appClubName ? "font-semibold text-[#103725]" : "text-[#6E756F]"
-                        }`}
+                        className={`text-[14px] truncate ${appClubName ? "font-semibold text-[#103725]" : "text-[#6E756F]"
+                          }`}
                       >
                         {appClubName || "Select your affiliated golf club"}
                       </span>
@@ -2359,9 +2389,8 @@ export function ProfileSubPages({
                                   setShowClubDropdown(false);
                                   setAppClubSearch("");
                                 }}
-                                className={`w-full px-3.5 py-2.5 flex items-center gap-3 text-left cursor-pointer transition-colors ${
-                                  selected ? "bg-[#E7F2D7]/60" : "hover:bg-[#F4F2EC]/60"
-                                }`}
+                                className={`w-full px-3.5 py-2.5 flex items-center gap-3 text-left cursor-pointer transition-colors ${selected ? "bg-[#E7F2D7]/60" : "hover:bg-[#F4F2EC]/60"
+                                  }`}
                               >
                                 <div className="w-9 h-9 rounded-full bg-white border border-[#0F3D27]/12 overflow-hidden flex items-center justify-center shrink-0">
                                   {club.logo ? (
@@ -2441,11 +2470,10 @@ export function ProfileSubPages({
                                 : [...prev, chip],
                             )
                           }
-                          className={`px-3 py-1.5 rounded-full text-[12px] font-semibold transition-all cursor-pointer ${
-                            active
-                              ? "bg-[#0F3D27] text-white"
-                              : "bg-[#F2EFE9] text-[#6E756F] border border-[#E6E2D8]"
-                          }`}
+                          className={`px-3 py-1.5 rounded-full text-[12px] font-semibold transition-all cursor-pointer ${active
+                            ? "bg-[#0F3D27] text-white"
+                            : "bg-[#F2EFE9] text-[#6E756F] border border-[#E6E2D8]"
+                            }`}
                         >
                           {chip}
                         </button>
@@ -2586,7 +2614,12 @@ export function ProfileSubPages({
               onClick={handleSubmitApplication}
               className="w-full h-[52px] rounded-full bg-[#0F3D27] hover:bg-[#164830] text-white text-[15px] font-bold cursor-pointer active:scale-[0.98] transition-all disabled:opacity-45 disabled:cursor-not-allowed"
             >
-              {submittingCoachingApp ? "Submitting Application..." : "Submit Application"}
+              {submittingCoachingApp ? "Submitting Application..." : uploadingDoc ? (
+                <span className="inline-flex items-center justify-center gap-2">
+                  <span className="w-4 h-4 rounded-full border-2 border-white/80 border-t-transparent animate-spin" />
+                  Uploading document...
+                </span>
+              ) : "Submit Application"}
             </button>
           </footer>
         )}
@@ -2697,11 +2730,10 @@ export function ProfileSubPages({
             type="button"
             disabled={!canDelete || deletingAccount}
             onClick={handleConfirmDelete}
-            className={`h-12 rounded-full text-white text-[14px] font-bold transition-all ${
-              canDelete
-                ? "bg-[#C62828] hover:bg-[#B71C1C] cursor-pointer"
-                : "bg-[#E5A5A5] cursor-not-allowed"
-            }`}
+            className={`h-12 rounded-full text-white text-[14px] font-bold transition-all ${canDelete
+              ? "bg-[#C62828] hover:bg-[#B71C1C] cursor-pointer"
+              : "bg-[#E5A5A5] cursor-not-allowed"
+              }`}
           >
             {deletingAccount ? "Deleting..." : "Delete Permanently"}
           </button>

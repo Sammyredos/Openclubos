@@ -113,7 +113,6 @@ import {
   BookmarkIcon as SolidBookmark,
 } from "@heroicons/react/24/solid";
 import { formatNumber, formatTitleCase, subscribeAdminEvents, broadcastAdminEvent, getCurrencySymbol, formatTournamentFee, formatWithOrdinal, formatShortDate, formatDateRange } from "@/lib/utils";
-import { forfeitTournamentRound } from "@/lib/api/scores";
 import { getGroupings, type GroupingData } from "@/lib/api/tournaments";
 import { COURSE_BANNER_URLS, COURSE_BANNER_PERMUTATION, resolveTournamentBanner, formatFeaturedTournamentTitle } from "@/lib/tournament-banners";
 import { getNigerianStates, getNigerianLGAs, NIGERIAN_STATES_LGAS } from "@/lib/nigerian-states-lgas";
@@ -731,6 +730,23 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                               const venueName = tournament.courseName || tournament.venue || tournament.club || "OpenClub Championship Course";
                                               const shareText = `Join the ${shareTitle} at ${venueName} on the OpenClubOS app!`;
                                               const shareUrl = `${getAppOrigin()}/tournaments/${tournId}`;
+                                              if (typeof ctx?.openRichShare === "function") {
+                                                ctx.openRichShare({
+                                                  eyebrow: "OPENCLUBOS TOURNAMENT",
+                                                  title: shareTitle,
+                                                  subtitle: venueName,
+                                                  heroLabel: "EVENT DATE",
+                                                  heroValue: tournament.date || "Upcoming Event",
+                                                  details: [
+                                                    { label: "Course / Club", value: venueName },
+                                                    { label: "Registration Link", value: shareUrl },
+                                                  ],
+                                                  shareText,
+                                                  shareUrl,
+                                                  fileNameBase: `OpenClubOS-${tournId || "Tournament"}`,
+                                                });
+                                                return;
+                                              }
 
                                               const res = await nativeShare({
                                                 title: shareTitle,
@@ -1137,6 +1153,23 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                         const venueName = tournament.courseName || tournament.venue || tournament.club || "OpenClub Championship Course";
                                         const shareText = `Join the ${shareTitle} at ${venueName} on the OpenClubOS app!`;
                                         const shareUrl = `${getAppOrigin()}/tournaments/${tournId}`;
+                                        if (typeof ctx?.openRichShare === "function") {
+                                          ctx.openRichShare({
+                                            eyebrow: "OPENCLUBOS TOURNAMENT",
+                                            title: shareTitle,
+                                            subtitle: venueName,
+                                            heroLabel: "EVENT DATE",
+                                            heroValue: tournament.date || "Upcoming Event",
+                                            details: [
+                                              { label: "Course / Club", value: venueName },
+                                              { label: "Registration Link", value: shareUrl },
+                                            ],
+                                            shareText,
+                                            shareUrl,
+                                            fileNameBase: `OpenClubOS-${tournId || "Tournament"}`,
+                                          });
+                                          return;
+                                        }
 
                                         const res = await nativeShare({
                                           title: shareTitle,

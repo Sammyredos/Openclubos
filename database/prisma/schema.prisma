@@ -30,7 +30,7 @@ model User {
   proBio             String?
   proSpecialties     String[]             @default([])
   proExperienceYears Int?
-  dob            String?
+  dob            DateTime? @db.Date
   gender       Gender?
   country      String?
   state        String?
@@ -59,7 +59,7 @@ model User {
   passwordResetExpires DateTime?
 
   // Email-confirmed DOB / Gender identity change
-  pendingDob            String?
+  pendingDob            DateTime? @db.Date
   pendingGender         String?
   pendingClubId         String?
   identityChangeToken   String?
@@ -98,6 +98,10 @@ model User {
   proBlockedSlots        ProBlockedSlot[]
   proBookings            CoachingBooking[] @relation("ProBookings")
   playerBookings         CoachingBooking[] @relation("PlayerBookings")
+  proReviewsReceived     CoachingReview[]  @relation("ProReviews")
+  playerReviewsWritten   CoachingReview[]  @relation("PlayerReviews")
+  proCoachingPacks       CoachingPack[]    @relation("ProPacks")
+  playerCoachingPacks    CoachingPack[]    @relation("PlayerPacks")
   proPayoutRequests      ProPayoutRequest[] @relation("ProPayouts")
 
   @@index([clubId])
@@ -205,6 +209,7 @@ model Club {
   coachingServices CoachingService[]
   proAvailability  ProAvailability[]
   coachingBookings CoachingBooking[]
+  coachingPacks    CoachingPack[]
   proPayoutRequests ProPayoutRequest[]
   courses          Course[]
 
@@ -350,7 +355,7 @@ model Tournament {
 
   // Step 6: Payments
   requiresPayment Boolean   @default(false)
-  entryFee        Float?
+  entryFee        Decimal? @db.Decimal(12, 2)
   currency        String    @default("NGN")
   paymentDeadline DateTime?
   isRefundable    Boolean   @default(false)
@@ -404,6 +409,7 @@ model Tournament {
   @@index([startDate, status])
   @@index([endDate, status])
   @@index([visibility, status, startDate])
+  @@index([visibility, deletedAt, createdAt])
   @@index([clubId, createdAt])
   @@index([clubId, status])
   @@index([createdAt])
@@ -534,6 +540,8 @@ model Score {
   group   Group?  @relation(fields: [groupId], references: [id])
   groupId String?
 
+  // Partial unique index "Score_userId_holeId_null_group_key" on ("userId", "holeId") WHERE "groupId" IS NULL
+  // prevents PostgreSQL NULL-distinct duplicates when groupId is NULL.
   @@unique([userId, holeId, groupId])
   @@index([userId])
   @@index([groupId])
@@ -998,6 +1006,9 @@ model CoachingService {
   description     String?
   category        String            @default("SWING")
   durationMinutes Int               @default(60)
+  bufferMinutes   Int               @default(0)
+  maxPlayers      Int               @default(1)
+  sessionCount    Int               @default(1)
   price           Float
   currency        String            @default("NGN")
   isActive        Boolean           @default(true)
@@ -1007,6 +1018,7 @@ model CoachingService {
   pro             User              @relation(fields: [proId], references: [id], onDelete: Cascade)
   club            Club              @relation(fields: [clubId], references: [id], onDelete: Cascade)
   bookings        CoachingBooking[]
+  packs           CoachingPack[]
 
   @@index([proId])
   @@index([clubId])
@@ -1066,9 +1078,20 @@ model CoachingBooking {
   status                 CoachingBookingStatus @default(PENDING_PAYMENT)
   rescheduleCount        Int                   @default(0)
   originalScheduledStart DateTime?
+  // Pro-initiated reschedule awaiting the booker's approval (null = no pending proposal)
+  proposedStart          DateTime?
+  proposedEnd            DateTime?
+  proposedAt             DateTime?
   cancelledBy            String?
   cancelReason           String?
   notes                  String?
+  coachNotes             String?
+  completedAt            DateTime?
+  reminded24hAt          DateTime?
+  reminded1hAt           DateTime?
+  disputedAt             DateTime?
+  disputeReason          String?
+  packId                 String?
   createdAt              DateTime              @default(now())
   updatedAt              DateTime              @updatedAt
 
@@ -1076,13 +1099,58 @@ model CoachingBooking {
   pro                    User                  @relation("ProBookings", fields: [proId], references: [id])
   player                 User                  @relation("PlayerBookings", fields: [playerId], references: [id])
   club                   Club                  @relation(fields: [clubId], references: [id])
+  pack                   CoachingPack?         @relation(fields: [packId], references: [id], onDelete: SetNull)
+  review                 CoachingReview?
 
   @@index([proId, scheduledStart])
   @@index([proId, status, paymentStatus])
   @@index([playerId, scheduledStart])
   @@index([clubId, status])
   @@index([status, paymentStatus])
+  @@index([status, scheduledStart])
   @@index([serviceId])
+  @@index([packId])
+}
+
+model CoachingReview {
+  id        String          @id @default(uuid(7))
+  bookingId String          @unique
+  proId     String
+  playerId  String
+  rating    Int
+  comment   String?
+  createdAt DateTime        @default(now())
+
+  booking   CoachingBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  pro       User            @relation("ProReviews", fields: [proId], references: [id], onDelete: Cascade)
+  player    User            @relation("PlayerReviews", fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([proId, createdAt])
+  @@index([playerId])
+}
+
+model CoachingPack {
+  id            String            @id @default(uuid(7))
+  serviceId     String
+  proId         String
+  playerId      String
+  clubId        String
+  totalSessions Int
+  usedSessions  Int               @default(1)
+  expiresAt     DateTime?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  service       CoachingService   @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  pro           User              @relation("ProPacks", fields: [proId], references: [id], onDelete: Cascade)
+  player        User              @relation("PlayerPacks", fields: [playerId], references: [id], onDelete: Cascade)
+  club          Club              @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  bookings      CoachingBooking[]
+
+  @@index([playerId, proId])
+  @@index([proId])
+  @@index([serviceId])
+  @@index([clubId])
 }
 
 enum ProPayoutStatus {

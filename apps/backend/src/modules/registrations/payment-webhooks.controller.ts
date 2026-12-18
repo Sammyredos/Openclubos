@@ -7,6 +7,7 @@ import {
   HttpCode,
   HttpStatus,
   Logger,
+  Optional,
   Post,
   Req,
   ServiceUnavailableException,
@@ -14,6 +15,7 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SkipClubGuard } from '../../common/guards/club.guard';
+import { CoachingService } from '../coaching/coaching.service';
 import { RegistrationsService } from './registrations.service';
 
 const STRIPE_TOLERANCE_SECONDS = 300; // 5-minute replay-attack window
@@ -31,7 +33,10 @@ function timingSafeHexEqual(expected: string, actual: string): boolean {
 export class PaymentWebhooksController {
   private readonly logger = new Logger(PaymentWebhooksController.name);
 
-  constructor(private readonly registrationsService: RegistrationsService) {}
+  constructor(
+    private readonly registrationsService: RegistrationsService,
+    @Optional() private readonly coachingService?: CoachingService,
+  ) {}
 
   @Post('paystack')
   @HttpCode(HttpStatus.OK)
@@ -71,6 +76,25 @@ export class PaymentWebhooksController {
 
     const data = body?.data || {};
     const reference = String(data.reference || '').trim();
+    const metadataType = String(data.metadata?.type || '').toUpperCase();
+    const coachingBookingId = String(
+      data.metadata?.bookingId || data.metadata?.booking_id || '',
+    ).trim();
+
+    // Route Pro Coaching bookings to CoachingService (idempotent confirmation even if client closed tab)
+    if (
+      this.coachingService &&
+      (metadataType === 'COACHING_BOOKING' ||
+        coachingBookingId ||
+        reference.startsWith('OC_COACH_'))
+    ) {
+      return this.coachingService.confirmBookingFromWebhook({
+        reference,
+        bookingId: coachingBookingId || undefined,
+        amountKobo: Number(data.amount ?? 0),
+      });
+    }
+
     const registrationId = String(
       data.metadata?.registrationId || data.metadata?.registration_id || '',
     ).trim();

@@ -5,6 +5,7 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  Calendar,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -38,6 +39,7 @@ import {
   coachingApi,
   type CoachingBookingItem,
   type CoachingClubItem,
+  type CoachingPackItem,
   type CoachingProSummary,
   type CoachingServiceItem,
   type CoachingSlot,
@@ -365,6 +367,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
   );
 
   const [view, setView] = useState<CoachingStep>("clubs");
+  const [myLessonsReturnView, setMyLessonsReturnView] = useState<CoachingStep | "external">("clubs");
   const [clubSearch, setClubSearch] = useState("");
   const [clubs, setClubs] = useState<CoachingClubItem[]>(() => cachedCoachingClubs || []);
   const [loadingClubs, setLoadingClubs] = useState<boolean>(() => !cachedCoachingClubs);
@@ -462,7 +465,22 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
   const [svcCategoryOpen, setSvcCategoryOpen] = useState(false);
   const [svcDesc, setSvcDesc] = useState("");
   const [svcDuration, setSvcDuration] = useState("60");
+  const [svcBufferMinutes, setSvcBufferMinutes] = useState("0");
+  const [svcMaxPlayers, setSvcMaxPlayers] = useState("1");
+  const [svcSessionCount, setSvcSessionCount] = useState("1");
   const [svcPrice, setSvcPrice] = useState("45000");
+  const [myPacks, setMyPacks] = useState<CoachingPackItem[]>([]);
+  const [redeemingPack, setRedeemingPack] = useState<CoachingPackItem | null>(null);
+  const [reviewModalBooking, setReviewModalBooking] = useState<CoachingBookingItem | null>(null);
+  const [reviewRating, setReviewRating] = useState<number>(5);
+  const [reviewComment, setReviewComment] = useState<string>("");
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [notesModalBooking, setNotesModalBooking] = useState<CoachingBookingItem | null>(null);
+  const [coachNotesDraft, setCoachNotesDraft] = useState<string>("");
+  const [savingCoachNotes, setSavingCoachNotes] = useState(false);
+  const [disputeModalBooking, setDisputeModalBooking] = useState<CoachingBookingItem | null>(null);
+  const [disputeReasonDraft, setDisputeReasonDraft] = useState<string>("");
+  const [submittingDispute, setSubmittingDispute] = useState(false);
   const [savingService, setSavingService] = useState(false);
   const [availDraft, setAvailDraft] = useState<
     Array<{ dayOfWeek: number; startTime: string; endTime: string; isActive: boolean }>
@@ -624,6 +642,17 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
 
   const openSelectTime = (service: CoachingServiceItem, rescheduleTarget?: CoachingBookingItem) => {
     const proId = rescheduleTarget?.proId || proProfile?.id || service.proId;
+    // Prevent a Pro from entering the booking flow for their own service (rescheduling a student's booking is still allowed).
+    if (!rescheduleTarget && authenticatedPlayer?.id && proId === authenticatedPlayer.id) {
+      showToast?.(
+        "You can't book your own session. Manage your services in Pro Studio.",
+        "info",
+        "YOUR PROFILE",
+      );
+      setProTab("services");
+      openProStudio();
+      return;
+    }
     const cachedUnavailable = proId ? cachedUnavailableDatesByProId.get(proId) : undefined;
     setSelectedService(service);
     setReschedulingBooking(rescheduleTarget || null);
@@ -701,8 +730,12 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
     }
     setLoadingMyBookings(true);
     try {
-      const list = await coachingApi.getMyBookings(token);
+      const [list, packs] = await Promise.all([
+        coachingApi.getMyBookings(token),
+        coachingApi.getMyPacks(token).catch(() => []),
+      ]);
       setMyBookings(Array.isArray(list) ? list : []);
+      setMyPacks(Array.isArray(packs) ? packs : []);
     } catch {
       setMyBookings([]);
     } finally {
@@ -710,9 +743,77 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
     }
   }, [authenticatedPlayer?.id, token]);
 
-  const openMyLessons = () => {
+  const openMyLessons = (explicitReturn?: CoachingStep | "external") => {
+    if (explicitReturn) {
+      setMyLessonsReturnView(explicitReturn);
+    } else if (
+      view !== "my-lessons" &&
+      view !== "select-time" &&
+      view !== "confirm-pay"
+    ) {
+      setMyLessonsReturnView(view);
+    }
     setView("my-lessons");
     void loadMyLessons();
+  };
+
+  // Deep-link from Notifications straight into My Lessons (or Pro Studio)
+  useEffect(() => {
+    if (targetScreen !== "pro-coaching") return;
+    const pending = ctx?.pendingCoachingView as "my-lessons" | "my-coaching" | null | undefined;
+    if (!pending) return;
+    ctx?.setPendingCoachingView?.(null);
+    if (pending === "my-coaching" && isVerifiedPro) {
+      openProStudio();
+    } else {
+      openMyLessons("external");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetScreen, ctx?.pendingCoachingView]);
+
+  const [respondingProposalId, setRespondingProposalId] = useState<string | null>(null);
+  const isProposalPending = (b: CoachingBookingItem) => {
+    if (typeof b.hasPendingProposal === "boolean") return b.hasPendingProposal;
+    if (!b.proposedStart || !b.proposedAt) return false;
+    const now = Date.now();
+    return (
+      new Date(b.proposedStart).getTime() > now &&
+      now - new Date(b.proposedAt).getTime() < 48 * 60 * 60 * 1000
+    );
+  };
+  const formatProposalWhen = (iso?: string | null) =>
+    iso
+      ? new Date(iso).toLocaleString("en-US", {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+        })
+      : "";
+  const handleRespondToProposal = async (b: CoachingBookingItem, accept: boolean) => {
+    if (respondingProposalId) return;
+    setRespondingProposalId(b.id);
+    try {
+      await coachingApi.respondToReschedule(b.id, accept, token);
+      const isPro = b.proId === authenticatedPlayer?.id;
+      showToast?.(
+        accept
+          ? `Lesson moved to ${formatProposalWhen(b.proposedStart)}`
+          : isPro
+            ? "Proposed time withdrawn"
+            : "Proposed time declined · original time kept",
+        "success",
+        accept ? "RESCHEDULED" : isPro ? "WITHDRAWN" : "DECLINED",
+      );
+      if (isPro) await loadProDashboard(true);
+      else await loadMyLessons();
+    } catch (e: any) {
+      showToast?.(e?.message || "Could not update this lesson", "error", "ERROR");
+      if (b.proId !== authenticatedPlayer?.id) await loadMyLessons();
+    } finally {
+      setRespondingProposalId(null);
+    }
   };
 
   const loadProDashboard = useCallback(async (silent = false) => {
@@ -744,6 +845,41 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
     }
   };
 
+  const downloadBookingIcs = (b: CoachingBookingItem) => {
+    const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+    const start = new Date(b.scheduledStart);
+    const end = new Date(b.scheduledEnd || start.getTime() + (b.durationMinutes || 60) * 60_000);
+    const proName = `${b.pro?.firstName || ""} ${b.pro?.lastName || ""}`.trim() || "Club Pro";
+    const summary = `${b.service?.title || "Golf Lesson"} with Pro ${proName}`;
+    const location = b.club?.name || "Golf Club";
+    const desc = `OpenClubOS Booking ${b.bookingCode}${b.coachNotes ? `\\nNotes: ${b.coachNotes}` : ""}`;
+    const ics = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//OpenClubOS//Pro Coaching//EN",
+      "BEGIN:VEVENT",
+      `UID:${b.id}@openclubos.com`,
+      `DTSTAMP:${fmt(new Date())}`,
+      `DTSTART:${fmt(start)}`,
+      `DTEND:${fmt(end)}`,
+      `SUMMARY:${summary}`,
+      `LOCATION:${location}`,
+      `DESCRIPTION:${desc}`,
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+    const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `OpenClubOS-${b.bookingCode || "lesson"}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast?.("Calendar invite (.ics) downloaded", "success", "ADDED TO CALENDAR");
+  };
+
   const handleConfirmAndPay = async () => {
     if (!authenticatedPlayer?.id) {
       showToast?.("Please sign in to book a lesson", "error", "SIGN IN REQUIRED");
@@ -756,9 +892,17 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
       setPaying(true);
       try {
         await coachingApi.rescheduleBooking(reschedulingBooking.id, selectedSlot.startIso, token);
-        showToast?.("Lesson rescheduled successfully", "success", "RESCHEDULED");
+        const isProProposal = reschedulingBooking.proId === authenticatedPlayer.id;
+        showToast?.(
+          isProProposal
+            ? "New time sent to the player for approval"
+            : "Lesson rescheduled successfully",
+          "success",
+          isProProposal ? "AWAITING APPROVAL" : "RESCHEDULED",
+        );
         setReschedulingBooking(null);
-        openMyLessons();
+        if (reschedulingBooking.proId === authenticatedPlayer.id) openProStudio();
+        else openMyLessons();
       } catch (e: any) {
         showToast?.(e?.message || "Could not reschedule lesson", "error", "ERROR");
       } finally {
@@ -786,25 +930,72 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
     setPaying(true);
     setBookingFailureInfo(null);
     setBookingCheckoutStep("confirming");
+    let payWin: Window | null = null;
     try {
       const created = await coachingApi.createBooking(
         {
           serviceId: selectedService.id,
           scheduledStart: selectedSlot.startIso,
+          ...(redeemingPack ? { packId: redeemingPack.id } : {}),
         },
         token,
       );
+      if (created.redeemedFromPack) {
+        setRedeemingPack(null);
+        setConfirmedBooking(created.booking);
+        setBookingCheckoutStep("review");
+        setView("confirmed");
+        showToast?.("Lesson booked using your pack credit!", "success", "PACK REDEEMED");
+        return;
+      }
       const refToVerify = created.paymentReference || `OC_SIM_${Date.now()}`;
-      const confirmed = await coachingApi.verifyBookingPayment(
-        created.booking.id,
-        refToVerify,
-        token,
-      );
+
+      // Real Paystack checkout: only open external checkout when a real Paystack URL is returned.
+      if (created.paystackAuthorizationUrl && typeof window !== "undefined") {
+        payWin = window.open(created.paystackAuthorizationUrl, "_blank");
+      }
+
+      // Poll verification while the player completes payment (slot hold lasts 15 minutes).
+      const deadline = Date.now() + 14 * 60 * 1000;
+      let closedChecks = 0;
+      let confirmed: Awaited<ReturnType<typeof coachingApi.verifyBookingPayment>>;
+      for (;;) {
+        try {
+          confirmed = await coachingApi.verifyBookingPayment(
+            created.booking.id,
+            refToVerify,
+            token,
+          );
+          break;
+        } catch (err: any) {
+          const m = String(err?.message || "");
+          const stillPending =
+            Boolean(created.paystackAuthorizationUrl) &&
+            /not completed|could not verify/i.test(m);
+          if (payWin?.closed) closedChecks += 1;
+          if (!stillPending || Date.now() > deadline || closedChecks > 2) {
+            throw stillPending
+              ? new Error("Payment was not completed. Your time slot has been released.")
+              : err;
+          }
+          await new Promise((r) => setTimeout(r, 3000));
+        }
+      }
+      try {
+        payWin?.close();
+      } catch {
+        /* ignore */
+      }
       setConfirmedBooking(confirmed);
       setBookingCheckoutStep("review");
       setView("confirmed");
       showToast?.("Lesson payment verified & confirmed!", "success", "BOOKING CONFIRMED");
     } catch (e: any) {
+      try {
+        payWin?.close();
+      } catch {
+        /* ignore */
+      }
       const msg = e?.message || "We could not complete your coaching payment. Please try again.";
       setBookingFailureInfo({
         title: "Payment could not be confirmed",
@@ -893,6 +1084,9 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             category: svcCategory,
             description: svcDesc.trim(),
             durationMinutes: Number(svcDuration || 60),
+            bufferMinutes: Number(svcBufferMinutes || 0),
+            maxPlayers: Number(svcMaxPlayers || 1),
+            sessionCount: Number(svcSessionCount || 1),
             price: Number(svcPrice),
           },
           token,
@@ -905,6 +1099,9 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             category: svcCategory,
             description: svcDesc.trim(),
             durationMinutes: Number(svcDuration || 60),
+            bufferMinutes: Number(svcBufferMinutes || 0),
+            maxPlayers: Number(svcMaxPlayers || 1),
+            sessionCount: Number(svcSessionCount || 1),
             price: Number(svcPrice),
           },
           token,
@@ -1240,6 +1437,14 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         <div className="space-y-2.5 pt-6">
           <button
             type="button"
+            onClick={() => downloadBookingIcs(confirmedBooking)}
+            className="w-full h-12 rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/15 text-[#0f3d2e] font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-all"
+          >
+            <Calendar className="w-4 h-4 text-[#1f6b4f]" />
+            <span>Add to Calendar (.ics)</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setShowBookingReceiptSheet(true)}
             className="w-full h-12 rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/15 text-[#0f3d2e] font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-all"
           >
@@ -1248,7 +1453,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
           </button>
           <button
             type="button"
-            onClick={openMyLessons}
+            onClick={() => openMyLessons()}
             className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white font-semibold text-[14px] cursor-pointer transition-all"
           >
             View My Lessons
@@ -2054,10 +2259,10 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             <button
               type="button"
               onClick={() => setView(reschedulingBooking ? "my-lessons" : "pro-profile")}
-              className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+              className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/15 shadow-2xs grid place-items-center text-[#0f3d2e] active:scale-95 transition-all cursor-pointer"
               aria-label="Back"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
             </button>
             <div className="text-center min-w-0 px-2">
               <h1
@@ -2241,7 +2446,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             type="button"
             disabled={!selectedSlot || paying}
             onClick={() => {
-              if (reschedulingBooking) {
+              if (reschedulingBooking || redeemingPack) {
                 void handleConfirmAndPay();
               } else {
                 setBookingCheckoutStep("review");
@@ -2256,7 +2461,11 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                 ? paying
                   ? "Rescheduling..."
                   : "Confirm New Time"
-                : "Continue to Payment"}
+                : redeemingPack
+                  ? paying
+                    ? "Booking Pack Session..."
+                    : "Confirm Using Pack Credit"
+                  : "Continue to Payment"}
             </span>
             <ArrowRight className="w-4 h-4 stroke-[2.4]" />
           </button>
@@ -2273,10 +2482,10 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
           <button
             type="button"
             onClick={() => setView("club-pros")}
-            className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+            className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/15 shadow-2xs grid place-items-center text-[#0f3d2e] active:scale-95 transition-all cursor-pointer"
             aria-label="Back"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
           </button>
           <h1
             className="font-serif text-[19px] font-bold text-[#0f3d2e]"
@@ -2402,15 +2611,45 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                     className="font-serif text-[18px] font-bold text-white inline-flex items-center justify-center gap-1 max-w-full"
                     style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                   >
-                    <span className="truncate">Pro</span>
+                    <span className="truncate">
+                      {proProfile.reviewCount > 0 && proProfile.averageRating != null
+                        ? proProfile.averageRating.toFixed(1)
+                        : "Pro"}
+                    </span>
                     <Star className="w-3.5 h-3.5 fill-[#c9f26b] text-[#c9f26b] shrink-0" />
                   </div>
                   <div className="text-[9.5px] font-bold uppercase tracking-wider text-white/55 mt-0.5 truncate">
-                    VERIFIED
+                    {proProfile.reviewCount > 0
+                      ? `${proProfile.reviewCount} ${proProfile.reviewCount === 1 ? "REVIEW" : "REVIEWS"}`
+                      : "VERIFIED"}
                   </div>
                 </div>
               </div>
             </div>
+
+            {/* Self-profile preview notice */}
+            {Boolean(authenticatedPlayer?.id && proProfile.id === authenticatedPlayer.id) && (
+              <div className="rounded-[18px] bg-[#c9f26b]/35 border border-[#0f3d2e]/12 px-4 py-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[12.5px] font-semibold text-[#0f3d2e]">
+                    Previewing your public profile
+                  </p>
+                  <p className="text-[11.5px] text-[#0f3d2e]/70 mt-0.5">
+                    Self-booking is disabled. Players see Select to book.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProTab("services");
+                    openProStudio();
+                  }}
+                  className="px-3.5 py-1.5 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[11.5px] font-semibold shrink-0 cursor-pointer transition-colors"
+                >
+                  Pro Studio
+                </button>
+              </div>
+            )}
 
             {/* Services Offered */}
             <div className="space-y-3">
@@ -2425,9 +2664,21 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <span className="inline-block px-2 py-0.5 rounded-full bg-[#f5f1e6] text-[#1f6b4f] text-[10px] font-semibold mb-1">
-                          {normalizeServiceCategory(svc.category)}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1 mb-1">
+                          <span className="inline-block px-2 py-0.5 rounded-full bg-[#f5f1e6] text-[#1f6b4f] text-[10px] font-semibold">
+                            {normalizeServiceCategory(svc.category)}
+                          </span>
+                          {(svc.sessionCount ?? 1) > 1 && (
+                            <span className="inline-block px-2 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[10px] font-bold">
+                              {svc.sessionCount}-Session Pack
+                            </span>
+                          )}
+                          {(svc.maxPlayers ?? 1) > 1 && (
+                            <span className="inline-block px-2 py-0.5 rounded-full bg-[#0f3d2e]/10 text-[#0f3d2e] text-[10px] font-semibold">
+                              Group · Up to {svc.maxPlayers}
+                            </span>
+                          )}
+                        </div>
                         <h3
                           className="font-serif text-[17px] font-bold text-[#0f3d2e] leading-snug"
                           style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
@@ -2452,14 +2703,28 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       >
                         {formatMoney(svc.price, svc.currency)}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => openSelectTime(svc)}
-                        className="px-4 py-2 rounded-full bg-[#c9f26b] hover:bg-[#bdf052] text-[#0f3d2e] text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all"
-                      >
-                        <span>Select</span>
-                        <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
-                      </button>
+                      {authenticatedPlayer?.id && proProfile.id === authenticatedPlayer.id ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setProTab("services");
+                            openProStudio();
+                          }}
+                          className="px-4 py-2 rounded-full bg-[#f5f1e6] hover:bg-[#ebe5d5] border border-[#0f3d2e]/15 text-[#0f3d2e] text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all"
+                        >
+                          <span>Manage</span>
+                          <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => openSelectTime(svc)}
+                          className="px-4 py-2 rounded-full bg-[#c9f26b] hover:bg-[#bdf052] text-[#0f3d2e] text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all"
+                        >
+                          <span>Select</span>
+                          <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))
@@ -2469,6 +2734,36 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                 </div>
               )}
             </div>
+
+            {/* Verified Student Reviews */}
+            {Array.isArray(proProfile.reviews) && proProfile.reviews.length > 0 && (
+              <div className="space-y-2.5">
+                <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] block px-1">
+                  STUDENT REVIEWS ({proProfile.reviewCount})
+                </span>
+                {proProfile.reviews.slice(0, 5).map((rev: any) => (
+                  <div
+                    key={rev.id}
+                    className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[13px] font-bold text-[#0f3d2e] truncate">
+                        {rev.playerName}
+                      </span>
+                      <span className="inline-flex items-center gap-0.5 text-[11.5px] font-bold text-[#0f3d2e]">
+                        <Star className="w-3.5 h-3.5 fill-[#c9f26b] text-[#0f3d2e]" />
+                        {rev.rating}.0
+                      </span>
+                    </div>
+                    {rev.comment && (
+                      <p className="text-[12.5px] text-[#0f3d2e]/70 leading-relaxed">
+                        {rev.comment}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -2482,11 +2777,18 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         <header className="flex items-center justify-between px-4 pt-5 pb-3">
           <button
             type="button"
-            onClick={() => setView("clubs")}
-            className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+            onClick={() => {
+              if (myLessonsReturnView === "external") {
+                if (typeof goBack === "function") goBack("hub");
+                else switchScreen("hub");
+              } else {
+                setView(myLessonsReturnView || "clubs");
+              }
+            }}
+            className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/15 shadow-2xs grid place-items-center text-[#0f3d2e] active:scale-95 transition-all cursor-pointer"
             aria-label="Back"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
           </button>
           <div className="text-center min-w-0 px-2">
             <h1
@@ -2682,6 +2984,11 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                         <span className="px-2 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[9.5px] font-bold uppercase tracking-wider">
                           VERIFIED PRO
                         </span>
+                        {authenticatedPlayer?.id === pro.id && (
+                          <span className="px-2 py-0.5 rounded-full bg-[#0f3d2e] text-[#c9f26b] text-[9.5px] font-bold uppercase tracking-wider">
+                            YOU
+                          </span>
+                        )}
                       </div>
                       <p className="text-[12px] text-[#0f3d2e]/60 mt-0.5 truncate">
                         {pro.proTourId ? `${pro.proTourId} · ` : ""}
@@ -2717,7 +3024,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       onClick={() => openProProfile(pro.id)}
                       className="px-4 py-2 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all shrink-0"
                     >
-                      <span>View</span>
+                      <span>{authenticatedPlayer?.id === pro.id ? "Preview" : "View"}</span>
                       <ArrowRight className="w-3.5 h-3.5 text-[#c9f26b]" />
                     </button>
                   </div>
@@ -2742,11 +3049,18 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         <header className="flex items-center justify-between px-4 pt-5 pb-3">
           <button
             type="button"
-            onClick={() => setView("clubs")}
-            className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+            onClick={() => {
+              if (myLessonsReturnView === "external") {
+                if (typeof goBack === "function") goBack("hub");
+                else switchScreen("hub");
+              } else {
+                setView(myLessonsReturnView || "clubs");
+              }
+            }}
+            className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/15 shadow-2xs grid place-items-center text-[#0f3d2e] active:scale-95 transition-all cursor-pointer"
             aria-label="Back"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
           </button>
           <h1
             className="font-serif text-[19px] font-bold text-[#0f3d2e]"
@@ -2800,6 +3114,51 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               Completed ({completed.length})
             </button>
           </div>
+
+          {/* Active Multi-Session Lesson Packs */}
+          {myPacks.filter((p) => !p.isExpired && p.remainingSessions > 0).length > 0 && (
+            <div className="space-y-2">
+              <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] block px-1">
+                ACTIVE LESSON PACKS
+              </span>
+              {myPacks
+                .filter((p) => !p.isExpired && p.remainingSessions > 0)
+                .map((pack) => (
+                  <div
+                    key={pack.id}
+                    className="rounded-[20px] bg-[#0f3d2e] text-white p-3.5 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-bold truncate">{pack.service.title}</p>
+                      <p className="text-[11.5px] text-[#c9f26b] font-semibold mt-0.5">
+                        {pack.remainingSessions} of {pack.totalSessions} sessions left · Pro{" "}
+                        {pack.pro.firstName || "Coach"}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRedeemingPack(pack);
+                        openSelectTime({
+                          id: pack.service.id,
+                          proId: pack.proId,
+                          clubId: pack.clubId,
+                          title: pack.service.title,
+                          category: pack.service.category || "Full Swing",
+                          durationMinutes: pack.service.durationMinutes,
+                          price: 0,
+                          currency: pack.service.currency || "NGN",
+                          isActive: true,
+                        });
+                      }}
+                      className="px-3.5 py-2 rounded-full bg-[#c9f26b] hover:bg-[#bdf052] text-[#0f3d2e] text-[11.5px] font-bold shrink-0 cursor-pointer"
+                    >
+                      Book Next
+                    </button>
+                  </div>
+                ))}
+            </div>
+          )}
 
           {loadingMyBookings ? (
             <div className="space-y-3 animate-pulse">
@@ -2894,6 +3253,53 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       </div>
                     </div>
 
+                    {b.status === "CONFIRMED" && isProposalPending(b) && (
+                      <div className="rounded-[18px] bg-[#c9f26b]/35 border border-[#0f3d2e]/10 p-3 space-y-2.5">
+                        <div className="flex items-start gap-2.5">
+                          <div className="w-8 h-8 rounded-[10px] bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e] shrink-0">
+                            <RefreshCw className="w-4 h-4" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-[12.5px] font-semibold text-[#0f3d2e]">
+                              {proName} proposed a new time
+                            </p>
+                            <p className="text-[12px] text-[#1f6b4f] font-medium mt-0.5">
+                              {formatProposalWhen(b.proposedStart)}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            disabled={respondingProposalId === b.id}
+                            onClick={() => void handleRespondToProposal(b, false)}
+                            className="h-9 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15 text-[#0f3d2e] text-[12px] font-semibold cursor-pointer disabled:opacity-50"
+                          >
+                            Decline
+                          </button>
+                          <button
+                            type="button"
+                            disabled={respondingProposalId === b.id}
+                            onClick={() => void handleRespondToProposal(b, true)}
+                            className="h-9 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-semibold cursor-pointer disabled:opacity-50"
+                          >
+                            {respondingProposalId === b.id ? "Updating..." : "Accept New Time"}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {b.coachNotes && (
+                      <div className="rounded-[16px] bg-[#f5f1e6] border border-[#0f3d2e]/10 px-3.5 py-2.5 space-y-1">
+                        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f] block">
+                          COACH NOTES &amp; DRILLS
+                        </span>
+                        <p className="text-[12.5px] text-[#0f3d2e]/80 leading-relaxed whitespace-pre-line">
+                          {b.coachNotes}
+                        </p>
+                      </div>
+                    )}
+
                     <div className="border-t border-[#0f3d2e]/8 pt-3 grid grid-cols-2 gap-2.5">
                       {b.canReschedule ? (
                         <button
@@ -2935,6 +3341,48 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       >
                         View Receipt
                       </button>
+                      {b.status === "CONFIRMED" && (
+                        <button
+                          type="button"
+                          onClick={() => downloadBookingIcs(b)}
+                          className="col-span-2 h-9 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/12 text-[#0f3d2e] text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[#f5f1e6]"
+                        >
+                          <Calendar className="w-3.5 h-3.5 text-[#1f6b4f]" />
+                          <span>Add to Calendar (.ics)</span>
+                        </button>
+                      )}
+                      {b.status === "COMPLETED" && !b.review && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReviewModalBooking(b);
+                            setReviewRating(5);
+                            setReviewComment("");
+                          }}
+                          className="h-9 rounded-full bg-[#c9f26b] hover:bg-[#bdf052] text-[#0f3d2e] text-[12px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                        >
+                          <Star className="w-3.5 h-3.5 fill-[#0f3d2e]" />
+                          <span>Rate Lesson</span>
+                        </button>
+                      )}
+                      {b.status === "COMPLETED" && b.review && (
+                        <div className="h-9 rounded-full bg-[#f5f1e6] text-[#0f3d2e] text-[11.5px] font-semibold inline-flex items-center justify-center gap-1">
+                          <Star className="w-3.5 h-3.5 fill-[#c9f26b] text-[#0f3d2e]" />
+                          <span>Rated {b.review.rating}/5</span>
+                        </div>
+                      )}
+                      {b.canDispute && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDisputeModalBooking(b);
+                            setDisputeReasonDraft("");
+                          }}
+                          className="h-9 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 text-[12px] font-semibold cursor-pointer"
+                        >
+                          Report Issue
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -2942,6 +3390,149 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             </div>
           )}
         </div>
+
+        {/* Review Modal */}
+        {reviewModalBooking && (
+          <div
+            className="fixed inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex items-end justify-center p-0 sm:p-4"
+            onClick={() => setReviewModalBooking(null)}
+          >
+            <div
+              className="w-full max-w-[430px] rounded-t-[28px] sm:rounded-[28px] bg-[#f5f1e6] border border-[#0f3d2e]/12 p-5 space-y-4 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/15 mx-auto" />
+              <div className="flex items-center justify-between">
+                <h3
+                  className="font-serif text-[20px] font-bold text-[#0f3d2e]"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  Rate Your Lesson
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setReviewModalBooking(null)}
+                  className="w-8 h-8 rounded-full bg-white border border-[#0f3d2e]/12 grid place-items-center text-[#0f3d2e] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="flex items-center justify-center gap-2 py-1">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    onClick={() => setReviewRating(star)}
+                    className="p-1.5 cursor-pointer transition-transform active:scale-90"
+                  >
+                    <Star
+                      className={`w-8 h-8 ${
+                        star <= reviewRating
+                          ? "fill-[#c9f26b] text-[#0f3d2e]"
+                          : "text-[#0f3d2e]/25"
+                      }`}
+                    />
+                  </button>
+                ))}
+              </div>
+              <textarea
+                rows={3}
+                value={reviewComment}
+                onChange={(e) => setReviewComment(e.target.value)}
+                placeholder="Share what helped your game most (optional)..."
+                className="w-full rounded-2xl bg-white border border-[#0f3d2e]/12 p-3 text-[13.5px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
+              />
+              <button
+                type="button"
+                disabled={submittingReview}
+                onClick={async () => {
+                  setSubmittingReview(true);
+                  try {
+                    await coachingApi.submitReview(
+                      reviewModalBooking.id,
+                      { rating: reviewRating, comment: reviewComment.trim() || undefined },
+                      token,
+                    );
+                    showToast?.("Thanks for rating your Pro!", "success", "REVIEW SAVED");
+                    setReviewModalBooking(null);
+                    await loadMyLessons();
+                  } catch (e: any) {
+                    showToast?.(e?.message || "Could not submit review", "error", "ERROR");
+                  } finally {
+                    setSubmittingReview(false);
+                  }
+                }}
+                className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white font-semibold text-[14px] cursor-pointer disabled:opacity-50"
+              >
+                {submittingReview ? "Submitting..." : "Submit Review"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* 48h Dispute Modal */}
+        {disputeModalBooking && (
+          <div
+            className="fixed inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex items-end justify-center p-0 sm:p-4"
+            onClick={() => setDisputeModalBooking(null)}
+          >
+            <div
+              className="w-full max-w-[430px] rounded-t-[28px] sm:rounded-[28px] bg-[#f5f1e6] border border-[#0f3d2e]/12 p-5 space-y-4 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/15 mx-auto" />
+              <div className="flex items-center justify-between">
+                <h3
+                  className="font-serif text-[20px] font-bold text-[#0f3d2e]"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  Report a Lesson Issue
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setDisputeModalBooking(null)}
+                  className="w-8 h-8 rounded-full bg-white border border-[#0f3d2e]/12 grid place-items-center text-[#0f3d2e] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <p className="text-[12.5px] text-[#0f3d2e]/70 leading-relaxed">
+                Tell us what went wrong. Payout for this session will be held while our team reviews.
+              </p>
+              <textarea
+                rows={3}
+                value={disputeReasonDraft}
+                onChange={(e) => setDisputeReasonDraft(e.target.value)}
+                placeholder="Describe the issue (e.g. lesson did not take place)..."
+                className="w-full rounded-2xl bg-white border border-[#0f3d2e]/12 p-3 text-[13.5px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
+              />
+              <button
+                type="button"
+                disabled={submittingDispute || disputeReasonDraft.trim().length < 5}
+                onClick={async () => {
+                  setSubmittingDispute(true);
+                  try {
+                    await coachingApi.disputeBooking(
+                      disputeModalBooking.id,
+                      disputeReasonDraft.trim(),
+                      token,
+                    );
+                    showToast?.("Issue submitted. Payout held pending review.", "success", "UNDER REVIEW");
+                    setDisputeModalBooking(null);
+                    await loadMyLessons();
+                  } catch (e: any) {
+                    showToast?.(e?.message || "Could not submit dispute", "error", "ERROR");
+                  } finally {
+                    setSubmittingDispute(false);
+                  }
+                }}
+                className="w-full h-12 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[14px] cursor-pointer disabled:opacity-50"
+              >
+                {submittingDispute ? "Submitting..." : "Submit Dispute"}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -2967,11 +3558,18 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         <header className="flex items-center justify-between px-4 pt-5 pb-3">
           <button
             type="button"
-            onClick={() => setView("clubs")}
-            className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+            onClick={() => {
+              if (myLessonsReturnView === "external") {
+                if (typeof goBack === "function") goBack("hub");
+                else switchScreen("hub");
+              } else {
+                setView(myLessonsReturnView || "clubs");
+              }
+            }}
+            className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/15 shadow-2xs grid place-items-center text-[#0f3d2e] active:scale-95 transition-all cursor-pointer"
             aria-label="Back"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
           </button>
           <h1
             className="font-serif text-[19px] font-bold text-[#0f3d2e]"
@@ -2988,6 +3586,9 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               setSvcCategoryOpen(false);
               setSvcDesc("");
               setSvcDuration("60");
+              setSvcBufferMinutes("0");
+              setSvcMaxPlayers("1");
+              setSvcSessionCount("1");
               setSvcPrice("45000");
               setShowServiceModal(true);
             }}
@@ -3048,8 +3649,8 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             </p>
           </div>
 
-          {/* 4-Way Segmented Control */}
-          <div className="flex p-1 rounded-full bg-[#ebe6da] border border-[#0f3d2e]/10">
+          {/* 4-Way Segmented Control (Matches QR Code / Scan QR Code Switcher Geometry) */}
+          <div className="flex rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 p-1 shrink-0">
             {(["bookings", "services", "availability", "payouts"] as const).map((t) => (
               <button
                 key={t}
@@ -3058,8 +3659,10 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                   setProTab(t);
                   if (t === "payouts") void loadProPayouts();
                 }}
-                className={`flex-1 py-2 rounded-full text-[11.5px] font-semibold capitalize transition-all cursor-pointer ${
-                  proTab === t ? "bg-[#0f3d2e] text-white shadow-xs" : "text-[#0f3d2e]/65"
+                className={`flex-1 py-2 rounded-lg text-[12.5px] capitalize transition-all cursor-pointer ${
+                  proTab === t
+                    ? "bg-[#0f3d2e] text-white font-semibold shadow-xs"
+                    : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
                 }`}
               >
                 {t}
@@ -3161,6 +3764,9 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                           setSvcCategoryOpen(false);
                           setSvcDesc(svc.description || "");
                           setSvcDuration(String(svc.durationMinutes));
+                          setSvcBufferMinutes(String(svc.bufferMinutes ?? 0));
+                          setSvcMaxPlayers(String(svc.maxPlayers ?? 1));
+                          setSvcSessionCount(String(svc.sessionCount ?? 1));
                           setSvcPrice(String(svc.price));
                           setShowServiceModal(true);
                         }}
@@ -3184,61 +3790,195 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                 proBookings.map((b) => {
                   const playerName =
                     `${b.player?.firstName || ""} ${b.player?.lastName || ""}`.trim() || "Player";
-                  const dt = new Date(b.scheduledStart).toLocaleString("en-US", {
+                  const startDt = new Date(b.scheduledStart);
+                  const dt = startDt.toLocaleString("en-US", {
+                    weekday: "short",
                     month: "short",
                     day: "numeric",
+                    hour: "numeric",
+                    minute: "2-digit",
+                  });
+                  const datePart = startDt.toLocaleDateString("en-US", {
+                    weekday: "short",
+                    month: "short",
+                    day: "numeric",
+                  });
+                  const timePart = startDt.toLocaleTimeString("en-US", {
                     hour: "numeric",
                     minute: "2-digit",
                   });
                   return (
                     <div
                       key={b.id}
-                      className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 space-y-2.5"
+                      className="rounded-[24px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 shadow-2xs space-y-3.5"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="font-serif text-[15.5px] font-bold text-[#0f3d2e]">
-                          {playerName}
+                      {/* Top Header: Student Avatar Image + Name + Status Pill */}
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <div className="w-12 h-12 shrink-0 rounded-[16px] bg-[#c9f26b] border border-[#0f3d2e]/10 overflow-hidden flex items-center justify-center text-[#0f3d2e] font-bold text-[15px] shadow-2xs">
+                            <SmartImage
+                              src={b.player?.profilePhoto || undefined}
+                              alt={playerName}
+                              className="w-full h-full object-cover"
+                              fallback={<span>{getTwoInitials(playerName)}</span>}
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <h3
+                              className="font-serif text-[17px] font-bold text-[#0f3d2e] leading-snug truncate"
+                              style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                            >
+                              {playerName}
+                            </h3>
+                            <p className="text-[12.5px] text-[#0f3d2e]/65 truncate mt-0.5">
+                              {b.service?.title} · {b.durationMinutes || b.service?.durationMinutes || 60} min
+                            </p>
+                          </div>
                         </div>
-                        <span className="px-2 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[9.5px] font-bold uppercase">
-                          {b.status}
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[10px] font-bold uppercase tracking-wide shrink-0">
+                          {b.status === "CONFIRMED" && <Check className="w-3 h-3 stroke-[3]" />}
+                          <span>{b.status}</span>
                         </span>
                       </div>
-                      <p className="text-[12.5px] text-[#0f3d2e]/65">
-                        {b.service?.title} · {dt}
-                      </p>
+
+                      {/* Warm Date & Time Pill Bar */}
+                      <div className="rounded-[16px] bg-[#f5f1e6] px-3.5 py-2.5 flex items-center gap-2.5 text-[13px] font-semibold text-[#0f3d2e]">
+                        <Calendar className="w-4 h-4 text-[#1f6b4f] shrink-0" />
+                        <span className="truncate">
+                          {datePart} · {timePart}
+                        </span>
+                      </div>
+
                       {b.status === "CONFIRMED" && (() => {
-                        const hasStarted = Date.now() >= new Date(b.scheduledStart).getTime();
+                        const hasStarted = Date.now() >= startDt.getTime();
                         if (!hasStarted) {
+                          if (isProposalPending(b)) {
+                            return (
+                              <div className="border-t border-[#0f3d2e]/8 pt-3 space-y-2">
+                                <div className="w-full rounded-[14px] bg-[#c9f26b]/35 border border-[#0f3d2e]/10 px-3 py-2 text-[11.5px] text-[#0f3d2e] font-semibold flex items-center gap-1.5">
+                                  <Clock className="w-3.5 h-3.5 shrink-0" />
+                                  <span className="truncate">
+                                    Awaiting player · {formatProposalWhen(b.proposedStart)}
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  disabled={respondingProposalId === b.id}
+                                  onClick={() => void handleRespondToProposal(b, false)}
+                                  className="w-full h-10 rounded-full bg-[#f5f1e6] hover:bg-[#ebe5d5] text-[#0f3d2e] text-[12.5px] font-semibold cursor-pointer disabled:opacity-50"
+                                >
+                                  {respondingProposalId === b.id ? "Withdrawing..." : "Withdraw Proposed Time"}
+                                </button>
+                              </div>
+                            );
+                          }
                           return (
-                            <div className="w-full h-9 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/10 text-[#0f3d2e]/55 text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 px-3">
-                              <Lock className="w-3.5 h-3.5 shrink-0" />
-                              <span className="truncate">Unlocks at session time ({dt})</span>
+                            <div className="border-t border-[#0f3d2e]/8 pt-3 grid grid-cols-2 gap-2.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openSelectTime(
+                                    {
+                                      id: b.service.id,
+                                      proId: b.proId,
+                                      clubId: b.clubId,
+                                      title: b.service.title,
+                                      category: b.service.category || "SWING",
+                                      durationMinutes: b.durationMinutes,
+                                      price: b.grossAmount,
+                                      currency: b.currency,
+                                      isActive: true,
+                                    },
+                                    b,
+                                  )
+                                }
+                                className="h-10 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                              >
+                                <Calendar className="w-3.5 h-3.5 text-[#c9f26b] shrink-0" />
+                                <span>Reschedule</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setConfirmSheet({
+                                    tone: "danger",
+                                    title: "Cancel & Refund Lesson?",
+                                    description: `Cancel "${b.service?.title}" with ${playerName}? The player will be notified and their payment marked for refund.`,
+                                    summary: `${playerName} · ${dt}`,
+                                    confirmLabel: "Cancel & Refund",
+                                    onConfirm: async () => {
+                                      await coachingApi.cancelBooking(b.id, "Cancelled by Pro", token);
+                                      showToast?.("Lesson cancelled & player notified", "success", "CANCELLED");
+                                      await loadProDashboard();
+                                    },
+                                  });
+                                }}
+                                className="h-10 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 text-[12.5px] font-semibold cursor-pointer transition-colors"
+                              >
+                                Cancel &amp; Refund
+                              </button>
                             </div>
                           );
                         }
                         return (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setConfirmSheet({
-                                tone: "primary",
-                                title: "Mark Lesson Completed?",
-                                description: `Confirm that your session "${b.service?.title}" with ${playerName} has been completed. Your net earnings will move to Available Balance for payout.`,
-                                summary: `${playerName} · ${dt}`,
-                                confirmLabel: "Confirm Completed",
-                                onConfirm: async () => {
-                                  await coachingApi.markBookingCompleted(b.id, token);
-                                  showToast?.("Lesson marked completed", "success", "COMPLETED");
-                                  await Promise.all([loadProDashboard(), loadProPayouts()]);
-                                },
-                              });
-                            }}
-                            className="w-full h-9 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-semibold cursor-pointer transition-colors"
-                          >
-                            Mark Lesson Completed
-                          </button>
+                          <div className="space-y-2">
+                            <div className="grid grid-cols-2 gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setConfirmSheet({
+                                    tone: "primary",
+                                    title: "Mark Lesson Completed?",
+                                    description: `Confirm that your session "${b.service?.title}" with ${playerName} has been completed. Your net earnings will move to Available Balance for payout.`,
+                                    summary: `${playerName} · ${dt}`,
+                                    confirmLabel: "Confirm Completed",
+                                    onConfirm: async () => {
+                                      await coachingApi.markBookingCompleted(b.id, token);
+                                      showToast?.("Lesson marked completed", "success", "COMPLETED");
+                                      await Promise.all([loadProDashboard(), loadProPayouts()]);
+                                    },
+                                  });
+                                }}
+                                className="h-9 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-semibold cursor-pointer transition-colors"
+                              >
+                                Mark Completed
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setConfirmSheet({
+                                    tone: "danger",
+                                    title: "Mark Student No-Show?",
+                                    description: `Confirm that ${playerName} did not attend "${b.service?.title}". Your net earnings will still move to Available Balance.`,
+                                    summary: `${playerName} · ${dt}`,
+                                    confirmLabel: "Confirm No-Show",
+                                    onConfirm: async () => {
+                                      await coachingApi.markBookingNoShow(b.id, undefined, token);
+                                      showToast?.("Marked as No-Show", "success", "NO-SHOW");
+                                      await Promise.all([loadProDashboard(), loadProPayouts()]);
+                                    },
+                                  });
+                                }}
+                                className="h-9 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[12px] font-semibold cursor-pointer"
+                              >
+                                No-Show
+                              </button>
+                            </div>
+                          </div>
                         );
                       })()}
+                      {(b.status === "CONFIRMED" || b.status === "COMPLETED") && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNotesModalBooking(b);
+                            setCoachNotesDraft(b.coachNotes || "");
+                          }}
+                          className="w-full h-9 rounded-full bg-[#f5f1e6] hover:bg-[#ebe5d5] text-[#0f3d2e] text-[12px] font-semibold cursor-pointer"
+                        >
+                          {b.coachNotes ? "Edit Lesson Notes & Drills" : "+ Add Lesson Notes & Drills"}
+                        </button>
+                      )}
                     </div>
                   );
                 })
@@ -3246,15 +3986,15 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             </div>
           ) : proTab === "availability" ? (
             <div className="space-y-3.5">
-              {/* Availability Sub-Tabs: Weekly Availability | Days Off (Full-Width Pill Tags) */}
-              <div className="grid grid-cols-2 gap-2 w-full">
+              {/* Availability Sub-Tabs: Weekly Availability | Days Off (Matches QR Code Switcher Geometry) */}
+              <div className="flex rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 p-1 shrink-0">
                 <button
                   type="button"
                   onClick={() => setAvailSubTab("weekly")}
-                  className={`w-full px-3.5 py-2 rounded-full text-[12px] font-semibold border transition-all cursor-pointer inline-flex items-center justify-center ${
+                  className={`flex-1 py-2 rounded-lg text-[13.5px] transition-all cursor-pointer inline-flex items-center justify-center ${
                     availSubTab === "weekly"
-                      ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
-                      : "bg-[#fffdf7] border-[#0f3d2e]/12 text-[#0f3d2e]/75 hover:bg-white"
+                      ? "bg-[#0f3d2e] text-white font-semibold shadow-xs"
+                      : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
                   }`}
                 >
                   Weekly Availability
@@ -3262,10 +4002,10 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                 <button
                   type="button"
                   onClick={() => setAvailSubTab("days-off")}
-                  className={`w-full px-3.5 py-2 rounded-full text-[12px] font-semibold border transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+                  className={`flex-1 py-2 rounded-lg text-[13.5px] transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 ${
                     availSubTab === "days-off"
-                      ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
-                      : "bg-[#fffdf7] border-[#0f3d2e]/12 text-[#0f3d2e]/75 hover:bg-white"
+                      ? "bg-[#0f3d2e] text-white font-semibold shadow-xs"
+                      : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
                   }`}
                 >
                   <span>Days Off</span>
@@ -3988,6 +4728,50 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                     />
                   </div>
                 </div>
+                <div className="grid grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="block text-[10.5px] font-medium uppercase tracking-[0.1em] text-[#0f3d2e]/70 mb-1.5">
+                      Break (Min)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={60}
+                      value={svcBufferMinutes}
+                      onChange={(e) => setSvcBufferMinutes(e.target.value)}
+                      placeholder="0"
+                      className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3 text-[13.5px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10.5px] font-medium uppercase tracking-[0.1em] text-[#0f3d2e]/70 mb-1.5">
+                      Max Players
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={20}
+                      value={svcMaxPlayers}
+                      onChange={(e) => setSvcMaxPlayers(e.target.value)}
+                      placeholder="1"
+                      className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3 text-[13.5px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10.5px] font-medium uppercase tracking-[0.1em] text-[#0f3d2e]/70 mb-1.5">
+                      Sessions
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={20}
+                      value={svcSessionCount}
+                      onChange={(e) => setSvcSessionCount(e.target.value)}
+                      placeholder="1"
+                      className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3 text-[13.5px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
+                    />
+                  </div>
+                </div>
               </div>
               <button
                 type="button"
@@ -4011,6 +4795,67 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                 className="w-full h-12 rounded-full bg-[#0f3d2e] text-white text-[14px] font-semibold cursor-pointer"
               >
                 {savingService ? "Saving..." : editingService ? "Save Changes" : "Publish Service"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Coach Post-Lesson Notes & Drills Bottom Sheet */}
+        {notesModalBooking && (
+          <div
+            className="fixed inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex items-end justify-center p-0 sm:p-4"
+            onClick={() => setNotesModalBooking(null)}
+          >
+            <div
+              className="w-full max-w-[430px] rounded-t-[28px] sm:rounded-[28px] bg-[#f5f1e6] border border-[#0f3d2e]/12 p-5 space-y-4 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/15 mx-auto" />
+              <div className="flex items-center justify-between">
+                <h3
+                  className="font-serif text-[20px] font-bold text-[#0f3d2e]"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  Lesson Notes &amp; Drills
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setNotesModalBooking(null)}
+                  className="w-8 h-8 rounded-full bg-white border border-[#0f3d2e]/12 grid place-items-center text-[#0f3d2e] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <textarea
+                rows={4}
+                value={coachNotesDraft}
+                onChange={(e) => setCoachNotesDraft(e.target.value)}
+                placeholder="Write swing thoughts, drills, or practice plan for your student..."
+                className="w-full rounded-2xl bg-white border border-[#0f3d2e]/12 p-3 text-[13.5px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
+              />
+              <button
+                type="button"
+                disabled={savingCoachNotes}
+                onClick={async () => {
+                  setSavingCoachNotes(true);
+                  try {
+                    await coachingApi.saveCoachNotes(
+                      notesModalBooking.id,
+                      coachNotesDraft.trim(),
+                      token,
+                    );
+                    showToast?.("Lesson notes shared with student", "success", "NOTES SAVED");
+                    setNotesModalBooking(null);
+                    await loadProDashboard(true);
+                  } catch (e: any) {
+                    showToast?.(e?.message || "Could not save notes", "error", "ERROR");
+                  } finally {
+                    setSavingCoachNotes(false);
+                  }
+                }}
+                className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white font-semibold text-[14px] cursor-pointer disabled:opacity-50"
+              >
+                {savingCoachNotes ? "Saving..." : "Save & Share Notes"}
               </button>
             </div>
           </div>
@@ -4504,7 +5349,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             </div>
             <button
               type="button"
-              onClick={openMyLessons}
+              onClick={() => openMyLessons()}
               className="inline-flex items-center gap-1.5 h-10 bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-medium pl-2.5 pr-3.5 rounded-full cursor-pointer active:scale-95 transition-all shrink-0"
             >
               <span className="w-[18px] h-[18px] rounded-full bg-[#c9f26b] grid place-items-center shrink-0">

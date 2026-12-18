@@ -20,6 +20,7 @@ import { ClubGuard } from './common/guards/club.guard';
 import { UserAwareThrottlerGuard } from './common/guards/user-aware-throttler.guard';
 import { AuditLogInterceptor } from './common/interceptors/audit-log.interceptor';
 import { ImageSanitizationInterceptor } from './common/interceptors/image-sanitization.interceptor';
+import { ResponseNormalizationInterceptor } from './common/interceptors/response-normalization.interceptor';
 import { BullBoardAuthMiddleware } from './common/middleware/bull-board-auth.middleware';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware';
 import { CsrfOriginMiddleware } from './common/middleware/csrf-origin.middleware';
@@ -212,6 +213,10 @@ if (process.env.SENTRY_DSN) {
     {
       provide: require('@nestjs/core').APP_INTERCEPTOR,
       useClass: AuditLogInterceptor,
+    },
+    {
+      provide: require('@nestjs/core').APP_INTERCEPTOR,
+      useClass: ResponseNormalizationInterceptor,
     },
     ImageSecurityService,
     SecretsService,

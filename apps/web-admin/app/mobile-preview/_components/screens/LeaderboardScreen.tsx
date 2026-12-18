@@ -22,6 +22,7 @@ import {
   normalizeTournamentDivisions,
   getGolfCategory,
 } from "@/lib/utils";
+import { fetchTournamentLeaderboardCached } from "../../_lib/mobile-swr-cache";
 import { getTwoInitials } from "../../_lib/helpers";
 import { CountryFlag, resolvePlayerCountryIso } from "../CountryFlag";
 import { SmartImage } from "@/components/ui/smart-image";
@@ -199,24 +200,18 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
       if (!silent) setIsFetching(true);
       try {
         const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-        const res = await fetch(`${backendBase}/scores/tournament/${tournamentId}/leaderboard-data`, {
-          credentials: "include",
-          cache: "no-store",
-        }).catch(() => null);
-        if (res && res.ok) {
-          const data = await res.json().catch(() => null);
-          if (data) {
-            const regs = Array.isArray(data.registrations) ? data.registrations : [];
-            const scs = Array.isArray(data.scores) ? data.scores : [];
-            cachedLeaderboardByTournamentId.set(tournamentId, {
-              registrations: regs,
-              scores: scs,
-              updatedAt: new Date(),
-            });
-            setRawRegistrations(regs);
-            setRawScores(scs);
-            setLastUpdatedAt(new Date());
-          }
+        const data = await fetchTournamentLeaderboardCached(tournamentId, backendBase, { force: !silent });
+        if (data) {
+          const regs = Array.isArray(data.registrations) ? data.registrations : [];
+          const scs = Array.isArray(data.scores) ? data.scores : [];
+          cachedLeaderboardByTournamentId.set(tournamentId, {
+            registrations: regs,
+            scores: scs,
+            updatedAt: new Date(),
+          });
+          setRawRegistrations(regs);
+          setRawScores(scs);
+          setLastUpdatedAt(new Date());
         }
       } finally {
         inFlightFetchRef.current = false;
@@ -895,10 +890,10 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
         <button
           type="button"
           onClick={() => (typeof goBack === "function" ? goBack(leaderboardReturnScreen || "hub") : switchScreen(leaderboardReturnScreen || "hub"))}
-          className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 shadow-xs grid place-items-center text-[#0f3d2e] hover:bg-white hover:border-[#0f3d2e]/30 active:scale-95 transition-all cursor-pointer"
+          className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15 shadow-2xs grid place-items-center text-[#0f3d2e] hover:bg-white hover:border-[#0f3d2e]/30 active:scale-95 transition-all cursor-pointer"
           aria-label="Go back"
         >
-          <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
+          <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
         </button>
 
         <h2

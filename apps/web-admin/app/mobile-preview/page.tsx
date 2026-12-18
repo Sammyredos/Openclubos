@@ -195,9 +195,6 @@ const VerifyScreen = dynamic(() =>
 const ForgotPasswordScreen = dynamic(() =>
   import("./_components/screens/ForgotPasswordScreen").then((m) => m.ForgotPasswordScreen),
 );
-const CheckInboxScreen = dynamic(() =>
-  import("./_components/screens/CheckInboxScreen").then((m) => m.CheckInboxScreen),
-);
 const ResetPasswordScreen = dynamic(() =>
   import("./_components/screens/ResetPasswordScreen").then((m) => m.ResetPasswordScreen),
 );
@@ -234,6 +231,10 @@ const SystemStateScreen = dynamic(() =>
 const HandicapTrackerScreen = dynamic(() =>
   import("./_components/screens/HandicapTrackerScreen").then((m) => m.HandicapTrackerScreen),
 );
+const RichShareSheet = dynamic(() =>
+  import("./_components/RichShareSheet").then((m) => m.RichShareSheet),
+);
+import type { RichSharePayload } from "./_components/RichShareSheet";
 import {
   getInMemoryMobileToken,
   setInMemoryMobileToken,
@@ -250,7 +251,7 @@ export default function MobilePreviewPage() {
 
   const validScreens: ScreenId[] = useMemo(() => [
     "splash", "landing", "scoring", "play-golf", "attestation", "hub", "my-rounds", "leaderboard", "handicap-tracker", "pro-coaching",
-    "login", "verify", "register", "forgot-password", "check-inbox",
+    "login", "verify", "register", "forgot-password",
     "reset-password", "player-scorecard", "player-profile", "profile-hub", "saved-tournaments", "add-friends", "sync-contacts",
     "notifications", "tournaments", "tournament-filter", "tournament-details", "checkout-summary", "my-friends", "chat",
     "offline", "not-found", "error-state", "session-expired", "maintenance", "update-required"
@@ -259,15 +260,24 @@ export default function MobilePreviewPage() {
   const [activeScreen, setActiveScreen] = useState<ScreenId>(() => {
     // Immediately clear any legacy sensitive tokens/PII from localStorage
     purgeSensitiveMobileLocalStorage();
-    if (urlScreen && validScreens.includes(urlScreen)) {
-      return urlScreen;
+    if (urlScreen) {
+      if (validScreens.includes(urlScreen)) {
+        return urlScreen;
+      }
+      // Removed/retired screen routes (e.g. ?screen=check-inbox) redirect away immediately
+      if ((urlScreen as string) === "check-inbox") {
+        return "forgot-password";
+      }
+      return "not-found";
     }
     if (typeof window !== "undefined") {
       try {
         const params = new URLSearchParams(window.location.search);
         const s = params.get("screen") as ScreenId | null;
-        if (s && validScreens.includes(s)) {
-          return s;
+        if (s) {
+          if (validScreens.includes(s)) return s;
+          if ((s as string) === "check-inbox") return "forgot-password";
+          return "not-found";
         }
         if (hasMobileSessionHint()) return "hub";
         return "splash";
@@ -284,9 +294,14 @@ export default function MobilePreviewPage() {
     id: string;
     preferLobby?: boolean;
   } | null>(null);
+  const [pendingCoachingView, setPendingCoachingView] = useState<"my-lessons" | "my-coaching" | null>(null);
   const [landingSlide, setLandingSlide] = useState(0);
   const [landingTouchStartX, setLandingTouchStartX] = useState<number | null>(null);
   const [showInspector, setShowInspector] = useState(false);
+  const [richSharePayload, setRichSharePayload] = useState<RichSharePayload | null>(null);
+  const openRichShare = useCallback((payload: RichSharePayload) => {
+    setRichSharePayload(payload);
+  }, []);
   const [isInspectorExpanded, setIsInspectorExpanded] = useState(false);
   const [deviceScale, setDeviceScale] = useState<number>(100);
   const [forceSkeletonLoading, setForceSkeletonLoading] = useState<boolean>(false);
@@ -591,18 +606,33 @@ export default function MobilePreviewPage() {
 
   // Sync screen with URL ?screen= and ?ref= query param when navigated externally
   useEffect(() => {
-    if (urlScreen && validScreens.includes(urlScreen)) {
-      if (lastSyncedScreenRef.current !== urlScreen) {
-        lastSyncedScreenRef.current = urlScreen;
-        setActiveScreen(urlScreen);
-        if (urlScreen === "tournaments") {
-          setActiveBottomNavTab("tournaments");
-        } else if (urlScreen === "pro-coaching") {
-          setActiveBottomNavTab("booking");
-        } else if (urlScreen === "play-golf") {
-          setActiveBottomNavTab("play-golf");
-        } else if (urlScreen === "hub") {
-          setActiveBottomNavTab("home");
+    if (urlScreen) {
+      if (validScreens.includes(urlScreen)) {
+        if (lastSyncedScreenRef.current !== urlScreen) {
+          lastSyncedScreenRef.current = urlScreen;
+          setActiveScreen(urlScreen);
+          if (urlScreen === "tournaments") {
+            setActiveBottomNavTab("tournaments");
+          } else if (urlScreen === "pro-coaching") {
+            setActiveBottomNavTab("booking");
+          } else if (urlScreen === "play-golf") {
+            setActiveBottomNavTab("play-golf");
+          } else if (urlScreen === "hub") {
+            setActiveBottomNavTab("home");
+          }
+        }
+      } else {
+        // Rewrite removed/invalid ?screen= URLs (like ?screen=check-inbox) so they are no longer reachable
+        const fallbackScreen: ScreenId =
+          (urlScreen as string) === "check-inbox" ? "forgot-password" : "not-found";
+        lastSyncedScreenRef.current = fallbackScreen;
+        setActiveScreen(fallbackScreen);
+        if (typeof window !== "undefined") {
+          try {
+            const url = new URL(window.location.href);
+            url.searchParams.set("screen", fallbackScreen);
+            window.history.replaceState({}, "", url.toString());
+          } catch { }
         }
       }
     }
@@ -753,11 +783,6 @@ export default function MobilePreviewPage() {
     if (screen === "forgot-password") {
       if (loginEmail.trim()) {
         setForgotEmail(loginEmail.trim());
-      }
-    }
-    if (screen === "check-inbox") {
-      if (!checkInboxEmail && forgotEmail) {
-        setCheckInboxEmail(forgotEmail);
       }
     }
     if (typeof window !== "undefined") {
@@ -2412,7 +2437,10 @@ export default function MobilePreviewPage() {
     };
 
     fetchUnreadMessages();
-    const interval = setInterval(fetchUnreadMessages, 60000);
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      void fetchUnreadMessages();
+    }, 60000);
     return () => {
       isMounted = false;
       clearInterval(interval);
@@ -6245,24 +6273,23 @@ export default function MobilePreviewPage() {
   // --- Forgot Password & Check Inbox State ---
   const [forgotEmail, setForgotEmail] = useState("");
   const [isSubmittingForgot, setIsSubmittingForgot] = useState(false);
-  const [checkInboxEmail, setCheckInboxEmail] = useState<string>("");
-  const [checkInboxCountdown, setCheckInboxCountdown] = useState<number>(48);
-
-  useEffect(() => {
-    let timer: NodeJS.Timeout;
-    if (checkInboxCountdown > 0 && activeScreen === "check-inbox") {
-      timer = setTimeout(() => {
-        setCheckInboxCountdown((prev) => prev - 1);
-      }, 1000);
-    }
-    return () => clearTimeout(timer);
-  }, [checkInboxCountdown, activeScreen]);
+  // Anti-spam cooldown between reset-link requests (replaces the old Check Inbox resend timer)
+  const forgotLastSentRef = useRef<{ email: string; at: number } | null>(null);
 
   const handleForgotSubmit = async (emailToReset?: string) => {
     const targetEmail = (emailToReset || forgotEmail).trim();
     if (!targetEmail || !targetEmail.includes("@")) {
       showToast("Please enter a valid email address.", "error", "EMAIL REQUIRED");
       return;
+    }
+
+    const last = forgotLastSentRef.current;
+    if (last && last.email.toLowerCase() === targetEmail.toLowerCase()) {
+      const waitSec = Math.ceil((last.at + 60_000 - Date.now()) / 1000);
+      if (waitSec > 0) {
+        showToast(`A reset link was just sent to ${targetEmail}. You can request another in ${waitSec}s.`, "error", "PLEASE WAIT");
+        return;
+      }
     }
 
     setIsSubmittingForgot(true);
@@ -6290,53 +6317,12 @@ export default function MobilePreviewPage() {
         return;
       }
 
-      setCheckInboxEmail(targetEmail);
-      setCheckInboxCountdown(48);
-      switchScreen("check-inbox");
-      showToast(`Password reset link dispatched to ${targetEmail}`, "success", "INBOX UPDATED");
+      forgotLastSentRef.current = { email: targetEmail, at: Date.now() };
+      showToast(`We've sent password reset instructions to ${targetEmail}. Check your inbox.`, "success", "CHECK YOUR INBOX");
     } catch {
-      // If backend connection is refused/offline in preview simulator, transition gracefully
-      setCheckInboxEmail(targetEmail);
-      setCheckInboxCountdown(48);
-      switchScreen("check-inbox");
-      showToast("Backend server on port 3001 is offline. Switched to Check Your Inbox in preview simulation mode.", "error", "SERVER CONNECTION FAILURE");
+      showToast("We couldn't reach the server. Please check your connection and try again.", "error", "CONNECTION FAILED");
     } finally {
       setIsSubmittingForgot(false);
-    }
-  };
-
-  const handleResendFromInbox = async () => {
-    if (checkInboxCountdown > 0) return;
-    try {
-      const backendBase = process.env.NEXT_PUBLIC_API_URL || "/api";
-      const res = await fetch(`${backendBase}/auth/forgot-password`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-platform": "mobile",
-          "x-client-platform": "mobile",
-        },
-        body: JSON.stringify({ email: checkInboxEmail, platform: "mobile" }),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok) {
-        let errMsg = data?.message || "Failed to resend reset link.";
-        if (errMsg.toLowerCase().includes("organizer") || errMsg.toLowerCase().includes("administrator") || errMsg.toLowerCase().includes("web admin")) {
-          errMsg = "Access restricted: This application is designated for player accounts only. Please sign in with an authorized player account.";
-        }
-        const isRoleRestricted = res.status === 403 || errMsg.toLowerCase().includes("role") || errMsg.toLowerCase().includes("access");
-        showToast(errMsg, "error", isRoleRestricted ? "ACCESS RESTRICTED" : "RESEND FAILED");
-        return;
-      }
-      setCheckInboxCountdown(60);
-      showToast(
-        `New reset instructions dispatched to ${checkInboxEmail}`,
-        "success",
-        "RESENT SUCCESSFULLY"
-      );
-    } catch {
-      setCheckInboxCountdown(60);
-      showToast("Backend server is offline. Simulation reset countdown restarted.", "error", "SERVER CONNECTION FAILURE");
     }
   };
 
@@ -9060,7 +9046,6 @@ export default function MobilePreviewPage() {
       case "forgot-password":
       case "reset-password":
       case "verify":
-      case "check-inbox":
         return renderLoginSkeleton();
       case "leaderboard":
         return renderLeaderboardSkeleton();
@@ -9294,6 +9279,9 @@ export default function MobilePreviewPage() {
       phoneIdx,
       searchParams,
       urlScreen,
+      openRichShare,
+      pendingCoachingView,
+      setPendingCoachingView,
       activeScreen,
       setActiveScreen,
       goBack,
@@ -9732,12 +9720,7 @@ export default function MobilePreviewPage() {
       setForgotEmail,
       isSubmittingForgot,
       setIsSubmittingForgot,
-      checkInboxEmail,
-      setCheckInboxEmail,
-      checkInboxCountdown,
-      setCheckInboxCountdown,
       handleForgotSubmit,
-      handleResendFromInbox,
       handleResetPasswordSubmit,
       regStep,
       setRegStep,
@@ -10010,7 +9993,6 @@ export default function MobilePreviewPage() {
         {targetScreen === "register" && <RegisterScreen ctx={screenCtx} />}
         {targetScreen === "verify" && <VerifyScreen ctx={screenCtx} />}
         {targetScreen === "forgot-password" && <ForgotPasswordScreen ctx={screenCtx} />}
-        {targetScreen === "check-inbox" && <CheckInboxScreen ctx={screenCtx} />}
         {targetScreen === "reset-password" && <ResetPasswordScreen ctx={screenCtx} />}
         {targetScreen === "player-scorecard" && <PlayerScorecardScreen ctx={screenCtx} />}
         {targetScreen === "player-profile" && <PlayerProfileScreen ctx={screenCtx} />}
@@ -10022,6 +10004,13 @@ export default function MobilePreviewPage() {
         {targetScreen === "chat" && <ChatScreen ctx={screenCtx} />}
         {targetScreen === "notifications" && <NotificationsScreen ctx={screenCtx} />}
         {targetScreen === "handicap-tracker" && <HandicapTrackerScreen ctx={screenCtx} />}
+        {richSharePayload && (
+          <RichShareSheet
+            payload={richSharePayload}
+            onClose={() => setRichSharePayload(null)}
+            showToast={showToast}
+          />
+        )}
         {(targetScreen === "offline" ||
           targetScreen === "not-found" ||
           targetScreen === "error-state" ||
@@ -10224,7 +10213,6 @@ export default function MobilePreviewPage() {
                 <option value="verify">Verify (OTP)</option>
                 <option value="login">Login</option>
                 <option value="forgot-password">Forgot Pwd</option>
-                <option value="check-inbox">Check Inbox</option>
                 <option value="reset-password">Set New Pwd</option>
                 <option value="scoring">Scoring</option>
                 <option value="attestation">Attestation</option>
@@ -11612,17 +11600,32 @@ export default function MobilePreviewPage() {
                             onClick={async () => {
                               const activeCode = getUserInviteCode(authenticatedPlayer);
                               const shareUrl = `${getAppOrigin()}/invite/${activeCode}`;
-                              const res = await nativeShare({
-                                title: "Add me on OpenClubOS",
-                                text: "Hey! Add me as a golf friend on OpenClubOS.",
-                                url: shareUrl,
-                                dialogTitle: "Share Golf Friend Invite",
-                              });
-                              if (res === "shared") {
-                                showToast("QR invite link shared!", "success", "QR CODE SHARED");
-                              } else if (res === "copied") {
-                                showToast("Invite link copied to clipboard!", "success", "LINK COPIED");
+                              let qrImg: string | null = null;
+                              try {
+                                const QRCodeMod = await import("qrcode");
+                                qrImg = await QRCodeMod.toDataURL(shareUrl, {
+                                  width: 220,
+                                  margin: 1,
+                                  color: { dark: "#0f3d2e", light: "#ffffff" },
+                                });
+                              } catch {
+                                qrImg = null;
                               }
+                              openRichShare({
+                                eyebrow: "GOLF FRIEND INVITE",
+                                title: authenticatedPlayer?.name || "OpenClubOS Golfer",
+                                subtitle: authenticatedPlayer?.club || "Scan QR to connect on OpenClubOS",
+                                heroLabel: "INVITE CODE",
+                                heroValue: activeCode,
+                                qrDataUrl: qrImg,
+                                details: [
+                                  { label: "Handicap Index", value: formatHandicap(authenticatedPlayer?.handicap) },
+                                  { label: "Invite Link", value: shareUrl },
+                                ],
+                                shareText: `Hey! Add me as a golf friend on OpenClubOS (${activeCode}).`,
+                                shareUrl,
+                                fileNameBase: `OpenClubOS-QR-${activeCode}`,
+                              });
                             }}
                             className="h-12 px-3 rounded-2xl bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[14px] font-semibold shadow-xs cursor-pointer active:scale-98 transition-all flex items-center justify-center gap-1.5"
                           >
@@ -12945,7 +12948,6 @@ export default function MobilePreviewPage() {
                 { id: "register", label: "Register", icon: UserPlus },
                 { id: "verify", label: "Verify Email (OTP)", icon: Mail },
                 { id: "forgot-password", label: "Forgot Password", icon: KeyRound },
-                { id: "check-inbox", label: "Check Your Inbox", icon: Mail },
                 { id: "reset-password", label: "Set New Password", icon: Lock },
                 { id: "scoring", label: "Scoring", icon: Flag },
                 { id: "attestation", label: "Attestation", icon: UserCheck },

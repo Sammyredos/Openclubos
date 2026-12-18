@@ -89,7 +89,7 @@ jobs:
         run: pnpm --filter web-admin exec tsc --noEmit --incremental false
 
       - name: Run Backend Unit & Security Test Suites
-        run: pnpm --dir apps/backend exec jest --ci --passWithNoTests
+        run: pnpm --dir apps/backend exec jest --ci
 
       - name: Run Web Admin Golf Rules Unit Tests
         run: node --test apps/web-admin/lib/golf-rules.test.mjs

@@ -66,6 +66,9 @@ export interface CoachingServiceItem {
   description?: string | null;
   category: string;
   durationMinutes: number;
+  bufferMinutes?: number;
+  maxPlayers?: number;
+  sessionCount?: number;
   price: number;
   currency: string;
   isActive: boolean;
@@ -76,6 +79,24 @@ export interface CoachingSlot {
   endIso: string;
   label: string;
   available: boolean;
+  spotsLeft?: number;
+  maxPlayers?: number;
+}
+
+export interface CoachingPackItem {
+  id: string;
+  serviceId: string;
+  proId: string;
+  playerId: string;
+  clubId: string;
+  totalSessions: number;
+  usedSessions: number;
+  remainingSessions: number;
+  expiresAt?: string | null;
+  isExpired: boolean;
+  service: { id: string; title: string; category?: string; durationMinutes: number; price: number; currency: string };
+  pro: { id: string; firstName?: string | null; lastName?: string | null; profilePhoto?: string | null };
+  club: { id: string; name: string; logo?: string | null };
 }
 
 export interface CoachingBookingItem {
@@ -101,7 +122,21 @@ export interface CoachingBookingItem {
   rescheduleCount: number;
   canReschedule?: boolean;
   rescheduleCutoffHours?: number;
-  service: { id: string; title: string; durationMinutes: number; category?: string };
+  proposedStart?: string | null;
+  proposedEnd?: string | null;
+  proposedAt?: string | null;
+  hasPendingProposal?: boolean;
+  canDispute?: boolean;
+  coachNotes?: string | null;
+  completedAt?: string | null;
+  disputedAt?: string | null;
+  disputeReason?: string | null;
+  cancelReason?: string | null;
+  cancelledBy?: string | null;
+  packId?: string | null;
+  review?: { id: string; rating: number; comment?: string | null; createdAt: string } | null;
+  pack?: { id: string; totalSessions: number; usedSessions: number; expiresAt?: string | null } | null;
+  service: { id: string; title: string; durationMinutes: number; category?: string; sessionCount?: number; maxPlayers?: number };
   club: { id: string; name: string; logo?: string | null };
   pro: { id: string; firstName?: string | null; lastName?: string | null; profilePhoto?: string | null };
   player?: { id: string; firstName?: string | null; lastName?: string | null; email?: string; profilePhoto?: string | null; handicap?: number };
@@ -127,10 +162,15 @@ export const coachingApi = {
     ),
 
   createBooking: (
-    payload: { serviceId: string; scheduledStart: string; notes?: string },
+    payload: { serviceId: string; scheduledStart: string; notes?: string; packId?: string },
     token?: string | null,
   ) =>
-    coachingFetch<{ booking: CoachingBookingItem; paymentReference: string; paystackAuthorizationUrl: string | null }>(
+    coachingFetch<{
+      booking: CoachingBookingItem;
+      paymentReference: string;
+      paystackAuthorizationUrl: string | null;
+      redeemedFromPack?: boolean;
+    }>(
       `/coaching/bookings`,
       { method: "POST", body: JSON.stringify(payload) },
       token,
@@ -166,6 +206,55 @@ export const coachingApi = {
       token,
     ),
 
+  respondToReschedule: (bookingId: string, accept: boolean, token?: string | null) =>
+    coachingFetch<CoachingBookingItem>(
+      `/coaching/bookings/${bookingId}/reschedule/respond`,
+      { method: "POST", body: JSON.stringify({ accept }) },
+      token,
+    ),
+
+  cancelBooking: (bookingId: string, reason?: string, token?: string | null) =>
+    coachingFetch<CoachingBookingItem>(
+      `/coaching/bookings/${bookingId}/cancel`,
+      { method: "PATCH", body: JSON.stringify({ reason }) },
+      token,
+    ),
+
+  submitReview: (
+    bookingId: string,
+    payload: { rating: number; comment?: string },
+    token?: string | null,
+  ) =>
+    coachingFetch<any>(
+      `/coaching/bookings/${bookingId}/review`,
+      { method: "POST", body: JSON.stringify(payload) },
+      token,
+    ),
+
+  disputeBooking: (bookingId: string, reason: string, token?: string | null) =>
+    coachingFetch<CoachingBookingItem>(
+      `/coaching/bookings/${bookingId}/dispute`,
+      { method: "POST", body: JSON.stringify({ reason }) },
+      token,
+    ),
+
+  getMyPacks: (token?: string | null) =>
+    coachingFetch<CoachingPackItem[]>(`/coaching/packs/me`, {}, token),
+
+  markBookingNoShow: (bookingId: string, reason?: string, token?: string | null) =>
+    coachingFetch<CoachingBookingItem>(
+      `/coaching/pro/bookings/${bookingId}/no-show`,
+      { method: "PATCH", body: JSON.stringify({ reason }) },
+      token,
+    ),
+
+  saveCoachNotes: (bookingId: string, coachNotes: string, token?: string | null) =>
+    coachingFetch<CoachingBookingItem>(
+      `/coaching/pro/bookings/${bookingId}/notes`,
+      { method: "PATCH", body: JSON.stringify({ coachNotes }) },
+      token,
+    ),
+
   // Verified Pro Studio
   getProDashboard: (token?: string | null) =>
     coachingFetch<any>(`/coaching/pro/dashboard`, {}, token),
@@ -176,6 +265,9 @@ export const coachingApi = {
       description?: string;
       category?: string;
       durationMinutes: number;
+      bufferMinutes?: number;
+      maxPlayers?: number;
+      sessionCount?: number;
       price: number;
       currency?: string;
     },
@@ -194,6 +286,9 @@ export const coachingApi = {
       description: string;
       category: string;
       durationMinutes: number;
+      bufferMinutes: number;
+      maxPlayers: number;
+      sessionCount: number;
       price: number;
       isActive: boolean;
     }>,

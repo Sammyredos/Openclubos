@@ -296,6 +296,23 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
   const handleShareProfile = async () => {
     const code = getUserInviteCode(authenticatedPlayer);
     const shareUrl = `${getAppOrigin()}/invite/${code}`;
+    if (typeof ctx?.openRichShare === "function") {
+      ctx.openRichShare({
+        eyebrow: "OPENCLUBOS GOLFER PROFILE",
+        title: displayName,
+        subtitle: homeClub,
+        heroLabel: "HANDICAP INDEX",
+        heroValue: String(hcpText),
+        details: [
+          { label: "Home Club", value: homeClub },
+          { label: "Invite Code", value: code },
+        ],
+        shareText: `Connect with ${displayName} (${homeClub} · HCP ${hcpText}) on OpenClubOS!`,
+        shareUrl,
+        fileNameBase: `OpenClubOS-Profile-${code}`,
+      });
+      return;
+    }
     const res = await nativeShare({
       title: `${displayName} · OpenClubOS Profile`,
       text: `Connect with ${displayName} (${homeClub} · HCP ${hcpText}) on OpenClubOS!`,

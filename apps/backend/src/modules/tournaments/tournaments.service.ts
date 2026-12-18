@@ -419,6 +419,31 @@ export class TournamentsService implements OnModuleInit {
   }
 
   // Get all tournaments with optimized select to avoid over-fetching
+  private readonly publicListCache = new Map<string, { data: any[]; expiresAt: number }>();
+
+  /** Serves a Tournament's banner image (decoded from data URI or 302 redirect) with ETag caching. */
+  async getTournamentBanner(id: string): Promise<{
+    buffer?: Buffer;
+    contentType?: string;
+    redirectUrl?: string;
+    etag?: string;
+  } | null> {
+    const t = await this.prisma.tournament.findUnique({
+      where: { id },
+      select: { id: true, bannerUrl: true, updatedAt: true },
+    });
+    const raw = t?.bannerUrl?.trim();
+    if (!t || !raw) return null;
+    if (/^https?:\/\//i.test(raw)) {
+      return { redirectUrl: raw };
+    }
+    const match = raw.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+    if (!match) return null;
+    const buffer = Buffer.from(match[2], 'base64');
+    const etag = `"tourn-banner-${t.id}-${t.updatedAt.getTime()}"`;
+    return { buffer, contentType: match[1], etag };
+  }
+
   async findAll(query: {
     clubId?: string;
     status?: string;
@@ -427,7 +452,20 @@ export class TournamentsService implements OnModuleInit {
     viewerUserId?: string;
     includeDeleted?: 'true' | 'only';
     take?: number;
+    cursor?: string;
   }) {
+    const isCacheableAnonPublic =
+      Boolean(query.publicOnly) &&
+      !query.viewerUserId &&
+      !query.search?.trim() &&
+      !query.includeDeleted;
+    const cacheKey = isCacheableAnonPublic
+      ? `${query.clubId || ''}|${query.status || ''}|${query.take || 200}|${query.cursor || ''}`
+      : null;
+    if (cacheKey) {
+      const hit = this.publicListCache.get(cacheKey);
+      if (hit && hit.expiresAt > Date.now()) return hit.data;
+    }
     const where: any = {};
     if (query.includeDeleted === 'only') {
       where.deletedAt = { not: null };
@@ -472,6 +510,7 @@ export class TournamentsService implements OnModuleInit {
     const items = await this.prisma.tournament.findMany({
       where,
       take: Math.min(Math.max(Number(query.take) || 200, 1), 500),
+      ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
       select: {
         id: true,
         name: true,
@@ -763,9 +802,24 @@ export class TournamentsService implements OnModuleInit {
       return { eligible: true, buttonLabel: 'Register Now' };
     };
 
-    return items.map((item: any) => ({
+    const mapped = items.map((item: any) => ({
       ...item,
       name: toTitleCase(item.name),
+      bannerUrl:
+        typeof item.bannerUrl === 'string' && item.bannerUrl.startsWith('data:image/')
+          ? `/api/tournaments/${item.id}/banner`
+          : item.bannerUrl,
+      ...(item.club
+        ? {
+            club: {
+              ...item.club,
+              logo:
+                typeof item.club.logo === 'string' && item.club.logo.startsWith('data:image/')
+                  ? `/api/coaching/clubs/${item.club.id}/logo`
+                  : item.club.logo,
+            },
+          }
+        : {}),
       ...(item.course
         ? {
             course: {
@@ -785,6 +839,16 @@ export class TournamentsService implements OnModuleInit {
           }
         : {}),
     }));
+
+    if (cacheKey) {
+      if (this.publicListCache.size > 100) this.publicListCache.clear();
+      this.publicListCache.set(cacheKey, {
+        data: mapped,
+        expiresAt: Date.now() + 20_000,
+      });
+    }
+
+    return mapped;
   }
 
   async findAllPaged(query: {
@@ -1582,7 +1646,10 @@ export class TournamentsService implements OnModuleInit {
       changedFields.push(
         `<strong>Player Capacity:</strong> ${data.maxPlayers === null ? 'Unlimited' : data.maxPlayers}`,
       );
-    if (data.entryFee !== undefined && data.entryFee !== existing.entryFee)
+    if (
+      data.entryFee !== undefined &&
+      Number(data.entryFee ?? 0) !== Number(existing.entryFee ?? 0)
+    )
       changedFields.push(
         `<strong>Entry Fee:</strong> ${data.entryFee === null ? 'Free' : data.entryFee}`,
       );

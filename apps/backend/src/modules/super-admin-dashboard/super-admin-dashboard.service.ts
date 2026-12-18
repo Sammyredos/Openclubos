@@ -544,7 +544,7 @@ export class SuperAdminDashboardService {
       const name = t.club?.name || '—';
       const clubStatus = t.club?.status ?? 'ACTIVE';
       const registrations = t._count?.registrations ?? 0;
-      const entryFee = t.entryFee || 0;
+      const entryFee = Number(t.entryFee || 0);
       const prev = clubAgg.get(t.clubId);
       if (!prev) {
         clubAgg.set(t.clubId, {
@@ -687,7 +687,7 @@ export class SuperAdminDashboardService {
 
     const unpaidCount = unpaidRegs.length;
     const unpaidAmount = unpaidRegs.reduce(
-      (sum, r) => sum + (r.tournament.entryFee || 0),
+      (sum, r) => sum + Number(r.tournament.entryFee || 0),
       0,
     );
     const lowRegCount = lowRegTournaments.filter(
@@ -1240,11 +1240,11 @@ export class SuperAdminDashboardService {
     ]);
 
     const currentTotalRevenue = paidRegsCurrent.reduce(
-      (acc, r) => acc + (r.tournament?.entryFee || 0),
+      (acc, r) => acc + Number(r.tournament?.entryFee || 0),
       0,
     );
     const prevTotalRevenue = paidRegsPrev.reduce(
-      (acc, r) => acc + (r.tournament?.entryFee || 0),
+      (acc, r) => acc + Number(r.tournament?.entryFee || 0),
       0,
     );
 
@@ -1452,7 +1452,7 @@ export class SuperAdminDashboardService {
 
     const topPerformingTournaments = topTournamentsRaw.map((t, idx) => {
       const regCount = t._count?.registrations || 0;
-      const revenue = regCount * (t.entryFee || 0);
+      const revenue = regCount * Number(t.entryFee || 0);
       return {
         id: t.id,
         name: t.name,
@@ -1494,7 +1494,7 @@ export class SuperAdminDashboardService {
           const d = new Date(r.registeredAt);
           return d >= mStart && d < mEnd;
         })
-        .reduce((acc, r) => acc + (r.tournament?.entryFee || 0), 0);
+        .reduce((acc, r) => acc + Number(r.tournament?.entryFee || 0), 0);
       return {
         label: monthLabels[mIdx],
         amount: sum,
@@ -1555,7 +1555,7 @@ export class SuperAdminDashboardService {
             const d = new Date(r.registeredAt).getTime();
             return d >= bStart.getTime() && d < bEnd.getTime();
           })
-          .reduce((acc, r) => acc + (r.tournament?.entryFee || 0), 0);
+          .reduce((acc, r) => acc + Number(r.tournament?.entryFee || 0), 0);
         const commission = Math.round(gmv * 0.1);
         const mrrSlice = Math.round(subscriptionMrr / bucketCount);
         return {
@@ -1657,7 +1657,7 @@ export class SuperAdminDashboardService {
       ).length;
       const waitlistCount = regs.filter((r) => r.status === 'WAITLISTED').length;
       const dqCount = regs.filter((r) => r.status === 'DISQUALIFIED').length;
-      const fee = t.entryFee || 0;
+      const fee = Number(t.entryFee || 0);
       const rev = paidCount * fee;
 
       unpaidApprovedCount += unpaidApproved;

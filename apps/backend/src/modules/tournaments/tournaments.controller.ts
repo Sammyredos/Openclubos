@@ -3,14 +3,17 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Param,
   Patch,
   Post,
   Query,
+  Res,
   UseGuards,
   Request,
   ForbiddenException,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import { AuditLog } from '../../common/decorators/audit-log.decorator';
@@ -74,17 +77,41 @@ export class TournamentsController {
 
   @Get('public')
   @UseGuards(OptionalJwtAuthGuard)
+  @Header('Cache-Control', 'public, max-age=15, stale-while-revalidate=60')
   findAllPublic(
     @Request() req: any,
     @Query('status') status?: string,
     @Query('clubId') clubId?: string,
+    @Query('take') take?: string,
+    @Query('cursor') cursor?: string,
   ) {
     return this.tournamentsService.findAll({
       clubId,
       status,
       publicOnly: true,
       viewerUserId: req.user?.id as string | undefined,
+      take: take ? parseInt(take, 10) : undefined,
+      cursor: cursor || undefined,
     });
+  }
+
+  @Get(':id/banner')
+  @SkipClubGuard()
+  async getBanner(
+    @Request() req: any,
+    @Param('id') id: string,
+    @Res() res: Response,
+  ) {
+    const banner = await this.tournamentsService.getTournamentBanner(id);
+    if (!banner) return res.status(404).end();
+    if (banner.redirectUrl) return res.redirect(302, banner.redirectUrl);
+    if (banner.etag && req.headers?.['if-none-match'] === banner.etag) {
+      return res.status(304).end();
+    }
+    if (banner.etag) res.setHeader('ETag', banner.etag);
+    res.setHeader('Content-Type', banner.contentType || 'image/webp');
+    res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+    return res.send(banner.buffer);
   }
 
   @Get()

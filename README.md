@@ -145,7 +145,7 @@ pnpm typecheck
 pnpm lint
 ```
 
-Continuous integration (`.github/workflows/ci.yml`) automatically runs linting, typechecking, full test suites, and production builds on **every push** to any branch and pull request.
+Continuous integration (`.github/workflows/ci.yml`) automatically runs schema validation, dependency security audits, typechecking, unit & smoke test suites, and production builds on pushes to `main` / `develop` and pull requests targeting `main` (plus Docker image builds on `main`).
 
 ---
 

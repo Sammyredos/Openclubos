@@ -235,6 +235,18 @@ export class PlayGolfService {
     });
 
     for (const r of staleCasuals) {
+      // A stale round with every hole already scored is a finished round the player forgot to
+      // close — complete it (keep the scores) instead of cancelling it.
+      const scored = Object.values(
+        (r.holeScores && typeof r.holeScores === 'object' && !Array.isArray(r.holeScores)
+          ? (r.holeScores as Record<string, any>)
+          : {}) as Record<string, any>,
+      ).filter((e) => e && typeof e.strokes === 'number' && e.strokes > 0).length;
+      const expectedHoles = r.holesMode === PlayGolfHolesMode.FULL_18 ? 18 : 9;
+      if (scored >= expectedHoles) {
+        await this.completeCasualRound(r.userId, r.id).catch(() => {});
+        continue;
+      }
       await this.prisma.casualRound.update({
         where: { id: r.id },
         data: { status: PlayGolfRoundStatus.CANCELLED, completedAt: now },
@@ -728,10 +740,19 @@ export class PlayGolfService {
         parPlayed += h.par;
       }
     }
+    // Auto-finish: once every hole of the round has a confirmed score, complete the round
+    // immediately so the player is never left "still playing" if they forget Finish Round.
+    if (
+      updated.status === PlayGolfRoundStatus.IN_PROGRESS &&
+      courseInfo.holes.length > 0 &&
+      playedCount >= courseInfo.holes.length
+    ) {
+      return this.completeCasualRound(userId, updated.id);
+    }
     const diff = playedCount > 0 ? grossPlayed - parPlayed : 0;
     const toPar = playedCount === 0 ? 'E' : diff === 0 ? 'E' : diff > 0 ? `+${diff}` : `${diff}`;
     void this.broadcastPlayingStatusToFriends(userId, {
-      isPlaying: true,
+      isPlaying: updated.status === PlayGolfRoundStatus.IN_PROGRESS,
       sessionId: updated.id,
       mode: 'casual',
       holesMode: updated.holesMode,
@@ -1468,7 +1489,7 @@ export class PlayGolfService {
   ) {
     const participant = await this.prisma.miniTournamentParticipant.findUnique({
       where: { miniTournamentId_userId: { miniTournamentId: id, userId } },
-      include: { miniTournament: { select: { id: true, status: true } } },
+      include: { miniTournament: { select: { id: true, status: true, hostId: true } } },
     });
     if (!participant) {
       throw new ForbiddenException('You are not a participant in this Mini Tournament.');
@@ -1516,6 +1537,37 @@ export class PlayGolfService {
 
     const detail = await this.getMiniTournament(userId, id);
     const myEntry = detail.myEntry;
+
+    // Auto-finish: when every active player has confirmed all holes, close the tournament
+    // so nobody is left "still playing" because the host forgot to press Finish Round.
+    const totalHoles = detail.course?.holes?.length || 0;
+    if (totalHoles > 0 && participant.miniTournament.status !== MiniTournamentStatus.COMPLETED) {
+      const unfinished = await this.prisma.miniTournamentParticipant.count({
+        where: { miniTournamentId: id, withdrawnAt: null, holesCompleted: { lt: totalHoles } },
+      });
+      if (unfinished === 0) {
+        await this.completeMiniTournament(participant.miniTournament.hostId, id);
+        return this.getMiniTournament(userId, id);
+      }
+      // This player alone has finished all holes → stop showing them as playing.
+      if (myEntry && participant.holesCompleted < totalHoles && (myEntry.thru || 0) >= totalHoles) {
+        const sc = this.buildScorecardHolesFromSpecs(detail.course?.holes || [], currentScores);
+        void this.broadcastPlayingStatusToFriends(userId, {
+          isPlaying: false,
+          roundCompleted: true,
+          sessionId: detail.id,
+          mode: 'mini',
+          holesMode: detail.holesMode,
+          courseName: detail.course?.name || detail.name,
+          holeNumber: sc.playedCount,
+          thru: sc.playedCount,
+          toPar: sc.toPar,
+          gross: sc.gross,
+          holes: sc.holes,
+        });
+        return detail;
+      }
+    }
     if (myEntry) {
       const toParStr =
         myEntry.thru === 0 || myEntry.toPar === 0

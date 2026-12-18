@@ -771,7 +771,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
               className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#132247]/20 shadow-xs grid place-items-center text-[#132247] hover:bg-white active:scale-95 transition-all cursor-pointer shrink-0"
               aria-label="Back to My Rounds"
             >
-              <ArrowLeftIcon className="w-4 h-4" />
+              <ArrowLeftIcon className="w-5 h-5" />
             </button>
             <div className="text-center min-w-0 px-2">
               <h1
@@ -961,10 +961,10 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
           <button
             type="button"
             onClick={() => (typeof goBack === "function" ? goBack("hub") : switchScreen("hub"))}
-            className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#132247]/20 shadow-xs grid place-items-center text-[#132247] hover:bg-white hover:border-[#132247]/30 active:scale-95 transition-all cursor-pointer shrink-0"
+            className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15 shadow-2xs grid place-items-center text-[#0f3d2e] hover:bg-white hover:border-[#0f3d2e]/30 active:scale-95 transition-all cursor-pointer"
             aria-label="Go back"
           >
-            <ArrowLeftIcon className="w-4 h-4" />
+            <ArrowLeftIcon className="w-5 h-5" />
           </button>
 
           <div className="text-center min-w-0 px-2">

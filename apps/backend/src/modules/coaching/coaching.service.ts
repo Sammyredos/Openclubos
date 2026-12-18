@@ -3,9 +3,11 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import {
   CoachingBookingStatus,
   CoachingPaymentStatus,
@@ -37,6 +39,9 @@ const DEFAULT_WEEKLY_SCHEDULE = [
 ];
 
 const HOLD_MINUTES = 15;
+const RESCHEDULE_PROPOSAL_TTL_MS = 48 * 60 * 60 * 1000; // Pro-proposed new times expire after 48h
+const DISPUTE_WINDOW_MS = 48 * 60 * 60 * 1000; // 48h student dispute window after completion
+const AUTO_COMPLETE_AFTER_MS = 24 * 60 * 60 * 1000; // Auto-complete unmarked lessons 24h after end
 
 function parseTimeToMinutes(hhmm: string): number {
   const [h, m] = String(hhmm || '08:00')
@@ -264,22 +269,24 @@ export class CoachingService {
     let allClubs: any[];
     {
       const [clubs, courses, verifiedPros] = await Promise.all([
-        this.prisma.club.findMany({
-          where: {
-            deletedAt: null,
-            status: 'ACTIVE',
-          },
-          select: {
-            id: true,
-            name: true,
-            city: true,
-            state: true,
-            country: true,
-            logo: true,
-            type: true,
-          },
-          orderBy: { name: 'asc' },
-        }),
+        // Project base64 club logos to a tiny sentinel so we never pull MBs of image data on list loads
+        this.prisma.$queryRaw<
+          Array<{
+            id: string;
+            name: string;
+            city: string | null;
+            state: string | null;
+            country: string | null;
+            logo: string | null;
+            type: string | null;
+          }>
+        >`
+          SELECT id, name, city, state, country, type,
+            CASE WHEN logo LIKE 'data:image/%' THEN '__DATA_URI__' ELSE logo END AS logo
+          FROM "Club"
+          WHERE "deletedAt" IS NULL AND status = 'ACTIVE'
+          ORDER BY name ASC
+        `,
         // Project base64 cover images to a tiny sentinel so we never pull MBs of image data just to build logo URLs
         this.prisma.$queryRaw<
           Array<{
@@ -354,6 +361,9 @@ export class CoachingService {
           for (const [k, img] of courseLogoByNorm.entries()) {
             if (k.includes(nk) || nk.includes(k)) return img;
           }
+        }
+        if (fallbackLogo === '__DATA_URI__') {
+          return `/api/coaching/clubs/${clubId}/logo`;
         }
         return fallbackLogo || null;
       };
@@ -454,6 +464,29 @@ export class CoachingService {
       };
     }
     return allClubs;
+  }
+
+  /** Serves a Club's logo image (decoded from data URI or 302 redirect) with immutable-friendly ETag caching. */
+  async getClubLogo(clubId: string): Promise<{
+    buffer?: Buffer;
+    contentType?: string;
+    redirectUrl?: string;
+    etag?: string;
+  } | null> {
+    const club = await this.prisma.club.findUnique({
+      where: { id: clubId },
+      select: { id: true, logo: true, updatedAt: true },
+    });
+    const raw = club?.logo?.trim();
+    if (!club || !raw) return null;
+    if (/^https?:\/\//i.test(raw)) {
+      return { redirectUrl: raw };
+    }
+    const match = raw.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+    if (!match) return null;
+    const buffer = Buffer.from(match[2], 'base64');
+    const etag = `"club-logo-${club.id}-${club.updatedAt.getTime()}"`;
+    return { buffer, contentType: match[1], etag };
   }
 
   async listClubPros(clubId: string, specialty?: string) {
@@ -657,7 +690,22 @@ export class CoachingService {
       throw new NotFoundException('Verified Club Professional not found');
     }
 
-    const config = await this.getPlatformConfig();
+    const [config, reviewAgg, recentReviews] = await Promise.all([
+      this.getPlatformConfig(),
+      this.prisma.coachingReview.aggregate({
+        where: { proId: pro.id },
+        _avg: { rating: true },
+        _count: { rating: true },
+      }),
+      this.prisma.coachingReview.findMany({
+        where: { proId: pro.id },
+        orderBy: { createdAt: 'desc' },
+        take: 10,
+        include: {
+          player: { select: { id: true, firstName: true, lastName: true, profilePhoto: true } },
+        },
+      }),
+    ]);
 
     return {
       id: pro.id,
@@ -670,6 +718,20 @@ export class CoachingService {
       proSpecialties: pro.proSpecialties || [],
       proExperienceYears: pro.proExperienceYears ?? 5,
       completedLessonsCount: pro._count.proBookings,
+      averageRating:
+        reviewAgg._avg.rating != null
+          ? Math.round(reviewAgg._avg.rating * 10) / 10
+          : null,
+      reviewCount: reviewAgg._count.rating || 0,
+      reviews: recentReviews.map((r) => ({
+        id: r.id,
+        rating: r.rating,
+        comment: r.comment,
+        createdAt: r.createdAt,
+        playerName:
+          `${r.player?.firstName || ''} ${r.player?.lastName || ''}`.trim() || 'Golfer',
+        playerPhoto: r.player?.profilePhoto || null,
+      })),
       club: pro.club,
       services: pro.coachingServices,
       availability:
@@ -728,7 +790,12 @@ export class CoachingService {
             },
           ],
         },
-        select: { scheduledStart: true, scheduledEnd: true },
+        select: {
+          serviceId: true,
+          scheduledStart: true,
+          scheduledEnd: true,
+          service: { select: { bufferMinutes: true } },
+        },
       }),
       this.prisma.proBlockedSlot.findMany({
         where: {
@@ -740,15 +807,22 @@ export class CoachingService {
       }),
     ]);
 
+    const bufferMs = Math.max(0, service.bufferMinutes || 0) * 60 * 1000;
+    const maxPlayers = Math.max(1, service.maxPlayers || 1);
     const startMin = parseTimeToMinutes(scheduleRow.startTime);
     const endMin = parseTimeToMinutes(scheduleRow.endTime);
-    const step = Math.max(30, Math.min(90, service.durationMinutes));
+    const step = Math.max(
+      30,
+      Math.min(120, service.durationMinutes + (service.bufferMinutes || 0)),
+    );
     const now = new Date();
     const slots: Array<{
       startIso: string;
       endIso: string;
       label: string;
       available: boolean;
+      spotsLeft: number;
+      maxPlayers: number;
     }> = [];
 
     for (let m = startMin; m + service.durationMinutes <= endMin; m += step) {
@@ -758,20 +832,41 @@ export class CoachingService {
       const slotEnd = new Date(
         slotStart.getTime() + service.durationMinutes * 60 * 1000,
       );
+      const slotEndWithBuffer = new Date(slotEnd.getTime() + bufferMs);
 
       const isPast = slotStart.getTime() <= now.getTime();
-      const overlapsBooking = existingBookings.some(
-        (b) => slotStart < b.scheduledEnd && slotEnd > b.scheduledStart,
-      );
+      const sameGroupCount = existingBookings.filter(
+        (b) =>
+          b.serviceId === service.id &&
+          b.scheduledStart.getTime() === slotStart.getTime(),
+      ).length;
+      const overlapsOtherBooking = existingBookings.some((b) => {
+        if (
+          maxPlayers > 1 &&
+          b.serviceId === service.id &&
+          b.scheduledStart.getTime() === slotStart.getTime()
+        ) {
+          return false;
+        }
+        const bBufferMs = Math.max(0, b.service?.bufferMinutes || 0) * 60 * 1000;
+        const bEndWithBuffer = new Date(b.scheduledEnd.getTime() + bBufferMs);
+        return slotStart < bEndWithBuffer && slotEndWithBuffer > b.scheduledStart;
+      });
       const overlapsBlock = blockedSlots.some(
         (b) => slotStart < b.endAt && slotEnd > b.startAt,
       );
+      const spotsLeft =
+        isPast || overlapsOtherBooking || overlapsBlock
+          ? 0
+          : Math.max(0, maxPlayers - sameGroupCount);
 
       slots.push({
         startIso: slotStart.toISOString(),
         endIso: slotEnd.toISOString(),
         label: formatMinutes12h(m),
-        available: !isPast && !overlapsBooking && !overlapsBlock,
+        available: spotsLeft > 0,
+        spotsLeft,
+        maxPlayers,
       });
     }
 
@@ -790,6 +885,7 @@ export class CoachingService {
       serviceId: string;
       scheduledStart: string;
       notes?: string;
+      packId?: string;
     },
   ) {
     const service = await this.prisma.coachingService.findUnique({
@@ -830,14 +926,17 @@ export class CoachingService {
       throw new BadRequestException('Please select a valid future date and time.');
     }
     const end = new Date(start.getTime() + service.durationMinutes * 60 * 1000);
+    const bufferMs = Math.max(0, service.bufferMinutes || 0) * 60 * 1000;
+    const endWithBuffer = new Date(end.getTime() + bufferMs);
+    const maxPlayers = Math.max(1, service.maxPlayers || 1);
 
-    // Check slot conflict (CONFIRMED or active 15-min PENDING_PAYMENT hold)
+    // Check slot conflict (CONFIRMED or active 15-min PENDING_PAYMENT hold), respecting group capacity & buffer
     const holdCutoff = new Date(Date.now() - HOLD_MINUTES * 60 * 1000);
-    const conflict = await this.prisma.coachingBooking.findFirst({
+    const overlapping = await this.prisma.coachingBooking.findMany({
       where: {
         proId: service.proId,
-        scheduledStart: { lt: end },
-        scheduledEnd: { gt: start },
+        scheduledStart: { lt: endWithBuffer },
+        scheduledEnd: { gt: new Date(start.getTime() - 60 * 60 * 1000) },
         OR: [
           { status: CoachingBookingStatus.CONFIRMED },
           {
@@ -846,8 +945,38 @@ export class CoachingService {
           },
         ],
       },
+      select: {
+        id: true,
+        serviceId: true,
+        playerId: true,
+        scheduledStart: true,
+        scheduledEnd: true,
+        service: { select: { bufferMinutes: true } },
+      },
     });
-    if (conflict) {
+    const sameGroupBookings = overlapping.filter(
+      (b) => b.serviceId === service.id && b.scheduledStart.getTime() === start.getTime(),
+    );
+    if (sameGroupBookings.some((b) => b.playerId === playerId)) {
+      throw new ConflictException('You already have a booking for this exact time slot.');
+    }
+    if (maxPlayers > 1 && sameGroupBookings.length >= maxPlayers) {
+      throw new ConflictException(
+        `This group session is full (${maxPlayers}/${maxPlayers} spots taken).`,
+      );
+    }
+    const otherConflict = overlapping.some((b) => {
+      if (
+        maxPlayers > 1 &&
+        b.serviceId === service.id &&
+        b.scheduledStart.getTime() === start.getTime()
+      ) {
+        return false;
+      }
+      const bBufMs = Math.max(0, b.service?.bufferMinutes || 0) * 60 * 1000;
+      return start < new Date(b.scheduledEnd.getTime() + bBufMs) && endWithBuffer > b.scheduledStart;
+    });
+    if (otherConflict) {
       throw new ConflictException(
         'This time slot was just reserved by another player. Please choose another available time.',
       );
@@ -862,6 +991,81 @@ export class CoachingService {
     });
     if (blockedConflict) {
       throw new ConflictException('The Pro is unavailable during this time slot.');
+    }
+
+    // Optional redemption of an existing multi-session CoachingPack credit (free instant booking)
+    if (dto.packId) {
+      const pack = await this.prisma.coachingPack.findFirst({
+        where: { id: dto.packId, playerId, proId: service.proId },
+      });
+      if (!pack) {
+        throw new NotFoundException('Lesson pack not found.');
+      }
+      if (pack.usedSessions >= pack.totalSessions) {
+        throw new BadRequestException('All sessions in this lesson pack have been used.');
+      }
+      if (pack.expiresAt && pack.expiresAt.getTime() < Date.now()) {
+        throw new BadRequestException('This lesson pack has expired.');
+      }
+      let packBookingCode = generateBookingCode();
+      for (let i = 0; i < 5; i++) {
+        const exists = await this.prisma.coachingBooking.findUnique({
+          where: { bookingCode: packBookingCode },
+          select: { id: true },
+        });
+        if (!exists) break;
+        packBookingCode = generateBookingCode();
+      }
+      const [packBooking] = await this.prisma.$transaction([
+        this.prisma.coachingBooking.create({
+          data: {
+            bookingCode: packBookingCode,
+            serviceId: service.id,
+            proId: service.proId,
+            playerId,
+            clubId: service.clubId,
+            packId: pack.id,
+            scheduledStart: start,
+            scheduledEnd: end,
+            durationMinutes: service.durationMinutes,
+            grossAmount: 0,
+            platformFeePercent: 0,
+            platformFeeAmount: 0,
+            totalPaidAmount: 0,
+            proNetAmount: 0,
+            currency: service.currency || 'NGN',
+            paymentStatus: CoachingPaymentStatus.PAID,
+            paymentReference: `OC_PACK_${pack.id.slice(0, 8)}_${Date.now()}`,
+            paidAt: new Date(),
+            status: CoachingBookingStatus.CONFIRMED,
+            notes: dto.notes?.trim() || null,
+          },
+          include: {
+            service: true,
+            club: { select: { id: true, name: true, logo: true } },
+            pro: { select: { id: true, firstName: true, lastName: true, profilePhoto: true } },
+          },
+        }),
+        this.prisma.coachingPack.update({
+          where: { id: pack.id },
+          data: { usedSessions: { increment: 1 } },
+        }),
+      ]);
+      this.notifications
+        .createNotification({
+          userId: service.proId,
+          title: 'Pack Lesson Booked',
+          body: `A student redeemed session ${pack.usedSessions + 1}/${pack.totalSessions} of "${service.title}" for ${this.formatLessonWhen(start)} (${packBooking.bookingCode}).`,
+          type: 'TOURNAMENT_UPDATE' as any,
+          data: { type: 'COACHING_BOOKING', bookingId: packBooking.id },
+        })
+        .catch(() => {});
+      return {
+        booking: packBooking,
+        paymentReference: packBooking.paymentReference || '',
+        paystackAuthorizationUrl: null,
+        redeemedFromPack: true,
+      };
     }
 
     const config = await this.getPlatformConfig();
@@ -913,10 +1117,13 @@ export class CoachingService {
       },
     });
 
-    // Optional Paystack initialization if key is configured
+    // Optional Paystack initialization if a real (non-placeholder) key is configured
     let paystackAuthorizationUrl: string | null = null;
     const paystackSecret = process.env.PAYSTACK_SECRET_KEY?.trim();
-    if (paystackSecret && totalPaidAmount > 0) {
+    const isProduction = process.env.NODE_ENV === 'production';
+    const hasRealPaystackKey = this.isUsablePaystackSecret(paystackSecret);
+
+    if (hasRealPaystackKey && totalPaidAmount > 0) {
       try {
         const player = await this.prisma.user.findUnique({
           where: { id: playerId },
@@ -947,15 +1154,37 @@ export class CoachingService {
           }
         }
       } catch {
-        // Fallback to client-side verification flow
+        // Fallback to dev simulation below when not in production
       }
+    }
+
+    // In non-production dev/preview environments, if Paystack isn't configured or unreachable,
+    // mark the reference as simulated so in-app test checkout can complete smoothly.
+    let finalReference = paymentReference;
+    if (!isProduction && !paystackAuthorizationUrl) {
+      finalReference = `OC_SIM_${paymentReference}`;
+      await this.prisma.coachingBooking.update({
+        where: { id: booking.id },
+        data: { paymentReference: finalReference },
+      });
+      booking.paymentReference = finalReference;
     }
 
     return {
       booking,
-      paymentReference,
+      paymentReference: finalReference,
       paystackAuthorizationUrl,
     };
+  }
+
+  private isUsablePaystackSecret(secret?: string | null): boolean {
+    if (!secret) return false;
+    const trimmed = secret.trim();
+    if (trimmed.length < 20) return false;
+    if (trimmed.includes('...') || /your-|placeholder|example/i.test(trimmed)) {
+      return false;
+    }
+    return trimmed.startsWith('sk_live_') || trimmed.startsWith('sk_test_');
   }
 
   async verifyBookingPayment(
@@ -991,8 +1220,15 @@ export class CoachingService {
 
     const paystackSecret = process.env.PAYSTACK_SECRET_KEY?.trim();
     const isProduction = process.env.NODE_ENV === 'production';
+    const hasRealPaystackKey = this.isUsablePaystackSecret(paystackSecret);
 
-    if (paystackSecret && !ref.startsWith('OC_SIM_')) {
+    if (isProduction && ref.startsWith('OC_SIM_')) {
+      throw new BadRequestException(
+        'Simulated payment references are not accepted in production.',
+      );
+    }
+
+    if (hasRealPaystackKey && !ref.startsWith('OC_SIM_')) {
       const resp = await fetch(
         `https://api.paystack.co/transaction/verify/${encodeURIComponent(ref)}`,
         {
@@ -1017,14 +1253,50 @@ export class CoachingService {
       if (paidKobo < expectedKobo) {
         throw new BadRequestException('Verified payment amount is less than the booking total.');
       }
-    } else if (isProduction && !paystackSecret) {
+    } else if (isProduction) {
       throw new BadRequestException(
         'Payment gateway verification is required before confirming booking.',
       );
     }
 
+    return this.finalizeBookingPayment(booking.id, ref);
+  }
+
+  /**
+   * Idempotent Paystack webhook handler for `charge.success` on coaching bookings.
+   * Ensures a booking is confirmed even if the player closes the app mid-checkout.
+   */
+  async confirmBookingFromWebhook(payload: {
+    reference: string;
+    bookingId?: string;
+    amountKobo?: number;
+  }) {
+    const booking = await this.prisma.coachingBooking.findFirst({
+      where: payload.bookingId
+        ? { id: payload.bookingId }
+        : { paymentReference: payload.reference },
+      select: { id: true, status: true, paymentStatus: true, totalPaidAmount: true },
+    });
+    if (!booking) {
+      return { received: true, ignored: true, reason: 'coaching_booking_not_found' };
+    }
+    if (
+      booking.status === CoachingBookingStatus.CONFIRMED &&
+      booking.paymentStatus === CoachingPaymentStatus.PAID
+    ) {
+      return { received: true, duplicate: true, bookingId: booking.id };
+    }
+    const expectedKobo = Math.round(booking.totalPaidAmount * 100);
+    if (payload.amountKobo && payload.amountKobo < expectedKobo) {
+      throw new BadRequestException('Webhook payment amount is less than the booking total.');
+    }
+    const confirmed = await this.finalizeBookingPayment(booking.id, payload.reference);
+    return { received: true, confirmed: true, bookingId: confirmed.id };
+  }
+
+  private async finalizeBookingPayment(bookingId: string, ref: string) {
     const confirmed = await this.prisma.coachingBooking.update({
-      where: { id: booking.id },
+      where: { id: bookingId },
       data: {
         paymentStatus: CoachingPaymentStatus.PAID,
         paymentReference: ref,
@@ -1038,6 +1310,27 @@ export class CoachingService {
         player: { select: { id: true, firstName: true, lastName: true, email: true } },
       },
     });
+
+    // If this service is a multi-session lesson pack (e.g. 5-Lesson Series), mint the CoachingPack
+    // with 1 session already used for this initial booking and (sessionCount - 1) credits remaining.
+    if ((confirmed.service?.sessionCount || 1) > 1 && !confirmed.packId) {
+      const pack = await this.prisma.coachingPack.create({
+        data: {
+          serviceId: confirmed.serviceId,
+          proId: confirmed.proId,
+          playerId: confirmed.playerId,
+          clubId: confirmed.clubId,
+          totalSessions: confirmed.service.sessionCount,
+          usedSessions: 1,
+          expiresAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000), // 6 months validity
+        },
+      });
+      await this.prisma.coachingBooking.update({
+        where: { id: confirmed.id },
+        data: { packId: pack.id },
+      });
+      (confirmed as any).packId = pack.id;
+    }
 
     // Notify both Player and Pro (best-effort)
     const playerName =
@@ -1097,9 +1390,11 @@ export class CoachingService {
         status: { not: CoachingBookingStatus.PENDING_PAYMENT },
       },
       include: {
-        service: { select: { id: true, title: true, durationMinutes: true, category: true } },
+        service: { select: { id: true, title: true, durationMinutes: true, category: true, sessionCount: true, maxPlayers: true } },
         club: { select: { id: true, name: true, logo: true } },
         pro: { select: { id: true, firstName: true, lastName: true, profilePhoto: true } },
+        review: true,
+        pack: { select: { id: true, totalSessions: true, usedSessions: true, expiresAt: true } },
       },
       orderBy: { scheduledStart: 'desc' },
     });
@@ -1113,10 +1408,17 @@ export class CoachingService {
         b.status === CoachingBookingStatus.CONFIRMED &&
         msUntil >= cutoffMs &&
         b.rescheduleCount < config.maxReschedules;
+      const completedRef = b.completedAt || b.updatedAt;
+      const canDispute =
+        b.status === CoachingBookingStatus.COMPLETED &&
+        !b.disputedAt &&
+        nowMs - completedRef.getTime() <= DISPUTE_WINDOW_MS;
       return {
         ...b,
         canReschedule,
+        canDispute,
         rescheduleCutoffHours: config.rescheduleCutoffHours,
+        hasPendingProposal: this.isProposalActive(b),
       };
     });
   }
@@ -1132,20 +1434,25 @@ export class CoachingService {
       include: { service: true },
     });
     if (!booking) throw new NotFoundException('Booking not found');
-    if (booking.playerId !== playerId) {
+    const isBookingPro = booking.proId === playerId;
+    if (booking.playerId !== playerId && !isBookingPro) {
       throw new ForbiddenException('You can only reschedule your own bookings.');
     }
     if (booking.status !== CoachingBookingStatus.CONFIRMED) {
       throw new BadRequestException('Only confirmed bookings can be rescheduled.');
     }
+    if (booking.scheduledStart.getTime() <= Date.now()) {
+      throw new BadRequestException('This session has already started and cannot be rescheduled.');
+    }
 
+    // The booker is bound by the cutoff window and reschedule limit; the Pro is not.
     const cutoffMs = config.rescheduleCutoffHours * 60 * 60 * 1000;
-    if (booking.scheduledStart.getTime() - Date.now() < cutoffMs) {
+    if (!isBookingPro && booking.scheduledStart.getTime() - Date.now() < cutoffMs) {
       throw new BadRequestException(
         `Rescheduling is locked within ${config.rescheduleCutoffHours} hours of the scheduled session.`,
       );
     }
-    if (booking.rescheduleCount >= config.maxReschedules) {
+    if (!isBookingPro && booking.rescheduleCount >= config.maxReschedules) {
       throw new BadRequestException(
         `Maximum of ${config.maxReschedules} reschedules reached for this booking.`,
       );
@@ -1159,24 +1466,43 @@ export class CoachingService {
       nextStart.getTime() + booking.durationMinutes * 60 * 1000,
     );
 
-    const holdCutoff = new Date(Date.now() - HOLD_MINUTES * 60 * 1000);
-    const conflict = await this.prisma.coachingBooking.findFirst({
-      where: {
-        id: { not: booking.id },
-        proId: booking.proId,
-        scheduledStart: { lt: nextEnd },
-        scheduledEnd: { gt: nextStart },
-        OR: [
-          { status: CoachingBookingStatus.CONFIRMED },
-          {
-            status: CoachingBookingStatus.PENDING_PAYMENT,
-            createdAt: { gte: holdCutoff },
+    await this.assertRescheduleSlotFree(booking.id, booking.proId, nextStart, nextEnd);
+
+    const bookingInclude = {
+      service: true,
+      club: { select: { id: true, name: true, logo: true } },
+      pro: { select: { id: true, firstName: true, lastName: true, profilePhoto: true } },
+      player: { select: { id: true, firstName: true, lastName: true } },
+    } as const;
+    const newWhenLabel = this.formatLessonWhen(nextStart);
+
+    // Pro-initiated change → store as a proposal; the booker must accept before the time moves.
+    if (isBookingPro) {
+      const proposed = await this.prisma.coachingBooking.update({
+        where: { id: booking.id },
+        data: { proposedStart: nextStart, proposedEnd: nextEnd, proposedAt: new Date() },
+        include: bookingInclude,
+      });
+      try {
+        const proName =
+          `${proposed.pro?.firstName || ''} ${proposed.pro?.lastName || ''}`.trim() || 'Your Pro';
+        await this.notifications.createNotification({
+          userId: proposed.playerId,
+          title: 'New Lesson Time Proposed',
+          body: `${proName} proposed moving "${proposed.service.title}" (${proposed.bookingCode}) to ${newWhenLabel}. Open My Lessons to accept or decline.`,
+          type: 'TOURNAMENT_UPDATE' as any,
+          data: {
+            type: 'COACHING_BOOKING',
+            bookingId: proposed.id,
+            bookingCode: proposed.bookingCode,
+            serviceTitle: proposed.service.title,
+            proposedStart: nextStart,
           },
-        ],
-      },
-    });
-    if (conflict) {
-      throw new ConflictException('That time slot is no longer available.');
+        });
+      } catch {
+        // Non-blocking
+      }
+      return proposed;
     }
 
     const updated = await this.prisma.coachingBooking.update({
@@ -1186,25 +1512,17 @@ export class CoachingService {
         scheduledStart: nextStart,
         scheduledEnd: nextEnd,
         rescheduleCount: booking.rescheduleCount + 1,
+        // Booker picking their own new time supersedes any pending Pro proposal
+        proposedStart: null,
+        proposedEnd: null,
+        proposedAt: null,
       },
-      include: {
-        service: true,
-        club: { select: { id: true, name: true, logo: true } },
-        pro: { select: { id: true, firstName: true, lastName: true, profilePhoto: true } },
-        player: { select: { id: true, firstName: true, lastName: true } },
-      },
+      include: bookingInclude,
     });
 
     try {
       const playerName =
         `${updated.player?.firstName || ''} ${updated.player?.lastName || ''}`.trim() || 'A player';
-      const newWhenLabel = nextStart.toLocaleString('en-US', {
-        weekday: 'short',
-        month: 'short',
-        day: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-      });
       await this.notifications.createNotification({
         userId: updated.proId,
         title: 'Lesson Rescheduled',
@@ -1223,6 +1541,134 @@ export class CoachingService {
       // Non-blocking
     }
 
+    return updated;
+  }
+
+  /** A Pro proposal is valid for 48h and only while the proposed time is still in the future. */
+  private isProposalActive(b: { proposedStart: Date | null; proposedAt: Date | null }) {
+    if (!b.proposedStart || !b.proposedAt) return false;
+    const now = Date.now();
+    return b.proposedStart.getTime() > now && now - b.proposedAt.getTime() < RESCHEDULE_PROPOSAL_TTL_MS;
+  }
+
+  private formatLessonWhen(d: Date) {
+    return d.toLocaleString('en-US', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+  }
+
+  private async assertRescheduleSlotFree(bookingId: string, proId: string, start: Date, end: Date) {
+    const holdCutoff = new Date(Date.now() - HOLD_MINUTES * 60 * 1000);
+    const conflict = await this.prisma.coachingBooking.findFirst({
+      where: {
+        id: { not: bookingId },
+        proId,
+        scheduledStart: { lt: end },
+        scheduledEnd: { gt: start },
+        OR: [
+          { status: CoachingBookingStatus.CONFIRMED },
+          { status: CoachingBookingStatus.PENDING_PAYMENT, createdAt: { gte: holdCutoff } },
+        ],
+      },
+    });
+    if (conflict) {
+      throw new ConflictException('That time slot is no longer available.');
+    }
+    const blocked = await this.prisma.proBlockedSlot.findFirst({
+      where: { proId, startAt: { lt: end }, endAt: { gt: start } },
+    });
+    if (blocked) {
+      throw new ConflictException('The Pro is unavailable during this time slot.');
+    }
+  }
+
+  /**
+   * Booker accepts/declines a Pro's proposed new time. The Pro may also "decline" to withdraw it.
+   */
+  async respondToRescheduleProposal(bookingId: string, userId: string, accept: boolean) {
+    const booking = await this.prisma.coachingBooking.findUnique({
+      where: { id: bookingId },
+      include: {
+        service: true,
+        pro: { select: { id: true, firstName: true, lastName: true } },
+        player: { select: { id: true, firstName: true, lastName: true } },
+      },
+    });
+    if (!booking) throw new NotFoundException('Booking not found');
+    const isPlayer = booking.playerId === userId;
+    const isPro = booking.proId === userId;
+    if (!isPlayer && !isPro) {
+      throw new ForbiddenException('You are not part of this booking.');
+    }
+    if (accept && !isPlayer) {
+      throw new ForbiddenException('Only the player who booked can accept a new time.');
+    }
+    if (!booking.proposedStart || !booking.proposedEnd) {
+      throw new BadRequestException('There is no pending time change for this lesson.');
+    }
+    if (booking.status !== CoachingBookingStatus.CONFIRMED) {
+      throw new BadRequestException('Only confirmed bookings can be rescheduled.');
+    }
+
+    const clearProposal = { proposedStart: null, proposedEnd: null, proposedAt: null };
+    const include = {
+      service: true,
+      club: { select: { id: true, name: true, logo: true } },
+      pro: { select: { id: true, firstName: true, lastName: true, profilePhoto: true } },
+      player: { select: { id: true, firstName: true, lastName: true } },
+    } as const;
+    const playerName =
+      `${booking.player?.firstName || ''} ${booking.player?.lastName || ''}`.trim() || 'The player';
+    const proName = `${booking.pro?.firstName || ''} ${booking.pro?.lastName || ''}`.trim() || 'Your Pro';
+
+    if (accept) {
+      if (!this.isProposalActive(booking)) {
+        await this.prisma.coachingBooking.update({ where: { id: booking.id }, data: clearProposal });
+        throw new BadRequestException('This proposed time has expired. Your original lesson time is unchanged.');
+      }
+      await this.assertRescheduleSlotFree(booking.id, booking.proId, booking.proposedStart, booking.proposedEnd);
+      const updated = await this.prisma.coachingBooking.update({
+        where: { id: booking.id },
+        data: {
+          originalScheduledStart: booking.originalScheduledStart || booking.scheduledStart,
+          scheduledStart: booking.proposedStart,
+          scheduledEnd: booking.proposedEnd,
+          ...clearProposal,
+        },
+        include,
+      });
+      this.notifications
+        .createNotification({
+          userId: booking.proId,
+          title: 'Lesson Rescheduled',
+          body: `${playerName} accepted your new time for "${booking.service.title}" (${booking.bookingCode}): ${this.formatLessonWhen(updated.scheduledStart)}.`,
+          type: 'TOURNAMENT_UPDATE' as any,
+          data: { type: 'COACHING_BOOKING', bookingId: booking.id, bookingCode: booking.bookingCode },
+        })
+        .catch(() => {});
+      return updated;
+    }
+
+    const updated = await this.prisma.coachingBooking.update({
+      where: { id: booking.id },
+      data: clearProposal,
+      include,
+    });
+    this.notifications
+      .createNotification({
+        userId: isPlayer ? booking.proId : booking.playerId,
+        title: isPlayer ? 'New Lesson Time Declined' : 'Proposed Time Withdrawn',
+        body: isPlayer
+          ? `${playerName} declined your proposed time for "${booking.service.title}" (${booking.bookingCode}). The original time stands.`
+          : `${proName} withdrew the proposed time for "${booking.service.title}" (${booking.bookingCode}). The original time stands.`,
+        type: 'TOURNAMENT_UPDATE' as any,
+        data: { type: 'COACHING_BOOKING', bookingId: booking.id, bookingCode: booking.bookingCode },
+      })
+      .catch(() => {});
     return updated;
   }
 
@@ -1273,7 +1719,11 @@ export class CoachingService {
     ]);
 
     const completedBookings = bookings.filter(
-      (b) => b.status === CoachingBookingStatus.COMPLETED && b.paymentStatus === CoachingPaymentStatus.PAID,
+      (b) =>
+        (b.status === CoachingBookingStatus.COMPLETED ||
+          b.status === CoachingBookingStatus.NO_SHOW) &&
+        b.paymentStatus === CoachingPaymentStatus.PAID &&
+        !b.disputedAt,
     );
     const upcomingConfirmed = bookings.filter(
       (b) => b.status === CoachingBookingStatus.CONFIRMED && b.paymentStatus === CoachingPaymentStatus.PAID,
@@ -1467,6 +1917,9 @@ export class CoachingService {
       description?: string;
       category?: string;
       durationMinutes: number;
+      bufferMinutes?: number;
+      maxPlayers?: number;
+      sessionCount?: number;
       price: number;
       currency?: string;
     },
@@ -1482,6 +1935,9 @@ export class CoachingService {
     if (!Number.isFinite(price) || price <= 0) {
       throw new BadRequestException('Service price must be greater than 0.');
     }
+    const bufferMinutes = Math.max(0, Math.min(60, Math.round(Number(dto.bufferMinutes ?? 0))));
+    const maxPlayers = Math.max(1, Math.min(20, Math.round(Number(dto.maxPlayers ?? 1))));
+    const sessionCount = Math.max(1, Math.min(20, Math.round(Number(dto.sessionCount ?? 1))));
 
     const created = await this.prisma.coachingService.create({
       data: {
@@ -1491,6 +1947,9 @@ export class CoachingService {
         description: dto.description?.trim() || null,
         category: dto.category?.trim() || 'Full Swing',
         durationMinutes: Math.round(duration),
+        bufferMinutes,
+        maxPlayers,
+        sessionCount,
         price,
         currency: (dto.currency || 'NGN').toUpperCase(),
         isActive: true,
@@ -1508,6 +1967,9 @@ export class CoachingService {
       description?: string;
       category?: string;
       durationMinutes?: number;
+      bufferMinutes?: number;
+      maxPlayers?: number;
+      sessionCount?: number;
       price?: number;
       isActive?: boolean;
     },
@@ -1530,6 +1992,15 @@ export class CoachingService {
           : {}),
         ...(dto.durationMinutes !== undefined
           ? { durationMinutes: Math.max(15, Math.min(360, Math.round(Number(dto.durationMinutes)))) }
+          : {}),
+        ...(dto.bufferMinutes !== undefined
+          ? { bufferMinutes: Math.max(0, Math.min(60, Math.round(Number(dto.bufferMinutes)))) }
+          : {}),
+        ...(dto.maxPlayers !== undefined
+          ? { maxPlayers: Math.max(1, Math.min(20, Math.round(Number(dto.maxPlayers)))) }
+          : {}),
+        ...(dto.sessionCount !== undefined
+          ? { sessionCount: Math.max(1, Math.min(20, Math.round(Number(dto.sessionCount)))) }
           : {}),
         ...(dto.price !== undefined
           ? { price: Math.max(1, Number(dto.price)) }
@@ -1586,10 +2057,11 @@ export class CoachingService {
     });
   }
 
-  async markBookingCompleted(proId: string, bookingId: string) {
+  async markBookingCompleted(proId: string, bookingId: string, coachNotes?: string) {
     await this.assertVerifiedPro(proId);
     const booking = await this.prisma.coachingBooking.findFirst({
       where: { id: bookingId, proId },
+      include: { service: { select: { title: true } } },
     });
     if (!booking) throw new NotFoundException('Booking not found.');
     if (booking.status !== CoachingBookingStatus.CONFIRMED) {
@@ -1601,10 +2073,403 @@ export class CoachingService {
       );
     }
 
-    return this.prisma.coachingBooking.update({
+    const updated = await this.prisma.coachingBooking.update({
       where: { id: bookingId },
-      data: { status: CoachingBookingStatus.COMPLETED },
+      data: {
+        status: CoachingBookingStatus.COMPLETED,
+        completedAt: new Date(),
+        ...(coachNotes !== undefined ? { coachNotes: coachNotes.trim() || null } : {}),
+      },
     });
+    this.notifications
+      .createNotification({
+        userId: booking.playerId,
+        title: 'Lesson Completed',
+        body: `Your "${booking.service?.title || 'Coaching'}" session (${booking.bookingCode}) is complete. Leave a review or view your coach's notes in My Lessons.`,
+        type: 'TOURNAMENT_UPDATE' as any,
+        data: { type: 'COACHING_BOOKING', bookingId: booking.id, bookingCode: booking.bookingCode },
+      })
+      .catch(() => {});
+    return updated;
+  }
+
+  /**
+   * Pro or Player cancels an upcoming CONFIRMED booking.
+   * Pro cancellation always refunds the player; Player cancellation is allowed outside the cutoff window.
+   */
+  async cancelBooking(bookingId: string, actorId: string, reason?: string) {
+    const booking = await this.prisma.coachingBooking.findUnique({
+      where: { id: bookingId },
+      include: {
+        service: { select: { title: true } },
+        pro: { select: { id: true, firstName: true, lastName: true } },
+        player: { select: { id: true, firstName: true, lastName: true } },
+      },
+    });
+    if (!booking) throw new NotFoundException('Booking not found.');
+    const isPro = booking.proId === actorId;
+    const isPlayer = booking.playerId === actorId;
+    if (!isPro && !isPlayer) {
+      throw new ForbiddenException('You are not part of this booking.');
+    }
+    if (booking.status !== CoachingBookingStatus.CONFIRMED) {
+      throw new BadRequestException('Only confirmed bookings can be cancelled.');
+    }
+    if (booking.scheduledStart.getTime() <= Date.now()) {
+      throw new BadRequestException('Sessions that have already started cannot be cancelled.');
+    }
+
+    if (isPlayer) {
+      const config = await this.getPlatformConfig();
+      const cutoffMs = config.rescheduleCutoffHours * 60 * 60 * 1000;
+      if (booking.scheduledStart.getTime() - Date.now() < cutoffMs) {
+        throw new BadRequestException(
+          `Cancellation is locked within ${config.rescheduleCutoffHours} hours of the session.`,
+        );
+      }
+    }
+
+    const updated = await this.prisma.coachingBooking.update({
+      where: { id: booking.id },
+      data: {
+        status: CoachingBookingStatus.CANCELLED,
+        paymentStatus:
+          booking.paymentStatus === CoachingPaymentStatus.PAID && isPro
+            ? CoachingPaymentStatus.REFUNDED
+            : booking.paymentStatus,
+        cancelledBy: isPro ? 'PRO' : 'PLAYER',
+        cancelReason: reason?.trim() || null,
+        proposedStart: null,
+        proposedEnd: null,
+        proposedAt: null,
+      },
+    });
+
+    // Return pack session credit if this booking was redeemed from a pack
+    if (booking.packId) {
+      await this.prisma.coachingPack
+        .updateMany({
+          where: { id: booking.packId, usedSessions: { gt: 0 } },
+          data: { usedSessions: { decrement: 1 } },
+        })
+        .catch(() => {});
+    }
+
+    const proName = `${booking.pro?.firstName || ''} ${booking.pro?.lastName || ''}`.trim() || 'Your Pro';
+    const playerName = `${booking.player?.firstName || ''} ${booking.player?.lastName || ''}`.trim() || 'Your student';
+    this.notifications
+      .createNotification({
+        userId: isPro ? booking.playerId : booking.proId,
+        title: 'Lesson Cancelled',
+        body: isPro
+          ? `${proName} cancelled "${booking.service?.title}" (${booking.bookingCode})${reason?.trim() ? `: ${reason.trim()}` : ''}. Your payment has been marked for refund.`
+          : `${playerName} cancelled "${booking.service?.title}" (${booking.bookingCode})${reason?.trim() ? `: ${reason.trim()}` : ''}.`,
+        type: 'TOURNAMENT_UPDATE' as any,
+        data: { type: 'COACHING_BOOKING', bookingId: booking.id, bookingCode: booking.bookingCode },
+      })
+      .catch(() => {});
+
+    return updated;
+  }
+
+  /**
+   * Pro marks a student as NO_SHOW after the scheduled start time.
+   * Unlocks the Pro's payout for the missed slot while logging the event.
+   */
+  async markBookingNoShow(proId: string, bookingId: string, reason?: string) {
+    await this.assertVerifiedPro(proId);
+    const booking = await this.prisma.coachingBooking.findFirst({
+      where: { id: bookingId, proId },
+      include: { service: { select: { title: true } } },
+    });
+    if (!booking) throw new NotFoundException('Booking not found.');
+    if (booking.status !== CoachingBookingStatus.CONFIRMED) {
+      throw new BadRequestException('Only confirmed bookings can be marked as No-Show.');
+    }
+    if (Date.now() < booking.scheduledStart.getTime()) {
+      throw new BadRequestException('Cannot mark No-Show before the scheduled start time.');
+    }
+    const updated = await this.prisma.coachingBooking.update({
+      where: { id: booking.id },
+      data: {
+        status: CoachingBookingStatus.NO_SHOW,
+        completedAt: new Date(),
+        cancelReason: reason?.trim() || 'Student did not attend scheduled session',
+      },
+    });
+    this.notifications
+      .createNotification({
+        userId: booking.playerId,
+        title: 'Lesson Marked No-Show',
+        body: `Your Pro marked "${booking.service?.title || 'Coaching'}" (${booking.bookingCode}) as a no-show.`,
+        type: 'TOURNAMENT_UPDATE' as any,
+        data: { type: 'COACHING_BOOKING', bookingId: booking.id, bookingCode: booking.bookingCode },
+      })
+      .catch(() => {});
+    return updated;
+  }
+
+  /** Pro saves or updates post-lesson coaching notes / practice drills. */
+  async saveCoachNotes(proId: string, bookingId: string, coachNotes: string) {
+    await this.assertVerifiedPro(proId);
+    const booking = await this.prisma.coachingBooking.findFirst({
+      where: { id: bookingId, proId },
+      include: { service: { select: { title: true } } },
+    });
+    if (!booking) throw new NotFoundException('Booking not found.');
+    const trimmed = String(coachNotes || '').trim();
+    const updated = await this.prisma.coachingBooking.update({
+      where: { id: booking.id },
+      data: { coachNotes: trimmed || null },
+    });
+    if (trimmed) {
+      this.notifications
+        .createNotification({
+          userId: booking.playerId,
+          title: 'New Lesson Notes & Drills',
+          body: `Your Pro added practice notes for "${booking.service?.title || 'Coaching'}" (${booking.bookingCode}).`,
+          type: 'TOURNAMENT_UPDATE' as any,
+          data: { type: 'COACHING_BOOKING', bookingId: booking.id, bookingCode: booking.bookingCode },
+        })
+        .catch(() => {});
+    }
+    return updated;
+  }
+
+  /** Verified student submits a 1–5 star rating & review on a completed lesson. */
+  async submitBookingReview(
+    playerId: string,
+    bookingId: string,
+    rating: number,
+    comment?: string,
+  ) {
+    const cleanRating = Math.round(Number(rating));
+    if (!Number.isInteger(cleanRating) || cleanRating < 1 || cleanRating > 5) {
+      throw new BadRequestException('Rating must be between 1 and 5 stars.');
+    }
+    const booking = await this.prisma.coachingBooking.findFirst({
+      where: { id: bookingId, playerId },
+      include: { review: true, service: { select: { title: true } } },
+    });
+    if (!booking) throw new NotFoundException('Booking not found.');
+    if (booking.status !== CoachingBookingStatus.COMPLETED) {
+      throw new BadRequestException('You can only review a completed lesson.');
+    }
+    if (booking.review) {
+      throw new ConflictException('You have already reviewed this lesson.');
+    }
+    const review = await this.prisma.coachingReview.create({
+      data: {
+        bookingId: booking.id,
+        proId: booking.proId,
+        playerId,
+        rating: cleanRating,
+        comment: comment?.trim() || null,
+      },
+    });
+    this.proProfileCache.delete(booking.proId);
+    this.notifications
+      .createNotification({
+        userId: booking.proId,
+        title: `New ${cleanRating}-Star Review`,
+        body: `A student rated "${booking.service?.title || 'your lesson'}" ${cleanRating}/5 stars${comment?.trim() ? `: "${comment.trim().slice(0, 80)}"` : ''}.`,
+        type: 'TOURNAMENT_UPDATE' as any,
+        data: { type: 'COACHING_BOOKING', bookingId: booking.id },
+      })
+      .catch(() => {});
+    return review;
+  }
+
+  /** Student disputes a completed lesson within 48 hours of completion, pausing Pro payout. */
+  async disputeBooking(playerId: string, bookingId: string, reason: string) {
+    const cleanReason = String(reason || '').trim();
+    if (cleanReason.length < 5) {
+      throw new BadRequestException('Please briefly explain the issue (at least 5 characters).');
+    }
+    const booking = await this.prisma.coachingBooking.findFirst({
+      where: { id: bookingId, playerId },
+      include: { service: { select: { title: true } } },
+    });
+    if (!booking) throw new NotFoundException('Booking not found.');
+    if (booking.status !== CoachingBookingStatus.COMPLETED) {
+      throw new BadRequestException('Only completed lessons can be disputed.');
+    }
+    if (booking.disputedAt) {
+      throw new ConflictException('This lesson is already under review.');
+    }
+    const completedRef = booking.completedAt || booking.updatedAt;
+    if (Date.now() - completedRef.getTime() > DISPUTE_WINDOW_MS) {
+      throw new BadRequestException('The 48-hour dispute window for this lesson has closed.');
+    }
+    const updated = await this.prisma.coachingBooking.update({
+      where: { id: booking.id },
+      data: { disputedAt: new Date(), disputeReason: cleanReason },
+    });
+    this.notifications
+      .createNotification({
+        userId: booking.proId,
+        title: 'Lesson Under Review',
+        body: `A student raised a dispute on "${booking.service?.title || 'Coaching'}" (${booking.bookingCode}). Payout for this lesson is held pending review.`,
+        type: 'TOURNAMENT_UPDATE' as any,
+        data: { type: 'COACHING_BOOKING', bookingId: booking.id, bookingCode: booking.bookingCode },
+      })
+      .catch(() => {});
+    return updated;
+  }
+
+  /** Returns the authenticated player's active multi-session CoachingPacks with remaining credits. */
+  async getMyPacks(playerId: string) {
+    const packs = await this.prisma.coachingPack.findMany({
+      where: { playerId },
+      include: {
+        service: {
+          select: {
+            id: true,
+            title: true,
+            category: true,
+            durationMinutes: true,
+            price: true,
+            currency: true,
+          },
+        },
+        pro: { select: { id: true, firstName: true, lastName: true, profilePhoto: true } },
+        club: { select: { id: true, name: true, logo: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    return packs.map((p) => ({
+      ...p,
+      remainingSessions: Math.max(0, p.totalSessions - p.usedSessions),
+      isExpired: Boolean(p.expiresAt && p.expiresAt.getTime() < Date.now()),
+    }));
+  }
+
+  /**
+   * Periodic maintenance (every 10 minutes):
+   *  1. Sends idempotent 24h and 1h lesson reminders to both Player and Pro.
+   *  2. Auto-completes unmarked CONFIRMED + PAID lessons 24h after scheduledEnd.
+   */
+  @Cron(CronExpression.EVERY_10_MINUTES)
+  async runCoachingMaintenance() {
+    const now = new Date();
+    const in24h = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+    const in1h = new Date(now.getTime() + 60 * 60 * 1000);
+    const autoCompleteCutoff = new Date(now.getTime() - AUTO_COMPLETE_AFTER_MS);
+
+    try {
+      // 1. 24-hour reminders
+      const due24h = await this.prisma.coachingBooking.findMany({
+        where: {
+          status: CoachingBookingStatus.CONFIRMED,
+          paymentStatus: CoachingPaymentStatus.PAID,
+          reminded24hAt: null,
+          scheduledStart: { gt: in1h, lte: in24h },
+        },
+        include: {
+          service: { select: { title: true } },
+          pro: { select: { firstName: true, lastName: true } },
+          player: { select: { firstName: true, lastName: true } },
+        },
+        take: 50,
+      });
+      for (const b of due24h) {
+        const when = this.formatLessonWhen(b.scheduledStart);
+        await this.prisma.coachingBooking.update({
+          where: { id: b.id },
+          data: { reminded24hAt: now },
+        });
+        await Promise.allSettled([
+          this.notifications.createNotification({
+            userId: b.playerId,
+            title: 'Lesson Reminder (Tomorrow)',
+            body: `Reminder: "${b.service?.title}" with Pro ${b.pro?.firstName || ''} on ${when} (${b.bookingCode}).`,
+            type: 'TOURNAMENT_UPDATE' as any,
+            data: { type: 'COACHING_BOOKING', bookingId: b.id },
+          }),
+          this.notifications.createNotification({
+            userId: b.proId,
+            title: 'Upcoming Lesson (24h)',
+            body: `Reminder: "${b.service?.title}" with ${b.player?.firstName || 'your student'} on ${when} (${b.bookingCode}).`,
+            type: 'TOURNAMENT_UPDATE' as any,
+            data: { type: 'COACHING_BOOKING', bookingId: b.id },
+          }),
+        ]);
+      }
+
+      // 2. 1-hour reminders
+      const due1h = await this.prisma.coachingBooking.findMany({
+        where: {
+          status: CoachingBookingStatus.CONFIRMED,
+          paymentStatus: CoachingPaymentStatus.PAID,
+          reminded1hAt: null,
+          scheduledStart: { gt: now, lte: in1h },
+        },
+        include: {
+          service: { select: { title: true } },
+          pro: { select: { firstName: true, lastName: true } },
+          player: { select: { firstName: true, lastName: true } },
+        },
+        take: 50,
+      });
+      for (const b of due1h) {
+        const when = this.formatLessonWhen(b.scheduledStart);
+        await this.prisma.coachingBooking.update({
+          where: { id: b.id },
+          data: { reminded1hAt: now },
+        });
+        await Promise.allSettled([
+          this.notifications.createNotification({
+            userId: b.playerId,
+            title: 'Lesson Starting in 1 Hour',
+            body: `"${b.service?.title}" with Pro ${b.pro?.firstName || ''} starts at ${when}. See you at the club!`,
+            type: 'TOURNAMENT_UPDATE' as any,
+            data: { type: 'COACHING_BOOKING', bookingId: b.id },
+          }),
+          this.notifications.createNotification({
+            userId: b.proId,
+            title: 'Lesson Starting in 1 Hour',
+            body: `"${b.service?.title}" with ${b.player?.firstName || 'your student'} starts at ${when}.`,
+            type: 'TOURNAMENT_UPDATE' as any,
+            data: { type: 'COACHING_BOOKING', bookingId: b.id },
+          }),
+        ]);
+      }
+
+      // 3. Auto-complete unmarked past lessons 24h after scheduledEnd
+      const stalePast = await this.prisma.coachingBooking.findMany({
+        where: {
+          status: CoachingBookingStatus.CONFIRMED,
+          paymentStatus: CoachingPaymentStatus.PAID,
+          scheduledEnd: { lte: autoCompleteCutoff },
+        },
+        include: { service: { select: { title: true } } },
+        take: 50,
+      });
+      for (const b of stalePast) {
+        await this.prisma.coachingBooking.update({
+          where: { id: b.id },
+          data: { status: CoachingBookingStatus.COMPLETED, completedAt: now },
+        });
+        await Promise.allSettled([
+          this.notifications.createNotification({
+            userId: b.proId,
+            title: 'Lesson Auto-Completed',
+            body: `"${b.service?.title}" (${b.bookingCode}) was automatically marked completed and added to your available balance.`,
+            type: 'TOURNAMENT_UPDATE' as any,
+            data: { type: 'COACHING_BOOKING', bookingId: b.id },
+          }),
+          this.notifications.createNotification({
+            userId: b.playerId,
+            title: 'Lesson Completed',
+            body: `"${b.service?.title}" (${b.bookingCode}) is complete. Rate your Pro or report an issue within 48 hours in My Lessons.`,
+            type: 'TOURNAMENT_UPDATE' as any,
+            data: { type: 'COACHING_BOOKING', bookingId: b.id },
+          }),
+        ]);
+      }
+    } catch (err: any) {
+      new Logger(CoachingService.name).warn(`Coaching maintenance sweep warning: ${err?.message || err}`);
+    }
   }
 
   // ── 4. ADMIN OVERSIGHT & VERIFY PRO ENDPOINTS ──

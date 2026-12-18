@@ -211,6 +211,22 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
 
   const handleShareHandicap = async () => {
     const shareText = `OpenClubOS Handicap Index: ${displayIndex} (${realRoundsCount} rounds · Best ${bestMetric})`;
+    if (typeof ctx?.openRichShare === "function") {
+      ctx.openRichShare({
+        eyebrow: "WHS HANDICAP INDEX",
+        title: authenticatedPlayer?.name || "OpenClubOS Golfer",
+        subtitle: `${realRoundsCount} Official Rounds · Best ${bestMetric}`,
+        heroLabel: "HANDICAP INDEX",
+        heroValue: String(displayIndex),
+        details: [
+          { label: "Rounds Recorded", value: String(realRoundsCount) },
+          { label: "Best Score", value: String(bestMetric) },
+        ],
+        shareText,
+        fileNameBase: "OpenClubOS-Handicap-Index",
+      });
+      return;
+    }
     const res = await nativeShare({
       title: "My OpenClubOS Handicap",
       text: shareText,
@@ -230,11 +246,11 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
         <button
           type="button"
           onClick={() => (typeof goBack === "function" ? goBack(handicapReturnScreen || "hub") : switchScreen(handicapReturnScreen || "hub"))}
-          className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 shadow-xs hover:bg-white hover:border-[#0f3d2e]/30 active:scale-95 grid place-items-center text-[#0f3d2e] transition-all cursor-pointer shrink-0"
+          className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15 shadow-2xs hover:bg-white hover:border-[#0f3d2e]/30 active:scale-95 grid place-items-center text-[#0f3d2e] transition-all cursor-pointer"
           aria-label="Go back"
           title="Back to Home"
         >
-          <ArrowLeftIcon className="w-4 h-4" />
+          <ArrowLeftIcon className="w-5 h-5" />
         </button>
 
         <h1
@@ -247,7 +263,7 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
         <button
           type="button"
           onClick={handleShareHandicap}
-          className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 shadow-xs hover:bg-white hover:border-[#0f3d2e]/30 active:scale-95 grid place-items-center text-[#0f3d2e] transition-all cursor-pointer shrink-0"
+          className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15 shadow-2xs hover:bg-white hover:border-[#0f3d2e]/30 active:scale-95 grid place-items-center text-[#0f3d2e] transition-all cursor-pointer"
           aria-label="Share handicap"
           title="Share Handicap"
         >

@@ -800,10 +800,10 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
                     switchScreen("tournament-details");
                   }
                 }}
-                className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 shadow-xs hover:bg-white hover:border-[#0f3d2e]/30 active:scale-95 grid place-items-center text-[#0f3d2e] transition-all cursor-pointer shrink-0"
+                className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15 shadow-2xs hover:bg-white hover:border-[#0f3d2e]/30 active:scale-95 grid place-items-center text-[#0f3d2e] transition-all cursor-pointer"
                 aria-label="Go back"
               >
-                <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
+                <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
               </button>
               <span className="text-[12px] font-bold tracking-[0.2em] text-[#1f6b4f] uppercase">
                 {isFreeEntry
@@ -1405,7 +1405,7 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
               <button
                 type="button"
                 onClick={() => (typeof goBack === "function" ? goBack("tournament-details") : switchScreen("tournament-details"))}
-                className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 shadow-xs hover:bg-white hover:border-[#0f3d2e]/30 active:scale-95 grid place-items-center text-[#0f3d2e] transition-all cursor-pointer shrink-0"
+                className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15 shadow-2xs hover:bg-white hover:border-[#0f3d2e]/30 active:scale-95 grid place-items-center text-[#0f3d2e] transition-all cursor-pointer"
                 aria-label="Close checkout"
               >
                 <X className="w-4 h-4 stroke-[2.2]" />

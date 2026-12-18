@@ -582,8 +582,8 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     const summaryFallback =
       !cached
         ? activeMinis.find((m: any) => m?.id === miniId) ||
-          getCachedPlayGolfSessions()?.minis?.find((m: any) => m?.id === miniId) ||
-          null
+        getCachedPlayGolfSessions()?.minis?.find((m: any) => m?.id === miniId) ||
+        null
         : null;
 
     if (cached) {
@@ -1057,7 +1057,19 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     }
   }, [token, showToast]);
 
+  const draftHoleNumbersRef = useRef<Set<number>>(new Set());
+  const [draftTick, setDraftTick] = useState(0);
+
+  // Edits on the live scorecard stay on the device (draft) until the player confirms the
+  // hole with "Next Hole" / "Finish Round" — spectators never see an unconfirmed score.
+  const draftHoleEntry = (holeNumber: number, nextEntry: HoleScoreEntry) => {
+    draftHoleNumbersRef.current.add(holeNumber);
+    setHoleScoresMap((prev) => ({ ...prev, [String(holeNumber)]: nextEntry }));
+    setDraftTick((t) => t + 1);
+  };
+
   const persistHoleEntry = async (holeNumber: number, nextEntry: HoleScoreEntry) => {
+    draftHoleNumbersRef.current.delete(holeNumber);
     setHoleScoresMap((prev) => ({ ...prev, [String(holeNumber)]: nextEntry }));
     const sessionId =
       scorecardMode === "mini" ? activeMini?.id : activeCasualRound?.id;
@@ -1139,6 +1151,12 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
 
     setFinishingRound(true);
     try {
+      // Publish any other edited-but-unconfirmed holes (e.g. an earlier hole that was corrected)
+      for (const hn of Array.from(draftHoleNumbersRef.current)) {
+        if (hn === currentHole.holeNumber) continue;
+        const draft = holeScoresMap[String(hn)];
+        if (draft) await persistHoleEntry(hn, draft);
+      }
       await persistHoleEntry(currentHole.holeNumber, entry);
       if (scorecardMode === "mini" && activeMini) {
         const finalMini = activeMini.isHost
@@ -1164,14 +1182,29 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     }
   };
 
+  // Auto-finish safety net: if a player has entered the final hole but forgets to press
+  // "Finish Round", confirm it automatically after a short idle period.
+  const handleFinishRef = useRef(handleFinishRound);
+  handleFinishRef.current = handleFinishRound;
+  useEffect(() => {
+    if (view !== "scorecard" || draftTick === 0) return;
+    if (!currentHole || activeHoleIdx < activeHoles.length - 1) return;
+    if (!draftHoleNumbersRef.current.has(currentHole.holeNumber)) return;
+    const timer = setTimeout(() => {
+      void handleFinishRef.current();
+    }, 3 * 60 * 1000);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftTick, view, activeHoleIdx]);
+
   // Filtered courses for Screen 2
   const filteredCourses = useMemo(() => {
     const q = courseSearch.trim().toLowerCase();
     const list = q
       ? courses.filter(
-          (c) =>
-            c.name.toLowerCase().includes(q) || c.location.toLowerCase().includes(q),
-        )
+        (c) =>
+          c.name.toLowerCase().includes(q) || c.location.toLowerCase().includes(q),
+      )
       : courses;
     if (!q && homeCourse) {
       return list.filter((c) => c.id !== homeCourse.id);
@@ -1195,10 +1228,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   setView("mode-picker");
                 }
               }}
-              className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+              className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/15 shadow-2xs grid place-items-center text-[#0f3d2e] active:scale-95 transition-all cursor-pointer"
               aria-label="Back"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
             </button>
             <div className="text-center">
               <h1
@@ -1262,10 +1295,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
               <button
                 type="button"
                 onClick={() => setView("mode-picker")}
-                className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+                className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/15 shadow-2xs grid place-items-center text-[#0f3d2e] active:scale-95 transition-all cursor-pointer"
                 aria-label="Back"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
               </button>
               <div className="text-center">
                 <h1
@@ -1305,6 +1338,22 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 type="button"
                 onClick={async () => {
                   const summary = `OpenClubOS Casual Round at ${activeCasualRound.course.name} (${holesModeLabel(activeCasualRound.holesMode)}): Gross ${gross} (${formatToPar(toPar)}), ${putts} Putts.`;
+                  if (typeof ctx?.openRichShare === "function") {
+                    ctx.openRichShare({
+                      eyebrow: "CASUAL ROUND SCORECARD",
+                      title: activeCasualRound.course.name,
+                      subtitle: holesModeLabel(activeCasualRound.holesMode),
+                      heroLabel: `GROSS ${gross || "--"} · ${putts} PUTTS`,
+                      heroValue: formatToPar(toPar),
+                      details: [
+                        { label: "Holes Recorded", value: `${entries.length} Holes` },
+                        { label: "Total Putts", value: String(putts) },
+                      ],
+                      shareText: summary,
+                      fileNameBase: "OpenClubOS-Round-Summary",
+                    });
+                    return;
+                  }
                   const res = await nativeShare({
                     title: `Round at ${activeCasualRound.course.name}`,
                     text: summary,
@@ -1344,10 +1393,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
               <button
                 type="button"
                 onClick={() => setView(isFinished ? "mode-picker" : "scorecard")}
-                className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+                className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/15 shadow-2xs grid place-items-center text-[#0f3d2e] active:scale-95 transition-all cursor-pointer"
                 aria-label="Back"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
               </button>
               <div className="text-center min-w-0 px-2">
                 <h1
@@ -1363,7 +1412,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
               <button
                 type="button"
                 onClick={() => void refreshActiveMini()}
-                className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+                className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/15 shadow-2xs grid place-items-center text-[#0f3d2e] active:scale-95 transition-all cursor-pointer"
                 aria-label="Refresh leaderboard"
               >
                 <RefreshCw className={`w-4 h-4 ${refreshingLobby ? "animate-spin" : ""}`} />
@@ -1420,19 +1469,17 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 return (
                   <div
                     key={row.participantId}
-                    className={`rounded-[22px] p-3.5 flex items-center justify-between gap-2.5 border transition-all ${
-                      row.isCurrentUser
-                        ? "bg-[#f5faf6] border-2 border-[#0f3d2e]"
-                        : isOut
-                          ? "bg-[#fffdf7]/70 border-rose-200/70 opacity-85"
-                          : "bg-[#fffdf7] border-[#0f3d2e]/10"
-                    }`}
+                    className={`rounded-[22px] p-3.5 flex items-center justify-between gap-2.5 border transition-all ${row.isCurrentUser
+                      ? "bg-[#f5faf6] border-2 border-[#0f3d2e]"
+                      : isOut
+                        ? "bg-[#fffdf7]/70 border-rose-200/70 opacity-85"
+                        : "bg-[#fffdf7] border-[#0f3d2e]/10"
+                      }`}
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1">
                       <span
-                        className={`w-7 text-center font-serif text-[15px] font-bold shrink-0 tabular-nums ${
-                          isOut ? "text-rose-600" : "text-[#0f3d2e]/70"
-                        }`}
+                        className={`w-7 text-center font-serif text-[15px] font-bold shrink-0 tabular-nums ${isOut ? "text-rose-600" : "text-[#0f3d2e]/70"
+                          }`}
                         style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                       >
                         {isDq ? "DQ" : isForfeit ? "FOR" : row.isWithdrawn ? "WD" : row.rank}
@@ -1477,17 +1524,16 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span
-                        className={`px-3 py-1 rounded-full text-[12.5px] font-bold tabular-nums ${
-                          isOut
-                            ? "bg-rose-50 text-rose-600"
-                            : row.thru === 0
-                              ? "bg-[#ebe6da] text-[#0f3d2e]/60"
-                              : row.toPar < 0
-                                ? "bg-[#009A60] text-white"
-                                : row.toPar === 0
-                                  ? "bg-[#0f3d2e] text-white"
-                                  : "bg-[#ebe6da] text-[#0f3d2e]"
-                        }`}
+                        className={`px-3 py-1 rounded-full text-[12.5px] font-bold tabular-nums ${isOut
+                          ? "bg-rose-50 text-rose-600"
+                          : row.thru === 0
+                            ? "bg-[#ebe6da] text-[#0f3d2e]/60"
+                            : row.toPar < 0
+                              ? "bg-[#009A60] text-white"
+                              : row.toPar === 0
+                                ? "bg-[#0f3d2e] text-white"
+                                : "bg-[#ebe6da] text-[#0f3d2e]"
+                          }`}
                       >
                         {isDq
                           ? "DQ"
@@ -1739,13 +1785,36 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 onClick={async () => {
                   const lines = activeMini.standings.map(
                     (s) =>
-                      `${s.rank}. ${s.name} — ${
-                        activeMini.format === "STABLEFORD"
-                          ? `${s.stablefordPoints} pts`
-                          : `${s.gross} (${formatToPar(s.toPar)})`
+                      `${s.rank}. ${s.name} — ${activeMini.format === "STABLEFORD"
+                        ? `${s.stablefordPoints} pts`
+                        : `${s.gross} (${formatToPar(s.toPar)})`
                       }`,
                   );
                   const txt = `${activeMini.name} (${activeMini.course.name})\n${lines.join("\n")}`;
+                  if (typeof ctx?.openRichShare === "function") {
+                    const leader = activeMini.standings[0];
+                    ctx.openRichShare({
+                      eyebrow: "MINI TOURNAMENT RESULTS",
+                      title: activeMini.name,
+                      subtitle: activeMini.course.name,
+                      heroLabel: leader ? `LEADER · ${leader.name.toUpperCase()}` : "FINAL STANDINGS",
+                      heroValue: leader
+                        ? activeMini.format === "STABLEFORD"
+                          ? `${leader.stablefordPoints} pts`
+                          : `${leader.gross} (${formatToPar(leader.toPar)})`
+                        : `${activeMini.standings.length} Players`,
+                      details: activeMini.standings.slice(0, 4).map((s) => ({
+                        label: `#${s.rank} ${s.name}`,
+                        value:
+                          activeMini.format === "STABLEFORD"
+                            ? `${s.stablefordPoints} pts`
+                            : `${s.gross} (${formatToPar(s.toPar)})`,
+                      })),
+                      shareText: txt,
+                      fileNameBase: `OpenClubOS-Mini-${activeMini.joinCode || "Results"}`,
+                    });
+                    return;
+                  }
                   const res = await nativeShare({
                     title: `${activeMini.name} · Results`,
                     text: txt,
@@ -1808,10 +1877,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
             <button
               type="button"
               onClick={() => setView(scorecardMode === "mini" ? "lobby" : "mode-picker")}
-              className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 grid place-items-center text-white cursor-pointer shrink-0"
+              className="w-11 h-11 shrink-0 aspect-square rounded-full bg-white/15 hover:bg-white/25 border border-white/20 grid place-items-center text-white active:scale-95 transition-all cursor-pointer"
               aria-label="Back"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
             </button>
             <div className="text-center min-w-0 flex-1">
               <div className="text-[14.5px] font-bold truncate">{title}</div>
@@ -1862,13 +1931,12 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                     }
                     setActiveHoleIdx(i);
                   }}
-                  className={`min-w-[40px] py-1.5 px-2 rounded-xl flex flex-col items-center justify-center transition-all cursor-pointer shrink-0 ${
-                    isActive
-                      ? "bg-[#c9f26b] text-[#0f3d2e] font-bold"
-                      : saved
-                        ? "bg-white/15 text-white"
-                        : "bg-white/5 text-white/55 hover:bg-white/10"
-                  }`}
+                  className={`min-w-[40px] py-1.5 px-2 rounded-xl flex flex-col items-center justify-center transition-all cursor-pointer shrink-0 ${isActive
+                    ? "bg-[#c9f26b] text-[#0f3d2e] font-bold"
+                    : saved
+                      ? "bg-white/15 text-white"
+                      : "bg-white/5 text-white/55 hover:bg-white/10"
+                    }`}
                 >
                   <span className="text-[11px] font-bold leading-none">{h.holeNumber}</span>
                   <span className="text-[9.5px] mt-1 leading-none opacity-80">
@@ -1919,7 +1987,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 type="button"
                 onClick={() => {
                   const next = Math.max(1, entry.strokes - 1);
-                  void persistHoleEntry(currentHole.holeNumber, { ...entry, strokes: next });
+                  draftHoleEntry(currentHole.holeNumber, { ...entry, strokes: next });
                 }}
                 className="w-14 h-14 rounded-full bg-[#f5f1e6] hover:bg-[#ebe6da] border border-[#0f3d2e]/15 grid place-items-center text-[#0f3d2e] active:scale-95 cursor-pointer transition-all"
                 aria-label="Decrease strokes"
@@ -1943,7 +2011,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 type="button"
                 onClick={() => {
                   const next = Math.min(20, entry.strokes + 1);
-                  void persistHoleEntry(currentHole.holeNumber, { ...entry, strokes: next });
+                  draftHoleEntry(currentHole.holeNumber, { ...entry, strokes: next });
                 }}
                 className="w-14 h-14 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] grid place-items-center text-[#c9f26b] active:scale-95 cursor-pointer transition-all shadow-md shadow-[#0f3d2e]/20"
                 aria-label="Increase strokes"
@@ -1961,7 +2029,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   <button
                     type="button"
                     onClick={() =>
-                      void persistHoleEntry(currentHole.holeNumber, {
+                      draftHoleEntry(currentHole.holeNumber, {
                         ...entry,
                         putts: Math.max(0, (entry.putts ?? 2) - 1),
                       })
@@ -1976,7 +2044,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   <button
                     type="button"
                     onClick={() =>
-                      void persistHoleEntry(currentHole.holeNumber, {
+                      draftHoleEntry(currentHole.holeNumber, {
                         ...entry,
                         putts: Math.min(10, (entry.putts ?? 2) + 1),
                       })
@@ -1999,16 +2067,15 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                         key={fw}
                         type="button"
                         onClick={() =>
-                          void persistHoleEntry(currentHole.holeNumber, {
+                          draftHoleEntry(currentHole.holeNumber, {
                             ...entry,
                             fairway: active ? null : fw,
                           })
                         }
-                        className={`px-3 py-1 rounded-full text-[11.5px] font-semibold border cursor-pointer transition-all ${
-                          active
-                            ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
-                            : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/70"
-                        }`}
+                        className={`px-3 py-1 rounded-full text-[11.5px] font-semibold border cursor-pointer transition-all ${active
+                          ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
+                          : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/70"
+                          }`}
                       >
                         {fw === "LEFT" ? "Left" : fw === "HIT" ? "Hit" : "Right"}
                       </button>
@@ -2033,16 +2100,15 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                         key={opt.label}
                         type="button"
                         onClick={() =>
-                          void persistHoleEntry(currentHole.holeNumber, {
+                          draftHoleEntry(currentHole.holeNumber, {
                             ...entry,
                             gir: active ? null : opt.val,
                           })
                         }
-                        className={`px-3.5 py-1 rounded-full text-[11.5px] font-semibold border cursor-pointer transition-all ${
-                          active
-                            ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
-                            : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/70"
-                        }`}
+                        className={`px-3.5 py-1 rounded-full text-[11.5px] font-semibold border cursor-pointer transition-all ${active
+                          ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
+                          : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/70"
+                          }`}
                       >
                         {opt.label}
                       </button>
@@ -2062,7 +2128,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
             onClick={() => setActiveHoleIdx((i) => Math.max(0, i - 1))}
             className="h-12 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15 text-[#0f3d2e] font-semibold text-[13.5px] disabled:opacity-40 flex items-center justify-center gap-1.5 cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
             <span>Previous Hole</span>
           </button>
           {isLastHole ? (
@@ -2109,10 +2175,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   setView("mode-picker");
                 }
               }}
-              className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+              className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/15 shadow-2xs grid place-items-center text-[#0f3d2e] active:scale-95 transition-all cursor-pointer"
               aria-label="Back"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
             </button>
             <div className="text-center">
               <h1
@@ -2179,11 +2245,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0f3d2e]/85 via-[#0f3d2e]/20 to-transparent" />
                 <span
-                  className={`absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                    lookupResult.isFull
-                      ? "bg-rose-600 text-white"
-                      : "bg-[#c9f26b] text-[#0f3d2e]"
-                  }`}
+                  className={`absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${lookupResult.isFull
+                    ? "bg-rose-600 text-white"
+                    : "bg-[#c9f26b] text-[#0f3d2e]"
+                    }`}
                 >
                   {lookupResult.isFull
                     ? `FULL (${lookupResult.participantsCount}/${lookupResult.maxPlayers})`
@@ -2203,10 +2268,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   </span>
                   {(Boolean(lookupResult.hostId && authenticatedPlayer?.id && lookupResult.hostId === authenticatedPlayer.id) ||
                     activeMinis.some((m) => m.id === lookupResult.id && m.isHost)) && (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#c9f26b] border border-[#0f3d2e]/15 text-[10px] font-bold uppercase tracking-wider text-[#0f3d2e]">
-                      You
-                    </span>
-                  )}
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#c9f26b] border border-[#0f3d2e]/15 text-[10px] font-bold uppercase tracking-wider text-[#0f3d2e]">
+                        You
+                      </span>
+                    )}
                 </p>
                 <p className="text-[12px] font-medium text-[#1f6b4f]">
                   {lookupResult.course.name} · {holesModeLabel(lookupResult.holesMode)} ·{" "}
@@ -2227,10 +2292,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
           {(() => {
             const isMyCreatedTour = Boolean(
               lookupResult &&
-                ((lookupResult.hostId &&
-                  authenticatedPlayer?.id &&
-                  lookupResult.hostId === authenticatedPlayer.id) ||
-                  activeMinis.some((m) => m.id === lookupResult.id && m.isHost)),
+              ((lookupResult.hostId &&
+                authenticatedPlayer?.id &&
+                lookupResult.hostId === authenticatedPlayer.id) ||
+                activeMinis.some((m) => m.id === lookupResult.id && m.isHost)),
             );
             return (
               <button
@@ -2323,10 +2388,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   setView("mode-picker");
                 }
               }}
-              className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+              className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/15 shadow-2xs grid place-items-center text-[#0f3d2e] active:scale-95 transition-all cursor-pointer"
               aria-label="Back"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
             </button>
             <div className="text-center">
               <h1
@@ -2431,7 +2496,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
 
             <div className="space-y-2">
               {(resumingSessionId === activeMini.id || refreshingLobby) &&
-              activeMini.standings.length === 0 ? (
+                activeMini.standings.length === 0 ? (
                 <div className="space-y-2.5" aria-label="Loading players">
                   <div className="flex items-center gap-2 px-1 text-[11.5px] font-medium text-[#1f6b4f]">
                     <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
@@ -2486,11 +2551,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                       </div>
                     </div>
                     <span
-                      className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 ${
-                        p.isHost
-                          ? "bg-[#c9f26b] text-[#0f3d2e]"
-                          : "bg-[#e8f5ed] text-[#1f6b4f]"
-                      }`}
+                      className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 ${p.isHost
+                        ? "bg-[#c9f26b] text-[#0f3d2e]"
+                        : "bg-[#e8f5ed] text-[#1f6b4f]"
+                        }`}
                     >
                       {p.isHost ? "HOST" : "READY"}
                     </span>
@@ -2638,6 +2702,34 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
 
                 {/* Action Buttons */}
                 <div className="space-y-2.5">
+                  {typeof ctx?.openRichShare === "function" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const inviteText = `Join my OpenClubOS Mini Tournament "${activeMini.name}" at ${activeMini.course.name}! Use join code: ${activeMini.joinCode}`;
+                        setShowShareInviteSheet(false);
+                        ctx.openRichShare({
+                          eyebrow: "MINI TOURNAMENT INVITE",
+                          title: activeMini.name,
+                          subtitle: `${activeMini.course.name} · ${holesModeLabel(activeMini.holesMode)}`,
+                          heroLabel: "JOIN CODE",
+                          heroValue: activeMini.joinCode,
+                          qrDataUrl: shareInviteQrUrl || null,
+                          details: [
+                            { label: "Course", value: activeMini.course.name },
+                            { label: "Format", value: activeMini.format === "STABLEFORD" ? "Stableford" : "Stroke Play" },
+                          ],
+                          shareText: inviteText,
+                          fileNameBase: `OpenClubOS-Invite-${activeMini.joinCode}`,
+                        });
+                      }}
+                      className="w-full h-11 rounded-full bg-[#c9f26b] hover:brightness-95 text-[#0f3d2e] text-[13px] font-bold flex items-center justify-center gap-2 cursor-pointer transition-all"
+                    >
+                      <Share2 className="w-4 h-4" />
+                      <span>Share Invite Card (Image / PDF)</span>
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => {
@@ -2873,10 +2965,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   setView("mode-picker");
                 }
               }}
-              className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+              className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/15 shadow-2xs grid place-items-center text-[#0f3d2e] active:scale-95 transition-all cursor-pointer"
               aria-label="Back"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
             </button>
             <div className="text-center">
               <h1
@@ -2982,11 +3074,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                     key={opt.id}
                     type="button"
                     onClick={() => setMiniHolesMode(opt.id)}
-                    className={`h-10 rounded-full text-[12px] font-semibold border cursor-pointer transition-all ${
-                      miniHolesMode === opt.id
-                        ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
-                        : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/75"
-                    }`}
+                    className={`h-10 rounded-full text-[12px] font-semibold border cursor-pointer transition-all ${miniHolesMode === opt.id
+                      ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
+                      : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/75"
+                      }`}
                   >
                     {opt.label}
                   </button>
@@ -3009,16 +3100,14 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                     key={id}
                     type="button"
                     onClick={() => setMiniFormat(id)}
-                    className={`h-10 rounded-full text-[12px] font-semibold border cursor-pointer transition-all inline-flex items-center justify-center gap-1.5 ${
-                      miniFormat === id
-                        ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
-                        : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/75"
-                    }`}
+                    className={`h-10 rounded-full text-[12px] font-semibold border cursor-pointer transition-all inline-flex items-center justify-center gap-1.5 ${miniFormat === id
+                      ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
+                      : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/75"
+                      }`}
                   >
                     <Icon
-                      className={`w-3.5 h-3.5 ${
-                        miniFormat === id ? "text-[#c9f26b]" : "text-[#1f6b4f]"
-                      }`}
+                      className={`w-3.5 h-3.5 ${miniFormat === id ? "text-[#c9f26b]" : "text-[#1f6b4f]"
+                        }`}
                     />
                     <span>{label}</span>
                   </button>
@@ -3064,11 +3153,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                       type="button"
                       disabled={disabledPreset}
                       onClick={() => setMiniMaxPlayers(preset)}
-                      className={`flex-1 h-8 rounded-full text-[11px] font-bold border transition-all cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
-                        activePreset
-                          ? "bg-[#0f3d2e] border-[#0f3d2e] text-[#c9f26b]"
-                          : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/75 hover:border-[#0f3d2e]/30"
-                      }`}
+                      className={`flex-1 h-8 rounded-full text-[11px] font-bold border transition-all cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${activePreset
+                        ? "bg-[#0f3d2e] border-[#0f3d2e] text-[#c9f26b]"
+                        : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/75 hover:border-[#0f3d2e]/30"
+                        }`}
                     >
                       {preset}
                     </button>
@@ -3089,11 +3177,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 <button
                   type="button"
                   onClick={() => setMiniScheduleMode("now")}
-                  className={`h-10 rounded-full text-[12px] font-semibold border cursor-pointer transition-all inline-flex items-center justify-center gap-1.5 ${
-                    miniScheduleMode === "now"
-                      ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
-                      : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/75"
-                  }`}
+                  className={`h-10 rounded-full text-[12px] font-semibold border cursor-pointer transition-all inline-flex items-center justify-center gap-1.5 ${miniScheduleMode === "now"
+                    ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
+                    : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/75"
+                    }`}
                 >
                   <Clock className={`w-3.5 h-3.5 ${miniScheduleMode === "now" ? "text-[#c9f26b]" : "text-[#1f6b4f]"}`} />
                   <span>Start Now</span>
@@ -3101,11 +3188,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 <button
                   type="button"
                   onClick={() => setMiniScheduleMode("later")}
-                  className={`h-10 rounded-full text-[12px] font-semibold border cursor-pointer transition-all inline-flex items-center justify-center gap-1.5 ${
-                    miniScheduleMode === "later"
-                      ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
-                      : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/75"
-                  }`}
+                  className={`h-10 rounded-full text-[12px] font-semibold border cursor-pointer transition-all inline-flex items-center justify-center gap-1.5 ${miniScheduleMode === "later"
+                    ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
+                    : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/75"
+                    }`}
                 >
                   <Calendar className={`w-3.5 h-3.5 ${miniScheduleMode === "later" ? "text-[#c9f26b]" : "text-[#1f6b4f]"}`} />
                   <span>Schedule Later</span>
@@ -3202,13 +3288,12 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                                   setMiniScheduleTime("08:00");
                                 }
                               }}
-                              className={`h-8 rounded-full text-[12px] font-semibold transition-all cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed ${
-                                isSelected
-                                  ? "bg-[#0f3d2e] text-white shadow-xs ring-2 ring-[#c9f26b]"
-                                  : isToday
-                                    ? "bg-[#c9f26b]/45 text-[#0f3d2e] font-bold"
-                                    : "text-[#0f3d2e] hover:bg-[#f5f1e6]"
-                              }`}
+                              className={`h-8 rounded-full text-[12px] font-semibold transition-all cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed ${isSelected
+                                ? "bg-[#0f3d2e] text-white shadow-xs ring-2 ring-[#c9f26b]"
+                                : isToday
+                                  ? "bg-[#c9f26b]/45 text-[#0f3d2e] font-bold"
+                                  : "text-[#0f3d2e] hover:bg-[#f5f1e6]"
+                                }`}
                             >
                               {day}
                             </button>
@@ -3243,11 +3328,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                               type="button"
                               disabled={isPastToday}
                               onClick={() => setMiniScheduleTime(slot.value)}
-                              className={`h-8 rounded-full text-[11.5px] font-semibold border transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
-                                activeSlot
-                                  ? "bg-[#0f3d2e] border-[#0f3d2e] text-[#c9f26b]"
-                                  : "bg-[#f5f1e6]/60 border-[#0f3d2e]/10 text-[#0f3d2e] hover:border-[#0f3d2e]/30"
-                              }`}
+                              className={`h-8 rounded-full text-[11.5px] font-semibold border transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${activeSlot
+                                ? "bg-[#0f3d2e] border-[#0f3d2e] text-[#c9f26b]"
+                                : "bg-[#f5f1e6]/60 border-[#0f3d2e]/10 text-[#0f3d2e] hover:border-[#0f3d2e]/30"
+                                }`}
                             >
                               {slot.label}
                             </button>
@@ -3328,10 +3412,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
             <button
               type="button"
               onClick={() => setView("select-course")}
-              className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+              className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/15 shadow-2xs grid place-items-center text-[#0f3d2e] active:scale-95 transition-all cursor-pointer"
               aria-label="Back"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
             </button>
             <div className="text-center">
               <h1
@@ -3418,11 +3502,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                     key={opt.id}
                     type="button"
                     onClick={() => setHolesMode(opt.id)}
-                    className={`w-full rounded-[22px] bg-[#fffdf7] border-2 p-4 flex items-center gap-3.5 text-left transition-all cursor-pointer ${
-                      active
-                        ? "border-[#0f3d2e] shadow-sm"
-                        : "border-[#0f3d2e]/10 hover:border-[#0f3d2e]/30"
-                    }`}
+                    className={`w-full rounded-[22px] bg-[#fffdf7] border-2 p-4 flex items-center gap-3.5 text-left transition-all cursor-pointer ${active
+                      ? "border-[#0f3d2e] shadow-sm"
+                      : "border-[#0f3d2e]/10 hover:border-[#0f3d2e]/30"
+                      }`}
                   >
                     <div className="w-12 h-12 rounded-2xl bg-[#c9f26b] border border-[#0f3d2e]/10 flex flex-col items-center justify-center text-[#0f3d2e] shrink-0 leading-none">
                       <span
@@ -3450,11 +3533,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                       <p className="text-[12px] text-[#0f3d2e]/60 mt-0.5">{opt.subtitle}</p>
                     </div>
                     <div
-                      className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
-                        active
-                          ? "bg-[#0f3d2e] border-2 border-[#0f3d2e]"
-                          : "border-2 border-[#0f3d2e]/25"
-                      }`}
+                      className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${active
+                        ? "bg-[#0f3d2e] border-2 border-[#0f3d2e]"
+                        : "border-2 border-[#0f3d2e]/25"
+                        }`}
                     >
                       {active && <Check className="w-3 h-3 text-[#c9f26b] stroke-[3]" />}
                     </div>
@@ -3519,10 +3601,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
             <button
               type="button"
               onClick={() => setView(coursePickerFor === "mini" ? "create-mini" : "mode-picker")}
-              className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+              className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/15 shadow-2xs grid place-items-center text-[#0f3d2e] active:scale-95 transition-all cursor-pointer"
               aria-label="Back"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
             </button>
             <div className="text-center">
               <h1
@@ -4025,11 +4107,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 type="button"
                 onClick={() => scrollToModeCard(idx as 0 | 1)}
                 aria-label={idx === 0 ? "Normal Game" : "Mini Tournament"}
-                className={`h-2 rounded-full transition-all cursor-pointer ${
-                  activeCardIdx === idx
-                    ? "w-7 bg-[#0f3d2e]"
-                    : "w-2 bg-[#0f3d2e]/25 hover:bg-[#0f3d2e]/45"
-                }`}
+                className={`h-2 rounded-full transition-all cursor-pointer ${activeCardIdx === idx
+                  ? "w-7 bg-[#0f3d2e]"
+                  : "w-2 bg-[#0f3d2e]/25 hover:bg-[#0f3d2e]/45"
+                  }`}
               />
             ))}
           </div>

@@ -33,6 +33,13 @@ import { LeaderboardGateway } from './leaderboard.gateway';
 
 const MAX_PAGE_SIZE = 10000;
 
+export interface ScoreActorUser {
+  id?: string;
+  userId?: string;
+  role?: UserRole | string;
+  clubId?: string | null;
+}
+
 @Injectable()
 export class ScoresService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ScoresService.name);
@@ -46,7 +53,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
     private configService: ConfigService,
   ) { }
 
-  private resolveActorUserId(user: any): string | undefined {
+  private resolveActorUserId(user?: ScoreActorUser | null): string | undefined {
     return user?.id || user?.userId;
   }
 
@@ -76,7 +83,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
   }
 
   private assertClubAdminTenantAccess(
-    currentUser: any,
+    currentUser: ScoreActorUser,
     ownerClubId?: string | null,
   ) {
     if (currentUser?.role === UserRole.CLUB_ADMIN) {
@@ -147,7 +154,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  async upsertScore(createScoreDto: CreateScoreDto, currentUser: any) {
+  async upsertScore(createScoreDto: CreateScoreDto, currentUser: ScoreActorUser) {
     const actorUserId = this.resolveActorUserId(currentUser);
     if (!actorUserId) {
       throw new UnauthorizedException('Authentication required');

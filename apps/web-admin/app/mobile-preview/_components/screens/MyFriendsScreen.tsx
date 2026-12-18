@@ -109,7 +109,6 @@ import {
   LockClosedIcon as SolidLockClosed,
 } from "@heroicons/react/24/solid";
 import { formatNumber, formatTitleCase, subscribeAdminEvents, broadcastAdminEvent, getCurrencySymbol, formatTournamentFee, formatWithOrdinal, formatShortDate, formatDateRange } from "@/lib/utils";
-import { forfeitTournamentRound } from "@/lib/api/scores";
 import { getGroupings, type GroupingData } from "@/lib/api/tournaments";
 import { COURSE_BANNER_URLS, COURSE_BANNER_PERMUTATION, resolveTournamentBanner, formatFeaturedTournamentTitle } from "@/lib/tournament-banners";
 import { getNigerianStates, getNigerianLGAs, NIGERIAN_STATES_LGAS } from "@/lib/nigerian-states-lgas";
@@ -524,8 +523,8 @@ export function MyFriendsScreen({ ctx }: { ctx: any }) {
           });
 
           // Paginated All Friends list: 5 at a time with Show More
-          const displayedConnected = sortedConnected.slice(0, myFriendsDisplayLimit);
-          const remainingFriendsCount = sortedConnected.length - displayedConnected.length;
+          const displayedConnected = sortedConnected;
+          const remainingFriendsCount = 0;
 
           return (
             <div className="flex-1 h-full flex flex-col bg-[#f5f1e6] relative overflow-hidden">
@@ -678,16 +677,6 @@ export function MyFriendsScreen({ ctx }: { ctx: any }) {
                             </div>
                           </div>
                         ))}
-                        {remainingFriendsCount > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setMyFriendsDisplayLimit((prev: any) => prev + 5)}
-                            className="w-full py-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs text-[13px] font-bold text-[#1f6b4f] hover:bg-[#f5f1e6] hover:border-[#0f3d2e]/15 transition-all cursor-pointer active:scale-[0.98] flex items-center justify-center gap-2"
-                          >
-                            <ChevronDown className="w-4 h-4 stroke-[2.5]" />
-                            Show More ({remainingFriendsCount} remaining)
-                          </button>
-                        )}
                       </div>
                     ) : (
                       <div className="py-12 px-6 text-center">

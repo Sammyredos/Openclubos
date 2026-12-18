@@ -120,7 +120,6 @@ import {
   CheckCircleIcon as SolidCheckCircle,
 } from "@heroicons/react/24/solid";
 import { formatNumber, formatTitleCase, subscribeAdminEvents, broadcastAdminEvent, getCurrencySymbol, formatTournamentFee, formatWithOrdinal, formatShortDate, formatDateRange } from "@/lib/utils";
-import { forfeitTournamentRound } from "@/lib/api/scores";
 import { getGroupings, type GroupingData } from "@/lib/api/tournaments";
 import { COURSE_BANNER_URLS, COURSE_BANNER_PERMUTATION, resolveTournamentBanner, formatFeaturedTournamentTitle } from "@/lib/tournament-banners";
 import { getNigerianStates, getNigerianLGAs, NIGERIAN_STATES_LGAS } from "@/lib/nigerian-states-lgas";
@@ -352,10 +351,10 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                 <button
                   type="button"
                   onClick={() => (typeof goBack === "function" ? goBack(tournamentReturnScreen || "hub") : switchScreen(tournamentReturnScreen || "hub"))}
-                  className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 shadow-xs hover:bg-white hover:border-[#0f3d2e]/30 active:scale-95 flex items-center justify-center text-[#0f3d2e] cursor-pointer transition-all"
+                  className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15 shadow-2xs hover:bg-white hover:border-[#0f3d2e]/30 active:scale-95 flex items-center justify-center text-[#0f3d2e] cursor-pointer transition-all"
                   aria-label="Go back"
                 >
-                  <ArrowLeft className="w-4 h-4 text-[#0f3d2e] stroke-[2.2]" />
+                  <ArrowLeft className="w-5 h-5 text-[#0f3d2e] stroke-[2.2]" />
                 </button>
 
                 <span className="text-xs font-semibold tracking-[0.2em] text-[#1f6b4f] uppercase">
@@ -372,7 +371,7 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                       setIsTournamentBookmarked((prev: any) => !prev);
                     }
                   }}
-                  className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 shadow-xs hover:bg-white hover:border-[#0f3d2e]/30 active:scale-95 flex items-center justify-center text-[#0f3d2e] cursor-pointer transition-all"
+                  className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15 shadow-2xs hover:bg-white hover:border-[#0f3d2e]/30 active:scale-95 flex items-center justify-center text-[#0f3d2e] cursor-pointer transition-all"
                   title="Bookmark tournament"
                 >
                   <SolidBookmark
