@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useRef, useEffect, useMemo, useCallback, startTransition } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
@@ -170,66 +170,108 @@ import { TournamentDetailsScreen } from "./_components/screens/TournamentDetails
 import { LeaderboardScreen } from "./_components/screens/LeaderboardScreen";
 import { LoginScreen } from "./_components/screens/LoginScreen";
 
+// Lightweight editorial skeleton shown only on slow cold-cache chunk loads (prevents blank background flash)
+const DynamicScreenFallback = () => (
+  <div className="flex-1 h-full flex flex-col bg-[#f5f1e6] px-4 pt-5 pb-8 space-y-4 animate-pulse">
+    <div className="flex items-center justify-between">
+      <div className="w-11 h-11 rounded-full bg-[#0f3d2e]/10" />
+      <div className="h-5 w-32 rounded-full bg-[#0f3d2e]/12" />
+      <div className="w-11 h-11 rounded-full bg-[#0f3d2e]/8" />
+    </div>
+    <div className="h-28 w-full rounded-[24px] bg-[#0f3d2e]/12" />
+    <div className="h-24 w-full rounded-[22px] bg-[#fffdf7] border border-[#0f3d2e]/8" />
+    <div className="h-24 w-full rounded-[22px] bg-[#fffdf7] border border-[#0f3d2e]/8" />
+  </div>
+);
+
+import { setCachedHandicapProfile } from "./_lib/mobile-swr-cache";
+import { coachingApi } from "@/lib/api/coaching";
+import {
+  ScheduleClashModal,
+  findScheduleClashForTournament,
+  type ScheduleClashInfo,
+} from "./_components/ScheduleClashModal";
+
 // Code-split secondary & on-demand mobile screens to cut unused JavaScript from initial load
-const ScoringScreen = dynamic(() =>
-  import("./_components/ScoringScreen").then((m) => m.ScoringScreen),
+const ScoringScreen = dynamic(
+  () => import("./_components/ScoringScreen").then((m) => m.ScoringScreen),
+  { loading: () => <DynamicScreenFallback /> },
 );
-const AttestationScreen = dynamic(() =>
-  import("./_components/screens/AttestationScreen").then((m) => m.AttestationScreen),
+const AttestationScreen = dynamic(
+  () => import("./_components/screens/AttestationScreen").then((m) => m.AttestationScreen),
+  { loading: () => <DynamicScreenFallback /> },
 );
-const ProCoachingScreen = dynamic(() =>
-  import("./_components/screens/ProCoachingScreen").then((m) => m.ProCoachingScreen),
+const ProCoachingScreen = dynamic(
+  () => import("./_components/screens/ProCoachingScreen").then((m) => m.ProCoachingScreen),
+  { loading: () => <DynamicScreenFallback /> },
 );
-const TournamentFilterScreen = dynamic(() =>
-  import("./_components/screens/TournamentFilterScreen").then((m) => m.TournamentFilterScreen),
+const TournamentFilterScreen = dynamic(
+  () => import("./_components/screens/TournamentFilterScreen").then((m) => m.TournamentFilterScreen),
+  { loading: () => <DynamicScreenFallback /> },
 );
-const CheckoutSummaryScreen = dynamic(() =>
-  import("./_components/screens/CheckoutSummaryScreen").then((m) => m.CheckoutSummaryScreen),
+const CheckoutSummaryScreen = dynamic(
+  () => import("./_components/screens/CheckoutSummaryScreen").then((m) => m.CheckoutSummaryScreen),
+  { loading: () => <DynamicScreenFallback /> },
 );
-const RegisterScreen = dynamic(() =>
-  import("./_components/screens/RegisterScreen").then((m) => m.RegisterScreen),
+const RegisterScreen = dynamic(
+  () => import("./_components/screens/RegisterScreen").then((m) => m.RegisterScreen),
+  { loading: () => <DynamicScreenFallback /> },
 );
-const VerifyScreen = dynamic(() =>
-  import("./_components/screens/VerifyScreen").then((m) => m.VerifyScreen),
+const VerifyScreen = dynamic(
+  () => import("./_components/screens/VerifyScreen").then((m) => m.VerifyScreen),
+  { loading: () => <DynamicScreenFallback /> },
 );
-const ForgotPasswordScreen = dynamic(() =>
-  import("./_components/screens/ForgotPasswordScreen").then((m) => m.ForgotPasswordScreen),
+const ForgotPasswordScreen = dynamic(
+  () => import("./_components/screens/ForgotPasswordScreen").then((m) => m.ForgotPasswordScreen),
+  { loading: () => <DynamicScreenFallback /> },
 );
-const ResetPasswordScreen = dynamic(() =>
-  import("./_components/screens/ResetPasswordScreen").then((m) => m.ResetPasswordScreen),
+const ResetPasswordScreen = dynamic(
+  () => import("./_components/screens/ResetPasswordScreen").then((m) => m.ResetPasswordScreen),
+  { loading: () => <DynamicScreenFallback /> },
 );
-const PlayerScorecardScreen = dynamic(() =>
-  import("./_components/screens/PlayerScorecardScreen").then((m) => m.PlayerScorecardScreen),
+const PlayerScorecardScreen = dynamic(
+  () => import("./_components/screens/PlayerScorecardScreen").then((m) => m.PlayerScorecardScreen),
+  { loading: () => <DynamicScreenFallback /> },
 );
-const PlayerProfileScreen = dynamic(() =>
-  import("./_components/screens/PlayerProfileScreen").then((m) => m.PlayerProfileScreen),
+const PlayerProfileScreen = dynamic(
+  () => import("./_components/screens/PlayerProfileScreen").then((m) => m.PlayerProfileScreen),
+  { loading: () => <DynamicScreenFallback /> },
 );
-const ProfileHubScreen = dynamic(() =>
-  import("./_components/screens/ProfileHubScreen").then((m) => m.ProfileHubScreen),
+const ProfileHubScreen = dynamic(
+  () => import("./_components/screens/ProfileHubScreen").then((m) => m.ProfileHubScreen),
+  { loading: () => <DynamicScreenFallback /> },
 );
-const SavedTournamentsScreen = dynamic(() =>
-  import("./_components/screens/SavedTournamentsScreen").then((m) => m.SavedTournamentsScreen),
+const SavedTournamentsScreen = dynamic(
+  () => import("./_components/screens/SavedTournamentsScreen").then((m) => m.SavedTournamentsScreen),
+  { loading: () => <DynamicScreenFallback /> },
 );
-const AddFriendsScreen = dynamic(() =>
-  import("./_components/screens/AddFriendsScreen").then((m) => m.AddFriendsScreen),
+const AddFriendsScreen = dynamic(
+  () => import("./_components/screens/AddFriendsScreen").then((m) => m.AddFriendsScreen),
+  { loading: () => <DynamicScreenFallback /> },
 );
-const SyncContactsScreen = dynamic(() =>
-  import("./_components/screens/SyncContactsScreen").then((m) => m.SyncContactsScreen),
+const SyncContactsScreen = dynamic(
+  () => import("./_components/screens/SyncContactsScreen").then((m) => m.SyncContactsScreen),
+  { loading: () => <DynamicScreenFallback /> },
 );
-const MyFriendsScreen = dynamic(() =>
-  import("./_components/screens/MyFriendsScreen").then((m) => m.MyFriendsScreen),
+const MyFriendsScreen = dynamic(
+  () => import("./_components/screens/MyFriendsScreen").then((m) => m.MyFriendsScreen),
+  { loading: () => <DynamicScreenFallback /> },
 );
-const ChatScreen = dynamic(() =>
-  import("./_components/screens/ChatScreen").then((m) => m.ChatScreen),
+const ChatScreen = dynamic(
+  () => import("./_components/screens/ChatScreen").then((m) => m.ChatScreen),
+  { loading: () => <DynamicScreenFallback /> },
 );
-const NotificationsScreen = dynamic(() =>
-  import("./_components/screens/NotificationsScreen").then((m) => m.NotificationsScreen),
+const NotificationsScreen = dynamic(
+  () => import("./_components/screens/NotificationsScreen").then((m) => m.NotificationsScreen),
+  { loading: () => <DynamicScreenFallback /> },
 );
-const SystemStateScreen = dynamic(() =>
-  import("./_components/screens/SystemStateScreen").then((m) => m.SystemStateScreen),
+const SystemStateScreen = dynamic(
+  () => import("./_components/screens/SystemStateScreen").then((m) => m.SystemStateScreen),
+  { loading: () => <DynamicScreenFallback /> },
 );
-const HandicapTrackerScreen = dynamic(() =>
-  import("./_components/screens/HandicapTrackerScreen").then((m) => m.HandicapTrackerScreen),
+const HandicapTrackerScreen = dynamic(
+  () => import("./_components/screens/HandicapTrackerScreen").then((m) => m.HandicapTrackerScreen),
+  { loading: () => <DynamicScreenFallback /> },
 );
 const RichShareSheet = dynamic(() =>
   import("./_components/RichShareSheet").then((m) => m.RichShareSheet),
@@ -295,6 +337,7 @@ export default function MobilePreviewPage() {
     preferLobby?: boolean;
   } | null>(null);
   const [pendingCoachingView, setPendingCoachingView] = useState<"my-lessons" | "my-coaching" | null>(null);
+  const [scheduleClash, setScheduleClash] = useState<ScheduleClashInfo | null>(null);
   const [landingSlide, setLandingSlide] = useState(0);
   const [landingTouchStartX, setLandingTouchStartX] = useState<number | null>(null);
   const [showInspector, setShowInspector] = useState(false);
@@ -730,6 +773,31 @@ export default function MobilePreviewPage() {
     scrollToTopAll();
   }, [activeScreen]);
 
+  // Idle-time background prefetch of core lazy screen chunks so cold-cache tab switches are 0ms instant
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const warmChunks = () => {
+      void import("./_components/screens/ProCoachingScreen");
+      void import("./_components/screens/NotificationsScreen");
+      void import("./_components/screens/ProfileHubScreen");
+      void import("./_components/screens/HandicapTrackerScreen");
+      void import("./_components/screens/MyFriendsScreen");
+      void import("./_components/screens/PlayerProfileScreen");
+      void import("./_components/screens/PlayerScorecardScreen");
+      void import("./_components/screens/CheckoutSummaryScreen");
+    };
+    const w = window as unknown as {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === "function") {
+      const id = w.requestIdleCallback(warmChunks, { timeout: 2500 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(warmChunks, 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   const switchScreen = (screen: ScreenId, options?: { skipHistory?: boolean }) => {
     if (screen === "landing") {
       const hasToken = typeof window !== "undefined" && (getInMemoryMobileToken());
@@ -759,7 +827,9 @@ export default function MobilePreviewPage() {
       setHandicapReturnScreen(prevScreen);
     }
     lastSyncedScreenRef.current = screen;
-    setActiveScreen(screen);
+    startTransition(() => {
+      setActiveScreen(screen);
+    });
     if (screen === "tournaments") {
       setActiveBottomNavTab("tournaments");
     }
@@ -1478,7 +1548,7 @@ export default function MobilePreviewPage() {
       status: "COUNTED" | "EXCLUDED";
     }>;
   } | null>(null);
-  const [isLoadingHandicapProfile, setIsLoadingHandicapProfile] = useState(false);
+  const [isLoadingHandicapProfile, setIsLoadingHandicapProfile] = useState(true);
 
   // --- Live Direct Messages & Unread Notification State (Wired to PostgreSQL DB) ---
   const [unreadMessagesCount, setUnreadMessagesCount] = useState<number>(0);
@@ -1688,6 +1758,7 @@ export default function MobilePreviewPage() {
         const data = await res.json();
         if (data && typeof data === "object") {
           setHandicapProfile(data);
+          if (userId) setCachedHandicapProfile(userId, data);
           if (Array.isArray(data.recentRounds) && data.recentRounds.length > 0) {
             setRecentRounds(
               data.recentRounds.map((r: any, idx: number) => ({
@@ -1728,9 +1799,11 @@ export default function MobilePreviewPage() {
   useEffect(() => {
     if (authenticatedPlayer?.id) {
       fetchHandicapProfile(Boolean(handicapProfile));
+    } else if (!isHydratingAuth) {
+      setIsLoadingHandicapProfile(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authenticatedPlayer?.id, activeScreen === "handicap-tracker", activeScreen === "my-rounds"]);
+  }, [authenticatedPlayer?.id, isHydratingAuth, activeScreen === "handicap-tracker", activeScreen === "my-rounds"]);
 
   // Helper to update authenticated player in memory (no PII persisted to localStorage)
   const updateAuthenticatedPlayer = (player: AuthenticatedPlayer | null) => {
@@ -6628,6 +6701,7 @@ export default function MobilePreviewPage() {
         !isNaN(Number(regHandicap)) &&
         Number(regHandicap) <= 54 &&
         Number(regHandicap) >= 0)) &&
+    regHomeClub.trim() &&
     regGender &&
     regDob.trim()
   );
@@ -6728,6 +6802,13 @@ export default function MobilePreviewPage() {
       // Verify email existence right from Step 1!
       const isEmailAvailable = await checkEmailUniqueness(regEmail);
       if (!isEmailAvailable) {
+        return;
+      }
+    }
+
+    if (regStep === 2) {
+      if (!regHomeClub.trim()) {
+        showToast("Please select your home golf club before continuing.", "error");
         return;
       }
     }
@@ -7863,6 +7944,10 @@ export default function MobilePreviewPage() {
       if (!res.ok) {
         const rawMsg = Array.isArray(data?.message) ? data.message.join(", ") : data?.message;
         setPaymentSheetTournament(null);
+        if (data?.code === "SCHEDULE_CONFLICT") {
+          setScheduleClash(data as ScheduleClashInfo);
+          return { ok: false, errorMessage: rawMsg || "Schedule conflict detected." };
+        }
         if (!options?.skipConfirmModal) {
           openEligibilityModal(t, {
             buttonLabel: "Registration blocked",
@@ -7971,7 +8056,7 @@ export default function MobilePreviewPage() {
     }
   };
 
-  const handleJoinTournamentClick = (t: any) => {
+  const handleJoinTournamentClick = async (t: any) => {
     if (!t) return;
     const token =
       typeof window !== "undefined"
@@ -7991,6 +8076,24 @@ export default function MobilePreviewPage() {
 
     if (registeredTournamentIds.includes(t.id)) {
       showToast(`You are already registered for ${t.name}.`, "success", "ALREADY REGISTERED");
+      return;
+    }
+
+    // Hard-block schedule clash check against both registered tournaments and active Pro Coaching bookings
+    let proBookings: any[] = [];
+    try {
+      proBookings = await coachingApi.getMyBookings(token);
+    } catch {
+      proBookings = [];
+    }
+    const clash = findScheduleClashForTournament({
+      targetTournament: t,
+      liveTournaments,
+      registeredTournamentIds,
+      proBookings,
+    });
+    if (clash) {
+      setScheduleClash(clash);
       return;
     }
 
@@ -9282,6 +9385,8 @@ export default function MobilePreviewPage() {
       openRichShare,
       pendingCoachingView,
       setPendingCoachingView,
+      scheduleClash,
+      setScheduleClash,
       activeScreen,
       setActiveScreen,
       goBack,
@@ -10652,6 +10757,25 @@ export default function MobilePreviewPage() {
                 )}
               </div>
             )}
+
+            {/* --- SCHEDULE CLASH HARD-BLOCK MODAL (Tournament ↔ Tournament & Tournament ↔ Pro Booking) --- */}
+            <ScheduleClashModal
+              clash={scheduleClash}
+              onClose={() => setScheduleClash(null)}
+              onPrimaryAction={(clash) => {
+                setScheduleClash(null);
+                if (clash.conflictType === "COACHING_BOOKING") {
+                  setPendingCoachingView("my-lessons");
+                  switchScreen("pro-coaching");
+                  return;
+                }
+                const idx = liveTournaments.findIndex((lt: any) => lt.id === clash.id);
+                if (idx >= 0) {
+                  setSelectedTournamentIndex(idx);
+                }
+                switchScreen(clash.isOngoing ? "scoring" : "tournament-details");
+              }}
+            />
 
             {/* --- BOTTOM SHEET: FORFEIT ROUND CONFIRMATION MODAL --- */}
             {showForfeitModal && (

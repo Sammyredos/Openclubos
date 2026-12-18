@@ -6,13 +6,21 @@ import {
   BadRequestException,
   UnauthorizedException,
   Logger,
+  Optional,
   OnModuleInit,
   OnModuleDestroy,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ScoreStatus, UserRole, RegistrationStatus } from '@prisma/client';
+import {
+  FriendshipStatus,
+  ScoreStatus,
+  TournamentStatus,
+  UserRole,
+  RegistrationStatus,
+} from '@prisma/client';
 import { createClient, RedisClientType } from 'redis';
 import { PrismaService } from '../../common/prisma.service';
+import { FriendsGateway } from '../friends/friends.gateway';
 import { JobsService } from '../jobs/jobs.service';
 import {
   calculateCourseHandicap,
@@ -51,6 +59,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
     private jobsService: JobsService,
     private leaderboardGateway: LeaderboardGateway,
     private configService: ConfigService,
+    @Optional() private friendsGateway?: FriendsGateway,
   ) { }
 
   private resolveActorUserId(user?: ScoreActorUser | null): string | undefined {
@@ -358,6 +367,9 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
           await this.reconcileLeaderboard(tournamentId);
         }
         await this.recalculateAndPersistUserHandicap(targetUserId);
+        if (tournamentId) {
+          void this.broadcastTournamentPlayingStatus(targetUserId, tournamentId, groupId || null, holeNumber);
+        }
         return updatedScore;
       }
 
@@ -389,9 +401,127 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
         await this.reconcileLeaderboard(tournamentId);
       }
       await this.recalculateAndPersistUserHandicap(targetUserId);
+      if (tournamentId) {
+        void this.broadcastTournamentPlayingStatus(targetUserId, tournamentId, groupId || null, holeNumber);
+      }
 
       return newScore;
     });
+  }
+
+  /**
+   * Broadcasts real-time "On the Course" status to accepted friends whenever a golfer
+   * posts or updates a hole score in an ongoing Discover Tournament.
+   */
+  private async broadcastTournamentPlayingStatus(
+    userId: string,
+    tournamentId: string,
+    groupId: string | null,
+    holeNumber: number,
+  ) {
+    if (!this.friendsGateway) return;
+    try {
+      const [player, tournament, friendships, scores] = await Promise.all([
+        this.prisma.user.findUnique({
+          where: { id: userId },
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            clubId: true,
+            liveScorecardVisibility: true,
+          },
+        }),
+        this.prisma.tournament.findUnique({
+          where: { id: tournamentId },
+          select: {
+            id: true,
+            name: true,
+            status: true,
+            holes: true,
+            course: { select: { name: true } },
+          },
+        }),
+        this.prisma.friendship.findMany({
+          where: {
+            status: FriendshipStatus.ACCEPTED,
+            OR: [{ senderId: userId }, { receiverId: userId }],
+          },
+          select: { senderId: true, receiverId: true },
+        }),
+        this.prisma.score.findMany({
+          where: {
+            userId,
+            ...(groupId ? { groupId } : { group: { tournamentId } }),
+          },
+          select: {
+            strokes: true,
+            hole: { select: { number: true, par: true } },
+            group: { select: { day: true } },
+          },
+        }),
+      ]);
+
+      if (!player || !tournament || tournament.status !== TournamentStatus.ONGOING) return;
+      const vis = String(player.liveScorecardVisibility || 'FRIENDS').toUpperCase();
+      if (vis === 'PRIVATE') return;
+
+      const candidateIds = Array.from(
+        new Set(
+          friendships
+            .map((f) => (f.senderId === userId ? f.receiverId : f.senderId))
+            .filter((id) => id && id !== userId),
+        ),
+      );
+      if (candidateIds.length === 0) return;
+
+      let recipients = candidateIds;
+      if (vis === 'CLUB') {
+        if (!player.clubId) return;
+        const clubFriends = await this.prisma.user.findMany({
+          where: { id: { in: candidateIds }, clubId: player.clubId },
+          select: { id: true },
+        });
+        recipients = clubFriends.map((u) => u.id);
+        if (recipients.length === 0) return;
+      }
+
+      // Scope scores to the current round/day so multi-day tournaments emit accurate per-round Thru/Gross
+      let roundScores = scores;
+      if (!groupId && scores.length > 0) {
+        const latestDay = Math.max(...scores.map((s) => Number(s.group?.day ?? 1)));
+        const byHole = new Map<number, (typeof scores)[number]>();
+        for (const s of scores) {
+          if (Number(s.group?.day ?? 1) === latestDay && !byHole.has(s.hole.number)) {
+            byHole.set(s.hole.number, s);
+          }
+        }
+        roundScores = Array.from(byHole.values());
+      }
+
+      const thru = roundScores.length;
+      const gross = roundScores.reduce((sum, s) => sum + (Number(s.strokes) || 0), 0);
+      const parSum = roundScores.reduce((sum, s) => sum + (Number(s.hole?.par) || 4), 0);
+      const diff = thru > 0 ? gross - parSum : 0;
+      const toPar = thru === 0 ? 'E' : diff === 0 ? 'E' : diff > 0 ? `+${diff}` : `${diff}`;
+      const totalHoles = Math.max(9, Number(tournament.holes) || 18);
+      const fullName =
+        `${player.firstName || ''} ${player.lastName || ''}`.trim() || 'Golfer';
+
+      this.friendsGateway.emitFriendPlayingStatus(recipients, {
+        friendId: player.id,
+        name: fullName,
+        tournamentId: tournament.id,
+        tournamentName: tournament.name,
+        holeNumber,
+        thru,
+        score: toPar,
+        gross,
+        isPlaying: thru < totalHoles,
+      });
+    } catch {
+      // Non-blocking presence broadcast
+    }
   }
 
   /**

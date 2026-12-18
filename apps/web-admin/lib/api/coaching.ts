@@ -20,11 +20,15 @@ async function coachingFetch<T>(
   });
   if (!res.ok) {
     const err = await res.json().catch(() => null);
-    throw new Error(
+    const error = new Error(
       Array.isArray(err?.message)
         ? err.message[0]
         : err?.message || `Request failed (${res.status})`,
     );
+    if (err?.code === "SCHEDULE_CONFLICT") {
+      (error as any).conflict = err;
+    }
+    throw error;
   }
   return res.json();
 }

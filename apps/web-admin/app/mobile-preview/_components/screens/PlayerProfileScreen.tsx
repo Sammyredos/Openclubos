@@ -34,6 +34,8 @@ import { getTwoInitials, getAppOrigin, getUserInviteCode, nativeShare, copyTextT
 import {
   fetchHandicapProfileCached,
   getCachedHandicapProfile,
+  fetchMemberProfileCached,
+  getCachedMemberProfile,
 } from "../../_lib/mobile-swr-cache";
 import { loadPlayerPreferences } from "./ProfileHubScreen";
 
@@ -107,28 +109,42 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
     handicapProfile,
   } = ctx;
 
-  const [activeTab, setActiveTab] = useState<"overview" | "rounds" | "trophies">("overview");
-  const [expandedRoundId, setExpandedRoundId] = useState<string | null>(null);
-  const [selectedRoundIdxByGroup, setSelectedRoundIdxByGroup] = useState<Record<string, number>>({});
-  const [showMoreSheet, setShowMoreSheet] = useState(false);
-  const [fetchedProfile, setFetchedProfile] = useState<any | null>(null);
-  const [fetchedMember, setFetchedMember] = useState<any | null>(null);
-  const [sendingRequest, setSendingRequest] = useState(false);
-
   const profileTarget = selectedPlayerForProfile || authenticatedPlayer || null;
   const targetUserId: string | null = profileTarget?.userId || profileTarget?.id || null;
   const isSelf = Boolean(
     authenticatedPlayer?.id && targetUserId && authenticatedPlayer.id === targetUserId,
   );
 
-  // Reset tab & expanded card when viewing a different player
+  const [activeTab, setActiveTab] = useState<"overview" | "rounds" | "trophies">("overview");
+  const [expandedRoundId, setExpandedRoundId] = useState<string | null>(null);
+  const [selectedRoundIdxByGroup, setSelectedRoundIdxByGroup] = useState<Record<string, number>>({});
+  const [showMoreSheet, setShowMoreSheet] = useState(false);
+  const [fetchedProfile, setFetchedProfile] = useState<any | null>(() =>
+    targetUserId ? getCachedHandicapProfile(targetUserId) : null,
+  );
+  const [fetchedMember, setFetchedMember] = useState<any | null>(() =>
+    targetUserId ? getCachedMemberProfile(targetUserId) : null,
+  );
+  const [loadedUserId, setLoadedUserId] = useState<string | null>(() =>
+    targetUserId && (getCachedHandicapProfile(targetUserId) || (isSelf && handicapProfile))
+      ? targetUserId
+      : null,
+  );
+  const [sendingRequest, setSendingRequest] = useState(false);
+
+  // Hydrate immediately from cache (or reset cleanly) when viewing a different player
   useEffect(() => {
     setActiveTab("overview");
     setExpandedRoundId(null);
     setShowMoreSheet(false);
-    setFetchedProfile(null);
-    setFetchedMember(null);
-  }, [targetUserId]);
+    const cachedHcp = targetUserId ? getCachedHandicapProfile(targetUserId) : null;
+    const cachedMem = targetUserId ? getCachedMemberProfile(targetUserId) : null;
+    setFetchedProfile(cachedHcp);
+    setFetchedMember(cachedMem);
+    setLoadedUserId(
+      targetUserId && (cachedHcp || (isSelf && handicapProfile)) ? targetUserId : null,
+    );
+  }, [targetUserId, isSelf, handicapProfile]);
 
   // Fetch real handicap/rounds profile & member metadata from backend
   useEffect(() => {
@@ -139,31 +155,34 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
       const token =
         (typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null) ||
         (typeof window !== "undefined" ? localStorage.getItem("token") : null);
-      const headers: Record<string, string> = {};
-      if (token) headers.Authorization = `Bearer ${token}`;
 
       const cachedHcp = getCachedHandicapProfile(targetUserId);
+      const cachedMem = getCachedMemberProfile(targetUserId);
       if (cachedHcp) setFetchedProfile(cachedHcp);
+      if (cachedMem) setFetchedMember(cachedMem);
+
       const [hcpRes, memberRes] = await Promise.all([
         fetchHandicapProfileCached(targetUserId, backendBase, token),
-        fetch(`${backendBase}/members/profile/${encodeURIComponent(targetUserId)}`, {
-          credentials: "include",
-          headers,
-          cache: "no-store",
-        })
-          .then((r) => (r.ok ? r.json() : null))
-          .catch(() => null),
+        fetchMemberProfileCached(targetUserId, backendBase, token),
       ]);
 
       if (!active) return;
       if (hcpRes && typeof hcpRes === "object") setFetchedProfile(hcpRes);
       if (memberRes && typeof memberRes === "object") setFetchedMember(memberRes);
+      setLoadedUserId(targetUserId);
     };
     void loadProfileData();
     return () => {
       active = false;
     };
   }, [targetScreen, targetUserId, getInMemoryMobileToken]);
+
+  const isLoadingProfile = Boolean(
+    targetUserId &&
+      loadedUserId !== targetUserId &&
+      !fetchedProfile &&
+      !(isSelf && handicapProfile),
+  );
 
   // Merge hydrated profile info
   const displayName = useMemo(() => {
@@ -706,21 +725,29 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
             </div>
 
             <div className="text-right shrink-0 pl-1">
-              <span className="font-serif text-[34px] font-bold text-[#C4F255] leading-none block tabular-nums">
-                {hcpDisplay}
-              </span>
+              {isLoadingProfile ? (
+                <div className="h-[34px] w-[58px] ml-auto rounded-lg bg-[#C4F255]/25 animate-pulse" />
+              ) : (
+                <span className="font-serif text-[34px] font-bold text-[#C4F255] leading-none block tabular-nums">
+                  {hcpDisplay}
+                </span>
+              )}
               <span className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-white/60 block mt-1.5">
                 HCP INDEX
               </span>
-              {hcpDelta !== null && (
-                <span className="mt-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/10 text-[#C4F255] text-[10.5px] font-semibold tabular-nums">
-                  {hcpDelta <= 0 ? (
-                    <TrendingDown className="w-3 h-3" />
-                  ) : (
-                    <TrendingUp className="w-3 h-3" />
-                  )}
-                  {Math.abs(hcpDelta).toFixed(1)} in 3M
-                </span>
+              {isLoadingProfile ? (
+                <div className="mt-2 h-5 w-16 ml-auto rounded-full bg-white/10 animate-pulse" />
+              ) : (
+                hcpDelta !== null && (
+                  <span className="mt-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/10 text-[#C4F255] text-[10.5px] font-semibold tabular-nums">
+                    {hcpDelta <= 0 ? (
+                      <TrendingDown className="w-3 h-3" />
+                    ) : (
+                      <TrendingUp className="w-3 h-3" />
+                    )}
+                    {Math.abs(hcpDelta).toFixed(1)} in 3M
+                  </span>
+                )
               )}
             </div>
           </div>
@@ -745,33 +772,49 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
               <span className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-white/55 block">
                 ROUNDS
               </span>
-              <span className="font-serif text-[21px] font-bold text-white tabular-nums block mt-1">
-                {totalRoundsCount}
-              </span>
+              {isLoadingProfile ? (
+                <div className="h-[24px] w-8 rounded-md bg-white/15 animate-pulse mt-1.5" />
+              ) : (
+                <span className="font-serif text-[21px] font-bold text-white tabular-nums block mt-1">
+                  {totalRoundsCount}
+                </span>
+              )}
             </div>
             <div className="min-w-0">
               <span className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-white/55 block">
                 WINS
               </span>
-              <span className="font-serif text-[21px] font-bold text-white tabular-nums block mt-1">
-                {winsCount}
-              </span>
+              {isLoadingProfile ? (
+                <div className="h-[24px] w-8 rounded-md bg-white/15 animate-pulse mt-1.5" />
+              ) : (
+                <span className="font-serif text-[21px] font-bold text-white tabular-nums block mt-1">
+                  {winsCount}
+                </span>
+              )}
             </div>
             <div className="min-w-0">
               <span className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-white/55 block">
                 BEST
               </span>
-              <span className="font-serif text-[21px] font-bold text-white tabular-nums block mt-1">
-                {bestGross ?? "—"}
-              </span>
+              {isLoadingProfile ? (
+                <div className="h-[24px] w-10 rounded-md bg-white/15 animate-pulse mt-1.5" />
+              ) : (
+                <span className="font-serif text-[21px] font-bold text-white tabular-nums block mt-1">
+                  {bestGross ?? "—"}
+                </span>
+              )}
             </div>
             <div className="min-w-0">
               <span className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-white/55 block">
                 AVG PTS
               </span>
-              <span className="font-serif text-[21px] font-bold text-white tabular-nums block mt-1">
-                {avgPts ?? "—"}
-              </span>
+              {isLoadingProfile ? (
+                <div className="h-[24px] w-10 rounded-md bg-white/15 animate-pulse mt-1.5" />
+              ) : (
+                <span className="font-serif text-[21px] font-bold text-white tabular-nums block mt-1">
+                  {avgPts ?? "—"}
+                </span>
+              )}
             </div>
           </div>
         </section>
@@ -838,12 +881,31 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
                 <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#1F6B4F]">
                   CURRENT FORM
                 </span>
-                <span className="text-[12px] text-[#8A8E88]">
-                  {formRounds.length > 0 ? `Last ${formRounds.length} rounds` : "No rounds yet"}
-                </span>
+                {isLoadingProfile ? (
+                  <div className="h-3.5 w-20 rounded-full bg-[#ECE8DD] animate-pulse" />
+                ) : (
+                  <span className="text-[12px] text-[#8A8E88]">
+                    {formRounds.length > 0 ? `Last ${formRounds.length} rounds` : "No rounds yet"}
+                  </span>
+                )}
               </div>
 
-              {formRounds.length > 0 ? (
+              {isLoadingProfile ? (
+                <div className="grid grid-cols-5 gap-3 items-end h-[128px] pt-2" aria-label="Loading current form">
+                  {[58, 72, 64, 84, 76].map((h, i) => (
+                    <div key={i} className="flex flex-col items-center h-full justify-end">
+                      <div className="h-3.5 w-6 rounded bg-[#ECE8DD] animate-pulse mb-2" />
+                      <div className="w-full flex-1 flex items-end">
+                        <div
+                          className="w-full rounded-t-xl bg-[#ECE8DD] animate-pulse"
+                          style={{ height: `${h}%` }}
+                        />
+                      </div>
+                      <div className="h-3 w-9 rounded bg-[#ECE8DD] animate-pulse mt-2" />
+                    </div>
+                  ))}
+                </div>
+              ) : formRounds.length > 0 ? (
                 <div className="grid grid-cols-5 gap-3 items-end h-[128px] pt-2">
                   {formRounds.map((r, idx) => {
                     const isBest = formBestGross !== null && r.gross === formBestGross;
@@ -888,9 +950,13 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
                 <div className="w-10 h-10 rounded-[12px] bg-[#C4F255] flex items-center justify-center text-[#12412A] mb-4">
                   <TrendingDown className="w-4.5 h-4.5" />
                 </div>
-                <div className="font-serif text-[28px] font-bold text-[#12412A] leading-none tabular-nums">
-                  {scoringAvg ?? "—"}
-                </div>
+                {isLoadingProfile ? (
+                  <div className="h-[28px] w-14 rounded-lg bg-[#ECE8DD] animate-pulse" />
+                ) : (
+                  <div className="font-serif text-[28px] font-bold text-[#12412A] leading-none tabular-nums">
+                    {scoringAvg ?? "—"}
+                  </div>
+                )}
                 <p className="text-[12.5px] text-[#8A8E88] mt-2">Scoring average</p>
               </div>
 
@@ -898,9 +964,13 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
                 <div className="w-10 h-10 rounded-[12px] bg-[#C4F255] flex items-center justify-center text-[#12412A] mb-4">
                   <Target className="w-4.5 h-4.5" />
                 </div>
-                <div className="font-serif text-[28px] font-bold text-[#12412A] leading-none tabular-nums">
-                  {sub80Count}
-                </div>
+                {isLoadingProfile ? (
+                  <div className="h-[28px] w-10 rounded-lg bg-[#ECE8DD] animate-pulse" />
+                ) : (
+                  <div className="font-serif text-[28px] font-bold text-[#12412A] leading-none tabular-nums">
+                    {sub80Count}
+                  </div>
+                )}
                 <p className="text-[12.5px] text-[#8A8E88] mt-2">Sub-80 rounds</p>
               </div>
 
@@ -908,9 +978,13 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
                 <div className="w-10 h-10 rounded-[12px] bg-[#C4F255] flex items-center justify-center text-[#12412A] mb-4">
                   <Flag className="w-4.5 h-4.5" />
                 </div>
-                <div className="font-serif text-[28px] font-bold text-[#12412A] leading-none tabular-nums">
-                  {avgPutts ?? "—"}
-                </div>
+                {isLoadingProfile ? (
+                  <div className="h-[28px] w-12 rounded-lg bg-[#ECE8DD] animate-pulse" />
+                ) : (
+                  <div className="font-serif text-[28px] font-bold text-[#12412A] leading-none tabular-nums">
+                    {avgPutts ?? "—"}
+                  </div>
+                )}
                 <p className="text-[12.5px] text-[#8A8E88] mt-2">Putts per round</p>
               </div>
 
@@ -918,9 +992,13 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
                 <div className="w-10 h-10 rounded-[12px] bg-[#C4F255] flex items-center justify-center text-[#12412A] mb-4">
                   <Zap className="w-4.5 h-4.5" />
                 </div>
-                <div className="font-serif text-[28px] font-bold text-[#12412A] leading-none tabular-nums">
-                  {sub70Count}
-                </div>
+                {isLoadingProfile ? (
+                  <div className="h-[28px] w-10 rounded-lg bg-[#ECE8DD] animate-pulse" />
+                ) : (
+                  <div className="font-serif text-[28px] font-bold text-[#12412A] leading-none tabular-nums">
+                    {sub70Count}
+                  </div>
+                )}
                 <p className="text-[12.5px] text-[#8A8E88] mt-2">Sub-70 rounds</p>
               </div>
             </div>
@@ -930,7 +1008,19 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
               <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#1F6B4F] block mb-3.5">
                 COURSE RECORDS
               </span>
-              {courseRecords.length > 0 ? (
+              {isLoadingProfile ? (
+                <div className="space-y-3.5">
+                  {[0, 1].map((i) => (
+                    <div key={i} className="flex items-center justify-between gap-3">
+                      <div className="space-y-1.5 flex-1">
+                        <div className="h-4 w-36 rounded bg-[#ECE8DD] animate-pulse" />
+                        <div className="h-3 w-24 rounded bg-[#ECE8DD] animate-pulse" />
+                      </div>
+                      <div className="h-7 w-10 rounded bg-[#ECE8DD] animate-pulse" />
+                    </div>
+                  ))}
+                </div>
+              ) : courseRecords.length > 0 ? (
                 <div className="divide-y divide-[#F0EDE6]">
                   {courseRecords.map((rec) => (
                     <div key={rec.id} className="py-3.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
@@ -1017,7 +1107,23 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
             <p className="text-[12.5px] text-[#8A8E88] px-1">
               Tap a tournament or round to view every hole
             </p>
-            {groupedRounds.length > 0 ? (
+            {isLoadingProfile ? (
+              <div className="space-y-3">
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="rounded-[22px] bg-white border border-[#E8E4DC] p-4 flex items-center gap-3.5"
+                  >
+                    <div className="w-12 h-12 rounded-[14px] bg-[#ECE8DD] animate-pulse shrink-0" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-4 w-40 rounded bg-[#ECE8DD] animate-pulse" />
+                      <div className="h-3 w-28 rounded bg-[#ECE8DD] animate-pulse" />
+                    </div>
+                    <div className="h-7 w-10 rounded bg-[#ECE8DD] animate-pulse shrink-0" />
+                  </div>
+                ))}
+              </div>
+            ) : groupedRounds.length > 0 ? (
               groupedRounds.map((group) => {
                 const dm = formatDayMonth(group.latestDate);
                 const isExpanded = expandedRoundId === group.key;

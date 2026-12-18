@@ -16,6 +16,7 @@ import {
   MiniTournamentStatus,
   PlayGolfHolesMode,
   PlayGolfRoundStatus,
+  TournamentStatus,
 } from '@prisma/client';
 import { PrismaService } from '../../common/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -2052,7 +2053,7 @@ export class PlayGolfService {
     // Batched stale (>2h inactive) cleanup for all friends in 2 queries total (zero N+1)
     await this.cleanupStaleOngoingSessions(visibleFriendIds).catch(() => {});
 
-    const [activeMinis, activeCasuals] = await Promise.all([
+    const [activeMinis, activeCasuals, activeTournamentRegs] = await Promise.all([
       this.prisma.miniTournamentParticipant.findMany({
         where: {
           userId: { in: visibleFriendIds },
@@ -2102,6 +2103,37 @@ export class PlayGolfService {
             },
           },
           course: { select: { name: true, par: true } },
+        },
+        orderBy: { updatedAt: 'desc' },
+      }),
+      this.prisma.registration.findMany({
+        where: {
+          userId: { in: visibleFriendIds },
+          status: 'APPROVED',
+          tournament: { status: TournamentStatus.ONGOING, deletedAt: null },
+        },
+        include: {
+          user: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              profilePhoto: true,
+              handicap: true,
+              isPro: true,
+              classification: true,
+            },
+          },
+          tournament: {
+            select: {
+              id: true,
+              name: true,
+              venue: true,
+              holes: true,
+              courseId: true,
+              course: { select: { name: true, par: true } },
+            },
+          },
         },
         orderBy: { updatedAt: 'desc' },
       }),
@@ -2210,6 +2242,100 @@ export class PlayGolfService {
         holes: sc.holes,
         casualRoundId: round.id,
       });
+    }
+
+    // Also include friends currently playing an ONGOING Discover Tournament (scoped to their current active round/day)
+    if (activeTournamentRegs.length > 0) {
+      const regUserIds = Array.from(new Set(activeTournamentRegs.map((r) => r.userId)));
+      const regTournamentIds = Array.from(new Set(activeTournamentRegs.map((r) => r.tournament.id)));
+      const liveScores = await this.prisma.score.findMany({
+        where: {
+          userId: { in: regUserIds },
+          group: { tournamentId: { in: regTournamentIds } },
+        },
+        select: {
+          userId: true,
+          strokes: true,
+          putts: true,
+          recordedAt: true,
+          hole: { select: { number: true, par: true } },
+          group: { select: { id: true, tournamentId: true, day: true } },
+        },
+        orderBy: [{ group: { day: 'desc' } }, { hole: { number: 'asc' } }],
+      });
+
+      const scoresByUserTourn = new Map<string, typeof liveScores>();
+      for (const sc of liveScores) {
+        const tId = sc.group?.tournamentId;
+        if (!tId) continue;
+        const k = `${sc.userId}:${tId}`;
+        const arr = scoresByUserTourn.get(k) || [];
+        arr.push(sc);
+        scoresByUserTourn.set(k, arr);
+      }
+
+      for (const reg of activeTournamentRegs) {
+        if (byUser.has(reg.userId)) continue;
+        const allUserScores = scoresByUserTourn.get(`${reg.userId}:${reg.tournament.id}`) || [];
+        // Scope to the player's latest active round/day so multi-day tournaments (R2/R3/R4) never get skipped after R1
+        let activeRoundScores = allUserScores;
+        let currentDay = 1;
+        if (allUserScores.length > 0) {
+          currentDay = Math.max(...allUserScores.map((s) => Number(s.group?.day ?? 1)));
+          const dayScores = allUserScores.filter((s) => Number(s.group?.day ?? 1) === currentDay);
+          const byHoleNum = new Map<number, (typeof dayScores)[number]>();
+          for (const s of dayScores) {
+            if (!byHoleNum.has(s.hole.number)) byHoleNum.set(s.hole.number, s);
+          }
+          activeRoundScores = Array.from(byHoleNum.values()).sort(
+            (a, b) => a.hole.number - b.hole.number,
+          );
+        }
+
+        const totalHoles = Math.max(9, Number(reg.tournament.holes) || 18);
+        const holesCount = activeRoundScores.length;
+        // Skip players who have already completed every hole of their current round
+        if (holesCount >= totalHoles) continue;
+
+        const gross = activeRoundScores.reduce((sum, s) => sum + (Number(s.strokes) || 0), 0);
+        const parSum = activeRoundScores.reduce((sum, s) => sum + (Number(s.hole?.par) || 4), 0);
+        const diff = holesCount > 0 ? gross - parSum : 0;
+        const toPar = holesCount === 0 ? 'E' : diff === 0 ? 'E' : diff > 0 ? `+${diff}` : `${diff}`;
+        const fullName =
+          `${reg.user.firstName || ''} ${reg.user.lastName || ''}`.trim() || 'Player';
+        const courseLabel = reg.tournament.course?.name || reg.tournament.venue || reg.tournament.name;
+        const scoreLabel =
+          holesCount > 0
+            ? `Thru ${holesCount}${gross > 0 ? ` · ${toPar} (${gross})` : ''}`
+            : courseLabel;
+
+        byUser.set(reg.userId, {
+          id: reg.userId,
+          sessionId: reg.tournament.id,
+          tournamentId: reg.tournament.id,
+          roundNumber: currentDay,
+          name: fullName,
+          initials: buildInitials(fullName),
+          avatar: reg.user.profilePhoto || undefined,
+          hcp: Number(reg.user.handicap ?? 0),
+          isPro: Boolean(reg.user.isPro || reg.user.classification === 'PROFESSIONAL'),
+          score: scoreLabel,
+          toPar,
+          courseName: courseLabel,
+          tournamentLabel: reg.tournament.name,
+          mode: 'tournament' as const,
+          holesMode: totalHoles <= 9 ? PlayGolfHolesMode.FRONT_9 : PlayGolfHolesMode.FULL_18,
+          holesCompleted: holesCount,
+          totalStrokes: gross,
+          holes: activeRoundScores.map((s) => ({
+            holeNumber: s.hole.number,
+            par: s.hole.par,
+            yardage: 0,
+            strokes: s.strokes,
+            putts: s.putts ?? null,
+          })),
+        });
+      }
     }
 
     return Array.from(byUser.values());

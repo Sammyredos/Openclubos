@@ -48,6 +48,7 @@ import { SmartImage } from "@/components/ui/smart-image";
 import { CalendarDaysIcon, PlusIcon as SolidPlusIcon } from "@heroicons/react/24/solid";
 import { getCurrencySymbol, subscribeAdminEvents } from "@/lib/utils";
 import { getTwoInitials } from "../../_lib/helpers";
+import { findTournamentClashForDate } from "../ScheduleClashModal";
 
 type CoachingStep =
   | "clubs"
@@ -265,6 +266,9 @@ const cachedClubProsByKey = new Map<string, CoachingProSummary[]>();
 const cachedProProfileById = new Map<string, any>();
 const cachedUnavailableDatesByProId = new Map<string, string[]>();
 let cachedProDashboard: any | null = null;
+let cachedMyLessonsUserId: string | null = null;
+let cachedMyLessons: CoachingBookingItem[] | null = null;
+let cachedMyPacks: CoachingPackItem[] | null = null;
 const MONTH_SHORT = [
   "JAN",
   "FEB",
@@ -723,23 +727,29 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
     };
   }, [view, selectedService, selectedDateIso, proProfile?.id, reschedulingBooking?.proId]);
 
-  const loadMyLessons = useCallback(async () => {
+  const loadMyLessons = useCallback(async (silent = false) => {
     if (!authenticatedPlayer?.id) {
       setMyBookings([]);
+      setLoadingMyBookings(false);
       return;
     }
-    setLoadingMyBookings(true);
+    if (!silent) setLoadingMyBookings(true);
     try {
       const [list, packs] = await Promise.all([
         coachingApi.getMyBookings(token),
         coachingApi.getMyPacks(token).catch(() => []),
       ]);
-      setMyBookings(Array.isArray(list) ? list : []);
-      setMyPacks(Array.isArray(packs) ? packs : []);
+      const nextList = Array.isArray(list) ? list : [];
+      const nextPacks = Array.isArray(packs) ? packs : [];
+      cachedMyLessonsUserId = authenticatedPlayer.id;
+      cachedMyLessons = nextList;
+      cachedMyPacks = nextPacks;
+      setMyBookings(nextList);
+      setMyPacks(nextPacks);
     } catch {
-      setMyBookings([]);
+      if (!silent) setMyBookings([]);
     } finally {
-      setLoadingMyBookings(false);
+      if (!silent) setLoadingMyBookings(false);
     }
   }, [authenticatedPlayer?.id, token]);
 
@@ -753,8 +763,21 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
     ) {
       setMyLessonsReturnView(view);
     }
-    setView("my-lessons");
-    void loadMyLessons();
+    const hasWarmCache =
+      Boolean(authenticatedPlayer?.id) &&
+      cachedMyLessonsUserId === authenticatedPlayer?.id &&
+      cachedMyLessons !== null;
+    if (hasWarmCache) {
+      setMyBookings(cachedMyLessons || []);
+      setMyPacks(cachedMyPacks || []);
+      setLoadingMyBookings(false);
+      setView("my-lessons");
+      void loadMyLessons(true);
+    } else {
+      setLoadingMyBookings(true);
+      setView("my-lessons");
+      void loadMyLessons(false);
+    }
   };
 
   // Deep-link from Notifications straight into My Lessons (or Pro Studio)
@@ -764,6 +787,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
     if (!pending) return;
     ctx?.setPendingCoachingView?.(null);
     if (pending === "my-coaching" && isVerifiedPro) {
+      setProTab("bookings");
       openProStudio();
     } else {
       openMyLessons("external");
@@ -904,6 +928,10 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         if (reschedulingBooking.proId === authenticatedPlayer.id) openProStudio();
         else openMyLessons();
       } catch (e: any) {
+        if (e?.conflict?.code === "SCHEDULE_CONFLICT") {
+          ctx?.setScheduleClash?.(e.conflict);
+          return;
+        }
         showToast?.(e?.message || "Could not reschedule lesson", "error", "ERROR");
       } finally {
         setPaying(false);
@@ -995,6 +1023,11 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         payWin?.close();
       } catch {
         /* ignore */
+      }
+      if (e?.conflict?.code === "SCHEDULE_CONFLICT") {
+        setBookingCheckoutStep("review");
+        ctx?.setScheduleClash?.(e.conflict);
+        return;
       }
       const msg = e?.message || "We could not complete your coaching payment. Please try again.";
       setBookingFailureInfo({
@@ -2446,6 +2479,22 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             type="button"
             disabled={!selectedSlot || paying}
             onClick={() => {
+              if (selectedSlot) {
+                const isProProposal =
+                  Boolean(reschedulingBooking) &&
+                  reschedulingBooking?.proId === authenticatedPlayer?.id;
+                if (!isProProposal) {
+                  const clash = findTournamentClashForDate({
+                    lessonDateIso: selectedSlot.startIso,
+                    liveTournaments: ctx?.liveTournaments || [],
+                    registeredTournamentIds: ctx?.registeredTournamentIds || [],
+                  });
+                  if (clash) {
+                    ctx?.setScheduleClash?.(clash);
+                    return;
+                  }
+                }
+              }
               if (reschedulingBooking || redeemingPack) {
                 void handleConfirmAndPay();
               } else {

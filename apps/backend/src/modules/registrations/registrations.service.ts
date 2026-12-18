@@ -6,6 +6,7 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import {
+  CoachingBookingStatus,
   RegistrationStatus,
   PaymentStatus,
   TournamentStatus,
@@ -342,6 +343,131 @@ export class RegistrationsService {
           throw new ConflictException(
             'You are already registered for this tournament',
           );
+        }
+
+        // 4.5 Enforce Schedule Clash Hard Block (Tournament ↔ Tournament AND Tournament ↔ Pro Coaching Booking)
+        if (!isAdmin && tournament.startDate) {
+          const toDayStartUtc = (d: Date) =>
+            new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 0, 0, 0, 0));
+          const toDayEndUtc = (d: Date) =>
+            new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 23, 59, 59, 999));
+
+          const targetStart = toDayStartUtc(new Date(tournament.startDate));
+          const targetEnd = toDayEndUtc(
+            new Date(tournament.endDate || tournament.startDate),
+          );
+
+          const [existingRegs, existingBookings] = await Promise.all([
+            tx.registration.findMany({
+              where: {
+                userId,
+                tournamentId: { not: tournamentId },
+                status: {
+                  in: [RegistrationStatus.PENDING, RegistrationStatus.APPROVED],
+                },
+                tournament: {
+                  deletedAt: null,
+                  status: {
+                    in: [
+                      TournamentStatus.REGISTRATION_OPEN,
+                      TournamentStatus.ONGOING,
+                    ],
+                  },
+                },
+              },
+              select: {
+                id: true,
+                tournament: {
+                  select: {
+                    id: true,
+                    name: true,
+                    startDate: true,
+                    endDate: true,
+                    entryFee: true,
+                    currency: true,
+                    status: true,
+                  },
+                },
+              },
+            }),
+            tx.coachingBooking.findMany({
+              where: {
+                playerId: userId,
+                scheduledStart: { gte: targetStart, lte: targetEnd },
+                OR: [
+                  { status: CoachingBookingStatus.CONFIRMED },
+                  {
+                    status: CoachingBookingStatus.PENDING_PAYMENT,
+                    createdAt: { gte: new Date(Date.now() - 30 * 60 * 1000) },
+                  },
+                ],
+              },
+              select: {
+                id: true,
+                scheduledStart: true,
+                scheduledEnd: true,
+                totalPaidAmount: true,
+                grossAmount: true,
+                currency: true,
+                status: true,
+                service: { select: { title: true } },
+                pro: { select: { firstName: true, lastName: true } },
+              },
+              orderBy: { scheduledStart: 'asc' },
+              take: 1,
+            }),
+          ]);
+
+          const overlappingReg = existingRegs.find((r) => {
+            if (!r.tournament?.startDate) return false;
+            const rStart = toDayStartUtc(new Date(r.tournament.startDate));
+            const rEnd = toDayEndUtc(
+              new Date(r.tournament.endDate || r.tournament.startDate),
+            );
+            return targetStart <= rEnd && rStart <= targetEnd;
+          });
+
+          if (overlappingReg) {
+            const t = overlappingReg.tournament;
+            const isOngoing = t.status === TournamentStatus.ONGOING;
+            throw new ConflictException({
+              code: 'SCHEDULE_CONFLICT',
+              conflictType: 'TOURNAMENT',
+              id: t.id,
+              title: t.name,
+              startDate: t.startDate,
+              endDate: t.endDate || t.startDate,
+              amount: Number(t.entryFee ?? 0),
+              currency: t.currency || 'NGN',
+              status: t.status,
+              isOngoing,
+              message: isOngoing
+                ? `You have an ongoing tournament (${t.name}) on this day.`
+                : `You already have a registered tournament (${t.name}) on this day.`,
+            });
+          }
+
+          const overlappingBooking = existingBookings[0];
+          if (overlappingBooking) {
+            const proName =
+              `${overlappingBooking.pro?.firstName || ''} ${overlappingBooking.pro?.lastName || ''}`.trim() ||
+              'Club Pro';
+            const title = overlappingBooking.service?.title || 'Pro Coaching Session';
+            throw new ConflictException({
+              code: 'SCHEDULE_CONFLICT',
+              conflictType: 'COACHING_BOOKING',
+              id: overlappingBooking.id,
+              title,
+              proName,
+              startDate: overlappingBooking.scheduledStart,
+              endDate: overlappingBooking.scheduledEnd,
+              amount: Number(overlappingBooking.totalPaidAmount ?? overlappingBooking.grossAmount ?? 0),
+              currency: overlappingBooking.currency || 'NGN',
+              status: overlappingBooking.status,
+              isOngoing: false,
+              message: `You have a Pro lesson (${title} with ${proName}) booked on this day.`,
+            });
+          }
         }
 
         // 5. Validate Eligibility (Player Type)

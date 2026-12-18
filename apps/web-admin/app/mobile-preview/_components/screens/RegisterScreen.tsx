@@ -756,7 +756,9 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
 
                   {/* Home Golf Club */}
                   <div>
-                    <label className="text-[13px] font-normal text-[#0f3d2e]/75 block mb-1.5">Home Golf Club</label>
+                    <label className="text-[13px] font-normal text-[#0f3d2e]/75 block mb-1.5">
+                      Home Golf Club <span className="text-rose-500">*</span>
+                    </label>
                     <div className="relative">
                       <MapPin className="h-4 w-4 text-[#5B6B7F] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input

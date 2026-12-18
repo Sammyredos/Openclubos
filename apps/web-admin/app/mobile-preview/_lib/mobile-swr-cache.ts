@@ -15,8 +15,12 @@ const leaderboardInflight = new Map<string, Promise<any>>();
 const handicapCache = new Map<string, CacheEntry<any>>();
 const handicapInflight = new Map<string, Promise<any>>();
 
+const memberProfileCache = new Map<string, CacheEntry<any>>();
+const memberProfileInflight = new Map<string, Promise<any>>();
+
 const LEADERBOARD_TTL_MS = 15_000;
 const HANDICAP_TTL_MS = 60_000;
+const MEMBER_PROFILE_TTL_MS = 60_000;
 
 export function getCachedTournamentLeaderboard(tournamentId: string): any | null {
   const hit = leaderboardCache.get(tournamentId);
@@ -61,6 +65,57 @@ export async function fetchTournamentLeaderboardCached(
 export function getCachedHandicapProfile(userId: string): any | null {
   const hit = handicapCache.get(userId);
   return hit ? hit.data : null;
+}
+
+export function setCachedHandicapProfile(userId: string, data: any): void {
+  if (!userId || !data) return;
+  if (handicapCache.size > 100) handicapCache.clear();
+  handicapCache.set(userId, { data, fetchedAt: Date.now() });
+}
+
+export function getCachedMemberProfile(userId: string): any | null {
+  const hit = memberProfileCache.get(userId);
+  return hit ? hit.data : null;
+}
+
+export async function fetchMemberProfileCached(
+  userId: string,
+  backendBase: string,
+  token?: string | null,
+  options?: { force?: boolean },
+): Promise<any | null> {
+  if (!userId) return null;
+  const hit = memberProfileCache.get(userId);
+  if (!options?.force && hit && Date.now() - hit.fetchedAt < MEMBER_PROFILE_TTL_MS) {
+    return hit.data;
+  }
+  const existing = memberProfileInflight.get(userId);
+  if (existing) return existing;
+
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const promise = fetch(`${backendBase}/members/profile/${encodeURIComponent(userId)}`, {
+    credentials: "include",
+    headers,
+    cache: "no-store",
+  })
+    .then(async (res) => {
+      if (!res.ok) return null;
+      const data = await res.json().catch(() => null);
+      if (data) {
+        if (memberProfileCache.size > 100) memberProfileCache.clear();
+        memberProfileCache.set(userId, { data, fetchedAt: Date.now() });
+      }
+      return data;
+    })
+    .catch(() => null)
+    .finally(() => {
+      memberProfileInflight.delete(userId);
+    });
+
+  memberProfileInflight.set(userId, promise);
+  return promise;
 }
 
 export async function fetchHandicapProfileCached(

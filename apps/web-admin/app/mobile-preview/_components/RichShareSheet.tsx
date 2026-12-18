@@ -120,7 +120,7 @@ async function buildBrandedSharePng(payload: RichSharePayload): Promise<Blob> {
 
   // Title
   ctx.fillStyle = "#ffffff";
-  ctx.font = "700 58px Georgia, serif";
+  ctx.font = "700 58px 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif";
   const titleLines = wrapCanvasText(ctx, payload.title, W - 240, 2);
   let y = 308;
   for (const line of titleLines) {
@@ -152,7 +152,7 @@ async function buildBrandedSharePng(payload: RichSharePayload): Promise<Blob> {
       ctx.fillText(payload.heroLabel.toUpperCase(), 164, y + 60);
     }
     ctx.fillStyle = "#0f3d2e";
-    ctx.font = "700 84px Georgia, serif";
+    ctx.font = "700 84px 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif";
     ctx.fillText(payload.heroValue.slice(0, 18), 164, y + 160);
     y += 248;
   }
@@ -301,7 +301,7 @@ export function RichShareSheet({ payload, onClose, showToast }: RichShareSheetPr
             </span>
             <h3
               className="font-serif text-[20px] font-bold text-[#0f3d2e] truncate"
-              style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              style={{ fontFamily: "'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', sans-serif" }}
             >
               {payload.title}
             </h3>
@@ -324,7 +324,7 @@ export function RichShareSheet({ payload, onClose, showToast }: RichShareSheetPr
             </span>
             <p
               className="font-serif text-[17px] font-bold truncate mt-0.5"
-              style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              style={{ fontFamily: "'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', sans-serif" }}
             >
               {payload.heroValue || payload.title}
             </p>

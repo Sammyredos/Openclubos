@@ -84,7 +84,7 @@ export function ConventionalCalendarModal({
           <div>
             <h3
               className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug"
-              style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              style={{ fontFamily: "'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', sans-serif" }}
             >
               {title}
             </h3>

@@ -3,10 +3,10 @@ import { Type } from 'class-transformer';
 
 export class RegisterOrganizationDto {
   @IsString()
-  organizationName: string;
+  organizationName!: string;
 
   @IsString()
-  organizationType: string;
+  organizationType!: string;
 
   @IsString()
   @IsOptional()
@@ -17,13 +17,13 @@ export class RegisterOrganizationDto {
   organizationLogo?: string;
 
   @IsString()
-  adminFirstName: string;
+  adminFirstName!: string;
 
   @IsString()
-  adminMiddleName: string;
+  adminMiddleName!: string;
 
   @IsString()
-  adminLastName: string;
+  adminLastName!: string;
 
   @IsString()
   @IsOptional()
@@ -34,11 +34,11 @@ export class RegisterOrganizationDto {
   adminPhone?: string;
 
   @IsEmail()
-  adminEmail: string;
+  adminEmail!: string;
 
   @IsString()
   @MinLength(8)
-  adminPassword: string;
+  adminPassword!: string;
 
   @IsString()
   @IsOptional()

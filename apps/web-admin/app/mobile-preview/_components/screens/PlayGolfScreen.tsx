@@ -174,6 +174,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     renderBottomNav,
     liveTournaments = [],
     registeredTournamentIds = [],
+    setSelectedTournamentIndex,
     pendingPlayGolfTarget = null,
     setPendingPlayGolfTarget,
   } = ctx;
@@ -3771,7 +3772,15 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
         {activeOfficialTournament && (
           <button
             type="button"
-            onClick={() => switchScreen("scoring")}
+            onClick={() => {
+              const targetIdx = liveTournaments.findIndex(
+                (t: any) => t.id === activeOfficialTournament.id,
+              );
+              if (targetIdx >= 0 && typeof setSelectedTournamentIndex === "function") {
+                setSelectedTournamentIndex(targetIdx);
+              }
+              switchScreen("scoring");
+            }}
             className="mt-3.5 w-full rounded-full bg-[#0f3d2e] text-white px-4 py-2.5 flex items-center justify-between gap-2 shadow-sm cursor-pointer shrink-0"
           >
             <div className="flex items-center gap-2 min-w-0">

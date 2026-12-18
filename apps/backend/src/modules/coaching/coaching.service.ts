@@ -13,6 +13,8 @@ import {
   CoachingPaymentStatus,
   PlayerClassification,
   ProPayoutStatus,
+  RegistrationStatus,
+  TournamentStatus,
   UserRole,
 } from '@prisma/client';
 import { PrismaService } from '../../common/prisma.service';
@@ -391,7 +393,7 @@ export class CoachingService {
       const matchedCourseNames = new Set<string>();
       const matchedCourseNormKeys = new Set<string>();
 
-      const clubEntries = clubs
+      const rawClubEntries = clubs
         .filter((club) => {
           const stats = proStatsByClub.get(club.id);
           if ((stats?.verifiedProsCount || 0) > 0) return true;
@@ -419,6 +421,31 @@ export class CoachingService {
             bookableProsCount: stats?.bookableProsCount || 0,
           };
         });
+
+      // Deduplicate Club rows that share the same normalized name (e.g. "Ikoyi Club Golf Course" vs "Ikoyi Club Golf Club"),
+      // keeping the entry with more verified pros, bookable pros, or richer city/state metadata.
+      const dedupedClubMap = new Map<string, (typeof rawClubEntries)[number]>();
+      for (const entry of rawClubEntries) {
+        const key = normKey(entry.name) || entry.name.trim().toLowerCase();
+        const existing = dedupedClubMap.get(key);
+        if (!existing) {
+          dedupedClubMap.set(key, entry);
+          continue;
+        }
+        const entryLocScore = (entry.city ? 1 : 0) + (entry.state ? 1 : 0);
+        const existingLocScore = (existing.city ? 1 : 0) + (existing.state ? 1 : 0);
+        const entryWins =
+          entry.verifiedProsCount > existing.verifiedProsCount ||
+          (entry.verifiedProsCount === existing.verifiedProsCount &&
+            entry.bookableProsCount > existing.bookableProsCount) ||
+          (entry.verifiedProsCount === existing.verifiedProsCount &&
+            entry.bookableProsCount === existing.bookableProsCount &&
+            entryLocScore > existingLocScore);
+        if (entryWins) {
+          dedupedClubMap.set(key, entry);
+        }
+      }
+      const clubEntries = Array.from(dedupedClubMap.values());
 
       const courseOnlyEntries = courses
         .filter((c) => {
@@ -464,6 +491,73 @@ export class CoachingService {
       };
     }
     return allClubs;
+  }
+
+  /** Hard-blocks Pro coaching bookings/reschedules on any calendar day the player has an active tournament. */
+  private async assertNoTournamentConflictForDate(playerId: string, lessonDate: Date) {
+    const toDayStartUtc = (d: Date) =>
+      new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 0, 0, 0, 0));
+    const toDayEndUtc = (d: Date) =>
+      new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 23, 59, 59, 999));
+
+    const lessonStart = toDayStartUtc(lessonDate);
+    const lessonEnd = toDayEndUtc(lessonDate);
+
+    const regs = await this.prisma.registration.findMany({
+      where: {
+        userId: playerId,
+        status: { in: [RegistrationStatus.PENDING, RegistrationStatus.APPROVED] },
+        tournament: {
+          deletedAt: null,
+          status: {
+            in: [
+              TournamentStatus.REGISTRATION_OPEN,
+              TournamentStatus.ONGOING,
+            ],
+          },
+        },
+      },
+      select: {
+        tournament: {
+          select: {
+            id: true,
+            name: true,
+            startDate: true,
+            endDate: true,
+            entryFee: true,
+            currency: true,
+            status: true,
+          },
+        },
+      },
+    });
+
+    const clash = regs.find((r) => {
+      if (!r.tournament?.startDate) return false;
+      const tStart = toDayStartUtc(new Date(r.tournament.startDate));
+      const tEnd = toDayEndUtc(new Date(r.tournament.endDate || r.tournament.startDate));
+      return lessonStart <= tEnd && tStart <= lessonEnd;
+    });
+
+    if (clash) {
+      const t = clash.tournament;
+      const isOngoing = t.status === TournamentStatus.ONGOING;
+      throw new ConflictException({
+        code: 'SCHEDULE_CONFLICT',
+        conflictType: 'TOURNAMENT',
+        id: t.id,
+        title: t.name,
+        startDate: t.startDate,
+        endDate: t.endDate || t.startDate,
+        amount: Number(t.entryFee ?? 0),
+        currency: t.currency || 'NGN',
+        status: t.status,
+        isOngoing,
+        message: isOngoing
+          ? `You have an ongoing tournament (${t.name}) on this day.`
+          : `You already have a registered tournament (${t.name}) on this day.`,
+      });
+    }
   }
 
   /** Serves a Club's logo image (decoded from data URI or 302 redirect) with immutable-friendly ETag caching. */
@@ -993,6 +1087,8 @@ export class CoachingService {
       throw new ConflictException('The Pro is unavailable during this time slot.');
     }
 
+    await this.assertNoTournamentConflictForDate(playerId, start);
+
     // Optional redemption of an existing multi-session CoachingPack credit (free instant booking)
     if (dto.packId) {
       const pack = await this.prisma.coachingPack.findFirst({
@@ -1505,6 +1601,10 @@ export class CoachingService {
       return proposed;
     }
 
+    if (!isBookingPro) {
+      await this.assertNoTournamentConflictForDate(booking.playerId, nextStart);
+    }
+
     const updated = await this.prisma.coachingBooking.update({
       where: { id: booking.id },
       data: {
@@ -1631,6 +1731,8 @@ export class CoachingService {
         throw new BadRequestException('This proposed time has expired. Your original lesson time is unchanged.');
       }
       await this.assertRescheduleSlotFree(booking.id, booking.proId, booking.proposedStart, booking.proposedEnd);
+      await this.assertNoTournamentConflictForDate(booking.playerId, booking.proposedStart);
+
       const updated = await this.prisma.coachingBooking.update({
         where: { id: booking.id },
         data: {

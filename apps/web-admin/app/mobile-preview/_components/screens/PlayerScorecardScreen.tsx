@@ -86,7 +86,10 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
     const picked = selectedPlayerForScorecard || activeCompetitorsData[0] || null;
     if (!picked) return null;
     const isPlayGolfPicked = Boolean(
-      picked.sessionId || picked.mode === "casual" || picked.mode === "mini",
+      picked.sessionId ||
+        picked.mode === "casual" ||
+        picked.mode === "mini" ||
+        picked.mode === "tournament",
     );
     if (isPlayGolfPicked) return picked;
     const matchedLive = activeCompetitorsData.find(
@@ -104,7 +107,10 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
   }, [baseCompetitor, liveSessionOverride]);
 
   const isPlayGolfCard = Boolean(
-    competitor?.sessionId || competitor?.mode === "casual" || competitor?.mode === "mini",
+    competitor?.sessionId ||
+      competitor?.mode === "casual" ||
+      competitor?.mode === "mini" ||
+      competitor?.mode === "tournament",
   );
   const tournamentId = isPlayGolfCard ? null : (competitor?.tournamentId || activeTournament?.id || null);
   const sessionId = competitor?.sessionId || null;

@@ -201,6 +201,9 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
   const [completedPlayGolfItems, setCompletedPlayGolfItems] = useState<any[]>(
     () => initialPgSlices.completedPlayGolfItems,
   );
+  const [loadingPlayGolf, setLoadingPlayGolf] = useState<boolean>(
+    () => !getCachedPlayGolfSessions(),
+  );
   const [selectedPlayGolfDetail, setSelectedPlayGolfDetail] = useState<{
     kind: "casual" | "mini";
     loading: boolean;
@@ -265,10 +268,12 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
     const cached = getCachedPlayGolfSessions();
     if (cached) {
       applySnapshot(cached.rounds, cached.minis);
+      setLoadingPlayGolf(false);
     }
 
     const unsubscribe = subscribePlayGolfSessions((snap) => {
       applySnapshot(snap.rounds, snap.minis);
+      setLoadingPlayGolf(false);
     });
 
     if (targetScreen !== "my-rounds") {
@@ -283,6 +288,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
       setUpcomingMiniTournaments([]);
       setInProgressNormalRounds([]);
       setCompletedPlayGolfItems([]);
+      setLoadingPlayGolf(false);
       return () => unsubscribe();
     }
 
@@ -290,7 +296,10 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
     void fetchMyPlayGolfSessionsShared(token, {
       allowCookieAuth: Boolean(authenticatedPlayer?.id),
     }).then(({ rounds, minis }) => {
-      if (!cancelled) applySnapshot(rounds, minis);
+      if (!cancelled) {
+        applySnapshot(rounds, minis);
+        setLoadingPlayGolf(false);
+      }
     });
 
     return () => {
@@ -1352,6 +1361,22 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
               )}
             </>
           ) : (
+            loadingPlayGolf ? (
+              <section className="px-4 mt-4 space-y-3" aria-label="Loading upcoming rounds">
+                {[0, 1].map((i) => (
+                  <div
+                    key={i}
+                    className="rounded-[22px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 flex items-center gap-3.5 animate-pulse"
+                  >
+                    <div className="w-12 h-12 rounded-[14px] bg-[#0f3d2e]/10 shrink-0" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-4 w-44 rounded bg-[#0f3d2e]/12" />
+                      <div className="h-3 w-28 rounded bg-[#0f3d2e]/8" />
+                    </div>
+                  </div>
+                ))}
+              </section>
+            ) : (
             /* Empty Upcoming State (Seamless #f5f1e6 page background + Champagne Gold double halo) */
             <section className="px-6 mt-8">
               <div className="bg-[#f5f1e6] py-6 text-center">
@@ -1379,6 +1404,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                 </button>
               </div>
             </section>
+            )
           )
         ) : (
           /* 4. COMPLETED TAB */
@@ -1504,6 +1530,22 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                   </div>
                 )}
               </>
+            ) : loadingPlayGolf ? (
+              <div className="space-y-3" aria-label="Loading completed rounds">
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="rounded-[22px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 flex items-center gap-3.5 animate-pulse"
+                  >
+                    <div className="w-12 h-12 rounded-[14px] bg-[#0f3d2e]/10 shrink-0" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-4 w-44 rounded bg-[#0f3d2e]/12" />
+                      <div className="h-3 w-28 rounded bg-[#0f3d2e]/8" />
+                    </div>
+                    <div className="h-7 w-10 rounded bg-[#0f3d2e]/10 shrink-0" />
+                  </div>
+                ))}
+              </div>
             ) : (
               <div className="bg-[#f5f1e6] px-2 py-10 text-center">
                 <div className="w-[100px] h-[100px] rounded-[32px] bg-[#E5C158]/30 grid place-items-center mx-auto mb-5">
