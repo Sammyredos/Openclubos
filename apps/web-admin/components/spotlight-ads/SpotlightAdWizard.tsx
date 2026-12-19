@@ -719,7 +719,7 @@ export function SpotlightAdWizard({
                                     "font-serif text-[21px] font-bold tracking-tight leading-tight break-words",
                                     activeTheme.headlineText,
                                   )}
-                                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                                  style={{ fontFamily: "'Satoshi', sans-serif" }}
                                 >
                                   {headline.trim() || "Lagos Open 2027"}
                                 </h3>

@@ -11,15 +11,20 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <div className="mobile-preview-editorial font-sans text-[#0f3d2e]">
       <style>{`
         .mobile-preview-editorial,
-        .mobile-preview-editorial .font-sans {
-          font-family: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif !important;
+        .mobile-preview-editorial .font-sans,
+        .mobile-preview-editorial .font-serif,
+        .mobile-preview-editorial h1,
+        .mobile-preview-editorial h2,
+        .mobile-preview-editorial h3,
+        .mobile-preview-editorial h4,
+        .mobile-preview-editorial [style*="font-family"] {
+          font-family: 'Satoshi', -apple-system, BlinkMacSystemFont, sans-serif !important;
         }
         .mobile-preview-editorial .font-serif,
         .mobile-preview-editorial h1,
         .mobile-preview-editorial h2,
         .mobile-preview-editorial h3,
         .mobile-preview-editorial h4 {
-          font-family: 'Fraunces Variable', 'Fraunces', Georgia, serif !important;
           letter-spacing: -0.02em;
         }
         .mobile-preview-editorial .font-bold {
@@ -30,6 +35,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         }
         .mobile-preview-editorial .font-black {
           font-weight: 800 !important;
+        }
+        .mobile-preview-editorial span.rounded-full:not(.whitespace-normal),
+        .mobile-preview-editorial .tabular-nums:not(.whitespace-normal) {
+          white-space: nowrap;
         }
       `}</style>
       <Suspense fallback={<div className="min-h-screen bg-[#f5f1e6]" />}>

@@ -450,10 +450,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
     >
       {/* Section Header */}
       <div className="flex items-center justify-between mb-2.5">
-        <h3
-          className="font-serif text-[20px] font-bold text-[#0f3d2e] tracking-tight"
-          style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-        >
+        <h3 className="font-serif text-[17px] font-bold text-[#0f3d2e] tracking-tight">
           My Rounds
         </h3>
         <button
@@ -759,10 +756,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                     PLAYING NOW
                   </span>
                 </div>
-                <h3
-                  className="font-serif text-[21px] font-bold text-[#0f3d2e] tracking-tight leading-tight"
-                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                >
+                <h3 className="font-serif text-[17px] font-bold text-[#0f3d2e] tracking-tight leading-tight">
                   Friends on the Course
                 </h3>
               </div>
@@ -1436,7 +1430,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                 <div className="w-full px-4 pt-3 pb-1" id="featured">
                   {/* Section Header */}
                   <div className="flex items-center justify-between mb-3">
-                    <h3 className="font-serif text-[20px] font-bold text-[#0f3d2e] tracking-tight">
+                    <h3 className="font-serif text-[17px] font-bold text-[#0f3d2e] tracking-tight">
                       {sectionTitle}
                     </h3>
                     <button

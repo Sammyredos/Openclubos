@@ -1,10 +1,18 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: 'Satoshi';
+  src: url('/fonts/satoshi/Satoshi-Variable.woff2') format('woff2');
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 @theme inline {
   --font-sans: 'DM Sans Variable', 'DM Sans', var(--font-dm-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-dm-sans: 'DM Sans Variable', 'DM Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-plus-jakarta: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-serif: 'Fraunces Variable', 'Fraunces', var(--font-fraunces), Georgia, serif;
+  --font-satoshi: 'Satoshi', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: 'Satoshi', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -489,11 +497,11 @@ body {
   font-size: 15px;
 }
 
-/* Mobile App Screen Typography (Plus Jakarta Sans body + Fraunces editorial serif headings) */
+/* Mobile App Screen Typography (Satoshi A-Z) */
 [data-mobile-screen],
 .mobile-preview-container,
 .mobile-simulator-viewport {
-  font-family: var(--font-plus-jakarta), 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-satoshi), 'Satoshi', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
 .nav-link.active {
@@ -591,10 +599,13 @@ body {
 
 /* Breathable directional arrow cues for horizontal scrollers */
 @keyframes scroll-breathe-right {
-  0%, 100% {
+
+  0%,
+  100% {
     transform: translateX(0) scale(1);
     opacity: 0.72;
   }
+
   50% {
     transform: translateX(2.5px) scale(1.1);
     opacity: 1;
@@ -602,10 +613,13 @@ body {
 }
 
 @keyframes scroll-breathe-left {
-  0%, 100% {
+
+  0%,
+  100% {
     transform: translateX(0) scale(1);
     opacity: 0.72;
   }
+
   50% {
     transform: translateX(-2.5px) scale(1.1);
     opacity: 1;
@@ -621,6 +635,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .animate-scroll-breathe-right,
   .animate-scroll-breathe-left {
     animation: none;

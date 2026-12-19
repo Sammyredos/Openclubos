@@ -1213,7 +1213,7 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                                         navigator.clipboard.writeText(`${currentOrigin}/invite/${inviteCode}?ref=${encodeURIComponent(contact.phone)}`);
                                       }
                                       showToast(
-                                        `Invite link copied for ${contact.name}! Send via SMS or WhatsApp.`,
+                                        `Invite link copied for ${contact.name}!`,
                                         "success",
                                         "INVITE LINK READY"
                                       );

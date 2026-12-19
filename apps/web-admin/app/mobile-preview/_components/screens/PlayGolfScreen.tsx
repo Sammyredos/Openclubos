@@ -2781,42 +2781,6 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
 
                   <button
                     type="button"
-                    onClick={() => {
-                      const inviteText = `Join my OpenClubOS Mini Tournament "${activeMini.name}" at ${activeMini.course.name}! Use join code: ${activeMini.joinCode}`;
-                      const waUrl = `https://wa.me/?text=${encodeURIComponent(inviteText)}`;
-                      window.open(waUrl, "_blank", "noopener,noreferrer");
-                    }}
-                    className="w-full h-11 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[13px] font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
-                  >
-                    <Share2 className="w-4 h-4 text-[#c9f26b]" />
-                    <span>Share via WhatsApp</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const inviteText = `Join my OpenClubOS Mini Tournament "${activeMini.name}" at ${activeMini.course.name}! Use join code: ${activeMini.joinCode}`;
-                      const res = await nativeShare({
-                        title: activeMini.name,
-                        text: inviteText,
-                        dialogTitle: `Invite Players to ${activeMini.name}`,
-                      });
-                      if (res === "copied") {
-                        showToast?.("Invite message & join code copied!", "success", "COPIED");
-                        setShowShareInviteSheet(false);
-                      } else if (res === "shared") {
-                        showToast?.("Invite shared!", "success", "SHARED");
-                        setShowShareInviteSheet(false);
-                      }
-                    }}
-                    className="w-full h-11 rounded-full bg-[#c9f26b] hover:brightness-95 text-[#0f3d2e] text-[13px] font-bold flex items-center justify-center gap-2 cursor-pointer transition-all"
-                  >
-                    <Share2 className="w-4 h-4" />
-                    <span>Share with Other Apps</span>
-                  </button>
-
-                  <button
-                    type="button"
                     onClick={async () => {
                       const inviteText = `Join my OpenClubOS Mini Tournament "${activeMini.name}" at ${activeMini.course.name}! Use join code: ${activeMini.joinCode}`;
                       const ok = await copyTextReliably(inviteText);
@@ -3556,26 +3520,20 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                       : "border-[#0f3d2e]/10 hover:border-[#0f3d2e]/30"
                       }`}
                   >
-                    <div className="w-12 h-12 rounded-2xl bg-[#c9f26b] border border-[#0f3d2e]/10 flex flex-col items-center justify-center text-[#0f3d2e] shrink-0 leading-none">
-                      <span
-                        className="font-serif text-[14px] font-bold tracking-tight tabular-nums"
-                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                      >
+                    <div className="w-[56px] h-[54px] px-1 rounded-2xl bg-[#c9f26b] border border-[#0f3d2e]/10 flex flex-col items-center justify-center text-[#0f3d2e] shrink-0 leading-none">
+                      <span className="text-[13px] font-bold tracking-tight tabular-nums whitespace-nowrap">
                         {opt.badgeTop}
                       </span>
-                      <span className="text-[8.5px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f] mt-0.5">
+                      <span className="text-[8.5px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f] mt-1 whitespace-nowrap">
                         {opt.badgeSub}
                       </span>
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="font-serif text-[16px] font-bold text-[#0f3d2e]"
-                          style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                        >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-[15.5px] font-bold text-[#0f3d2e] truncate">
                           {opt.title}
                         </span>
-                        <span className="px-2 py-0.5 rounded-full bg-[#f5f1e6] text-[#1f6b4f] text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-[#f5f1e6] text-[#1f6b4f] text-[10px] font-bold whitespace-nowrap shrink-0">
                           {opt.duration}
                         </span>
                       </div>

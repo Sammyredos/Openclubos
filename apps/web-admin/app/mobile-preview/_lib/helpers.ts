@@ -436,15 +436,41 @@ export async function nativeShare(options: NativeShareOptions): Promise<NativeSh
   const url = options.url?.trim() || undefined;
   const dialogTitle = options.dialogTitle?.trim() || title;
 
-  // 1. Native Capacitor Share Sheet (@capacitor/share)
+  // 1. Native Capacitor Share Sheet (@capacitor/share + @capacitor/filesystem for real files)
   try {
     const cap = (window as any).Capacitor;
     const capShare = cap?.Plugins?.Share;
     if (cap?.isNativePlatform?.() && typeof capShare?.share === "function") {
+      let fileUris: string[] | undefined;
+      const fsPlugin = cap?.Plugins?.Filesystem;
+      if (options.files && options.files.length > 0 && fsPlugin && typeof fsPlugin.writeFile === "function") {
+        const writtenUris: string[] = [];
+        for (const f of options.files) {
+          const base64Data = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+              const s = String(reader.result || "");
+              const comma = s.indexOf(",");
+              resolve(comma >= 0 ? s.slice(comma + 1) : s);
+            };
+            reader.onerror = () => reject(new Error("Could not encode file"));
+            reader.readAsDataURL(f);
+          });
+          const res = await fsPlugin.writeFile({
+            path: f.name || `OpenClubOS-Share-${Date.now()}`,
+            data: base64Data,
+            directory: "CACHE",
+          });
+          if (res?.uri) writtenUris.push(res.uri);
+        }
+        if (writtenUris.length > 0) fileUris = writtenUris;
+      }
+
       await capShare.share({
         title,
         text: text || undefined,
-        url,
+        url: fileUris ? undefined : url,
+        files: fileUris,
         dialogTitle,
       });
       return "shared";

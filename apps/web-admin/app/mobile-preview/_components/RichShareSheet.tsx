@@ -1,13 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Copy,
   Download,
   FileText,
   Image as ImageIcon,
-  MessageCircle,
-  Share2,
+  Loader2,
   X,
 } from "lucide-react";
 import { copyTextToClipboard } from "../_lib/helpers";
@@ -34,7 +33,9 @@ interface RichShareSheetProps {
 async function loadImageEl(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new Image();
-    img.crossOrigin = "anonymous";
+    if (!src.startsWith("data:") && !src.startsWith("blob:")) {
+      img.crossOrigin = "anonymous";
+    }
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
     img.src = src;
@@ -81,13 +82,53 @@ function wrapCanvasText(
   return lines;
 }
 
-async function buildBrandedSharePng(payload: RichSharePayload): Promise<Blob> {
+function dataUrlToBlob(dataUrl: string, fallbackMime = "image/png"): Blob {
+  const parts = dataUrl.split(",");
+  const mimeMatch = parts[0]?.match(/:(.*?);/);
+  const mime = mimeMatch ? mimeMatch[1] : fallbackMime;
+  const bin = atob(parts[1] || "");
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mime });
+}
+
+async function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const str = String(reader.result || "");
+      const idx = str.indexOf(",");
+      resolve(idx >= 0 ? str.slice(idx + 1) : str);
+    };
+    reader.onerror = () => reject(new Error("Could not encode file"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function buildBrandedSharePng(
+  payload: RichSharePayload,
+): Promise<{ blob: Blob; dataUrl: string }> {
   const W = 1080;
   const H = 1350;
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas 2D context unavailable");
+
+  // Wait briefly for web fonts if supported
+  try {
+    if (typeof document !== "undefined" && (document as any).fonts?.ready) {
+      await Promise.race([
+        (document as any).fonts.ready,
+        new Promise((r) => setTimeout(r, 400)),
+      ]);
+    }
+  } catch {
+    // ignore
+  }
 
   // Warm editorial cream canvas
   ctx.fillStyle = "#f5f1e6";
@@ -98,7 +139,7 @@ async function buildBrandedSharePng(payload: RichSharePayload): Promise<Blob> {
   ctx.fillStyle = "#0f3d2e";
   ctx.fill();
 
-  // Subtle decorative emerald glow
+  // Subtle decorative lime glow
   const grad = ctx.createRadialGradient(W - 140, 160, 40, W - 140, 160, 460);
   grad.addColorStop(0, "rgba(201, 242, 107, 0.22)");
   grad.addColorStop(1, "rgba(201, 242, 107, 0)");
@@ -110,17 +151,17 @@ async function buildBrandedSharePng(payload: RichSharePayload): Promise<Blob> {
   ctx.fillStyle = "#c9f26b";
   ctx.fill();
   ctx.fillStyle = "#0f3d2e";
-  ctx.font = "800 22px Inter, system-ui, sans-serif";
+  ctx.font = "800 22px 'Satoshi', system-ui, sans-serif";
   ctx.fillText("OPENCLUBOS", 160, 158);
 
   // Eyebrow
   ctx.fillStyle = "rgba(201, 242, 107, 0.9)";
-  ctx.font = "700 22px Inter, system-ui, sans-serif";
-  ctx.fillText(payload.eyebrow.toUpperCase(), 120, 238);
+  ctx.font = "700 22px 'Satoshi', system-ui, sans-serif";
+  ctx.fillText(String(payload.eyebrow || "").toUpperCase(), 120, 238);
 
   // Title
   ctx.fillStyle = "#ffffff";
-  ctx.font = "700 58px 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.font = "700 58px 'Satoshi', system-ui, sans-serif";
   const titleLines = wrapCanvasText(ctx, payload.title, W - 240, 2);
   let y = 308;
   for (const line of titleLines) {
@@ -131,7 +172,7 @@ async function buildBrandedSharePng(payload: RichSharePayload): Promise<Blob> {
   // Subtitle
   if (payload.subtitle) {
     ctx.fillStyle = "rgba(245, 241, 230, 0.72)";
-    ctx.font = "500 28px Inter, system-ui, sans-serif";
+    ctx.font = "500 28px 'Satoshi', system-ui, sans-serif";
     const subLines = wrapCanvasText(ctx, payload.subtitle, W - 240, 2);
     y += 8;
     for (const line of subLines) {
@@ -148,12 +189,12 @@ async function buildBrandedSharePng(payload: RichSharePayload): Promise<Blob> {
     ctx.fill();
     if (payload.heroLabel) {
       ctx.fillStyle = "#1f6b4f";
-      ctx.font = "700 22px Inter, system-ui, sans-serif";
+      ctx.font = "700 22px 'Satoshi', system-ui, sans-serif";
       ctx.fillText(payload.heroLabel.toUpperCase(), 164, y + 60);
     }
     ctx.fillStyle = "#0f3d2e";
-    ctx.font = "700 84px 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif";
-    ctx.fillText(payload.heroValue.slice(0, 18), 164, y + 160);
+    ctx.font = "700 84px 'Satoshi', system-ui, sans-serif";
+    ctx.fillText(String(payload.heroValue).slice(0, 18), 164, y + 160);
     y += 248;
   }
 
@@ -173,10 +214,10 @@ async function buildBrandedSharePng(payload: RichSharePayload): Promise<Blob> {
   let dy = y + 28;
   for (const row of details) {
     ctx.fillStyle = "rgba(201, 242, 107, 0.8)";
-    ctx.font = "700 18px Inter, system-ui, sans-serif";
-    ctx.fillText(row.label.toUpperCase(), 120, dy);
+    ctx.font = "700 18px 'Satoshi', system-ui, sans-serif";
+    ctx.fillText(String(row.label || "").toUpperCase(), 120, dy);
     ctx.fillStyle = "#ffffff";
-    ctx.font = "600 28px Inter, system-ui, sans-serif";
+    ctx.font = "600 28px 'Satoshi', system-ui, sans-serif";
     const clipped = wrapCanvasText(ctx, row.value, detailMaxW, 1)[0] || row.value;
     ctx.fillText(clipped, 120, dy + 36);
     dy += 82;
@@ -184,28 +225,29 @@ async function buildBrandedSharePng(payload: RichSharePayload): Promise<Blob> {
 
   // Footer
   ctx.fillStyle = "rgba(245, 241, 230, 0.55)";
-  ctx.font = "500 22px Inter, system-ui, sans-serif";
+  ctx.font = "500 22px 'Satoshi', system-ui, sans-serif";
   ctx.fillText("Shared via OpenClubOS · Golf Operating System", 120, H - 120);
 
-  return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (b) => (b ? resolve(b) : reject(new Error("Could not generate share image"))),
-      "image/png",
-      0.95,
-    );
+  const dataUrl = canvas.toDataURL("image/png", 0.95);
+  const blob = await new Promise<Blob>((resolve) => {
+    try {
+      canvas.toBlob(
+        (b) => resolve(b || dataUrlToBlob(dataUrl, "image/png")),
+        "image/png",
+        0.95,
+      );
+    } catch {
+      resolve(dataUrlToBlob(dataUrl, "image/png"));
+    }
   });
+
+  return { blob, dataUrl };
 }
 
-async function buildBrandedSharePdf(pngBlob: Blob): Promise<Blob> {
+async function buildBrandedSharePdf(pngDataUrl: string): Promise<Blob> {
   const { jsPDF } = await import("jspdf");
-  const dataUrl = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ""));
-    reader.onerror = () => reject(new Error("Could not encode PNG"));
-    reader.readAsDataURL(pngBlob);
-  });
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: [148, 185] });
-  doc.addImage(dataUrl, "PNG", 0, 0, 148, 185);
+  doc.addImage(pngDataUrl, "PNG", 0, 0, 148, 185);
   return doc.output("blob");
 }
 
@@ -214,14 +256,101 @@ function triggerBlobDownload(blob: Blob, filename: string) {
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
+  a.rel = "noopener";
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+/**
+ * Attempts native Capacitor file share (Filesystem + Share plugin) when running
+ * inside the Android/iOS Capacitor wrapper. Returns true if handled natively.
+ */
+async function tryCapacitorNativeFileShare(
+  blob: Blob,
+  fileName: string,
+  title: string,
+  text: string,
+): Promise<boolean> {
+  const cap = (window as any)?.Capacitor;
+  if (!cap || typeof cap.isNativePlatform !== "function" || !cap.isNativePlatform()) {
+    return false;
+  }
+  const sharePlugin = cap.Plugins?.Share;
+  const fsPlugin = cap.Plugins?.Filesystem;
+  if (!sharePlugin || !fsPlugin) {
+    return false;
+  }
+  try {
+    const base64Data = await blobToBase64(blob);
+    const written = await fsPlugin.writeFile({
+      path: fileName,
+      data: base64Data,
+      directory: "CACHE",
+    });
+    const fileUri = written?.uri;
+    if (!fileUri) return false;
+    await sharePlugin.share({
+      title,
+      text,
+      files: [fileUri],
+      dialogTitle: `Share ${title}`,
+    });
+    return true;
+  } catch (err: any) {
+    if (String(err?.message || "").toLowerCase().includes("cancel")) {
+      return true;
+    }
+    return false;
+  }
 }
 
 export function RichShareSheet({ payload, onClose, showToast }: RichShareSheetProps) {
-  const [busyMode, setBusyMode] = useState<"png" | "pdf" | null>(null);
+  const [previewDataUrl, setPreviewDataUrl] = useState<string | null>(null);
+  const [readyPngBlob, setReadyPngBlob] = useState<Blob | null>(null);
+  const [readyPdfBlob, setReadyPdfBlob] = useState<Blob | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const [busyMode, setBusyMode] = useState<"png" | "pdf" | "save" | null>(null);
+
+  // Pre-build both the real PNG image AND PDF as soon as the sheet opens so
+  // tapping Share Image / Share PDF invokes navigator.share({ files }) SYNCHRONOUSLY
+  // inside the user gesture (required by Android Chrome & iOS Safari).
+  useEffect(() => {
+    if (!payload) {
+      setPreviewDataUrl(null);
+      setReadyPngBlob(null);
+      setReadyPdfBlob(null);
+      return;
+    }
+    let cancelled = false;
+    setPreparing(true);
+    setReadyPngBlob(null);
+    setReadyPdfBlob(null);
+    setPreviewDataUrl(null);
+
+    buildBrandedSharePng(payload)
+      .then(async ({ blob, dataUrl }) => {
+        if (cancelled) return;
+        setReadyPngBlob(blob);
+        setPreviewDataUrl(dataUrl);
+        setPreparing(false);
+        try {
+          const pdfBlob = await buildBrandedSharePdf(dataUrl);
+          if (!cancelled) setReadyPdfBlob(pdfBlob);
+        } catch {
+          // Will retry on tap if needed
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setPreparing(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [payload]);
+
   if (!payload) return null;
 
   const fullText = payload.shareUrl
@@ -232,50 +361,90 @@ export function RichShareSheet({ payload, onClose, showToast }: RichShareSheetPr
     if (busyMode) return;
     setBusyMode(kind);
     try {
-      const pngBlob = await buildBrandedSharePng(payload);
-      const blob = kind === "pdf" ? await buildBrandedSharePdf(pngBlob) : pngBlob;
       const ext = kind === "pdf" ? "pdf" : "png";
       const mime = kind === "pdf" ? "application/pdf" : "image/png";
       const fileName = `${payload.fileNameBase}.${ext}`;
+
+      // Reuse pre-built blob to preserve browser user-gesture activation
+      let blob = kind === "pdf" ? readyPdfBlob : readyPngBlob;
+      if (!blob) {
+        const built = readyPngBlob && previewDataUrl
+          ? { blob: readyPngBlob, dataUrl: previewDataUrl }
+          : await buildBrandedSharePng(payload);
+        blob = kind === "pdf" ? await buildBrandedSharePdf(built.dataUrl) : built.blob;
+      }
+
       const file = new File([blob], fileName, { type: mime });
 
-      if (
-        typeof navigator !== "undefined" &&
-        typeof navigator.share === "function" &&
-        typeof navigator.canShare === "function" &&
-        navigator.canShare({ files: [file] })
-      ) {
-        await navigator.share({
-          title: payload.title,
-          text: payload.shareText,
-          files: [file],
-        });
+      // 1. Native Web Share API with real file attachment (works on Android Chrome, iOS Safari, Edge)
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        let canShareFiles = false;
+        try {
+          canShareFiles =
+            typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
+        } catch {
+          canShareFiles = false;
+        }
+        if (canShareFiles) {
+          await navigator.share({
+            title: payload.title,
+            text: payload.shareText,
+            files: [file],
+          });
+          showToast?.(`Shared ${ext.toUpperCase()} card!`, "success", "SHARED");
+          onClose();
+          return;
+        }
+      }
+
+      // 2. Native Capacitor Share (Android/iOS APK)
+      const sharedNatively = await tryCapacitorNativeFileShare(
+        blob,
+        fileName,
+        payload.title,
+        payload.shareText,
+      );
+      if (sharedNatively) {
         showToast?.(`Shared ${ext.toUpperCase()} card!`, "success", "SHARED");
         onClose();
         return;
       }
 
-      // Safe fallback on desktop / WebViews without file-share support: download file directly
+      // 3. Desktop / unsupported WebView fallback: download the real PNG/PDF file directly
       triggerBlobDownload(blob, fileName);
       showToast?.(
-        `Saved ${fileName} — attach it directly in WhatsApp or any app.`,
+        `Saved ${fileName} to your device.`,
         "success",
         kind === "pdf" ? "PDF SAVED" : "IMAGE SAVED",
       );
       onClose();
     } catch (err: any) {
       if (err?.name !== "AbortError") {
-        showToast?.("Could not generate share card right now.", "error", "SHARE FAILED");
+        showToast?.(
+          "Could not share file on this device. Tap Save Image or Copy Text instead.",
+          "error",
+          "SHARE FAILED",
+        );
       }
     } finally {
       setBusyMode(null);
     }
   };
 
-  const handleWhatsApp = () => {
-    const waUrl = `https://wa.me/?text=${encodeURIComponent(fullText)}`;
-    window.open(waUrl, "_blank", "noopener,noreferrer");
-    onClose();
+  const handleSaveImage = async () => {
+    if (busyMode) return;
+    setBusyMode("save");
+    try {
+      const blob = readyPngBlob || (await buildBrandedSharePng(payload)).blob;
+      const fileName = `${payload.fileNameBase}.png`;
+      triggerBlobDownload(blob, fileName);
+      showToast?.(`Saved ${fileName} to your device.`, "success", "IMAGE SAVED");
+      onClose();
+    } catch {
+      showToast?.("Could not save image right now.", "error", "SAVE FAILED");
+    } finally {
+      setBusyMode(null);
+    }
   };
 
   const handleCopy = async () => {
@@ -290,7 +459,7 @@ export function RichShareSheet({ payload, onClose, showToast }: RichShareSheetPr
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[430px] rounded-t-[28px] sm:rounded-[28px] bg-[#f5f1e6] border border-[#0f3d2e]/12 p-5 space-y-4 shadow-2xl"
+        className="w-full max-w-[430px] rounded-t-[28px] sm:rounded-[28px] bg-[#f5f1e6] border border-[#0f3d2e]/12 p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/15 mx-auto" />
@@ -300,8 +469,8 @@ export function RichShareSheet({ payload, onClose, showToast }: RichShareSheetPr
               SHARE CARD
             </span>
             <h3
-              className="font-serif text-[20px] font-bold text-[#0f3d2e] truncate"
-              style={{ fontFamily: "'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', sans-serif" }}
+              className="text-[19px] font-bold text-[#0f3d2e] truncate"
+              style={{ fontFamily: "'Satoshi', sans-serif" }}
             >
               {payload.title}
             </h3>
@@ -316,58 +485,56 @@ export function RichShareSheet({ payload, onClose, showToast }: RichShareSheetPr
           </button>
         </div>
 
-        {/* Mini Editorial Card Preview */}
-        <div className="rounded-[22px] bg-[#0f3d2e] text-white p-4 flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <span className="text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#c9f26b] block">
-              {payload.eyebrow}
-            </span>
-            <p
-              className="font-serif text-[17px] font-bold truncate mt-0.5"
-              style={{ fontFamily: "'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', sans-serif" }}
-            >
-              {payload.heroValue || payload.title}
-            </p>
-            {payload.subtitle && (
-              <p className="text-[11.5px] text-white/70 truncate mt-0.5">{payload.subtitle}</p>
-            )}
-          </div>
-          <div className="w-11 h-11 shrink-0 rounded-[14px] bg-[#c9f26b] text-[#0f3d2e] grid place-items-center">
-            <Share2 className="w-5 h-5" />
-          </div>
+        {/* Real Rendered Share Card Preview (long-pressable on mobile) */}
+        <div className="rounded-[22px] bg-[#0f3d2e]/5 border border-[#0f3d2e]/10 overflow-hidden flex items-center justify-center min-h-[200px]">
+          {previewDataUrl ? (
+            <img
+              src={previewDataUrl}
+              alt={`${payload.title} share card`}
+              className="w-full max-h-[260px] object-contain block"
+            />
+          ) : (
+            <div className="py-12 flex flex-col items-center gap-2 text-[#1f6b4f]">
+              <Loader2 className="w-5 h-5 animate-spin" />
+              <span className="text-[12px] font-semibold">
+                {preparing ? "Preparing share card..." : "Ready to share"}
+              </span>
+            </div>
+          )}
         </div>
 
-        {/* Primary Rich Format Options: Image (PNG) + PDF */}
+        {/* Primary Rich Format Options: Real PNG Image + Real PDF */}
         <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
-            disabled={busyMode !== null}
+            disabled={busyMode !== null || preparing}
             onClick={() => void handleShareFile("png")}
             className="h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55"
           >
             <ImageIcon className="w-4 h-4 text-[#c9f26b]" />
-            <span>{busyMode === "png" ? "Building..." : "Share Image"}</span>
+            <span>{busyMode === "png" ? "Sharing..." : "Share Image"}</span>
           </button>
           <button
             type="button"
-            disabled={busyMode !== null}
+            disabled={busyMode !== null || preparing}
             onClick={() => void handleShareFile("pdf")}
             className="h-12 rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/15 text-[#0f3d2e] text-[13px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55"
           >
             <FileText className="w-4 h-4 text-[#1f6b4f]" />
-            <span>{busyMode === "pdf" ? "Building..." : "Share PDF"}</span>
+            <span>{busyMode === "pdf" ? "Sharing..." : "Share PDF"}</span>
           </button>
         </div>
 
-        {/* Quick Fallbacks: WhatsApp Text + Copy */}
+        {/* Direct Save Image + Copy Text (No WhatsApp button — share directly via OS sheet) */}
         <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
-            onClick={handleWhatsApp}
-            className="h-11 rounded-full bg-[#c9f26b] hover:bg-[#bdf052] text-[#0f3d2e] text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            disabled={busyMode !== null || preparing}
+            onClick={() => void handleSaveImage()}
+            className="h-11 rounded-full bg-[#c9f26b] hover:bg-[#bdf052] text-[#0f3d2e] text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-55"
           >
-            <MessageCircle className="w-4 h-4" />
-            <span>WhatsApp</span>
+            <Download className="w-4 h-4" />
+            <span>{busyMode === "save" ? "Saving..." : "Save Image"}</span>
           </button>
           <button
             type="button"

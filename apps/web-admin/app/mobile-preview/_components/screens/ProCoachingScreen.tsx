@@ -47,7 +47,7 @@ import {
 import { SmartImage } from "@/components/ui/smart-image";
 import { CalendarDaysIcon, PlusIcon as SolidPlusIcon } from "@heroicons/react/24/solid";
 import { getCurrencySymbol, subscribeAdminEvents } from "@/lib/utils";
-import { getTwoInitials } from "../../_lib/helpers";
+import { getTwoInitials, nativeShare } from "../../_lib/helpers";
 import { findTournamentClashForDate } from "../ScheduleClashModal";
 
 type CoachingStep =
@@ -1065,16 +1065,40 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         format === "pdf"
           ? await buildReceiptPdfBlob(receiptData)
           : await buildReceiptPngBlob(receiptData);
+      const ext = format === "pdf" ? "pdf" : "png";
+      const mime = format === "pdf" ? "application/pdf" : "image/png";
+      const fileName = `OpenClubOS-Coaching-${confirmedBooking.bookingCode || "Receipt"}.${ext}`;
+      const file = new File([blob], fileName, { type: mime });
+      const isNative = Boolean((window as any)?.Capacitor?.isNativePlatform?.());
+      const canWebShareFile =
+        typeof navigator !== "undefined" &&
+        typeof navigator.share === "function" &&
+        typeof navigator.canShare === "function" &&
+        navigator.canShare({ files: [file] });
+
+      if (isNative || canWebShareFile) {
+        const res = await nativeShare({
+          title: `Coaching Receipt · ${confirmedBooking.bookingCode || "OpenClubOS"}`,
+          text: `${receiptData.tournamentName} · ${receiptData.amountDisplay}`,
+          dialogTitle: "Share Coaching Receipt",
+          files: [file],
+        });
+        if (res === "shared") {
+          setShowBookingReceiptSheet(false);
+          showToast?.(`Shared ${ext.toUpperCase()} receipt!`, "success", "RECEIPT SHARED");
+          return;
+        }
+        if (res === "cancelled") return;
+      }
+
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `OpenClubOS-Coaching-${confirmedBooking.bookingCode || "Receipt"}.${
-        format === "pdf" ? "pdf" : "png"
-      }`;
+      a.download = fileName;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
       setShowBookingReceiptSheet(false);
       showToast?.(
         `Receipt saved as ${format === "pdf" ? "PDF" : "Image"}`,

@@ -322,15 +322,23 @@ export function renderReceiptCanvas(data: ReceiptExportData): HTMLCanvasElement 
 
 export async function buildReceiptPngBlob(data: ReceiptExportData): Promise<Blob> {
   const canvas = renderReceiptCanvas(data);
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => {
-        if (blob) resolve(blob);
-        else reject(new Error("Could not encode PNG"));
-      },
-      "image/png",
-      1.0
-    );
+  const fallbackFromDataUrl = () => {
+    const dataUrl = canvas.toDataURL("image/png", 1.0);
+    const bytes = base64ToUint8Array(dataUrl.split(",")[1] || "");
+    return new Blob([bytes.buffer as ArrayBuffer], { type: "image/png" });
+  };
+  return new Promise((resolve) => {
+    try {
+      canvas.toBlob(
+        (blob) => {
+          resolve(blob || fallbackFromDataUrl());
+        },
+        "image/png",
+        1.0
+      );
+    } catch {
+      resolve(fallbackFromDataUrl());
+    }
   });
 }
 
