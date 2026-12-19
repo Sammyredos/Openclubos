@@ -91,7 +91,7 @@ export class PlayGolfController {
     return this.playGolfService.abandonCasualRound(req.user.id, id);
   }
 
-  // ── Mini Tournaments (Max 65 Players, 6-Char Join Code, Optional Schedule) ──
+  // ── Mini Tournaments (Max 80 Players, 6-Char Join Code, Optional Schedule) ──
 
   @UseGuards(JwtAuthGuard)
   @Get('mini-tournaments/my')

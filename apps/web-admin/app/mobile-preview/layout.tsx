@@ -18,7 +18,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         .mobile-preview-editorial h3,
         .mobile-preview-editorial h4,
         .mobile-preview-editorial [style*="font-family"] {
-          font-family: 'Satoshi', -apple-system, BlinkMacSystemFont, sans-serif !important;
+          font-family: 'TikTok Sans Variable', 'TikTok Sans', -apple-system, BlinkMacSystemFont, sans-serif !important;
         }
         .mobile-preview-editorial .font-serif,
         .mobile-preview-editorial h1,

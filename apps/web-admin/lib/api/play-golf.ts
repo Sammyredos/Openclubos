@@ -81,6 +81,8 @@ export interface MiniTournamentStanding {
   stablefordPoints: number;
   thru: number;
   rank: number;
+  rankLabel?: string;
+  isFinished?: boolean;
   holeScores: Record<string, HoleScoreEntry>;
   joinedAt: string;
   isWithdrawn?: boolean;

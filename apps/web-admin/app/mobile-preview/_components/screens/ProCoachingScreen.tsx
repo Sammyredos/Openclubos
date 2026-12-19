@@ -3127,7 +3127,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
           <button
             type="button"
             onClick={() => setView("clubs")}
-            className="inline-flex items-center gap-1.5 h-9 bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-medium pl-2 pr-3 rounded-full cursor-pointer active:scale-95 transition-all shrink-0"
+            className="inline-flex items-center gap-1.5 h-10 bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-medium pl-2.5 pr-3.5 rounded-full cursor-pointer active:scale-95 transition-all shrink-0"
           >
             <span className="w-[18px] h-[18px] rounded-full bg-[#c9f26b] grid place-items-center shrink-0">
               <SolidPlusIcon className="w-3 h-3 text-[#0f3d2e]" />

@@ -58,6 +58,7 @@ import {
   type PlayGolfHolesMode,
 } from "@/lib/api/play-golf";
 import { getTwoInitials, copyTextToClipboard, nativeShare } from "../../_lib/helpers";
+import { MiniPlayerScorecardModal } from "../MiniPlayerScorecardModal";
 import { subscribeAdminEvents } from "@/lib/utils";
 
 type PlayGolfView =
@@ -264,6 +265,8 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
   const [cancelTargetMini, setCancelTargetMini] = useState<any | null>(null);
   const [cancellingMini, setCancellingMini] = useState(false);
   const [officiateTarget, setOfficiateTarget] = useState<MiniTournamentStanding | null>(null);
+  const [selectedLeaderboardPlayer, setSelectedLeaderboardPlayer] =
+    useState<MiniTournamentStanding | null>(null);
   const [officiateReason, setOfficiateReason] = useState("");
   const [officiating, setOfficiating] = useState(false);
   const [showStartMiniConfirm, setShowStartMiniConfirm] = useState(false);
@@ -471,9 +474,11 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
 
   const ongoingScoredMini = useMemo(
     () =>
-      activeMinis.find(
-        (m: any) => String(m?.status || "").toUpperCase() === "IN_PROGRESS",
-      ) || null,
+      activeMinis.find((m: any) => {
+        if (String(m?.status || "").toUpperCase() !== "IN_PROGRESS") return false;
+        const totalHoles = m?.holesMode === "FULL_18" ? 18 : 9;
+        return Number(m?.myHolesCompleted || 0) < totalHoles;
+      }) || null,
     [activeMinis],
   );
 
@@ -631,8 +636,14 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
         const firstUnscoredIdx = holes.findIndex((h) => !savedMap[String(h.holeNumber)]);
         setScorecardMode("mini");
         setHoleScoresMap(savedMap);
-        setActiveHoleIdx(firstUnscoredIdx >= 0 ? firstUnscoredIdx : Math.max(0, holes.length - 1));
-        setView("scorecard");
+        if (holes.length > 0 && firstUnscoredIdx === -1) {
+          setView("leaderboard");
+        } else {
+          setActiveHoleIdx(firstUnscoredIdx >= 0 ? firstUnscoredIdx : Math.max(0, holes.length - 1));
+          setView("scorecard");
+        }
+      } else if (cached.status === "COMPLETED") {
+        setView("leaderboard");
       } else {
         setView("lobby");
       }
@@ -659,8 +670,14 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
         const firstUnscoredIdx = holes.findIndex((h) => !savedMap[String(h.holeNumber)]);
         setScorecardMode("mini");
         setHoleScoresMap(savedMap);
-        setActiveHoleIdx(firstUnscoredIdx >= 0 ? firstUnscoredIdx : Math.max(0, holes.length - 1));
-        setView("scorecard");
+        if (holes.length > 0 && firstUnscoredIdx === -1) {
+          setView("leaderboard");
+        } else {
+          setActiveHoleIdx(firstUnscoredIdx >= 0 ? firstUnscoredIdx : Math.max(0, holes.length - 1));
+          setView("scorecard");
+        }
+      } else if (mini.status === "COMPLETED") {
+        setView("leaderboard");
       } else {
         setView("lobby");
       }
@@ -1214,14 +1231,16 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
         setCachedMiniDetail(finalMini);
         upsertCachedMiniTournament(finalMini);
         setActiveMini(finalMini);
-        setView("leaderboard");
+        setView("mode-picker");
+        switchScreen("hub");
         showToast?.("Mini Tournament scores saved!", "success", "ROUND COMPLETE");
       } else if (scorecardMode === "casual" && activeCasualRound) {
         const done = await playGolfApi.completeCasualRound(activeCasualRound.id, token);
         setCachedCasualDetail(done);
         upsertCachedCasualRound(done);
         setActiveCasualRound(done);
-        setView("leaderboard");
+        setView("mode-picker");
+        switchScreen("hub");
         showToast?.("Casual round saved to your history!", "success", "ROUND COMPLETE");
       }
     } catch (e: any) {
@@ -1518,20 +1537,28 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 return (
                   <div
                     key={row.participantId}
-                    className={`rounded-[22px] p-3.5 flex items-center justify-between gap-2.5 border transition-all ${row.isCurrentUser
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setSelectedLeaderboardPlayer(row)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelectedLeaderboardPlayer(row);
+                      }
+                    }}
+                    className={`rounded-[22px] p-3.5 flex items-center justify-between gap-2.5 border transition-all cursor-pointer active:scale-[0.99] ${row.isCurrentUser
                       ? "bg-[#f5faf6] border-2 border-[#0f3d2e]"
                       : isOut
                         ? "bg-[#fffdf7]/70 border-rose-200/70 opacity-85"
-                        : "bg-[#fffdf7] border-[#0f3d2e]/10"
+                        : "bg-[#fffdf7] hover:border-[#1f6b4f]/35 border-[#0f3d2e]/10"
                       }`}
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1">
                       <span
-                        className={`w-7 text-center font-serif text-[15px] font-bold shrink-0 tabular-nums ${isOut ? "text-rose-600" : "text-[#0f3d2e]/70"
+                        className={`min-w-[28px] text-center font-serif text-[14.5px] font-bold shrink-0 tabular-nums whitespace-nowrap ${isOut ? "text-rose-600" : "text-[#0f3d2e]/75"
                           }`}
-                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                       >
-                        {isDq ? "DQ" : isForfeit ? "FOR" : row.isWithdrawn ? "WD" : row.rank}
+                        {isDq ? "DQ" : isForfeit ? "FOR" : row.isWithdrawn ? "WD" : (row.rankLabel || row.rank)}
                       </span>
                       <div className="w-10 h-10 rounded-full bg-[#0f3d2e] text-white text-[12px] font-bold overflow-hidden grid place-items-center shrink-0">
                         <SmartImage
@@ -1566,7 +1593,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                           {isDq || isForfeit
                             ? row.disqualifiedReason || (isDq ? "Disqualified by host" : "Forfeited round")
                             : row.thru > 0
-                              ? `Thru ${row.thru} · Gross ${row.gross}`
+                              ? `${row.isFinished || row.thru >= (activeMini.course?.holes?.length || (activeMini.holesMode === "FULL_18" ? 18 : 9)) ? "F" : `Thru ${row.thru}`} · Gross ${row.gross}`
                               : "Not started"}
                         </span>
                       </div>
@@ -1581,7 +1608,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                               ? "bg-[#009A60] text-white"
                               : row.toPar === 0
                                 ? "bg-[#0f3d2e] text-white"
-                                : "bg-[#ebe6da] text-[#0f3d2e]"
+                                : "bg-rose-50 text-[#e11d48] border border-rose-200/80"
                           }`}
                       >
                         {isDq
@@ -1597,7 +1624,8 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                       {activeMini.isHost && (
                         <button
                           type="button"
-                          onClick={() => {
+                          onClick={(e) => {
+                            e.stopPropagation();
                             setOfficiateTarget(row);
                             setOfficiateReason(row.penaltyReason || row.disqualifiedReason || "");
                           }}
@@ -1613,6 +1641,18 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 );
               })}
             </div>
+
+            {/* Player Hole-by-Hole Scorecard Modal */}
+            {selectedLeaderboardPlayer && (
+              <MiniPlayerScorecardModal
+                player={selectedLeaderboardPlayer}
+                holes={activeMini.course?.holes || []}
+                tournamentName={activeMini.name}
+                courseName={activeMini.course?.name || "Golf Course"}
+                format={activeMini.format}
+                onClose={() => setSelectedLeaderboardPlayer(null)}
+              />
+            )}
 
             {/* Host Officiating Bottom Sheet (Editorial Warm Paper + Deep Forest + Lime) */}
             {officiateTarget && activeMini.isHost && (
@@ -2256,7 +2296,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
               Enter your join code
             </h2>
             <p className="text-[13px] text-[#0f3d2e]/65 mt-1.5 max-w-[280px] mx-auto leading-relaxed">
-              Ask the host for their OpenClubOS code. The hyphen is added automatically as you type.
+              Ask the host for their Mini Tournament code to join.
             </p>
           </div>
 
@@ -2425,8 +2465,8 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     const pct = Math.min(100, Math.round((activeMini.participantsCount / activeMini.maxPlayers) * 100));
     return (
       <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full overflow-hidden relative">
-        <div className="flex-1 overflow-y-auto scrollbar-hide px-4 pt-5 pb-8 space-y-5">
-          <header className="flex items-center justify-between">
+        <div className="flex-1 overflow-y-auto scrollbar-hide px-4 pb-8 space-y-5">
+          <header className="sticky top-0 z-20 -mx-4 px-4 pt-4 pb-3 bg-[#f5f1e6]/95 backdrop-blur-md border-b border-[#0f3d2e]/10 flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => {
@@ -2442,14 +2482,11 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
             >
               <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
             </button>
-            <div className="text-center">
-              <h1
-                className="font-serif text-[19px] font-bold text-[#0f3d2e]"
-                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-              >
+            <div className="text-center min-w-0 flex-1">
+              <h1 className="text-[19px] font-bold text-[#0f3d2e] leading-tight">
                 Tour Lobby
               </h1>
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f]">
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] truncate mt-0.5">
                 {activeMini.name}
               </p>
             </div>
@@ -2961,7 +2998,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
       Boolean(miniHolesMode) &&
       Boolean(miniFormat) &&
       miniMaxPlayers >= minPlayersAllowed &&
-      miniMaxPlayers <= 65 &&
+      miniMaxPlayers <= 80 &&
       isScheduleValid;
 
     return (
@@ -3130,7 +3167,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
 
             <div>
               <label className="block text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] mb-1.5">
-                PLAYER LIMIT (MAX 65)
+                PLAYER LIMIT (MAX 80)
               </label>
               <div className="rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 py-2.5 flex items-center justify-between">
                 <button
@@ -3149,15 +3186,15 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 </span>
                 <button
                   type="button"
-                  disabled={miniMaxPlayers >= 65}
-                  onClick={() => setMiniMaxPlayers((n) => Math.min(65, n + 1))}
+                  disabled={miniMaxPlayers >= 80}
+                  onClick={() => setMiniMaxPlayers((n) => Math.min(80, n + 1))}
                   className="w-9 h-9 rounded-full bg-[#0f3d2e] disabled:opacity-35 grid place-items-center text-[#c9f26b] cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                 </button>
               </div>
               <div className="flex items-center gap-1.5 mt-2">
-                {[4, 8, 16, 32, 65].map((preset) => {
+                {[4, 8, 16, 32, 80].map((preset) => {
                   const disabledPreset = preset < minPlayersAllowed;
                   const activePreset = miniMaxPlayers === preset;
                   return (
@@ -3177,7 +3214,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 })}
               </div>
               <p className="text-[11px] text-[#0f3d2e]/55 mt-1.5">
-                Minimum {minPlayersAllowed}, maximum 65 players per Mini Tournament.
+                Minimum {minPlayersAllowed}, maximum 80 players per Mini Tournament.
               </p>
             </div>
 
@@ -3875,6 +3912,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
               const isBusy = resumingSessionId === mini.id;
               const totalHoles = mini.holesMode === "FULL_18" ? 18 : 9;
               const scored = Number(mini.myHolesCompleted || 0);
+              const myRoundFinished = scored >= totalHoles;
               const playerCount = mini._count?.participants || mini.participantsCount || 1;
               return (
                 <div
@@ -3897,7 +3935,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="px-2 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[9px] font-bold uppercase tracking-wider">
-                          ONGOING
+                          {myRoundFinished ? "FINISHED" : "ONGOING"}
                         </span>
                         <button
                           type="button"
@@ -3915,14 +3953,13 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                           <Copy className="w-2.5 h-2.5 text-[#1f6b4f]" />
                         </button>
                       </div>
-                      <p
-                        className="font-serif text-[15px] font-bold text-[#0f3d2e] truncate mt-1 leading-snug"
-                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                      >
+                      <p className="text-[15px] font-bold text-[#0f3d2e] truncate mt-1 leading-snug">
                         {mini.name}
                       </p>
                       <p className="text-[11px] text-[#0f3d2e]/60 truncate">
-                        In Progress Now · {scored}/{totalHoles} holes · {playerCount}/{mini.maxPlayers}
+                        {myRoundFinished
+                          ? `Round Complete (${scored}/${totalHoles}) · Waiting on field · ${playerCount}/${mini.maxPlayers}`
+                          : `In Progress Now · ${scored}/${totalHoles} holes · ${playerCount}/${mini.maxPlayers}`}
                       </p>
                     </div>
                   </div>
@@ -3931,9 +3968,12 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                       type="button"
                       disabled={isBusy}
                       onClick={() => void handleResumeMiniTournament(mini.id)}
-                      className="h-9 px-3.5 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-bold cursor-pointer transition-all disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 h-10 pl-2.5 pr-3.5 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-medium cursor-pointer active:scale-95 transition-all disabled:opacity-60 shrink-0 whitespace-nowrap"
                     >
-                      {isBusy ? "..." : "Resume"}
+                      <span className="w-[18px] h-[18px] rounded-full bg-[#c9f26b] grid place-items-center shrink-0">
+                        <Trophy className="w-3 h-3 text-[#0f3d2e]" />
+                      </span>
+                      <span>{isBusy ? "..." : myRoundFinished ? "Leaderboard" : "Resume"}</span>
                     </button>
                     <button
                       type="button"
@@ -4059,7 +4099,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
             <div className="relative z-10">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#009A60] text-white text-[10.5px] font-bold uppercase tracking-wider border border-white/20">
                 <Users className="w-3 h-3" />
-                UP TO 65 PLAYERS
+                UP TO 80 PLAYERS
               </span>
             </div>
 
@@ -4072,7 +4112,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   Mini Tournament
                 </h2>
                 <p className="text-[13px] text-white/80 leading-relaxed mt-1.5">
-                  Create or schedule a private tournament for up to 65 friends with a live
+                  Create or schedule a private tournament for up to 80 friends with a live
                   leaderboard and shareable join code — or join with a code.
                 </p>
               </div>

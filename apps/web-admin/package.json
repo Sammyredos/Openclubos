@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/tiktok-sans": "^5.3.1",
     "@heroicons/react": "^2.2.0",
     "@hookform/resolvers": "^5.2.2",
     "@radix-ui/react-label": "^2.1.7",

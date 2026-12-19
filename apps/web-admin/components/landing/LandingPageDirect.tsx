@@ -139,7 +139,7 @@ const COMPARISON_ROWS = [
   {
     capability: "Field and rounds",
     official: "Multi-day, 1 to 4 rounds",
-    mini: "2 to 65 players, one round",
+    mini: "2 to 80 players, one round",
     miniHighlight: false,
   },
   {
@@ -1109,7 +1109,7 @@ export function LandingPageDirect() {
                 <ul className="mt-6 space-y-3 text-[14.5px] text-[#334155]">
                   {[
                     "Any golfer creates one in about 30 seconds",
-                    "2 to 65 friends join with a code, QR or WhatsApp link",
+                    "2 to 80 friends join with a code, QR or WhatsApp link",
                     "One round: Full 18, Front 9 or Back 9, stroke play or Stableford",
                     "Non-handicap fun, with shareable PNG or PDF scorecards",
                   ].map((item) => (

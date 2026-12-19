@@ -151,17 +151,17 @@ async function buildBrandedSharePng(
   ctx.fillStyle = "#c9f26b";
   ctx.fill();
   ctx.fillStyle = "#0f3d2e";
-  ctx.font = "800 22px 'Satoshi', system-ui, sans-serif";
+  ctx.font = "800 22px 'TikTok Sans Variable', 'TikTok Sans', system-ui, sans-serif";
   ctx.fillText("OPENCLUBOS", 160, 158);
 
   // Eyebrow
   ctx.fillStyle = "rgba(201, 242, 107, 0.9)";
-  ctx.font = "700 22px 'Satoshi', system-ui, sans-serif";
+  ctx.font = "700 22px 'TikTok Sans Variable', 'TikTok Sans', system-ui, sans-serif";
   ctx.fillText(String(payload.eyebrow || "").toUpperCase(), 120, 238);
 
   // Title
   ctx.fillStyle = "#ffffff";
-  ctx.font = "700 58px 'Satoshi', system-ui, sans-serif";
+  ctx.font = "700 58px 'TikTok Sans Variable', 'TikTok Sans', system-ui, sans-serif";
   const titleLines = wrapCanvasText(ctx, payload.title, W - 240, 2);
   let y = 308;
   for (const line of titleLines) {
@@ -172,7 +172,7 @@ async function buildBrandedSharePng(
   // Subtitle
   if (payload.subtitle) {
     ctx.fillStyle = "rgba(245, 241, 230, 0.72)";
-    ctx.font = "500 28px 'Satoshi', system-ui, sans-serif";
+    ctx.font = "500 28px 'TikTok Sans Variable', 'TikTok Sans', system-ui, sans-serif";
     const subLines = wrapCanvasText(ctx, payload.subtitle, W - 240, 2);
     y += 8;
     for (const line of subLines) {
@@ -189,11 +189,11 @@ async function buildBrandedSharePng(
     ctx.fill();
     if (payload.heroLabel) {
       ctx.fillStyle = "#1f6b4f";
-      ctx.font = "700 22px 'Satoshi', system-ui, sans-serif";
+      ctx.font = "700 22px 'TikTok Sans Variable', 'TikTok Sans', system-ui, sans-serif";
       ctx.fillText(payload.heroLabel.toUpperCase(), 164, y + 60);
     }
     ctx.fillStyle = "#0f3d2e";
-    ctx.font = "700 84px 'Satoshi', system-ui, sans-serif";
+    ctx.font = "700 84px 'TikTok Sans Variable', 'TikTok Sans', system-ui, sans-serif";
     ctx.fillText(String(payload.heroValue).slice(0, 18), 164, y + 160);
     y += 248;
   }
@@ -214,10 +214,10 @@ async function buildBrandedSharePng(
   let dy = y + 28;
   for (const row of details) {
     ctx.fillStyle = "rgba(201, 242, 107, 0.8)";
-    ctx.font = "700 18px 'Satoshi', system-ui, sans-serif";
+    ctx.font = "700 18px 'TikTok Sans Variable', 'TikTok Sans', system-ui, sans-serif";
     ctx.fillText(String(row.label || "").toUpperCase(), 120, dy);
     ctx.fillStyle = "#ffffff";
-    ctx.font = "600 28px 'Satoshi', system-ui, sans-serif";
+    ctx.font = "600 28px 'TikTok Sans Variable', 'TikTok Sans', system-ui, sans-serif";
     const clipped = wrapCanvasText(ctx, row.value, detailMaxW, 1)[0] || row.value;
     ctx.fillText(clipped, 120, dy + 36);
     dy += 82;
@@ -225,7 +225,7 @@ async function buildBrandedSharePng(
 
   // Footer
   ctx.fillStyle = "rgba(245, 241, 230, 0.55)";
-  ctx.font = "500 22px 'Satoshi', system-ui, sans-serif";
+  ctx.font = "500 22px 'TikTok Sans Variable', 'TikTok Sans', system-ui, sans-serif";
   ctx.fillText("Shared via OpenClubOS · Golf Operating System", 120, H - 120);
 
   const dataUrl = canvas.toDataURL("image/png", 0.95);
@@ -470,7 +470,7 @@ export function RichShareSheet({ payload, onClose, showToast }: RichShareSheetPr
             </span>
             <h3
               className="text-[19px] font-bold text-[#0f3d2e] truncate"
-              style={{ fontFamily: "'Satoshi', sans-serif" }}
+              style={{ fontFamily: "'TikTok Sans Variable', 'TikTok Sans', sans-serif" }}
             >
               {payload.title}
             </h3>

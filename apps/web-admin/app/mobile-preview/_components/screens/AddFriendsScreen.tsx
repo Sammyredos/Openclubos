@@ -973,7 +973,7 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                   onClick={() => setShowContactsModal(false)}
                 >
                   <div
-                    className="w-full bg-white rounded-t-[28px] px-5 pt-3 pb-6 shadow-2xl space-y-3.5 border-t border-[#0f3d2e]/12 flex flex-col max-h-[88%] animate-in slide-in-from-bottom duration-200"
+                    className="w-full bg-[#f5f1e6] rounded-t-[28px] px-5 pt-3 pb-6 shadow-2xl space-y-3.5 border-t border-[#0f3d2e]/12 flex flex-col max-h-[88%] animate-in slide-in-from-bottom duration-200"
                     onClick={(e) => e.stopPropagation()}
                   >
                     {/* Bottom sheet drag handle */}
@@ -987,34 +987,34 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                         </div>
                         <div className="min-w-0">
                           <h3 className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug truncate">
-                            Find From Contacts
+                            Find Golfers
                           </h3>
-                          <p className="text-[13px] font-normal text-[#0f3d2e]/60 leading-snug">
-                            Match golfers from your address book
+                          <p className="text-[12.5px] font-normal text-[#0f3d2e]/60 leading-snug">
+                            Clubmates &amp; phone contacts on OpenClubOS
                           </p>
                         </div>
                       </div>
                       <button
                         type="button"
                         onClick={() => setShowContactsModal(false)}
-                        className="w-9 h-9 rounded-xl border border-[#0f3d2e]/12 bg-white hover:bg-[#f5f1e6] flex items-center justify-center text-[#0f3d2e]/60 cursor-pointer transition-colors shrink-0"
+                        className="w-9 h-9 rounded-xl border border-[#0f3d2e]/12 bg-[#fffdf7] hover:bg-white flex items-center justify-center text-[#0f3d2e]/70 cursor-pointer transition-colors shrink-0"
                         title="Close"
                       >
                         <X className="w-4 h-4" />
                       </button>
                     </div>
 
-                    {/* Contacts Synced Status Card (Matching Screenshot) */}
-                    <div className="bg-[#f5f1e6] border border-[#0f3d2e]/15 rounded-2xl p-3.5 flex items-center justify-between gap-3 shrink-0 shadow-2xs">
+                    {/* Connected Directory Status Card */}
+                    <div className="bg-[#fffdf7] border border-[#0f3d2e]/12 rounded-2xl p-3.5 flex items-center justify-between gap-3 shrink-0 shadow-2xs">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-11 h-11 rounded-full bg-[#0f3d2e] text-white flex items-center justify-center shrink-0 shadow-xs">
-                          <Check className="w-5 h-5 stroke-[2.8] text-white" />
+                        <div className="w-11 h-11 rounded-full bg-[#c9f26b] border border-[#0f3d2e]/10 text-[#0f3d2e] flex items-center justify-center shrink-0 shadow-xs">
+                          <Check className="w-5 h-5 stroke-[2.8] text-[#0f3d2e]" />
                         </div>
                         <div className="min-w-0">
-                          <h4 className="font-bold text-[15px] text-[#1f6b4f] leading-tight">
-                            Contacts Synced
+                          <h4 className="font-bold text-[15px] text-[#0f3d2e] leading-tight">
+                            Club &amp; Network Directory
                           </h4>
-                          <span className="text-[10.5px] font-bold text-[#1f6b4f]/80 tracking-wider uppercase block mt-0.5">
+                          <span className="text-[10.5px] font-bold text-[#1f6b4f] tracking-wider uppercase block mt-0.5">
                             {phoneAddressBookContacts.length} {phoneAddressBookContacts.length === 1 ? "GOLFER" : "GOLFERS"} FOUND
                           </span>
                         </div>
@@ -1022,43 +1022,67 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                       <button
                         type="button"
                         disabled={isSyncingContacts}
-                        onClick={() => {
+                        onClick={async () => {
                           setIsSyncingContacts(true);
-                          setTimeout(() => {
-                            setIsSyncingContacts(false);
+                          try {
+                            const navAny = typeof navigator !== "undefined" ? (navigator as any) : null;
+                            if (navAny?.contacts && typeof navAny.contacts.select === "function") {
+                              try {
+                                const selected = await navAny.contacts.select(["name", "tel", "email"], { multiple: true });
+                                if (Array.isArray(selected) && selected.length > 0) {
+                                  const picked = selected
+                                    .map((c: any) => ({
+                                      name: Array.isArray(c.name) ? String(c.name[0] || "").trim() : String(c.name || "").trim(),
+                                      phone: Array.isArray(c.tel) ? String(c.tel[0] || "").trim() : String(c.tel || "").trim(),
+                                      email: Array.isArray(c.email) ? String(c.email[0] || "").trim() : String(c.email || "").trim(),
+                                    }))
+                                    .filter((c) => c.name || c.phone || c.email);
+                                  if (picked.length > 0) {
+                                    sessionStorage.setItem("openclub_real_picked_contacts", JSON.stringify(picked));
+                                  }
+                                }
+                              } catch {
+                                // User dismissed picker; proceed with club/network refresh
+                              }
+                            }
+                            if (typeof ctx.refreshDiscoveryPlayers === "function") {
+                              await ctx.refreshDiscoveryPlayers();
+                            }
                             showToast(
                               phoneAddressBookContacts.length > 0
-                                ? `Address book synchronized! ${phoneAddressBookContacts.length} golfers matched on OpenclubOS.`
-                                : "Address book synchronized. No matching contacts found yet.",
+                                ? `Refreshed! ${phoneAddressBookContacts.length} golfers available on OpenclubOS.`
+                                : "Directory refreshed. No matching golfers found yet.",
                               "success",
-                              "CONTACTS SYNCED"
+                              "DIRECTORY UPDATED"
                             );
-                          }, 600);
+                          } finally {
+                            setIsSyncingContacts(false);
+                          }
                         }}
-                        className="px-3.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-[#1f6b4f] text-[11px] font-bold border border-[#0f3d2e]/15 flex items-center gap-1.5 shadow-2xs cursor-pointer transition-all active:scale-95 shrink-0"
-                        title="Re-sync contacts"
+                        className="px-3.5 py-1.5 rounded-xl bg-[#f5f1e6] hover:bg-[#c9f26b]/40 text-[#0f3d2e] text-[11px] font-bold border border-[#0f3d2e]/12 flex items-center gap-1.5 shadow-2xs cursor-pointer transition-all active:scale-95 shrink-0 whitespace-nowrap"
+                        title="Refresh contacts & golfers"
                       >
                         <RefreshCw className={`w-3.5 h-3.5 text-[#1f6b4f] ${isSyncingContacts ? "animate-spin" : ""}`} />
                         <span>{isSyncingContacts ? "SYNCING..." : "SYNC"}</span>
                       </button>
                     </div>
 
-                    {/* In-App Standardized Search Input (bg-[#f5f1e6], border-[#0f3d2e]/12) */}
+                    {/* In-App Standardized Search Input */}
                     <div className="shrink-0">
-                      <div className="relative flex items-center bg-[#f5f1e6] border border-[#0f3d2e]/12 rounded-2xl px-3.5 py-2.5 focus-within:border-[#1f6b4f] focus-within:ring-2 focus-within:ring-[#009A60]/20 transition-all">
-                        <Search className="w-4 h-4 text-[#8CA0BA] mr-2.5 shrink-0 pointer-events-none" />
+                      <div className="relative flex items-center bg-[#fffdf7] border border-[#0f3d2e]/12 rounded-2xl px-3.5 py-2.5 focus-within:border-[#1f6b4f] focus-within:ring-2 focus-within:ring-[#0f3d2e]/10 transition-all">
+                        <Search className="w-4 h-4 text-[#1f6b4f]/70 mr-2.5 shrink-0 pointer-events-none" />
                         <input
                           type="text"
                           value={contactsSearchQuery}
                           onChange={(e) => setContactsSearchQuery(e.target.value)}
-                          placeholder="Search contacts by name or phone..."
-                          className="w-full bg-transparent text-xs text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden font-sans font-medium"
+                          placeholder="Search golfers by name or phone..."
+                          className="w-full bg-transparent text-xs text-[#0f3d2e] placeholder:text-[#0f3d2e]/45 focus:outline-hidden font-sans font-medium"
                         />
                         {contactsSearchQuery && (
                           <button
                             type="button"
                             onClick={() => setContactsSearchQuery("")}
-                            className="ml-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                            className="ml-2 text-[#0f3d2e]/50 hover:text-[#0f3d2e] cursor-pointer"
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
@@ -1066,14 +1090,14 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                       </div>
                     </div>
 
-                    {/* Segmented Filter Pills (Matching Screenshot: ALL (84), ON APP (12), INVITE (72)) */}
-                    <div className="flex items-center justify-between gap-1.5 shrink-0 px-1">
+                    {/* Segmented Filter Pills (single-line, zero wrapping) */}
+                    <div className="flex items-center justify-between gap-1.5 shrink-0 bg-[#fffdf7] p-1 rounded-full border border-[#0f3d2e]/10">
                       <button
                         type="button"
                         onClick={() => setContactsTabFilter("all")}
-                        className={`flex-1 py-2 px-3 rounded-full text-xs font-bold transition-all cursor-pointer text-center ${contactsTabFilter === "all"
+                        className={`flex-1 py-2 px-2 rounded-full text-[11px] font-bold transition-all cursor-pointer text-center whitespace-nowrap ${contactsTabFilter === "all"
                           ? "bg-[#0f3d2e] text-white shadow-xs"
-                          : "text-[#64748B] hover:text-[#0f3d2e]"
+                          : "text-[#0f3d2e]/65 hover:text-[#0f3d2e]"
                           }`}
                       >
                         ALL ({phoneAddressBookContacts.length})
@@ -1081,9 +1105,9 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                       <button
                         type="button"
                         onClick={() => setContactsTabFilter("on_app")}
-                        className={`flex-1 py-2 px-3 rounded-full text-xs font-bold transition-all cursor-pointer text-center ${contactsTabFilter === "on_app"
+                        className={`flex-1 py-2 px-2 rounded-full text-[11px] font-bold transition-all cursor-pointer text-center whitespace-nowrap ${contactsTabFilter === "on_app"
                           ? "bg-[#0f3d2e] text-white shadow-xs"
-                          : "text-[#64748B] hover:text-[#0f3d2e]"
+                          : "text-[#0f3d2e]/65 hover:text-[#0f3d2e]"
                           }`}
                       >
                         ON APP ({phoneAddressBookContacts.filter((c) => c.isOnOpenclub).length})
@@ -1091,9 +1115,9 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                       <button
                         type="button"
                         onClick={() => setContactsTabFilter("invite")}
-                        className={`flex-1 py-2 px-3 rounded-full text-xs font-bold transition-all cursor-pointer text-center ${contactsTabFilter === "invite"
+                        className={`flex-1 py-2 px-2 rounded-full text-[11px] font-bold transition-all cursor-pointer text-center whitespace-nowrap ${contactsTabFilter === "invite"
                           ? "bg-[#0f3d2e] text-white shadow-xs"
-                          : "text-[#64748B] hover:text-[#0f3d2e]"
+                          : "text-[#0f3d2e]/65 hover:text-[#0f3d2e]"
                           }`}
                       >
                         INVITE ({phoneAddressBookContacts.filter((c) => !c.isOnOpenclub).length})
@@ -1102,18 +1126,18 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
 
                     {/* Eyebrow Label: MATCHES FOUND */}
                     <div className="shrink-0 pt-1">
-                      <span className="text-[11px] font-bold tracking-[0.14em] text-[#64748B] uppercase block">
+                      <span className="text-[11px] font-bold tracking-[0.14em] text-[#1f6b4f] uppercase block">
                         MATCHES FOUND
                       </span>
                     </div>
 
-                    {/* Matches List: Card Geometry with Avatar & Status Dot */}
+                    {/* Matches List */}
                     <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 min-h-[160px] max-h-[300px]">
                       {displayedContacts.length === 0 ? (
-                        <div className="py-8 text-center text-xs text-slate-400">
+                        <div className="py-8 text-center text-xs text-[#0f3d2e]/55">
                           {contactsSearchQuery
-                            ? <>No contacts found matching &ldquo;{contactsSearchQuery}&rdquo;</>
-                            : "No synchronized contacts found."}
+                            ? <>No golfers found matching &ldquo;{contactsSearchQuery}&rdquo;</>
+                            : "No golfers found yet."}
                         </div>
                       ) : (
                         displayedContacts.map((contact) => {
@@ -1128,7 +1152,7 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                           return (
                             <div
                               key={contact.id}
-                              className="p-3.5 rounded-2xl border border-slate-200/90 bg-white hover:border-slate-300 transition-all flex items-center justify-between gap-3 shadow-2xs"
+                              className="p-3.5 rounded-2xl border border-[#0f3d2e]/10 bg-[#fffdf7] hover:border-[#0f3d2e]/25 transition-all flex items-center justify-between gap-3 shadow-2xs"
                             >
                               <div className="flex items-center gap-3 min-w-0 flex-1">
                                 {/* Avatar with Bottom-Right Green Active Dot */}
@@ -1241,7 +1265,7 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                             localStorage.setItem("openclub_contacts_synced", "true");
                           } catch { }
                         }}
-                        className="w-full py-3.5 rounded-2xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-bold tracking-wider shadow-md cursor-pointer active:scale-[0.98] transition-all uppercase"
+                        className="w-full py-3.5 rounded-2xl bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-sm font-bold tracking-wider shadow-md cursor-pointer active:scale-[0.98] transition-all uppercase"
                       >
                         DONE
                       </button>

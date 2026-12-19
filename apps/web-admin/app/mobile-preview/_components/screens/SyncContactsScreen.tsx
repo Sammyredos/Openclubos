@@ -172,13 +172,13 @@ export function SyncContactsScreen({ ctx }: { ctx: any }) {
     <>
         {targetScreen === "sync-contacts" && (() => {
           return (
-            <div className="flex-1 min-h-full flex flex-col bg-white pb-8 relative overflow-y-auto">
+            <div className="flex-1 min-h-full flex flex-col bg-[#f5f1e6] pb-8 relative overflow-y-auto">
               {/* Top Navigation Bar: Unified 16px top offset, 24px horizontal gutters */}
               <div className="w-full max-w-sm mx-auto px-6 pt-4 pb-3 flex items-center justify-between shrink-0">
                 <button
                   type="button"
                   onClick={() => (typeof goBack === "function" ? goBack("add-friends") : switchScreen("add-friends"))}
-                  className="h-10 w-10 rounded-full border border-slate-200 bg-white shadow-2xs flex items-center justify-center text-[#0f3d2e] hover:bg-slate-50 active:scale-95 transition-all cursor-pointer shrink-0"
+                  className="h-10 w-10 rounded-full border border-[#0f3d2e]/12 bg-[#fffdf7] shadow-2xs flex items-center justify-center text-[#0f3d2e] hover:bg-white active:scale-95 transition-all cursor-pointer shrink-0"
                   title="Back to Add Friends"
                   aria-label="Back"
                 >
@@ -190,10 +190,9 @@ export function SyncContactsScreen({ ctx }: { ctx: any }) {
               {/* Screen Content Body */}
               <div className="w-full max-w-sm mx-auto px-6 flex-1 flex flex-col justify-between pt-2 pb-6">
                 <div className="flex flex-col items-center text-center">
-                  {/* Hero Contact Badge matching screenshot */}
-                  <div className="relative w-[104px] h-[104px] rounded-full bg-[#D5F2E3] border-4 border-[#EAF7EE] flex items-center justify-center shadow-xs mt-4 mb-8">
-                    {/* Address Book Icon */}
-                    <div className="w-12 h-12 rounded-xl bg-[#0f3d2e] flex items-center justify-center text-white relative shadow-2xs">
+                  {/* Double-Halo Lime Hero Badge (Mobile Editorial Standard) */}
+                  <div className="relative w-[104px] h-[104px] rounded-full bg-[#c9f26b]/35 border border-[#0f3d2e]/10 flex items-center justify-center shadow-xs mt-4 mb-8">
+                    <div className="w-14 h-14 rounded-2xl bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e] relative shadow-2xs">
                       <svg viewBox="0 0 24 24" className="w-7 h-7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M4 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4" />
                         <path d="M4 2v20" />
@@ -206,8 +205,8 @@ export function SyncContactsScreen({ ctx }: { ctx: any }) {
                     </div>
 
                     {/* Shield Indicator Top-Right Badge */}
-                    <div className="absolute top-0 right-0 w-7 h-7 rounded-full bg-white border border-[#0f3d2e]/15 shadow-xs flex items-center justify-center">
-                      <Shield className="w-3.5 h-3.5 text-[#1f6b4f] fill-[#009A60]/20" />
+                    <div className="absolute top-0 right-0 w-7 h-7 rounded-full bg-[#0f3d2e] border-2 border-[#f5f1e6] shadow-xs flex items-center justify-center">
+                      <Shield className="w-3.5 h-3.5 text-[#c9f26b]" />
                     </div>
                   </div>
 
@@ -217,14 +216,14 @@ export function SyncContactsScreen({ ctx }: { ctx: any }) {
                   </h2>
 
                   {/* Description */}
-                  <p className="text-[13.5px] text-[#64748B] leading-snug max-w-[285px] mb-8">
+                  <p className="text-[13.5px] text-[#0f3d2e]/65 leading-snug max-w-[285px] mb-8">
                     Find friends and fellow club members who are already on <strong className="font-bold text-[#0f3d2e]">OpenclubOS</strong>.
                   </p>
 
-                  {/* Benefit Cards matching screenshot */}
+                  {/* Benefit Cards */}
                   <div className="w-full space-y-3 mb-6">
                     {/* Benefit Card 1: Auto-Connect */}
-                    <div className="w-full bg-[#F8FAFC] rounded-2xl p-4 flex items-center gap-3.5 border border-slate-100 shadow-2xs text-left relative overflow-hidden group">
+                    <div className="w-full bg-[#fffdf7] rounded-2xl p-4 flex items-center gap-3.5 border border-[#0f3d2e]/10 shadow-2xs text-left relative overflow-hidden group">
                       {/* Fitted Background Pattern: Social Discovery Golfer Constellation & Connection Node Mesh */}
                       <svg
                         className="absolute inset-0 w-full h-full pointer-events-none opacity-45 transition-opacity duration-300 group-hover:opacity-60"
@@ -251,16 +250,16 @@ export function SyncContactsScreen({ ctx }: { ctx: any }) {
                         <circle cx="328" cy="24" r="3" fill="#009A60" opacity="0.25" />
                       </svg>
 
-                      <div className="relative z-10 w-9 h-9 rounded-xl bg-[#c9f26b] flex items-center justify-center shrink-0">
+                      <div className="relative z-10 w-9 h-9 rounded-xl bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center shrink-0">
                         <Users className="w-4 h-4 text-[#0f3d2e]" />
                       </div>
-                      <span className="relative z-10 text-[12px] font-bold text-[#5E718D] capitalize">
+                      <span className="relative z-10 text-[12.5px] font-bold text-[#0f3d2e]">
                         Auto-Connect with Friends
                       </span>
                     </div>
 
                     {/* Benefit Card 2: Secure & Private Sync */}
-                    <div className="w-full bg-[#F8FAFC] rounded-2xl p-4 flex items-center gap-3.5 border border-slate-100 shadow-2xs text-left relative overflow-hidden group">
+                    <div className="w-full bg-[#fffdf7] rounded-2xl p-4 flex items-center gap-3.5 border border-[#0f3d2e]/10 shadow-2xs text-left relative overflow-hidden group">
                       {/* Fitted Background Pattern: Hexagonal Cryptographic Vault Mesh & Privacy Shield Matrix */}
                       <svg
                         className="absolute inset-0 w-full h-full pointer-events-none opacity-45 transition-opacity duration-300 group-hover:opacity-60"
@@ -284,10 +283,10 @@ export function SyncContactsScreen({ ctx }: { ctx: any }) {
                         <circle cx="295" cy="32" r="28" stroke="#009A60" strokeWidth="0.7" opacity="0.12" fill="none" />
                       </svg>
 
-                      <div className="relative z-10 w-9 h-9 rounded-xl bg-[#c9f26b] flex items-center justify-center shrink-0">
+                      <div className="relative z-10 w-9 h-9 rounded-xl bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center shrink-0">
                         <Lock className="w-4 h-4 text-[#0f3d2e]" />
                       </div>
-                      <span className="relative z-10 text-[12px] font-bold text-[#5E718D] capitalize">
+                      <span className="relative z-10 text-[12.5px] font-bold text-[#0f3d2e]">
                         Secure & Private Sync
                       </span>
                     </div>
@@ -357,7 +356,7 @@ export function SyncContactsScreen({ ctx }: { ctx: any }) {
                   <button
                     type="button"
                     onClick={() => (typeof goBack === "function" ? goBack("add-friends") : switchScreen("add-friends"))}
-                    className="w-full py-2.5 text-center text-xs font-bold capitalize text-[#8CA0BA] hover:text-[#5E718D] transition-colors cursor-pointer"
+                    className="w-full py-2.5 text-center text-xs font-bold text-[#0f3d2e]/60 hover:text-[#0f3d2e] transition-colors cursor-pointer"
                   >
                     Maybe Later
                   </button>

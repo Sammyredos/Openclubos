@@ -144,6 +144,9 @@
   - **Nested / double-halo hero icon badges** (e.g., confirmation modals, status screens) **MUST** use a soft lime outer halo (`bg-[#c9f26b]/35`) wrapping a solid lime `#c9f26b` inner tile with a `#0f3d2e` icon.
   - **Empty-state icon boxes** use uniform square dimensions **`76px × 76px`** (`rounded-[24px]`).
   - Do not use faint cream (`#f5f1e6` / `#F0FAF4`) for icon tiles on white or paper cards.
+- **Header & Action Pill Button Standard (`My Lessons` Reference)**:
+  - All dark-forest header/action pill buttons with a leading lime icon badge MUST use `inline-flex items-center gap-1.5 h-10 pl-2.5 pr-3.5 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-medium shrink-0 whitespace-nowrap`.
+  - Inner lime icon circle: `w-[18px] h-[18px] rounded-full bg-[#c9f26b] grid place-items-center shrink-0` with a `w-3 h-3 text-[#0f3d2e]` icon inside.
 
 ## 8. Production Network, Polling & Image Optimization Rules
 - **No Unauthenticated Polling or Sockets**: Never call auth-protected API routes (`/auth/me`, `/friends/*`, `/notifications`, `/registrations/my`, etc.) or open authenticated WebSockets without verifying a valid JWT token first.

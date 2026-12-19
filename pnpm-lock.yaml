@@ -264,6 +264,9 @@ importers:
       '@fontsource-variable/dm-sans':
         specifier: ^5.3.1
         version: 5.3.1
+      '@fontsource-variable/tiktok-sans':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@heroicons/react':
         specifier: ^2.2.0
         version: 2.2.0(react@19.2.7)
@@ -920,6 +923,9 @@ packages:
 
   '@fontsource-variable/dm-sans@5.3.1':
     resolution: {integrity: sha512-0BcrkzE8zG/6tShi1iXIZ2HXRflTtgtKICxRGOOls/+oxrOhDRbDGdmHvRIe4DY6XcDVP6fukIQJGBSmNEygeg==}
+
+  '@fontsource-variable/tiktok-sans@5.3.1':
+    resolution: {integrity: sha512-QG5nqFsx55yFYBdUUWqccklHfIV1wgX4wUCRkawkpuBS0lkvyuSvytVqAMxbGl5PkqCasi88574sAZKJncC6Qg==}
 
   '@grpc/grpc-js@1.14.4':
     resolution: {integrity: sha512-k9Dj3DV/itK9D06Y8f190Qgop7/Ui+D0njFV3LHMPwPT75DpXLQohE9Wmz0QElrJnzsjB7KPWiKJbOl7IPDArQ==}
@@ -8101,6 +8107,8 @@ snapshots:
       levn: 0.4.1
 
   '@fontsource-variable/dm-sans@5.3.1': {}
+
+  '@fontsource-variable/tiktok-sans@5.3.1': {}
 
   '@grpc/grpc-js@1.14.4':
     dependencies:

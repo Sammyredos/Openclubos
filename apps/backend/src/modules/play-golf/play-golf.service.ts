@@ -656,27 +656,28 @@ export class PlayGolfService {
       });
     }
 
-    const bookingClash = bookings[0];
-    if (bookingClash) {
-      const proName =
-        `${bookingClash.pro?.firstName || ''} ${bookingClash.pro?.lastName || ''}`.trim() ||
-        'Club Pro';
-      const title = bookingClash.service?.title || 'Pro Coaching Session';
-      throw new ConflictException({
-        code: 'SCHEDULE_CONFLICT',
-        conflictType: 'COACHING_BOOKING',
-        id: bookingClash.id,
-        title,
-        proName,
-        startDate: bookingClash.scheduledStart,
-        endDate: bookingClash.scheduledEnd,
-        amount: Number(bookingClash.totalPaidAmount ?? bookingClash.grossAmount ?? 0),
-        currency: bookingClash.currency || 'NGN',
-        status: bookingClash.status,
-        isOngoing: false,
-        message: `You have a Pro lesson (${title} with ${proName}) booked on this day.`,
-      });
-    }
+    // Pro Coaching bookings do NOT block casual Normal Rounds or Mini Tours.
+  }
+
+  private async findUnfinishedOngoingMini(userId: string, excludeMiniId?: string) {
+    const candidates = await this.prisma.miniTournamentParticipant.findMany({
+      where: {
+        userId,
+        withdrawnAt: null,
+        holesCompleted: { gt: 0 },
+        ...(excludeMiniId ? { miniTournamentId: { not: excludeMiniId } } : {}),
+        miniTournament: { status: MiniTournamentStatus.IN_PROGRESS },
+      },
+      include: {
+        miniTournament: { select: { id: true, name: true, joinCode: true, holesMode: true } },
+      },
+    });
+    return (
+      candidates.find((c) => {
+        const required = c.miniTournament.holesMode === PlayGolfHolesMode.FULL_18 ? 18 : 9;
+        return c.holesCompleted < required;
+      }) || null
+    );
   }
 
   async startCasualRound(
@@ -694,15 +695,7 @@ export class PlayGolfService {
       );
     }
 
-    const existingOngoingMini = await this.prisma.miniTournamentParticipant.findFirst({
-      where: {
-        userId,
-        withdrawnAt: null,
-        holesCompleted: { gt: 0 },
-        miniTournament: { status: MiniTournamentStatus.IN_PROGRESS },
-      },
-      include: { miniTournament: { select: { name: true, joinCode: true } } },
-    });
+    const existingOngoingMini = await this.findUnfinishedOngoingMini(userId);
     if (existingOngoingMini) {
       throw new ConflictException(
         `You are currently playing "${existingOngoingMini.miniTournament.name}" (${existingOngoingMini.miniTournament.joinCode}). Finish or forfeit it before starting a Normal Round.`,
@@ -975,8 +968,8 @@ export class PlayGolfService {
     }
 
     const maxPlayers = Math.round(Number(dto.maxPlayers ?? 8));
-    if (!Number.isFinite(maxPlayers) || maxPlayers < 2 || maxPlayers > 65) {
-      throw new BadRequestException('Mini Tournaments must have between 2 and 65 players.');
+    if (!Number.isFinite(maxPlayers) || maxPlayers < 2 || maxPlayers > 80) {
+      throw new BadRequestException('Mini Tournaments must have between 2 and 80 players.');
     }
     const holesMode =
       dto.holesMode && Object.values(PlayGolfHolesMode).includes(dto.holesMode)
@@ -1076,8 +1069,8 @@ export class PlayGolfService {
 
     if (dto.maxPlayers !== undefined) {
       const maxPlayers = Math.round(Number(dto.maxPlayers));
-      if (!Number.isFinite(maxPlayers) || maxPlayers < 2 || maxPlayers > 65) {
-        throw new BadRequestException('Mini Tournaments must have between 2 and 65 players.');
+      if (!Number.isFinite(maxPlayers) || maxPlayers < 2 || maxPlayers > 80) {
+        throw new BadRequestException('Mini Tournaments must have between 2 and 80 players.');
       }
       if (maxPlayers < activeCount) {
         throw new BadRequestException(
@@ -1249,16 +1242,7 @@ export class PlayGolfService {
       // Only check ongoing conflict if the target tour is ALREADY IN_PROGRESS (ongoing).
       if (mt.status === MiniTournamentStatus.IN_PROGRESS) {
         const [otherOngoingMini, ongoingRound] = await Promise.all([
-          this.prisma.miniTournamentParticipant.findFirst({
-            where: {
-              userId,
-              withdrawnAt: null,
-              holesCompleted: { gt: 0 },
-              miniTournamentId: { not: mt.id },
-              miniTournament: { status: MiniTournamentStatus.IN_PROGRESS },
-            },
-            include: { miniTournament: { select: { name: true, joinCode: true } } },
-          }),
+          this.findUnfinishedOngoingMini(userId, mt.id),
           this.prisma.casualRound.findFirst({
             where: { userId, status: PlayGolfRoundStatus.IN_PROGRESS, holesCompleted: { gt: 0 } },
             include: { course: { select: { name: true } } },
@@ -1279,7 +1263,7 @@ export class PlayGolfService {
         }
       }
 
-      if (mt.participants.length >= mt.maxPlayers || mt.participants.length >= 65) {
+      if (mt.participants.length >= mt.maxPlayers || mt.participants.length >= 80) {
         throw new ConflictException(
           `This Mini Tournament is full (${mt.participants.length}/${mt.maxPlayers} players).`,
         );
@@ -1372,7 +1356,7 @@ export class PlayGolfService {
       courseInfo.holes.map((h) => [h.holeNumber, h.par]),
     );
 
-    const standings = mt.participants
+    const rawStandings = mt.participants
       .map((p) => {
         const scoresObj: Record<string, HoleScoreEntry> =
           p.holeScores && typeof p.holeScores === 'object' && !Array.isArray(p.holeScores)
@@ -1436,8 +1420,42 @@ export class PlayGolfService {
         }
         if (a.toPar !== b.toPar) return a.toPar - b.toPar;
         return a.gross - b.gross;
-      })
-      .map(({ _isOut, ...row }, idx) => ({ ...row, rank: _isOut ? 999 : idx + 1 }));
+      });
+
+    const totalCourseHoles = courseInfo.holes.length || (mt.holesMode === PlayGolfHolesMode.FULL_18 ? 18 : 9);
+    const scoreKey = (r: (typeof rawStandings)[number]) => {
+      if (r._isOut || r.thru === 0) return null;
+      return mt.format === MiniTournamentFormat.STABLEFORD
+        ? `S:${r.stablefordPoints}`
+        : `P:${r.toPar}:${r.gross}`;
+    };
+    const keyCounts = new Map<string, number>();
+    for (const r of rawStandings) {
+      const k = scoreKey(r);
+      if (k) keyCounts.set(k, (keyCounts.get(k) || 0) + 1);
+    }
+    let currentRank = 0;
+    let prevKey: string | null = null;
+    const standings = rawStandings.map(({ _isOut, ...row }, idx) => {
+      if (_isOut) {
+        return { ...row, rank: 999, rankLabel: row.status === 'DISQUALIFIED' ? 'DQ' : row.status === 'FORFEITED' ? 'FOR' : 'WD', isFinished: false };
+      }
+      const k = scoreKey({ _isOut, ...row });
+      if (!k) {
+        return { ...row, rank: idx + 1, rankLabel: '—', isFinished: false };
+      }
+      if (k !== prevKey) {
+        currentRank = idx + 1;
+        prevKey = k;
+      }
+      const isTied = (keyCounts.get(k) || 0) > 1;
+      return {
+        ...row,
+        rank: currentRank,
+        rankLabel: isTied ? `T${currentRank}` : String(currentRank),
+        isFinished: row.thru >= totalCourseHoles,
+      };
+    });
 
     const activeParticipantsCount = standings.filter((s) => !s.isWithdrawn).length;
     const myEntry = standings.find((s) => s.userId === userId) || null;
@@ -1547,16 +1565,7 @@ export class PlayGolfService {
         );
       }
       const [otherOngoingMini, ongoingRound] = await Promise.all([
-        this.prisma.miniTournamentParticipant.findFirst({
-          where: {
-            userId: hostId,
-            withdrawnAt: null,
-            holesCompleted: { gt: 0 },
-            miniTournamentId: { not: id },
-            miniTournament: { status: MiniTournamentStatus.IN_PROGRESS },
-          },
-          include: { miniTournament: { select: { name: true, joinCode: true } } },
-        }),
+        this.findUnfinishedOngoingMini(hostId, id),
         this.prisma.casualRound.findFirst({
           where: { userId: hostId, status: PlayGolfRoundStatus.IN_PROGRESS, holesCompleted: { gt: 0 } },
           include: { course: { select: { name: true } } },
@@ -1732,22 +1741,26 @@ export class PlayGolfService {
     ]);
     const holeSpecs = detail.course?.holes || [];
     const scoresByUser = new Map(participants.map((p) => [p.userId, p.holeScores]));
-    for (const s of detail.standings || []) {
-      const sc = this.buildScorecardHolesFromSpecs(holeSpecs, scoresByUser.get(s.userId));
-      void this.broadcastPlayingStatusToFriends(s.userId, {
-        isPlaying: false,
-        roundCompleted: true,
-        sessionId: detail.id,
-        mode: 'mini',
-        holesMode: detail.holesMode,
-        courseName: detail.course?.name || detail.name,
-        holeNumber: sc.playedCount,
-        thru: sc.playedCount,
-        toPar: sc.toPar,
-        gross: sc.gross,
-        holes: sc.holes,
-      });
-    }
+    // Broadcast completion asynchronously in the background so finishing an 80-player
+    // tournament returns immediately instead of blocking the HTTP response.
+    setImmediate(() => {
+      for (const s of detail.standings || []) {
+        const sc = this.buildScorecardHolesFromSpecs(holeSpecs, scoresByUser.get(s.userId));
+        void this.broadcastPlayingStatusToFriends(s.userId, {
+          isPlaying: false,
+          roundCompleted: true,
+          sessionId: detail.id,
+          mode: 'mini',
+          holesMode: detail.holesMode,
+          courseName: detail.course?.name || detail.name,
+          holeNumber: sc.playedCount,
+          thru: sc.playedCount,
+          toPar: sc.toPar,
+          gross: sc.gross,
+          holes: sc.holes,
+        }).catch(() => {});
+      }
+    });
     return detail;
   }
 
@@ -1764,6 +1777,9 @@ export class PlayGolfService {
       },
     });
     if (!mt) throw new NotFoundException('Mini Tournament not found.');
+    if (mt.status === MiniTournamentStatus.COMPLETED) {
+      throw new BadRequestException('This Mini Tournament is already completed.');
+    }
 
     // 1. Host cancels the entire Mini Tournament
     if (mt.hostId === userId) {
@@ -1789,6 +1805,12 @@ export class PlayGolfService {
     const myParticipant = mt.participants.find((p) => p.userId === userId);
     if (!myParticipant) {
       return { action: 'left', tournamentId: id };
+    }
+    const requiredHoles = mt.holesMode === PlayGolfHolesMode.FULL_18 ? 18 : 9;
+    if (myParticipant.holesCompleted >= requiredHoles) {
+      throw new BadRequestException(
+        'Your round is already completed and saved in this Mini Tournament.',
+      );
     }
     const playerName =
       [myParticipant.user?.firstName, myParticipant.user?.lastName].filter(Boolean).join(' ') ||
@@ -2299,14 +2321,21 @@ export class PlayGolfService {
 
     for (const entry of activeMinis) {
       if (byUser.has(entry.userId)) continue;
-      const fullName =
-        `${entry.user.firstName || ''} ${entry.user.lastName || ''}`.trim() || 'Player';
+      const requiredHoles =
+        entry.miniTournament.holesMode === PlayGolfHolesMode.FULL_18 ? 18 : 9;
       const sc = buildScorecardHoles(
         entry.miniTournament.courseId,
         entry.miniTournament.holesMode,
         entry.holeScores,
       );
       const holesCount = sc.playedCount;
+      // Once this individual player has finished all holes (18/18 or 9/9),
+      // remove them from "Friends on the Course" immediately even while others play on.
+      if (Math.max(holesCount, Number(entry.holesCompleted || 0)) >= requiredHoles) {
+        continue;
+      }
+      const fullName =
+        `${entry.user.firstName || ''} ${entry.user.lastName || ''}`.trim() || 'Player';
       const gross = sc.gross;
       const scoreLabel =
         holesCount > 0
