@@ -149,7 +149,6 @@ import {
   formatCompactFee,
   formatTournamentDuration,
 } from "../../_lib/helpers";
-import { DART_CODE_MAP } from "../../_lib/dart-snippets";
 import { GroupPlayerAvatarItem } from "../GroupPlayerAvatarItem";
 import { LuxuryClubCrest } from "../LuxuryClubCrest";
 import { SplashScreen } from "../SplashScreen";

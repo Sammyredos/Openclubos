@@ -3265,13 +3265,6 @@ export class CoachingService {
       },
     });
     if (!user) throw new NotFoundException('User not found');
-    const isProfessionalAccount =
-      Boolean(user.isPro) || user.classification === PlayerClassification.PROFESSIONAL;
-    if (!isProfessionalAccount) {
-      throw new ForbiddenException(
-        'Only players classified as Professional can apply for Pro Coaching Mode.',
-      );
-    }
     if (user.isVerifiedPro) {
       throw new BadRequestException('Your account is already approved as a Verified Club Pro.');
     }
@@ -3563,8 +3556,10 @@ export class CoachingService {
       await this.prisma.user.update({
         where: { id: existing.userId },
         data: {
+          classification: PlayerClassification.PROFESSIONAL,
           isVerifiedPro: true,
           isPro: true,
+          handicap: 0,
           proBio: existing.bio,
           proSpecialties: existing.specialties || [],
           proExperienceYears: existing.experienceYears,
@@ -3591,7 +3586,7 @@ export class CoachingService {
             : 'Pro Coaching Application Update',
         body:
           dto.status === 'APPROVED'
-            ? 'Congratulations! Your Verified Club Pro application has been approved. You can now open Coaching Studio and accept bookings.'
+            ? 'Congratulations! Your Verified Club Pro application has been approved. Your player division has been upgraded to Professional (PRO.), and you can now open Coaching Studio and accept bookings.'
             : `Your Pro Coaching application was not approved at this time.${dto.reviewNotes ? ` Note: ${dto.reviewNotes}` : ''}`,
         type: 'SYSTEM' as any,
         data: {

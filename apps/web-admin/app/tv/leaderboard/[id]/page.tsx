@@ -310,7 +310,10 @@ export default function TVLeaderboardPage() {
     socket.on(`leaderboard:${tournamentId}`, handleLiveUpdate);
     socket.on(`scores:${tournamentId}`, handleLiveUpdate);
 
-    const interval = setInterval(loadData, 60000);
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      loadData();
+    }, 60000);
     return () => {
       if (tournamentId) socket.emit("leaveTournament", tournamentId);
       socket.off(`leaderboard:${tournamentId}`, handleLiveUpdate);

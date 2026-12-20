@@ -16,6 +16,7 @@ import {
 } from '../../common/utils/date-money.util';
 import { PrismaService } from '../../common/prisma.service';
 import { optimizeImageDataUri } from '../../common/utils/image-optimizer.util';
+import { toTitleCase } from '../../common/utils/string.util';
 import { JobsService } from '../jobs/jobs.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { EmailService } from '../email/email.service';
@@ -1018,7 +1019,11 @@ export class MembersService {
       );
     }
     if (typeof data.phone === 'string') data.phone = data.phone.trim() || null;
-    if (nextRole !== UserRole.CLUB_ADMIN && nextRole !== UserRole.MARKER) {
+    if (
+      nextRole !== UserRole.CLUB_ADMIN &&
+      nextRole !== UserRole.MARKER &&
+      nextRole !== UserRole.PLAYER
+    ) {
       data.clubId = null;
     } else {
       data.clubId = clubId;
@@ -1439,10 +1444,10 @@ export class MembersService {
       data.handicap = Math.round(requestedHcp * 10) / 10;
     }
     if (body.firstName !== undefined && String(body.firstName).trim()) {
-      data.firstName = String(body.firstName).trim();
+      data.firstName = toTitleCase(String(body.firstName).trim());
     }
     if (body.lastName !== undefined) {
-      data.lastName = String(body.lastName).trim();
+      data.lastName = toTitleCase(String(body.lastName).trim());
     }
     if (body.phone !== undefined) {
       data.phone = String(body.phone).trim() || null;

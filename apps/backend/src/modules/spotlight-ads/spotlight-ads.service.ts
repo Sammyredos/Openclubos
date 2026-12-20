@@ -154,7 +154,7 @@ export class SpotlightAdsService {
               {
                 tournament: {
                   deletedAt: null,
-                  status: { not: 'CANCELLED' },
+                  status: { notIn: ['ONGOING', 'COMPLETED', 'CANCELLED'] },
                 },
               },
             ],
@@ -256,10 +256,15 @@ export class SpotlightAdsService {
     if (tournamentId) {
       const exists = await this.prisma.tournament.findUnique({
         where: { id: tournamentId },
-        select: { id: true },
+        select: { id: true, status: true, deletedAt: true },
       });
-      if (!exists) {
+      if (!exists || exists.deletedAt) {
         throw new BadRequestException('Selected tournament was not found.');
+      }
+      if (['ONGOING', 'COMPLETED', 'CANCELLED'].includes(String(exists.status || '').toUpperCase())) {
+        throw new BadRequestException(
+          'Ongoing, completed, or cancelled tournaments cannot be sponsored on Spotlight. Only upcoming tournaments can be promoted.',
+        );
       }
     }
 
@@ -321,7 +326,22 @@ export class SpotlightAdsService {
         : null;
     }
     if (dto.tournamentId !== undefined) {
-      data.tournamentId = dto.tournamentId ? String(dto.tournamentId).trim() : null;
+      const nextTournamentId = dto.tournamentId ? String(dto.tournamentId).trim() : null;
+      if (nextTournamentId) {
+        const exists = await this.prisma.tournament.findUnique({
+          where: { id: nextTournamentId },
+          select: { id: true, status: true, deletedAt: true },
+        });
+        if (!exists || exists.deletedAt) {
+          throw new BadRequestException('Selected tournament was not found.');
+        }
+        if (['ONGOING', 'COMPLETED', 'CANCELLED'].includes(String(exists.status || '').toUpperCase())) {
+          throw new BadRequestException(
+            'Ongoing, completed, or cancelled tournaments cannot be sponsored on Spotlight. Only upcoming tournaments can be promoted.',
+          );
+        }
+      }
+      data.tournamentId = nextTournamentId;
     }
     if (dto.targetUrl !== undefined) {
       data.targetUrl = dto.targetUrl ? String(dto.targetUrl).trim() : null;

@@ -77,14 +77,20 @@ export class TournamentsController {
 
   @Get('public')
   @UseGuards(OptionalJwtAuthGuard)
-  @Header('Cache-Control', 'public, max-age=15, stale-while-revalidate=60')
   findAllPublic(
     @Request() req: any,
+    @Res({ passthrough: true }) res: Response,
     @Query('status') status?: string,
     @Query('clubId') clubId?: string,
     @Query('take') take?: string,
     @Query('cursor') cursor?: string,
   ) {
+    res.setHeader('Vary', 'Authorization, Cookie');
+    if (req.user?.id) {
+      res.setHeader('Cache-Control', 'private, no-store');
+    } else {
+      res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+    }
     return this.tournamentsService.findAll({
       clubId,
       status,

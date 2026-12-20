@@ -10,27 +10,12 @@ export const COURSE_BANNER_URLS: string[] = [
   '/images/tournaments/course_banner_07.jpg',
   '/images/tournaments/course_banner_08.jpg',
   '/images/tournaments/course_banner_09.jpg',
-  '/images/tournaments/course_banner_10.jpg',
-  '/images/tournaments/course_banner_11.jpg',
-  '/images/tournaments/course_banner_12.jpg',
-  '/images/tournaments/course_banner_13.jpg',
-  '/images/tournaments/course_banner_14.jpg',
-  '/images/tournaments/course_banner_15.jpg',
-  '/images/tournaments/course_banner_16.jpg',
-  '/images/tournaments/course_banner_17.jpg',
-  '/images/tournaments/course_banner_18.jpg',
-  '/images/tournaments/course_banner_19.jpg',
-  '/images/tournaments/course_banner_20.jpg',
-  '/images/tournaments/course_banner_21.jpg',
-  '/images/tournaments/course_banner_22.jpg',
-  '/images/tournaments/course_banner_23.jpg',
-  '/images/tournaments/course_banner_24.jpg',
 ];
 
 export const GOLF_COURSE_BANNERS = COURSE_BANNER_URLS;
 
 export const COURSE_BANNER_PERMUTATION: number[] = [
-  0, 11, 4, 18, 1, 14, 7, 21, 2, 12, 8, 19, 5, 15, 9, 22, 3, 16, 6, 20, 10, 23, 13, 17,
+  0, 4, 1, 7, 2, 8, 5, 3, 6,
 ];
 
 export function getRandomCourseBanner(): string {

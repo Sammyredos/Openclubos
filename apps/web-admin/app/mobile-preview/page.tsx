@@ -163,11 +163,7 @@ import { GroupPlayerAvatarItem } from "./_components/GroupPlayerAvatarItem";
 import { LuxuryClubCrest } from "./_components/LuxuryClubCrest";
 import { SplashScreen } from "./_components/SplashScreen";
 import { HubScreen } from "./_components/screens/HubScreen";
-import { MyRoundsScreen } from "./_components/screens/MyRoundsScreen";
-import { PlayGolfScreen } from "./_components/screens/PlayGolfScreen";
 import { TournamentsScreen } from "./_components/screens/TournamentsScreen";
-import { TournamentDetailsScreen } from "./_components/screens/TournamentDetailsScreen";
-import { LeaderboardScreen } from "./_components/screens/LeaderboardScreen";
 import { LoginScreen } from "./_components/screens/LoginScreen";
 
 // Lightweight editorial skeleton shown only on slow cold-cache chunk loads (prevents blank background flash)
@@ -186,6 +182,7 @@ const DynamicScreenFallback = () => (
 
 import { setCachedHandicapProfile } from "./_lib/mobile-swr-cache";
 import { coachingApi } from "@/lib/api/coaching";
+import { SmartImage } from "@/components/ui/smart-image";
 import {
   ScheduleClashModal,
   findScheduleClashForTournament,
@@ -193,6 +190,22 @@ import {
 } from "./_components/ScheduleClashModal";
 
 // Code-split secondary & on-demand mobile screens to cut unused JavaScript from initial load
+const PlayGolfScreen = dynamic(
+  () => import("./_components/screens/PlayGolfScreen").then((m) => m.PlayGolfScreen),
+  { loading: () => <DynamicScreenFallback /> },
+);
+const MyRoundsScreen = dynamic(
+  () => import("./_components/screens/MyRoundsScreen").then((m) => m.MyRoundsScreen),
+  { loading: () => <DynamicScreenFallback /> },
+);
+const TournamentDetailsScreen = dynamic(
+  () => import("./_components/screens/TournamentDetailsScreen").then((m) => m.TournamentDetailsScreen),
+  { loading: () => <DynamicScreenFallback /> },
+);
+const LeaderboardScreen = dynamic(
+  () => import("./_components/screens/LeaderboardScreen").then((m) => m.LeaderboardScreen),
+  { loading: () => <DynamicScreenFallback /> },
+);
 const ScoringScreen = dynamic(
   () => import("./_components/ScoringScreen").then((m) => m.ScoringScreen),
   { loading: () => <DynamicScreenFallback /> },
@@ -1221,7 +1234,15 @@ export default function MobilePreviewPage() {
       startType: tournament.startType || "TEE_TIMES",
       teeStartTime: tournament.teeStartTime || undefined,
       teeIntervalMinutes: tournament.teeIntervalMinutes ?? 10,
-      rawStatus: tournament.rawStatus || tournament.status,
+      rawStatus: (() => {
+        const rs = String(tournament.rawStatus || "").trim().toUpperCase();
+        if (rs) return rs;
+        const st = String(tournament.status || "").trim().toUpperCase();
+        if (st === "OPEN") return "REGISTRATION_OPEN";
+        if (st === "LIVE") return "ONGOING";
+        if (st === "CLOSED") return "REGISTRATION_CLOSED";
+        return st || undefined;
+      })(),
       enableWaitlist: Boolean(tournament.enableWaitlist),
       genderRestriction: tournament.genderRestriction,
       minHandicap: tournament.minHandicap,
@@ -1741,8 +1762,13 @@ export default function MobilePreviewPage() {
             email: authenticatedPlayer.email,
             avatar: authenticatedPlayer.avatar,
             handicap: authenticatedPlayer.handicap,
+            gender: authenticatedPlayer.gender,
+            dob: (authenticatedPlayer as any).dob,
+            role: (authenticatedPlayer as any).role,
             club: authenticatedPlayer.club,
+            clubId: (authenticatedPlayer as any).clubId,
             isPro: authenticatedPlayer.isPro,
+            isVerifiedPro: (authenticatedPlayer as any).isVerifiedPro,
             classification: authenticatedPlayer.classification,
             city: authenticatedPlayer.city,
             state: authenticatedPlayer.state,
@@ -7777,13 +7803,15 @@ export default function MobilePreviewPage() {
         checks.push({
           label: "Gender",
           requirement: "Required: Male",
-          userValue: userGender ? userGenderDisplay : "Female",
+          userValue: userGender ? userGenderDisplay : "Not set",
           passed,
         });
         if (!passed) {
           failures.push({
-            reason: "This tournament is open to male players only.",
-            buttonLabel: "Male Players Only",
+            reason: userGender
+              ? "This tournament is open to male players only."
+              : "Please set your gender in your profile to verify eligibility for this Male-only tournament.",
+            buttonLabel: userGender ? "Male Players Only" : "Gender Required",
           });
         }
       } else if (genderRestriction === "FEMALE_ONLY") {
@@ -7791,13 +7819,15 @@ export default function MobilePreviewPage() {
         checks.push({
           label: "Gender",
           requirement: "Required: Female",
-          userValue: userGender ? userGenderDisplay : "Male",
+          userValue: userGender ? userGenderDisplay : "Not set",
           passed,
         });
         if (!passed) {
           failures.push({
-            reason: "This tournament is open to female players only.",
-            buttonLabel: "Female Players Only",
+            reason: userGender
+              ? "This tournament is open to female players only."
+              : "Please set your gender in your profile to verify eligibility for this Female-only tournament.",
+            buttonLabel: userGender ? "Female Players Only" : "Gender Required",
           });
         }
       }
@@ -7879,20 +7909,72 @@ export default function MobilePreviewPage() {
         }
       }
 
+      // Age-based division gates (Seniors 55+ / Juniors < 18, Amateur only)
+      const cleanedDivs: string[] = Array.isArray(rawDivisionsInput)
+        ? rawDivisionsInput.map((d: any) => String(d || "").trim()).filter(Boolean)
+        : typeof rawDivisionsInput === "string"
+          ? rawDivisionsInput.split(/[&,]/).map((s: string) => s.trim()).filter(Boolean)
+          : [];
+      const isSeniorsOnly =
+        cleanedDivs.length > 0 && cleanedDivs.every((d) => /^(seniors?|veterans?)$/i.test(d));
+      const isJuniorsOnly =
+        cleanedDivs.length > 0 && cleanedDivs.every((d) => /^juniors?$/i.test(d));
+      const playerAge = (() => {
+        if (!player.dob) return null;
+        const birth = new Date(player.dob);
+        if (Number.isNaN(birth.getTime())) return null;
+        let age = now.getFullYear() - birth.getFullYear();
+        const m = now.getMonth() - birth.getMonth();
+        if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) age--;
+        return age >= 0 && age < 120 ? age : null;
+      })();
+
+      if (isSeniorsOnly) {
+        if (playerIsPro) {
+          checks.push({ label: "Division", requirement: "Required: Senior Amateur (55+)", userValue: "Professional (PRO.)", passed: false });
+          failures.push({ reason: "This tournament is for Senior Amateurs (age 55+) only.", buttonLabel: "Seniors (55+) Only" });
+        } else if (playerAge === null) {
+          checks.push({ label: "Age", requirement: "Required: Age 55+", userValue: "DOB not set", passed: false });
+          failures.push({ reason: "Please add your Date of Birth in Profile to verify eligibility for this Seniors (55+) tournament.", buttonLabel: "DOB Required" });
+        } else if (playerAge < 55) {
+          checks.push({ label: "Age", requirement: "Required: Age 55+", userValue: `${playerAge} years`, passed: false });
+          failures.push({ reason: `This tournament is for Senior Amateurs aged 55 and above (your age: ${playerAge}).`, buttonLabel: "Seniors (55+) Only" });
+        } else {
+          checks.push({ label: "Age", requirement: "Required: Age 55+", userValue: `${playerAge} years`, passed: true });
+        }
+      }
+      if (isJuniorsOnly) {
+        if (playerIsPro) {
+          checks.push({ label: "Division", requirement: "Required: Junior Amateur (<18)", userValue: "Professional (PRO.)", passed: false });
+          failures.push({ reason: "This tournament is for Junior Amateurs (under 18) only.", buttonLabel: "Juniors (<18) Only" });
+        } else if (playerAge === null) {
+          checks.push({ label: "Age", requirement: "Required: Under 18", userValue: "DOB not set", passed: false });
+          failures.push({ reason: "Please add your Date of Birth in Profile to verify eligibility for this Juniors (under 18) tournament.", buttonLabel: "DOB Required" });
+        } else if (playerAge >= 18) {
+          checks.push({ label: "Age", requirement: "Required: Under 18", userValue: `${playerAge} years`, passed: false });
+          failures.push({ reason: `This tournament is for Junior Amateurs under 18 years old (your age: ${playerAge}).`, buttonLabel: "Juniors (<18) Only" });
+        } else {
+          checks.push({ label: "Age", requirement: "Required: Under 18", userValue: `${playerAge} years`, passed: true });
+        }
+      }
+
       if (Array.isArray(t.playerTypes) && t.playerTypes.length > 0) {
         const userRole = String(player.role || "PLAYER").toUpperCase();
         const allowed = t.playerTypes.map((p: any) => String(p).toUpperCase());
         const isAllowed =
           allowed.includes(userRole) ||
           allowed.includes("ALL") ||
-          (userRole === "PLAYER" && allowed.includes("MEMBER"));
+          (userRole === "PLAYER" && (allowed.includes("MEMBER") || allowed.includes("AMATEUR"))) ||
+          (playerIsPro && (allowed.includes("PRO") || allowed.includes("PROFESSIONAL") || allowed.includes("PROFESSIONALS")));
         const allowedDisplay = t.playerTypes
           .map((p: any) => {
             const s = String(p).toLowerCase();
             return s.charAt(0).toUpperCase() + s.slice(1);
           })
           .join(", ");
-        const userRoleDisplay = userRole.charAt(0) + userRole.slice(1).toLowerCase();
+        const userRoleDisplay = playerIsPro
+          ? "Professional"
+          : userRole.charAt(0) + userRole.slice(1).toLowerCase();
         checks.push({
           label: "Player type",
           requirement: `Required: ${allowedDisplay}`,
@@ -7913,7 +7995,7 @@ export default function MobilePreviewPage() {
           ? Number(rawHcp)
           : null;
 
-      if (t.hasHandicapRestriction) {
+      if (!playerIsPro && t.hasHandicapRestriction) {
         const minH = t.minHandicap != null ? Number(t.minHandicap) : null;
         const maxH = t.maxHandicap != null ? Number(t.maxHandicap) : null;
         const reqLabel =
@@ -10917,15 +10999,28 @@ export default function MobilePreviewPage() {
               if (!needsHomeClub) return null;
 
               const q = attachClubSearch.trim().toLowerCase();
-              const clubChoices = Array.from(
-                new Set(
-                  coursesList
-                    .map((c) => c.name?.trim())
-                    .filter((name): name is string => Boolean(name)),
-                ),
-              ).sort((a, b) => a.localeCompare(b));
+              const clubMap = new Map<
+                string,
+                { name: string; logo?: string | null; location?: string }
+              >();
+              for (const c of coursesList) {
+                const name = c.name?.trim();
+                if (!name) continue;
+                const key = name.toLowerCase();
+                if (!clubMap.has(key)) {
+                  const logo = (c as any).club?.logo || c.coverImage || null;
+                  const loc = [c.city, c.state].filter(Boolean).join(", ");
+                  clubMap.set(key, { name, logo, location: loc || undefined });
+                }
+              }
+              const clubChoices = Array.from(clubMap.values()).sort((a, b) =>
+                a.name.localeCompare(b.name),
+              );
               const filteredClubs = clubChoices.filter((c) =>
-                !q ? true : c.toLowerCase().includes(q),
+                !q
+                  ? true
+                  : c.name.toLowerCase().includes(q) ||
+                    (c.location && c.location.toLowerCase().includes(q)),
               );
 
               const handleAttachHomeClub = async () => {
@@ -11006,20 +11101,44 @@ export default function MobilePreviewPage() {
                           No clubs match &ldquo;{attachClubSearch}&rdquo;.
                         </p>
                       ) : (
-                        filteredClubs.map((clubName) => {
-                          const selected = attachClubChoice === clubName;
+                        filteredClubs.map((clubItem) => {
+                          const selected = attachClubChoice === clubItem.name;
                           return (
                             <button
-                              key={clubName}
+                              key={clubItem.name}
                               type="button"
-                              onClick={() => setAttachClubChoice(clubName)}
-                              className={`w-full px-4 py-3 rounded-2xl border text-left flex items-center justify-between gap-3 transition-all cursor-pointer ${
+                              onClick={() => setAttachClubChoice(clubItem.name)}
+                              className={`w-full px-3.5 py-2.5 rounded-2xl border text-left flex items-center justify-between gap-3 transition-all cursor-pointer ${
                                 selected
                                   ? "bg-[#fffdf7] border-[#0f3d2e] ring-2 ring-[#0f3d2e]/12 text-[#0f3d2e]"
                                   : "bg-[#fffdf7] border-[#0f3d2e]/10 text-[#0f3d2e]/85 hover:border-[#1f6b4f]/40"
                               }`}
                             >
-                              <span className="text-[13.5px] font-semibold truncate">{clubName}</span>
+                              <div className="flex items-center gap-3 min-w-0 flex-1">
+                                <div className="w-9 h-9 rounded-xl bg-[#0f3d2e] border border-[#0f3d2e]/12 overflow-hidden flex items-center justify-center shrink-0 text-[#c9f26b] text-[11px] font-bold">
+                                  {clubItem.logo ? (
+                                    <SmartImage
+                                      src={clubItem.logo}
+                                      alt={clubItem.name}
+                                      loading="lazy"
+                                      className="w-full h-full object-cover"
+                                      fallback={<span>{getTwoInitials(clubItem.name)}</span>}
+                                    />
+                                  ) : (
+                                    <span>{getTwoInitials(clubItem.name)}</span>
+                                  )}
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <span className="text-[13.5px] font-semibold block truncate">
+                                    {clubItem.name}
+                                  </span>
+                                  {clubItem.location && (
+                                    <span className="text-[11px] text-[#0f3d2e]/55 block truncate">
+                                      {clubItem.location}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
                               {selected ? (
                                 <span className="w-6 h-6 rounded-full bg-[#c9f26b] border border-[#0f3d2e]/15 text-[#0f3d2e] flex items-center justify-center shrink-0">
                                   <Check className="w-3.5 h-3.5 stroke-[2.8]" />

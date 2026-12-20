@@ -554,9 +554,10 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
   const isFreeEntry = totalAmount <= 0;
   const formattedTotal = isFreeEntry ? "Free" : formatCurrencyAmount(totalAmount, currency);
 
-  const badgeLabel =
-    (activeTournament as any).statusBadgeText &&
-      String((activeTournament as any).statusBadgeText).toUpperCase().includes("WAITLIST")
+  const badgeLabel = proTourIneligibleReason
+    ? "NOT ELIGIBLE"
+    : (activeTournament as any).statusBadgeText &&
+        String((activeTournament as any).statusBadgeText).toUpperCase().includes("WAITLIST")
       ? "WAITLIST"
       : "JOINABLE";
 

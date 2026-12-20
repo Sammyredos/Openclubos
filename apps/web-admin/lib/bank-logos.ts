@@ -12,7 +12,7 @@ const FALLBACK_CDN = "https://cdn.jsdelivr.net/gh/ichtrojan/nigerian-banks/logos
 const BANK_SLUGS_BY_CODE: Record<string, string> = {
   // Commercial Banks
   "044": "access-bank",
-  "063": "access-bank-diamond",
+  "063": "access-bank",
   "023": "citibank-nigeria",
   "050": "ecobank-nigeria",
   "070": "fidelity-bank",
@@ -84,8 +84,8 @@ const BANK_SLUGS_BY_NAME: Record<string, string> = {
   "access": "access-bank",
   "access bank": "access-bank",
   "access bank plc": "access-bank",
-  "access diamond": "access-bank-diamond",
-  "diamond bank": "access-bank-diamond",
+  "access diamond": "access-bank",
+  "diamond bank": "access-bank",
 
   // First Bank
   "first bank": "first-bank-of-nigeria",

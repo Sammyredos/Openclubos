@@ -152,7 +152,6 @@ import {
   formatTournamentDuration,
   normalizeCountryCode,
 } from "../../_lib/helpers";
-import { DART_CODE_MAP } from "../../_lib/dart-snippets";
 import { GroupPlayerAvatarItem } from "../GroupPlayerAvatarItem";
 import { LuxuryClubCrest } from "../LuxuryClubCrest";
 import { SplashScreen } from "../SplashScreen";
@@ -565,13 +564,11 @@ export function HubScreen({ ctx }: { ctx: any }) {
                     aria-label="Notifications"
                   >
                     <SolidBell className="h-[22px] w-[22px] text-white" />
-                    {incomingFriendRequests.length > 0 ? (
+                    {unreadNotificationsCount > 0 && (
                       <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full bg-[#EF4444] border-2 border-white text-white text-[10px] font-bold flex items-center justify-center px-1 shadow-xs leading-none">
-                        {incomingFriendRequests.length}
+                        {unreadNotificationsCount > 9 ? "9+" : unreadNotificationsCount}
                       </span>
-                    ) : unreadNotificationsCount > 0 ? (
-                      <span className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-[#EF4444] border-2 border-white shadow-xs" />
-                    ) : null}
+                    )}
                   </button>
 
                   {/* Direct Messages Icon with Live Database Unread Notification Badge */}

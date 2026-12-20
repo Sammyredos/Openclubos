@@ -152,7 +152,6 @@ import {
   formatTournamentDuration,
   nativeShare,
 } from "../../_lib/helpers";
-import { DART_CODE_MAP } from "../../_lib/dart-snippets";
 import { GroupPlayerAvatarItem } from "../GroupPlayerAvatarItem";
 import { LuxuryClubCrest } from "../LuxuryClubCrest";
 import { SplashScreen } from "../SplashScreen";
@@ -1130,6 +1129,14 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                         return (
                                           <span className="px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-purple-600 text-white">
                                             INVITE ONLY
+                                          </span>
+                                        );
+                                      }
+                                      if (!eligibility.eligible) {
+                                        return (
+                                          <span className="px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-amber-100 text-amber-950 border border-amber-300/80 inline-flex items-center gap-1.5">
+                                            <Lock className="w-3 h-3 shrink-0" />
+                                            {eligibility.buttonLabel || "NOT ELIGIBLE"}
                                           </span>
                                         );
                                       }

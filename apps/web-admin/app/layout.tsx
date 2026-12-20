@@ -5,6 +5,7 @@ import "./globals.css";
 import Providers from "./providers";
 import { WebVitalsReporter } from "@/components/monitoring/WebVitalsReporter";
 import { ErrorMonitor } from "@/components/monitoring/ErrorMonitor";
+import { EmailCaseGuard } from "@/components/monitoring/EmailCaseGuard";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -53,6 +54,7 @@ export default function RootLayout({
       >
         <WebVitalsReporter />
         <ErrorMonitor />
+        <EmailCaseGuard />
         <Providers>{children}</Providers>
         <Toaster
           theme="light"

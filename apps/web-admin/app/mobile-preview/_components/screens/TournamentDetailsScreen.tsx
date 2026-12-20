@@ -158,7 +158,6 @@ import {
   formatCompactFee,
   formatTournamentDuration,
 } from "../../_lib/helpers";
-import { DART_CODE_MAP } from "../../_lib/dart-snippets";
 import { GroupPlayerAvatarItem } from "../GroupPlayerAvatarItem";
 import { LuxuryClubCrest } from "../LuxuryClubCrest";
 import { CountryFlag, resolvePlayerCountryIso } from "../CountryFlag";
@@ -309,7 +308,17 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
           const filledSpots = Number((activeTournament as any).fieldCount ?? (activeTournament as any).playersCount ?? registeredPlayers?.length ?? 0);
           const spotsLeft = Math.max(0, maxSpots - filledSpots);
           const fillPct = maxSpots > 0 ? Math.min(100, Math.round((filledSpots / maxSpots) * 100)) : 0;
-          const statusPillText = (activeTournament as any).statusBadgeText || "REGISTRATION OPEN";
+          const headerEligibility = getTournamentEligibility(activeTournament);
+          const headerViewerReg = (activeTournament as any).viewerRegistration;
+          const isHeaderRegistered =
+            Boolean(headerViewerReg) ||
+            Boolean(activeTournament.id && registeredTournamentIds.includes(activeTournament.id));
+          const isHeaderIneligible = !isHeaderRegistered && !headerEligibility.eligible;
+          const statusPillText = isHeaderRegistered
+            ? "REGISTERED"
+            : isHeaderIneligible
+              ? (headerEligibility.buttonLabel || "NOT ELIGIBLE").toUpperCase()
+              : (activeTournament as any).statusBadgeText || "REGISTRATION OPEN";
 
           const rawStart = (activeTournament as any).startDate ? new Date((activeTournament as any).startDate) : null;
           const rawEnd = (activeTournament as any).endDate ? new Date((activeTournament as any).endDate) : null;
@@ -385,8 +394,18 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                 {/* 1. INTRO HEADER */}
                 <div className="px-5 pt-2">
                   <div className="flex items-center gap-2 text-[11px] font-semibold tracking-wider">
-                    <span className="inline-flex items-center gap-1.5 bg-[#c9f26b] text-[#0f3d2e] px-2.5 py-1 rounded-full uppercase">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#0f3d2e]" />
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full uppercase ${
+                        isHeaderIneligible
+                          ? "bg-amber-100 text-amber-950 border border-amber-300/80"
+                          : "bg-[#c9f26b] text-[#0f3d2e]"
+                      }`}
+                    >
+                      {isHeaderIneligible ? (
+                        <Lock className="w-3 h-3 shrink-0" />
+                      ) : (
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#0f3d2e]" />
+                      )}
                       {statusPillText}
                     </span>
                   </div>

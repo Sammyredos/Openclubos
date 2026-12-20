@@ -52,27 +52,9 @@ const GOLF_COURSE_BANNERS = [
   '/images/tournaments/course_banner_07.jpg',
   '/images/tournaments/course_banner_08.jpg',
   '/images/tournaments/course_banner_09.jpg',
-  '/images/tournaments/course_banner_10.jpg',
-  '/images/tournaments/course_banner_11.jpg',
-  '/images/tournaments/course_banner_12.jpg',
-  '/images/tournaments/course_banner_13.jpg',
-  '/images/tournaments/course_banner_14.jpg',
-  '/images/tournaments/course_banner_15.jpg',
-  '/images/tournaments/course_banner_16.jpg',
-  '/images/tournaments/course_banner_17.jpg',
-  '/images/tournaments/course_banner_18.jpg',
-  '/images/tournaments/course_banner_19.jpg',
-  '/images/tournaments/course_banner_20.jpg',
-  '/images/tournaments/course_banner_21.jpg',
-  '/images/tournaments/course_banner_22.jpg',
-  '/images/tournaments/course_banner_23.jpg',
-  '/images/tournaments/course_banner_24.jpg',
 ];
 
-const BANNER_PERMUTATION = [
-  0, 11, 4, 18, 1, 14, 7, 21, 2, 12, 8, 19, 5, 15, 9, 22, 3, 16, 6, 20, 10, 23,
-  13, 17,
-];
+const BANNER_PERMUTATION = [0, 4, 1, 7, 2, 8, 5, 3, 6];
 
 type TournamentActor = {
   id?: string;
@@ -584,6 +566,7 @@ export class TournamentsService implements OnModuleInit {
       classification: string | null;
       handicap: number | null;
       gender: string | null;
+      dob: Date | null;
     } | null = null;
     const viewerRegByTournament = new Map<
       string,
@@ -600,6 +583,7 @@ export class TournamentsService implements OnModuleInit {
             classification: true,
             handicap: true,
             gender: true,
+            dob: true,
           },
         }),
         this.prisma.registration.findMany({
@@ -760,7 +744,98 @@ export class TournamentsService implements OnModuleInit {
           reason: 'This tournament is open to female players only.',
         };
       }
-      if (item.hasHandicapRestriction) {
+
+      // Age-based division gates (Seniors 55+ / Juniors < 18, Amateur only)
+      const computeViewerAge = (dob?: Date | string | null): number | null => {
+        if (!dob) return null;
+        const birth = dob instanceof Date ? dob : new Date(dob);
+        if (Number.isNaN(birth.getTime())) return null;
+        let age = now.getFullYear() - birth.getFullYear();
+        const m = now.getMonth() - birth.getMonth();
+        if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) age--;
+        return age >= 0 && age < 120 ? age : null;
+      };
+      const viewerAge = computeViewerAge(viewer.dob);
+      const isSeniorsOnly =
+        divs.length > 0 && divs.every((d) => /^(seniors?|veterans?)$/i.test(d));
+      const isJuniorsOnly =
+        divs.length > 0 && divs.every((d) => /^juniors?$/i.test(d));
+      if (isSeniorsOnly) {
+        if (isUserPro) {
+          return {
+            eligible: false,
+            buttonLabel: 'Seniors (55+) Only',
+            reason: 'This tournament is for Senior Amateurs (age 55+) only.',
+          };
+        }
+        if (viewerAge === null) {
+          return {
+            eligible: false,
+            buttonLabel: 'DOB Required',
+            reason:
+              'Please add your Date of Birth in Profile to verify eligibility for this Seniors (55+) tournament.',
+          };
+        }
+        if (viewerAge < 55) {
+          return {
+            eligible: false,
+            buttonLabel: 'Seniors (55+) Only',
+            reason: `This tournament is for Senior Amateurs aged 55 and above (your age: ${viewerAge}).`,
+          };
+        }
+      }
+      if (isJuniorsOnly) {
+        if (isUserPro) {
+          return {
+            eligible: false,
+            buttonLabel: 'Juniors (<18) Only',
+            reason: 'This tournament is for Junior Amateurs (under 18) only.',
+          };
+        }
+        if (viewerAge === null) {
+          return {
+            eligible: false,
+            buttonLabel: 'DOB Required',
+            reason:
+              'Please add your Date of Birth in Profile to verify eligibility for this Juniors (under 18) tournament.',
+          };
+        }
+        if (viewerAge >= 18) {
+          return {
+            eligible: false,
+            buttonLabel: 'Juniors (<18) Only',
+            reason: `This tournament is for Junior Amateurs under 18 years old (your age: ${viewerAge}).`,
+          };
+        }
+      }
+
+      // Player type gate (supports PRO / PROFESSIONAL for verified Pros as well as MEMBER / AMATEUR for players)
+      if (Array.isArray(item.playerTypes) && item.playerTypes.length > 0) {
+        const userRoleUpper = String(viewer.role || 'PLAYER').toUpperCase();
+        const allowedTypes = item.playerTypes.map((p: any) =>
+          String(p).toUpperCase(),
+        );
+        const isTypeAllowed =
+          allowedTypes.includes('ALL') ||
+          allowedTypes.includes(userRoleUpper) ||
+          (userRoleUpper === 'PLAYER' &&
+            (allowedTypes.includes('MEMBER') ||
+              allowedTypes.includes('AMATEUR'))) ||
+          (isUserPro &&
+            (allowedTypes.includes('PRO') ||
+              allowedTypes.includes('PROFESSIONAL') ||
+              allowedTypes.includes('PROFESSIONALS')));
+        if (!isTypeAllowed) {
+          return {
+            eligible: false,
+            buttonLabel: 'Not Eligible',
+            reason: `This tournament is restricted to ${item.playerTypes.join(', ')} players.`,
+          };
+        }
+      }
+
+      // Amateur handicap restriction gate (Verified Pros are exempt)
+      if (!isUserPro && item.hasHandicapRestriction) {
         if (userHcp === null || Number.isNaN(userHcp)) {
           return {
             eligible: false,

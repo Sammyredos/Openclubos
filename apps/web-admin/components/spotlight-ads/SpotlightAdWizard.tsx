@@ -99,7 +99,10 @@ export function SpotlightAdWizard({
     getTournaments()
       .then((list) => {
         const activeList = (Array.isArray(list) ? list : []).filter(
-          (t) => t.status !== "CANCELLED" && t.status !== "COMPLETED",
+          (t) =>
+            t.status !== "ONGOING" &&
+            t.status !== "COMPLETED" &&
+            t.status !== "CANCELLED",
         );
         setTournaments(activeList);
       })

@@ -324,7 +324,7 @@ export default function SuperAdminTeamPage() {
       if (document.visibilityState === "visible") {
         reload(true);
       }
-    }, 6000);
+    }, 30000);
     return () => clearInterval(interval);
   }, [debouncedSearchQuery, roleFilter, statusFilter, handicapFilter, currentPage, id]);
 

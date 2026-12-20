@@ -177,6 +177,7 @@ export default function ExternalTournamentEntryPage() {
         const courseArr = Array.isArray(cData) ? cData : cData?.items || [];
         setCourses(courseArr);
         if (tData?.genderRestriction === "FEMALE_ONLY") setGender("FEMALE");
+        else if (tData?.genderRestriction === "MALE_ONLY") setGender("MALE");
       })
       .catch((err) => {
         if (!active) return;
@@ -801,6 +802,13 @@ export default function ExternalTournamentEntryPage() {
                   <div className="mt-5">
                     <p className={CONTROL_LABEL_CLASS}>
                       Gender <span className="text-rose-500">*</span>
+                      {(tournament.genderRestriction === "MALE_ONLY" ||
+                        tournament.genderRestriction === "FEMALE_ONLY") && (
+                        <span className="ml-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#009A60] bg-[#E8F5ED] px-2 py-0.5 rounded-full">
+                          <Lock className="w-3 h-3" />
+                          {tournament.genderRestriction === "MALE_ONLY" ? "Male Only" : "Female Only"}
+                        </span>
+                      )}
                     </p>
                     <div className="mt-1.5 inline-flex p-1 bg-[#E8F1EC]/60 rounded-xl gap-1 border border-[#E1EFE5]">
                       {(["MALE", "FEMALE"] as const).map((g) => {

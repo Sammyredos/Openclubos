@@ -24,22 +24,13 @@ import {
   removeCachedCasualRound,
 } from "@/lib/api/play-golf";
 import { SmartImage } from "@/components/ui/smart-image";
+import { getTwoInitials } from "../../_lib/helpers";
 import { useAutoRevealCount } from "../../_lib/use-auto-reveal";
 import {
   MiniPlayerScorecardModal,
   formatToParShort,
   getToParColorClass,
 } from "../MiniPlayerScorecardModal";
-
-function getTwoInitials(name?: string | null): string {
-  const parts = String(name || "")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (parts.length === 0) return "OC";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
 
 function getDateParts(rawDate?: string | null): { month: string; day: string; daysUntil: number | null } {
   if (!rawDate) return { month: "TBD", day: "—", daysUntil: null };

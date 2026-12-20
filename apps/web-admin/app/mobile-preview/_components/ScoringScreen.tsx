@@ -19,6 +19,7 @@ import {
 import { formatTitleCase } from "@/lib/utils";
 import type { RealTournament, CourseHole, HoleScore, ScreenId } from "../_lib/types";
 import { CountryFlag, resolvePlayerCountryIso } from "./CountryFlag";
+import { getTwoInitials } from "../_lib/helpers";
 import { SmartImage } from "@/components/ui/smart-image";
 import { getInMemoryMobileToken } from "../_lib/auth-memory";
 
@@ -123,16 +124,6 @@ function titleCaseName(raw: string): string {
     .trim()
     .replace(/\s+/g, " ")
     .replace(/(^|[\s'-])([a-zA-Z])/g, (_: string, sep: string, ch: string) => `${sep}${ch.toUpperCase()}`);
-}
-
-function getTwoInitials(name?: string | null): string {
-  const parts = String(name || "")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (parts.length === 0) return "PL";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 function getHoleDifficultyFromIndex(strokeIndex: number): {

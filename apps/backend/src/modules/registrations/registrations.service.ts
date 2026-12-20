@@ -472,6 +472,9 @@ export class RegistrationsService {
         }
 
         // 5. Validate Eligibility (Player Type)
+        const isUserProEarly = Boolean(
+          user.isPro || user.classification === 'PROFESSIONAL',
+        );
         const effectivePlayerType = playerType || user.role;
         if (
           !isAdmin &&
@@ -489,7 +492,11 @@ export class RegistrationsService {
             normalizedAllowed.includes(normalizedType) ||
             (normalizedType === 'PLAYER' &&
               (normalizedAllowed.includes('MEMBER') ||
-                normalizedAllowed.includes('AMATEUR')));
+                normalizedAllowed.includes('AMATEUR'))) ||
+            (isUserProEarly &&
+              (normalizedAllowed.includes('PRO') ||
+                normalizedAllowed.includes('PROFESSIONAL') ||
+                normalizedAllowed.includes('PROFESSIONALS')));
           if (!isAllowed) {
             throw new BadRequestException(
               `This tournament is restricted to ${tournament.playerTypes.join(', ')} players`,
@@ -669,8 +676,8 @@ export class RegistrationsService {
           }
         }
 
-        // 6. Validate Eligibility (Handicap)
-        if (tournament.hasHandicapRestriction) {
+        // 6. Validate Eligibility (Handicap — Verified Pros are exempt from Amateur handicap bands)
+        if (!isUserPro && tournament.hasHandicapRestriction) {
           if (user.handicap === null) {
             throw new BadRequestException(
               'A handicap index is required to register for this tournament',
@@ -1444,25 +1451,8 @@ export class RegistrationsService {
       );
     }
 
-    // Gender restriction check
-    const normGender = dto.gender?.trim().toUpperCase();
-    if (
-      tournament.genderRestriction === 'MALE_ONLY' &&
-      normGender &&
-      normGender !== 'MALE'
-    ) {
-      throw new BadRequestException('This tournament is restricted to Male players.');
-    }
-    if (
-      tournament.genderRestriction === 'FEMALE_ONLY' &&
-      normGender &&
-      normGender !== 'FEMALE'
-    ) {
-      throw new BadRequestException('This tournament is restricted to Female players.');
-    }
-
-    // Look up existing user by email/phone BEFORE evaluating Pro/Amateur eligibility
-    // so an existing Amateur can never bypass strictProOnly by submitting classification='PROFESSIONAL'
+    // Look up existing user by email/phone BEFORE evaluating Gender & Pro/Amateur eligibility
+    // so an existing account can never bypass genderRestriction or strictProOnly by spoofing form fields
     const normalizedEmail = dto.email?.trim().toLowerCase() || null;
     const normalizedPhone = dto.phone?.trim() || null;
     const existingPublicUser =
@@ -1476,12 +1466,33 @@ export class RegistrationsService {
             },
             select: {
               id: true,
+              gender: true,
               isPro: true,
               classification: true,
               handicap: true,
             },
           })
         : null;
+
+    // Gender restriction check (strictly enforced against existing account gender if present, and never bypassed when omitted)
+    const normGender = (
+      existingPublicUser?.gender ||
+      dto.gender?.trim() ||
+      ''
+    ).toUpperCase();
+    if (tournament.genderRestriction === 'MALE_ONLY' && normGender !== 'MALE') {
+      throw new BadRequestException(
+        'This tournament is restricted to Male players.',
+      );
+    }
+    if (
+      tournament.genderRestriction === 'FEMALE_ONLY' &&
+      normGender !== 'FEMALE'
+    ) {
+      throw new BadRequestException(
+        'This tournament is restricted to Female players.',
+      );
+    }
 
     // Division & Pro Tour eligibility check (Option A: Pros & Cat. 1 Amateurs HCP <= 5.0 or Strict Pro-Only)
     const claimedPro =

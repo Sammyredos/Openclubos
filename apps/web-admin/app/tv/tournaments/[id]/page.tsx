@@ -166,6 +166,7 @@ function TVGroupingsContent() {
   useEffect(() => {
     if (!dayResolved || !tournamentId) return;
     const refreshInterval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       fetchSelectedDay(selectedDay);
     }, 30000);
     return () => clearInterval(refreshInterval);

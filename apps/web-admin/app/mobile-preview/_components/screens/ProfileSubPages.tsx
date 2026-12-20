@@ -2193,19 +2193,7 @@ export function ProfileSubPages({
         {renderHeader("SOCIAL & ACTIVITY", "Apply for Coaching Mode")}
 
         <div className="flex-1 overflow-y-auto px-5 pb-8 space-y-5 scrollbar-hide">
-          {!isProAccount ? (
-            <section className="rounded-[24px] bg-white border border-[#EAE6DF] p-6 space-y-3 shadow-[0_2px_10px_rgba(15,61,39,0.03)] text-center">
-              <div className="w-14 h-14 rounded-[18px] bg-[#C3F452] text-[#0F3D27] flex items-center justify-center mx-auto">
-                <LockClosedIcon className="w-6 h-6" />
-              </div>
-              <h2 className="font-serif text-[21px] font-bold text-[#0F3D27] leading-tight">
-                Professional Golfers Only
-              </h2>
-              <p className="text-[13px] text-[#6E756F] leading-relaxed">
-                Coaching Mode applications are exclusively available to players classified as Professional on OpenClubOS.
-              </p>
-            </section>
-          ) : loadingCoachingApp ? (
+          {loadingCoachingApp ? (
             <div className="space-y-4 animate-pulse pt-1" aria-label="Loading coaching application">
               {/* Hero Card Skeleton */}
               <div className="rounded-[24px] bg-[#0F3D27]/90 p-5 space-y-3 shadow-[0_10px_24px_rgba(15,61,39,0.12)]">
@@ -2307,6 +2295,11 @@ export function ProfileSubPages({
                 <p className="text-[12.5px] text-white/75 leading-relaxed">
                   Submit your club affiliation and official credentials for OpenClubOS Super Admin verification.
                 </p>
+                {!isProAccount && (
+                  <p className="text-[12px] text-[#C3F452] font-medium leading-relaxed pt-0.5">
+                    Once approved, your player division will automatically upgrade to Professional (PRO.).
+                  </p>
+                )}
               </section>
 
               {!hasProfilePhoto && (

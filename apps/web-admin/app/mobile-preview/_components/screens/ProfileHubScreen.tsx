@@ -584,8 +584,7 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
                 badgeCount: savedTournamentsCount,
                 onClick: () => navigateScreenClean("saved-tournaments"),
               }),
-            isProAccount &&
-              matchesQuery("Apply for Coaching Mode", "pro coaching", "verified club pro", "lessons", "coach", "social", "activity") &&
+            matchesQuery("Apply for Coaching Mode", "pro coaching", "verified club pro", "lessons", "coach", "social", "activity") &&
               renderSettingRow({
                 icon: <AcademicCapIcon className="w-[18px] h-[18px]" />,
                 title: isVerifiedPro ? "Pro Coaching Studio" : "Apply for Coaching Mode",

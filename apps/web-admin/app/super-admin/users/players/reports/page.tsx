@@ -121,8 +121,9 @@ function PlayerReportsContent() {
 
     // Auto-refresh reports periodically and on window focus
     const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       fetchReports();
-    }, 4000);
+    }, 30000);
     const handleFocus = () => fetchReports();
     window.addEventListener("focus", handleFocus);
     return () => {

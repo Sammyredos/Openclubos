@@ -1,8 +1,6 @@
-import * as fs from 'fs';
 import * as path from 'path';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { MicroserviceOptions, Transport } from '@nestjs/microservices';
 
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
@@ -185,29 +183,6 @@ async function bootstrap() {
     });
   }
 
-  // gRPC setup
-  const protoCandidates = [
-    path.join(__dirname, '../../../packages/proto/leaderboard.proto'),
-    path.join(__dirname, '../packages/proto/leaderboard.proto'),
-    path.join(__dirname, './packages/proto/leaderboard.proto'),
-    path.join(process.cwd(), 'packages/proto/leaderboard.proto'),
-    path.join(process.cwd(), 'proto/leaderboard.proto'),
-  ];
-  const resolvedProtoPath =
-    protoCandidates.find((p) => fs.existsSync(p)) ?? protoCandidates[0];
-
-  const grpcUrl = process.env.GRPC_URL || '127.0.0.1:50051';
-  app.connectMicroservice<MicroserviceOptions>({
-    transport: Transport.GRPC,
-    options: {
-      package: 'leaderboard',
-      protoPath: resolvedProtoPath,
-      url: grpcUrl,
-    },
-  });
-
-  await app.startAllMicroservices();
-
   const preferredPort = Number(process.env.BACKEND_PORT ?? 3001);
   const port = Number.isFinite(preferredPort) ? preferredPort : 3001;
   try {
@@ -222,7 +197,6 @@ async function bootstrap() {
     throw error;
   }
   console.log(`Application is running on: http://localhost:${port}`);
-  console.log(`gRPC Microservice is listening securely on ${grpcUrl}`);
 
   if (process.env.NODE_ENV !== 'production') {
     console.log(`Swagger documentation: http://localhost:${port}/api/docs`);

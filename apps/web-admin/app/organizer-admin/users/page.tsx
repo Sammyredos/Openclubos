@@ -326,7 +326,7 @@ export default function OrganizerAdminMembersPage() {
       if (document.visibilityState === "visible") {
         reload(true);
       }
-    }, 6000);
+    }, 30000);
     return () => clearInterval(interval);
   }, [debouncedSearchQuery, roleFilter, statusFilter, handicapFilter, currentPage]);
 
