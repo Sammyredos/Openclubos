@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none">
+  <rect width="200" height="200" rx="40" fill="#0F3D2E"/>
+  <circle cx="100" cy="100" r="82" stroke="#C9F26B" stroke-width="3" stroke-opacity="0.7"/>
+  <circle cx="100" cy="100" r="72" stroke="#FFFFFF" stroke-width="1.2" stroke-opacity="0.25"/>
+  <path d="M44 124 Q72 86 100 104 T156 116 L156 138 Q100 154 44 138 Z" fill="#1F6B4F"/>
+  <path d="M52 128 Q82 104 114 116 T152 124" stroke="#C9F26B" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="100" y1="54" x2="100" y2="112" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+  <path d="M100 54 L132 66 L100 78 Z" fill="#C9F26B"/>
+  <text x="100" y="160" text-anchor="middle" fill="#FFFFFF" font-family="Arial, sans-serif" font-weight="700" font-size="13" letter-spacing="2">SMOKIN HILLS</text>
+  <text x="100" y="174" text-anchor="middle" fill="#C9F26B" font-family="Arial, sans-serif" font-weight="600" font-size="9" letter-spacing="2">ILARA-MOKIN</text>
+</svg>

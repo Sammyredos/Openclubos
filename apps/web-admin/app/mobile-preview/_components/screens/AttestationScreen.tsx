@@ -224,9 +224,22 @@ export function AttestationScreen({ ctx }: { ctx: any }) {
                 {registeredPlayers.length === 0 ? (
                   <div className="rounded-2xl bg-[#0E1521]/90 border border-slate-800/90 p-6 text-center text-slate-400 text-xs shadow-lg mb-3">
                     {isLoadingLeaderboard ? (
-                      <div className="flex items-center justify-center gap-2">
-                        <Loader2 className="h-4 w-4 animate-spin text-emerald-400" />
-                        <span>Loading pairing roster from database...</span>
+                      <div className="space-y-2.5 animate-pulse text-left" aria-label="Loading pairing roster">
+                        {[0, 1].map((idx) => (
+                          <div
+                            key={idx}
+                            className="rounded-xl bg-slate-800/60 border border-slate-700/60 p-3 flex items-center justify-between gap-3"
+                          >
+                            <div className="flex items-center gap-3 min-w-0 flex-1">
+                              <div className="w-9 h-9 rounded-full bg-slate-700/80 shrink-0" />
+                              <div className="space-y-1.5 flex-1">
+                                <div className="h-3 w-32 rounded-md bg-slate-700/90" />
+                                <div className="h-2.5 w-20 rounded-md bg-slate-700/60" />
+                              </div>
+                            </div>
+                            <div className="h-6 w-16 rounded-full bg-slate-700/70 shrink-0" />
+                          </div>
+                        ))}
                       </div>
                     ) : (
                       <div className="space-y-1">

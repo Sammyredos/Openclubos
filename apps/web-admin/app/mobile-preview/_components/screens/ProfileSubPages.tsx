@@ -190,7 +190,9 @@ export function ProfileSubPages({
 
   // Screen 8: Apply for Coaching Mode state
   const [coachingAppStatus, setCoachingAppStatus] = useState<any>(null);
-  const [loadingCoachingApp, setLoadingCoachingApp] = useState(false);
+  const [loadingCoachingApp, setLoadingCoachingApp] = useState<boolean>(
+    () => activeSubPage === "apply-coaching",
+  );
   const [submittingCoachingApp, setSubmittingCoachingApp] = useState(false);
   const [appClubName, setAppClubName] = useState("");
   const [showClubDropdown, setShowClubDropdown] = useState(false);
@@ -970,7 +972,7 @@ export function ProfileSubPages({
 
   // ── SCREEN 2: HOME GOLF CLUB ──
   if (activeSubPage === "home-club") {
-    const currentClubLabel = authenticatedPlayer?.club || "Independent Golfer";
+    const currentClubLabel = authenticatedPlayer?.club || "Select Home Club";
     return (
       <div className="absolute inset-0 z-40 bg-[#F4F2EC] text-[#103725] flex flex-col overflow-hidden">
         {renderHeader("GOLF IDENTITY", "Home Golf Club")}
@@ -2204,9 +2206,34 @@ export function ProfileSubPages({
               </p>
             </section>
           ) : loadingCoachingApp ? (
-            <div className="space-y-4 animate-pulse pt-2">
-              <div className="h-32 rounded-[24px] bg-white border border-[#EAE6DF]" />
-              <div className="h-48 rounded-[24px] bg-white border border-[#EAE6DF]" />
+            <div className="space-y-4 animate-pulse pt-1" aria-label="Loading coaching application">
+              {/* Hero Card Skeleton */}
+              <div className="rounded-[24px] bg-[#0F3D27]/90 p-5 space-y-3 shadow-[0_10px_24px_rgba(15,61,39,0.12)]">
+                <div className="w-11 h-11 rounded-[14px] bg-[#C3F452]/35" />
+                <div className="h-3 w-28 rounded-full bg-[#C3F452]/35" />
+                <div className="h-6 w-52 rounded-lg bg-white/20" />
+                <div className="space-y-1.5 pt-1">
+                  <div className="h-3 w-full rounded-full bg-white/15" />
+                  <div className="h-3 w-4/5 rounded-full bg-white/15" />
+                </div>
+              </div>
+
+              {/* Form Fields Card Skeleton */}
+              <div className="rounded-[24px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-5 space-y-4">
+                <div className="h-3 w-36 rounded-full bg-[#0f3d2e]/12" />
+                {[0, 1, 2].map((fieldIdx) => (
+                  <div key={fieldIdx} className="space-y-2">
+                    <div className="h-2.5 w-24 rounded-full bg-[#0f3d2e]/10" />
+                    <div className="h-11 w-full rounded-xl bg-[#0f3d2e]/8" />
+                  </div>
+                ))}
+                {/* Document Upload Tiles Skeleton */}
+                <div className="grid grid-cols-2 gap-3 pt-1">
+                  <div className="h-24 rounded-2xl bg-[#0f3d2e]/8 border border-dashed border-[#0f3d2e]/12" />
+                  <div className="h-24 rounded-2xl bg-[#0f3d2e]/8 border border-dashed border-[#0f3d2e]/12" />
+                </div>
+                <div className="h-12 w-full rounded-full bg-[#0f3d2e]/15 mt-2" />
+              </div>
             </div>
           ) : isAlreadyVerified ? (
             <section className="rounded-[24px] bg-[#0F3D27] text-white p-6 space-y-4 shadow-[0_12px_28px_rgba(15,61,39,0.18)]">

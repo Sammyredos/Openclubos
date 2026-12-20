@@ -17,6 +17,10 @@ import {
   Clock,
   Award,
   Building2,
+  ZoomIn,
+  ZoomOut,
+  RotateCw,
+  X,
 } from "lucide-react";
 import { coachingApi } from "@/lib/api/coaching";
 import { SmartImage } from "@/components/ui/smart-image";
@@ -34,8 +38,73 @@ export default function SuperAdminProApplicationDetailPage() {
   const [reviewNotes, setReviewNotes] = useState("");
   const [confirmDecision, setConfirmDecision] = useState<"APPROVED" | "REJECTED" | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [previewDoc, setPreviewDoc] = useState<{ title: string; url: string; name: string } | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<{
+    title: string;
+    url: string;
+    name: string;
+    isPdf: boolean;
+  } | null>(null);
+  const [previewZoom, setPreviewZoom] = useState<number>(1);
+  const [previewRotation, setPreviewRotation] = useState<number>(0);
   const [toast, setToast] = useState<string | null>(null);
+
+  const resolveDocUrl = useCallback((raw?: string | null): string => {
+    if (!raw) return "";
+    const trimmed = String(raw).trim();
+    if (
+      trimmed.startsWith("data:") ||
+      trimmed.startsWith("http://") ||
+      trimmed.startsWith("https://") ||
+      trimmed.startsWith("blob:")
+    ) {
+      return trimmed;
+    }
+    if (trimmed.startsWith("/")) {
+      const apiBase = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/api\/?$/, "");
+      return apiBase ? `${apiBase}${trimmed}` : trimmed;
+    }
+    return trimmed;
+  }, []);
+
+  const isPdfDocument = useCallback((url?: string | null, fileName?: string | null): boolean => {
+    const u = String(url || "").toLowerCase();
+    const f = String(fileName || "").toLowerCase();
+    return (
+      u.startsWith("data:application/pdf") ||
+      /\.pdf(\?|#|$)/i.test(u) ||
+      f.endsWith(".pdf")
+    );
+  }, []);
+
+  const openPreviewDoc = useCallback(
+    (title: string, rawUrl: string, fileName?: string | null) => {
+      const resolved = resolveDocUrl(rawUrl);
+      setPreviewZoom(1);
+      setPreviewRotation(0);
+      setPreviewDoc({
+        title,
+        url: resolved,
+        name: fileName || title,
+        isPdf: isPdfDocument(resolved, fileName),
+      });
+    },
+    [resolveDocUrl, isPdfDocument],
+  );
+
+  // Keyboard shortcuts for full-size document inspection lightbox
+  useEffect(() => {
+    if (!previewDoc) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPreviewDoc(null);
+      if (!previewDoc.isPdf) {
+        if (e.key === "+" || e.key === "=") setPreviewZoom((z) => Math.min(3, +(z + 0.25).toFixed(2)));
+        if (e.key === "-") setPreviewZoom((z) => Math.max(0.5, +(z - 0.25).toFixed(2)));
+        if (e.key === "r" || e.key === "R") setPreviewRotation((r) => (r + 90) % 360);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [previewDoc]);
 
   const loadApplication = useCallback(async () => {
     if (!applicationId) return;
@@ -85,8 +154,15 @@ export default function SuperAdminProApplicationDetailPage() {
     url?: string | null,
     fileName?: string | null,
   ) => {
-    const isImage = Boolean(url && (url.startsWith("data:image/") || /\.(png|jpe?g|webp|gif)$/i.test(url)));
-    const isPdf = Boolean(url && (url.startsWith("data:application/pdf") || /\.pdf$/i.test(url)));
+    const resolvedUrl = resolveDocUrl(url);
+    const isPdf = isPdfDocument(resolvedUrl, fileName);
+    const isImage = Boolean(
+      resolvedUrl &&
+        !isPdf &&
+        (resolvedUrl.startsWith("data:image/") ||
+          /\.(png|jpe?g|webp|gif|bmp|avif)(\?|#|$)/i.test(resolvedUrl) ||
+          /\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(String(fileName || ""))),
+    );
     return (
       <div className="rounded-2xl border border-[#E1EFE5] bg-[#FAFCFB] p-4 flex flex-col justify-between gap-4">
         <div className="flex items-start justify-between gap-3">
@@ -101,29 +177,45 @@ export default function SuperAdminProApplicationDetailPage() {
           </div>
           <span
             className={`px-2.5 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wide shrink-0 ${
-              url ? "bg-[#E8F5ED] text-[#009A60]" : "bg-rose-50 text-rose-600"
+              resolvedUrl ? "bg-[#E8F5ED] text-[#009A60]" : "bg-rose-50 text-rose-600"
             }`}
           >
-            {url ? "UPLOADED" : "MISSING"}
+            {resolvedUrl ? (isPdf ? "PDF · UPLOADED" : "UPLOADED") : "MISSING"}
           </span>
         </div>
 
-        {url ? (
+        {resolvedUrl ? (
           <>
-            <div className="rounded-xl border border-[#E1EFE5] bg-white overflow-hidden h-52 flex items-center justify-center relative">
+            <button
+              type="button"
+              onClick={() => openPreviewDoc(title, resolvedUrl, fileName)}
+              className="group rounded-xl border border-[#E1EFE5] bg-white overflow-hidden h-56 flex items-center justify-center relative w-full cursor-pointer text-left"
+              title={`Click to inspect ${title} full size`}
+            >
               {isImage ? (
                 <img
-                  src={url}
+                  src={resolvedUrl}
                   alt={title}
-                  className="w-full h-full object-contain bg-[#F4F7F5]"
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-contain bg-[#F4F7F5] transition-transform duration-200 group-hover:scale-[1.02]"
                 />
               ) : isPdf ? (
-                <div className="flex flex-col items-center justify-center gap-2 text-[#475569] p-4 text-center">
-                  <div className="w-12 h-12 rounded-2xl bg-[#E8F5ED] text-[#009A60] flex items-center justify-center">
-                    <FileText className="w-6 h-6" />
+                <div className="relative w-full h-full bg-[#F4F7F5]">
+                  <iframe
+                    src={`${resolvedUrl}#toolbar=0&navpanes=0&scrollbar=0`}
+                    title={title}
+                    className="w-full h-full pointer-events-none bg-white"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0F172A]/45 via-transparent to-transparent flex items-end justify-between p-3">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/95 text-[#0F172A] text-[11px] font-semibold shadow-xs">
+                      <FileText className="w-3.5 h-3.5 text-[#009A60]" />
+                      <span>PDF Certificate</span>
+                    </span>
+                    <span className="px-2.5 py-1 rounded-lg bg-[#009A60] text-white text-[11px] font-semibold shadow-xs">
+                      Click to inspect
+                    </span>
                   </div>
-                  <p className="text-[14px] font-medium text-[#0F172A]">PDF Document Attached</p>
-                  <p className="text-[12px] text-[#94A3B8]">{fileName || `${title}.pdf`}</p>
                 </div>
               ) : (
                 <div className="flex flex-col items-center justify-center gap-2 text-[#475569]">
@@ -131,22 +223,28 @@ export default function SuperAdminProApplicationDetailPage() {
                   <p className="text-[13px] font-medium">Document Attached</p>
                 </div>
               )}
-            </div>
+              {isImage && (
+                <div className="absolute bottom-2.5 right-2.5 opacity-0 group-hover:opacity-100 transition-opacity px-2.5 py-1 rounded-lg bg-[#0F172A]/80 text-white text-[11px] font-medium inline-flex items-center gap-1">
+                  <ZoomIn className="w-3.5 h-3.5" />
+                  <span>Inspect</span>
+                </div>
+              )}
+            </button>
 
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
-                onClick={() =>
-                  setPreviewDoc({ title, url, name: fileName || title })
-                }
+                onClick={() => openPreviewDoc(title, resolvedUrl, fileName)}
                 className="flex-1 h-10 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#009A60] text-[13px] font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
-                <ExternalLink className="w-4 h-4" />
+                <ZoomIn className="w-4 h-4" />
                 <span>Inspect Full Size</span>
               </button>
               <a
-                href={url}
+                href={resolvedUrl}
                 download={fileName || `${title.toLowerCase().replace(/\s+/g, "_")}`}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="h-10 px-4 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[13px] font-medium flex items-center justify-center gap-1.5 no-underline transition-colors"
               >
                 <Download className="w-4 h-4" />
@@ -239,12 +337,23 @@ export default function SuperAdminProApplicationDetailPage() {
                 <span className="w-1.5 h-1.5 rounded-full bg-current" />
                 {app.status}
               </span>
+              {app.clubEndorsedAt ? (
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wide inline-flex items-center gap-1 bg-[#E8F5ED] text-[#009A60]">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  Club Endorsed
+                </span>
+              ) : app.clubId ? (
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wide inline-flex items-center gap-1 bg-amber-50 text-amber-700">
+                  <Clock className="w-3.5 h-3.5" />
+                  Awaiting Club Endorsement
+                </span>
+              ) : null}
             </div>
             <h1 className="text-[20px] font-semibold text-[#0F172A] mt-1 truncate">
               {fullName}
             </h1>
             <p className="text-[14px] text-[#64748B] truncate">
-              {app.clubName || u.club?.name || "Independent Professional"} · Submitted{" "}
+              {app.clubName || u.club?.name || "Golf Club"} · Submitted{" "}
               {new Date(app.createdAt).toLocaleDateString("en-GB", {
                 day: "numeric",
                 month: "short",
@@ -500,47 +609,170 @@ export default function SuperAdminProApplicationDetailPage() {
         </div>
       </div>
 
-      {/* Full-Size Document Lightbox */}
-      {previewDoc && (
-        <div
-          className="fixed inset-0 z-50 bg-[#0F172A]/70 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setPreviewDoc(null)}
-        >
+      {/* World-Class Full-Size Document Inspection Lightbox */}
+      {previewDoc && (() => {
+        const docTabs = [
+          app.idDocumentUrl
+            ? {
+                title: "Government-Issued ID",
+                url: app.idDocumentUrl,
+                name: app.idDocumentName || "Government ID",
+              }
+            : null,
+          app.proCertificateUrl
+            ? {
+                title: "Pro Coaching Certificate",
+                url: app.proCertificateUrl,
+                name: app.proCertificateName || "Pro Certificate",
+              }
+            : null,
+        ].filter(Boolean) as Array<{ title: string; url: string; name: string }>;
+
+        return (
           <div
-            className="w-full max-w-3xl max-h-[90vh] rounded-3xl bg-white border border-[#E1EFE5] shadow-2xl overflow-hidden flex flex-col"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-50 bg-[#0F172A]/75 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() => setPreviewDoc(null)}
           >
-            <div className="px-6 py-4 border-b border-[#E1EFE5] flex items-center justify-between gap-3">
-              <div>
-                <h3 className="text-[16px] font-semibold text-[#0F172A]">{previewDoc.title}</h3>
-                <p className="text-[12px] text-[#94A3B8]">{previewDoc.name}</p>
+            <div
+              className="w-full max-w-5xl max-h-[92vh] rounded-3xl bg-white border border-[#E1EFE5] shadow-2xl overflow-hidden flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Header Bar: Title + Document Switcher + Zoom/Rotate/Open/Download + Close */}
+              <div className="px-6 py-4 border-b border-[#E1EFE5] flex flex-wrap items-center justify-between gap-3 bg-white">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-[16px] font-semibold text-[#0F172A] truncate">
+                      {previewDoc.title}
+                    </h3>
+                    <span className="px-2 py-0.5 rounded-full bg-[#E8F5ED] text-[#009A60] text-[10px] font-semibold uppercase">
+                      {previewDoc.isPdf ? "PDF" : "IMAGE"}
+                    </span>
+                  </div>
+                  <p className="text-[12px] text-[#94A3B8] truncate">{previewDoc.name}</p>
+                </div>
+
+                {/* Quick Switcher between Government ID & Pro Certificate */}
+                {docTabs.length > 1 && (
+                  <div className="flex items-center p-1 rounded-xl bg-[#F4F7F5] border border-[#E1EFE5]">
+                    {docTabs.map((tab) => {
+                      const active = previewDoc.title === tab.title;
+                      return (
+                        <button
+                          key={tab.title}
+                          type="button"
+                          onClick={() => openPreviewDoc(tab.title, tab.url, tab.name)}
+                          className={`px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-colors cursor-pointer ${
+                            active
+                              ? "bg-white text-[#009A60] shadow-xs"
+                              : "text-[#64748B] hover:text-[#0F172A]"
+                          }`}
+                        >
+                          {tab.title === "Government-Issued ID" ? "Gov ID" : "Pro Certificate"}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2">
+                  {!previewDoc.isPdf && (
+                    <div className="flex items-center gap-1 p-1 rounded-xl bg-[#F4F7F5] border border-[#E1EFE5]">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewZoom((z) => Math.max(0.5, +(z - 0.25).toFixed(2)))}
+                        className="w-8 h-8 rounded-lg hover:bg-white text-[#334155] flex items-center justify-center cursor-pointer"
+                        title="Zoom Out (-)"
+                        aria-label="Zoom out"
+                      >
+                        <ZoomOut className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPreviewZoom(1);
+                          setPreviewRotation(0);
+                        }}
+                        className="px-2 h-8 rounded-lg hover:bg-white text-[12px] font-semibold text-[#0F172A] tabular-nums cursor-pointer"
+                        title="Reset zoom & rotation"
+                      >
+                        {Math.round(previewZoom * 100)}%
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewZoom((z) => Math.min(3, +(z + 0.25).toFixed(2)))}
+                        className="w-8 h-8 rounded-lg hover:bg-white text-[#334155] flex items-center justify-center cursor-pointer"
+                        title="Zoom In (+)"
+                        aria-label="Zoom in"
+                      >
+                        <ZoomIn className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewRotation((r) => (r + 90) % 360)}
+                        className="w-8 h-8 rounded-lg hover:bg-white text-[#334155] flex items-center justify-center cursor-pointer"
+                        title="Rotate 90° (R)"
+                        aria-label="Rotate"
+                      >
+                        <RotateCw className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+
+                  <a
+                    href={previewDoc.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="h-9 px-3 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#009A60] text-[12px] font-semibold inline-flex items-center gap-1.5 no-underline transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>New Tab</span>
+                  </a>
+
+                  <a
+                    href={previewDoc.url}
+                    download={previewDoc.name}
+                    className="h-9 px-3.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[12px] font-semibold inline-flex items-center gap-1.5 no-underline transition-colors"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download</span>
+                  </a>
+
+                  <button
+                    type="button"
+                    onClick={() => setPreviewDoc(null)}
+                    className="w-9 h-9 rounded-xl border border-[#E1EFE5] bg-white hover:bg-slate-50 text-[#334155] flex items-center justify-center cursor-pointer"
+                    aria-label="Close preview"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setPreviewDoc(null)}
-                className="px-3 py-1.5 rounded-xl border border-[#E1EFE5] text-[13px] font-medium text-[#334155] hover:bg-slate-50 cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
-            <div className="flex-1 overflow-auto bg-[#F4F7F5] p-4 flex items-center justify-center">
-              {previewDoc.url.startsWith("data:application/pdf") ? (
-                <iframe
-                  src={previewDoc.url}
-                  title={previewDoc.title}
-                  className="w-full h-[70vh] rounded-xl bg-white"
-                />
-              ) : (
-                <img
-                  src={previewDoc.url}
-                  alt={previewDoc.title}
-                  className="max-w-full max-h-[72vh] object-contain rounded-xl shadow-xs"
-                />
-              )}
+
+              {/* Preview Stage */}
+              <div className="flex-1 overflow-auto bg-[#F4F7F5] p-5 flex items-center justify-center min-h-[60vh]">
+                {previewDoc.isPdf ? (
+                  <iframe
+                    src={previewDoc.url}
+                    title={previewDoc.title}
+                    className="w-full h-[74vh] rounded-2xl bg-white border border-[#E1EFE5] shadow-xs"
+                  />
+                ) : (
+                  <div className="flex items-center justify-center p-4">
+                    <img
+                      src={previewDoc.url}
+                      alt={previewDoc.title}
+                      style={{
+                        transform: `scale(${previewZoom}) rotate(${previewRotation}deg)`,
+                      }}
+                      className="max-w-full max-h-[70vh] object-contain rounded-xl shadow-sm transition-transform duration-150 origin-center bg-white"
+                    />
+                  </div>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Confirmation ActionModal */}
       <ActionModal

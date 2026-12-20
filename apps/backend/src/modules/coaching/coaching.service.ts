@@ -2748,6 +2748,17 @@ export class CoachingService {
           proSpecialties: true,
           proExperienceYears: true,
           club: { select: { id: true, name: true, logo: true } },
+          proCoachingApplications: {
+            orderBy: { createdAt: 'desc' },
+            take: 1,
+            select: {
+              id: true,
+              status: true,
+              clubEndorsedAt: true,
+              idDocumentUrl: true,
+              proCertificateUrl: true,
+            },
+          },
           _count: {
             select: {
               coachingServices: { where: { isActive: true } },
@@ -3249,7 +3260,8 @@ export class CoachingService {
         isPro: true,
         classification: true,
         isVerifiedPro: true,
-        club: { select: { name: true } },
+        clubId: true,
+        club: { select: { id: true, name: true } },
       },
     });
     if (!user) throw new NotFoundException('User not found');
@@ -3326,10 +3338,23 @@ export class CoachingService {
       ? dto.specialties.map((s) => String(s).trim()).filter(Boolean).slice(0, 8)
       : [];
 
+    const resolvedClubName = dto.clubName?.trim() || user.club?.name || null;
+    let resolvedClubId: string | null = (user as any).clubId || null;
+    if (resolvedClubName) {
+      const matchedClub = await this.prisma.club.findFirst({
+        where: { name: { equals: resolvedClubName, mode: 'insensitive' }, deletedAt: null },
+        select: { id: true },
+      });
+      if (matchedClub) {
+        resolvedClubId = matchedClub.id;
+      }
+    }
+
     const created = await (this.prisma as any).proCoachingApplication.create({
       data: {
         userId,
-        clubName: dto.clubName?.trim() || user.club?.name || null,
+        clubId: resolvedClubId,
+        clubName: resolvedClubName,
         proTourId: dto.proTourId?.trim() || null,
         specialties,
         bio,
@@ -3342,16 +3367,24 @@ export class CoachingService {
       },
     });
 
-    // Notify Super Admins ONLY
+    // Notify Super Admins AND the selected Club's Admins for endorsement
     try {
-      const superAdmins = await this.prisma.user.findMany({
-        where: { role: UserRole.SUPER_ADMIN, deletedAt: null },
-        select: { id: true },
-      });
+      const [superAdmins, clubAdmins] = await Promise.all([
+        this.prisma.user.findMany({
+          where: { role: UserRole.SUPER_ADMIN, deletedAt: null },
+          select: { id: true },
+        }),
+        resolvedClubId
+          ? this.prisma.user.findMany({
+              where: { role: UserRole.CLUB_ADMIN, clubId: resolvedClubId, deletedAt: null },
+              select: { id: true },
+            })
+          : Promise.resolve([]),
+      ]);
       const applicantName =
         `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email;
-      await Promise.all(
-        superAdmins.map((admin) =>
+      await Promise.all([
+        ...superAdmins.map((admin) =>
           this.notifications.createNotification({
             userId: admin.id,
             title: 'New Pro Coaching Application',
@@ -3364,7 +3397,20 @@ export class CoachingService {
             },
           }),
         ),
-      );
+        ...clubAdmins.map((admin) =>
+          this.notifications.createNotification({
+            userId: admin.id,
+            title: 'Pro Affiliation Confirmation Needed',
+            body: `${applicantName} applied as a Resident Pro at ${created.clubName || 'your club'}. Please confirm their club affiliation.`,
+            type: 'SYSTEM' as any,
+            data: {
+              type: 'PRO_CLUB_ENDORSEMENT',
+              applicationId: created.id,
+              applicantUserId: user.id,
+            },
+          }),
+        ),
+      ]);
     } catch {
       // Non-blocking
     }
@@ -3373,12 +3419,17 @@ export class CoachingService {
   }
 
   async listAdminProApplications(actor: any, status?: string) {
-    if (actor?.role !== UserRole.SUPER_ADMIN) {
+    const isSuper = actor?.role === UserRole.SUPER_ADMIN;
+    const isClubAdmin = actor?.role === UserRole.CLUB_ADMIN && Boolean(actor?.clubId);
+    if (!isSuper && !isClubAdmin) {
       throw new ForbiddenException(
-        'Only Super Administrators can view Pro Coaching applications.',
+        'Only Super Administrators or Club Administrators can view Pro Coaching applications.',
       );
     }
     const where: any = {};
+    if (!isSuper) {
+      where.clubId = actor.clubId;
+    }
     if (status && ['PENDING', 'APPROVED', 'REJECTED'].includes(status.toUpperCase())) {
       where.status = status.toUpperCase();
     }
@@ -3391,6 +3442,9 @@ export class CoachingService {
         userId: true,
         clubId: true,
         clubName: true,
+        clubEndorsedById: true,
+        clubEndorsedAt: true,
+        clubEndorsementNotes: true,
         proTourId: true,
         experienceYears: true,
         certifications: true,
@@ -3498,6 +3552,14 @@ export class CoachingService {
     });
 
     if (dto.status === 'APPROVED') {
+      let verifiedClubId: string | undefined = existing.clubId || undefined;
+      if (!verifiedClubId && existing.clubName) {
+        const matchedClub = await this.prisma.club.findFirst({
+          where: { name: { equals: existing.clubName.trim(), mode: 'insensitive' }, deletedAt: null },
+          select: { id: true },
+        });
+        if (matchedClub) verifiedClubId = matchedClub.id;
+      }
       await this.prisma.user.update({
         where: { id: existing.userId },
         data: {
@@ -3507,6 +3569,14 @@ export class CoachingService {
           proSpecialties: existing.specialties || [],
           proExperienceYears: existing.experienceYears,
           proTourId: existing.proTourId || undefined,
+          ...(verifiedClubId
+            ? {
+                clubId: verifiedClubId,
+                clubMembershipStatus: 'VERIFIED',
+                clubMembershipVerifiedAt: new Date(),
+                clubMembershipVerifiedById: actor.id,
+              }
+            : {}),
           updatedAt: existing.user.updatedAt,
         },
       });
@@ -3532,6 +3602,74 @@ export class CoachingService {
       });
     } catch {
       // Non-blocking
+    }
+
+    return updated;
+  }
+
+  /**
+   * Club Admin / Super Admin endorsement confirming a Pro applicant truly teaches at the club.
+   */
+  async endorseProApplication(
+    actor: any,
+    applicationId: string,
+    dto: { endorsed: boolean; notes?: string },
+  ) {
+    const isSuper = actor?.role === UserRole.SUPER_ADMIN;
+    const isClubAdmin = actor?.role === UserRole.CLUB_ADMIN && Boolean(actor?.clubId);
+    if (!isSuper && !isClubAdmin) {
+      throw new ForbiddenException('Only Club Administrators or Super Administrators can endorse Pro applications.');
+    }
+
+    const existing = await (this.prisma as any).proCoachingApplication.findUnique({
+      where: { id: applicationId },
+      include: {
+        user: { select: { id: true, firstName: true, lastName: true, email: true } },
+      },
+    });
+    if (!existing) {
+      throw new NotFoundException('Pro Coaching application not found.');
+    }
+    if (!isSuper && existing.clubId !== actor.clubId) {
+      throw new ForbiddenException('You can only endorse Pro applications affiliated with your own club.');
+    }
+
+    const updated = await (this.prisma as any).proCoachingApplication.update({
+      where: { id: applicationId },
+      data: {
+        clubEndorsedById: dto.endorsed ? actor.id : null,
+        clubEndorsedAt: dto.endorsed ? new Date() : null,
+        clubEndorsementNotes: dto.notes?.trim() || null,
+      },
+    });
+
+    if (dto.endorsed) {
+      try {
+        const superAdmins = await this.prisma.user.findMany({
+          where: { role: UserRole.SUPER_ADMIN, deletedAt: null },
+          select: { id: true },
+        });
+        const proName =
+          `${existing.user?.firstName || ''} ${existing.user?.lastName || ''}`.trim() ||
+          existing.user?.email ||
+          'Pro';
+        await Promise.all(
+          superAdmins.map((admin) =>
+            this.notifications.createNotification({
+              userId: admin.id,
+              title: 'Club Confirmed Resident Pro',
+              body: `${existing.clubName || 'Club'} confirmed ${proName} is a Resident Pro and ready for final verification.`,
+              type: 'SYSTEM' as any,
+              data: {
+                type: 'PRO_COACHING_APPLICATION',
+                applicationId: updated.id,
+              },
+            }),
+          ),
+        );
+      } catch {
+        // Non-blocking
+      }
     }
 
     return updated;

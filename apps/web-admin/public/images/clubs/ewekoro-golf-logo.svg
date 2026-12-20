@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none">
+  <rect width="200" height="200" rx="40" fill="#103725"/>
+  <circle cx="100" cy="100" r="80" stroke="#C9F26B" stroke-width="3"/>
+  <path d="M48 118 Q84 78 118 102 T154 114" stroke="#C9F26B" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <line x1="100" y1="50" x2="100" y2="108" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+  <path d="M100 50 L128 62 L100 74 Z" fill="#C9F26B"/>
+  <text x="100" y="148" text-anchor="middle" fill="#FFFFFF" font-family="Arial, sans-serif" font-weight="700" font-size="14" letter-spacing="2">EWEKORO</text>
+  <text x="100" y="164" text-anchor="middle" fill="#C9F26B" font-family="Arial, sans-serif" font-weight="600" font-size="9" letter-spacing="1.8">GOLF CLUB</text>
+</svg>

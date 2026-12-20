@@ -472,6 +472,15 @@ export const coachingApi = {
   getAdminProApplicationById: (applicationId: string) =>
     coachingFetch<any>(`/coaching/admin/applications/${applicationId}`),
 
+  endorseAdminProApplication: (
+    applicationId: string,
+    payload: { endorsed: boolean; notes?: string },
+  ) =>
+    coachingFetch<any>(`/coaching/admin/applications/${applicationId}/endorse`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+
   reviewAdminProApplication: (
     applicationId: string,
     payload: { status: "APPROVED" | "REJECTED"; reviewNotes?: string },

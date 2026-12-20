@@ -123,13 +123,11 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
       const [overviewRes, payoutsRes, appsRes] = await Promise.all([
         coachingApi.getAdminOverview(),
         coachingApi.getAdminPayouts().catch(() => null),
-        isSuperAdmin
-          ? coachingApi.getAdminProApplications().catch(() => ({ items: [], pendingCount: 0 }))
-          : Promise.resolve({ items: [], pendingCount: 0 }),
+        coachingApi.getAdminProApplications().catch(() => ({ items: [], pendingCount: 0 })),
       ]);
       setData(overviewRes);
       setPayoutData(payoutsRes);
-      if (isSuperAdmin && appsRes) {
+      if (appsRes) {
         setApplicationsData(appsRes);
       }
       if (overviewRes?.config) {
@@ -345,6 +343,21 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
   const paginatedApplications = filteredApplications.slice(startIdx, startIdx + itemsPerPage);
   const paginatedTransactions = filteredTransactions.slice(startIdx, startIdx + itemsPerPage);
   const paginatedPayouts = filteredPayouts.slice(startIdx, startIdx + itemsPerPage);
+
+  const handleEndorseApplication = async (
+    applicationId: string,
+    endorsed: boolean,
+  ) => {
+    setReviewingAppId(applicationId);
+    try {
+      await coachingApi.endorseAdminProApplication(applicationId, { endorsed });
+      await loadData();
+    } catch (err: any) {
+      alert(err?.message || "Could not update club endorsement.");
+    } finally {
+      setReviewingAppId(null);
+    }
+  };
 
   const handleReviewApplication = async (
     applicationId: string,
@@ -629,15 +642,11 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
             {(
               [
                 { id: "pros", label: "Club Professionals", count: pros.length },
-                ...(isSuperAdmin
-                  ? [
-                      {
-                        id: "applications" as WorkspaceTab,
-                        label: "Pro Applications",
-                        count: applicationsData.pendingCount,
-                      },
-                    ]
-                  : []),
+                {
+                  id: "applications" as WorkspaceTab,
+                  label: isSuperAdmin ? "Pro Applications" : "Club Endorsements",
+                  count: applicationsData.pendingCount,
+                },
                 { id: "bookings", label: "Coaching Bookings", count: bookings.length },
                 { id: "transactions", label: "Transactions", count: transactions.length },
                 { id: "payouts", label: "Pro Payouts", count: payouts.length },
@@ -1051,6 +1060,15 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                               <Eye className="w-3.5 h-3.5" />
                               <span>View</span>
                             </button>
+                            {isSuperAdmin && p.proCoachingApplications?.[0]?.id && (
+                              <a
+                                href={`/super-admin/coaching/applications/${p.proCoachingApplications[0].id}`}
+                                className="h-9 px-3 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#009A60] text-[13px] font-medium inline-flex items-center gap-1.5 no-underline transition-colors"
+                                title="Preview submitted ID & PGA certificate"
+                              >
+                                <span>View Docs</span>
+                              </a>
+                            )}
                             <button
                               type="button"
                               onClick={() => setVerifyTarget(p)}
@@ -1296,7 +1314,7 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                 )}
               </tbody>
             </table>
-          ) : activeTab === "applications" && isSuperAdmin ? (
+          ) : activeTab === "applications" ? (
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-[#FAFCFB] border-y border-[#E1EFE5] text-[12px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">
@@ -1334,12 +1352,22 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                         </td>
                         <td className="px-6 py-4">
                           <div className="text-[13px] font-medium text-[#0F172A]">
-                            {app.clubName || u.club?.name || "Independent"}
+                            {app.clubName || u.club?.name || "Unassigned Club"}
                           </div>
                           <div className="text-[12px] text-[#94A3B8]">
                             {app.proTourId ? `ID: ${app.proTourId}` : "No Tour ID"}
                             {app.certifications ? ` · ${app.certifications}` : ""}
                           </div>
+                          {app.clubEndorsedAt ? (
+                            <span className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E8F5ED] text-[#009A60] text-[10.5px] font-semibold">
+                              <CheckCircle2 className="w-3 h-3" />
+                              Club Endorsed
+                            </span>
+                          ) : app.clubId ? (
+                            <span className="mt-1 inline-flex items-center px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10.5px] font-semibold">
+                              Awaiting Club Endorsement
+                            </span>
+                          ) : null}
                         </td>
                         <td className="px-6 py-4">
                           <div className="text-[12px] font-semibold text-[#009A60]">
@@ -1372,31 +1400,55 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                         </td>
                         <td className="px-6 py-4 text-right">
                           <div className="inline-flex items-center gap-2">
-                            <a
-                              href={`/super-admin/coaching/applications/${app.id}`}
-                              className="h-8 px-3 rounded-lg border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#009A60] text-[12px] font-semibold inline-flex items-center no-underline"
-                            >
-                              Review Docs
-                            </a>
-                            {isPending && (
+                            {isSuperAdmin ? (
                               <>
-                                <button
-                                  type="button"
-                                  disabled={reviewingAppId === app.id}
-                                  onClick={() => void handleReviewApplication(app.id, "APPROVED")}
-                                  className="h-8 px-3 rounded-lg bg-[#009A60] hover:bg-[#008754] text-white text-[12px] font-semibold cursor-pointer disabled:opacity-50"
+                                <a
+                                  href={`/super-admin/coaching/applications/${app.id}`}
+                                  className="h-8 px-3 rounded-lg border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#009A60] text-[12px] font-semibold inline-flex items-center no-underline"
                                 >
-                                  {reviewingAppId === app.id ? "..." : "Approve"}
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={reviewingAppId === app.id}
-                                  onClick={() => void handleReviewApplication(app.id, "REJECTED")}
-                                  className="h-8 px-3 rounded-lg border border-rose-200 bg-rose-50/70 text-rose-600 hover:bg-rose-100 text-[12px] font-semibold cursor-pointer disabled:opacity-50"
-                                >
-                                  Decline
-                                </button>
+                                  Review Docs
+                                </a>
+                                {isPending && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      disabled={reviewingAppId === app.id}
+                                      onClick={() => void handleReviewApplication(app.id, "APPROVED")}
+                                      className="h-8 px-3 rounded-lg bg-[#009A60] hover:bg-[#008754] text-white text-[12px] font-semibold cursor-pointer disabled:opacity-50"
+                                    >
+                                      {reviewingAppId === app.id ? "..." : "Approve"}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={reviewingAppId === app.id}
+                                      onClick={() => void handleReviewApplication(app.id, "REJECTED")}
+                                      className="h-8 px-3 rounded-lg border border-rose-200 bg-rose-50/70 text-rose-600 hover:bg-rose-100 text-[12px] font-semibold cursor-pointer disabled:opacity-50"
+                                    >
+                                      Decline
+                                    </button>
+                                  </>
+                                )}
                               </>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={reviewingAppId === app.id}
+                                onClick={() =>
+                                  void handleEndorseApplication(app.id, !app.clubEndorsedAt)
+                                }
+                                className={cn(
+                                  "h-8 px-3 rounded-lg text-[12px] font-semibold cursor-pointer disabled:opacity-50 transition-colors",
+                                  app.clubEndorsedAt
+                                    ? "border border-[#E1EFE5] bg-[#E8F5ED] text-[#009A60] hover:bg-white"
+                                    : "bg-[#009A60] hover:bg-[#008754] text-white",
+                                )}
+                              >
+                                {reviewingAppId === app.id
+                                  ? "..."
+                                  : app.clubEndorsedAt
+                                    ? "Endorsed ✓"
+                                    : "Confirm Resident Pro"}
+                              </button>
                             )}
                           </div>
                         </td>

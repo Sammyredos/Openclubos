@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
-import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/tiktok-sans";
 import "./globals.css";
 import Providers from "./providers";
@@ -34,7 +33,7 @@ export default function RootLayout({
       className="h-full antialiased [text-rendering:optimizeLegibility]"
       style={
         {
-          "--font-dm-sans": "'DM Sans Variable', 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif",
+          "--font-dm-sans": "'TikTok Sans Variable', 'TikTok Sans', -apple-system, BlinkMacSystemFont, sans-serif",
           "--font-tiktok-sans": "'TikTok Sans Variable', 'TikTok Sans', -apple-system, BlinkMacSystemFont, sans-serif",
           WebkitFontSmoothing: "antialiased",
           MozOsxFontSmoothing: "grayscale",

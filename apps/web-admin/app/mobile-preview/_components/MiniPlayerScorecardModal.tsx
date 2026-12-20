@@ -132,7 +132,7 @@ export function MiniPlayerScorecardModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-h-[86%] rounded-t-[28px] bg-[#f5f1e6] border-t border-[#0f3d2e]/12 shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-[560px] mx-auto max-h-[86%] rounded-t-[28px] bg-[#f5f1e6] border-t border-[#0f3d2e]/12 shadow-2xl flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="pt-3 pb-1 flex justify-center shrink-0">

@@ -647,7 +647,7 @@ export function MyFriendsScreen({ ctx }: { ctx: any }) {
                                     id: friend.id,
                                     name: friend.name,
                                     avatar: friend.avatar || friend.profilePhoto,
-                                    club: friend.club || "Independent Golfer",
+                                    club: friend.club || "OpenClubOS Member",
                                     hcp: friend.hcp || "12.0",
                                   });
                                   switchScreen("chat");

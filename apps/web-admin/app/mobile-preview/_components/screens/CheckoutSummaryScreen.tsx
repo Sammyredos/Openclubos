@@ -1972,7 +1972,7 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
             onClick={() => !isExportingReceipt && setShowReceiptSheet(false)}
           >
             <div
-              className="w-full rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/12 shadow-2xl px-5 pt-3 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[88%] overflow-y-auto scrollbar-hide"
+              className="w-full max-w-[560px] mx-auto rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/12 shadow-2xl px-5 pt-3 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[88%] overflow-y-auto scrollbar-hide"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/15 mx-auto mb-3" />
@@ -2144,7 +2144,7 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
             }}
           >
             <div
-              className="w-full rounded-t-[28px] bg-[#f5f1e6] border-t border-[#0f3d2e]/12 shadow-2xl px-5 pt-3 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[85%] flex flex-col"
+              className="w-full max-w-[560px] mx-auto rounded-t-[28px] bg-[#f5f1e6] border-t border-[#0f3d2e]/12 shadow-2xl px-5 pt-3 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[85%] flex flex-col"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/15 mx-auto mb-3 shrink-0" />

@@ -1524,7 +1524,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
       {/* Completed Play Golf Scorecard / Mini Tournament Standings Bottom Sheet (Regal Navy #0f3d2e + Champagne Gold #c9f26b) */}
       {selectedPlayGolfDetail && (
         <div className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end">
-          <div className="w-full max-h-[82%] rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/12 shadow-2xl flex flex-col overflow-hidden">
+          <div className="w-full max-w-[560px] mx-auto max-h-[82%] rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/12 shadow-2xl flex flex-col overflow-hidden">
             <div className="pt-3 pb-1 flex justify-center shrink-0">
               <div className="w-10 h-1.5 rounded-full bg-[#0f3d2e]/15" />
             </div>
@@ -1555,9 +1555,29 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
 
             <div className="flex-1 overflow-y-auto p-4 pb-6 space-y-4">
               {selectedPlayGolfDetail.loading ? (
-                <div className="space-y-2.5 animate-pulse">
-                  <div className="h-16 rounded-2xl bg-[#0f3d2e]/10" />
-                  <div className="h-32 rounded-2xl bg-[#0f3d2e]/10" />
+                <div className="space-y-3 animate-pulse" aria-label="Loading results">
+                  <div className="rounded-2xl bg-[#0f3d2e]/85 p-4 flex items-center justify-between">
+                    <div className="space-y-2">
+                      <div className="h-2.5 w-16 rounded-full bg-[#c9f26b]/40" />
+                      <div className="h-4 w-36 rounded-md bg-white/25" />
+                      <div className="h-2.5 w-28 rounded-full bg-white/15" />
+                    </div>
+                    <div className="h-7 w-14 rounded-lg bg-[#c9f26b]/35" />
+                  </div>
+                  <div className="space-y-2">
+                    {[0, 1, 2, 3].map((idx) => (
+                      <div
+                        key={idx}
+                        className="rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/10 px-3.5 py-3 flex items-center justify-between gap-3"
+                      >
+                        <div className="flex items-center gap-2.5 flex-1">
+                          <div className="h-3.5 w-6 rounded bg-[#0f3d2e]/15" />
+                          <div className="h-3.5 w-32 rounded bg-[#0f3d2e]/15" />
+                        </div>
+                        <div className="h-4 w-14 rounded bg-[#0f3d2e]/12" />
+                      </div>
+                    ))}
+                  </div>
                 </div>
               ) : selectedPlayGolfDetail.kind === "mini" && selectedPlayGolfDetail.data ? (
                 <>
@@ -1713,7 +1733,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
       {/* Cancel / Leave Play Golf Event Flush Bottom Sheet (Regal Navy #0f3d2e + Champagne Gold #c9f26b) */}
       {cancelPlayGolfTarget && (
         <div className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end">
-          <div className="w-full rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/12 shadow-2xl px-5 pt-3 pb-6 space-y-4">
+          <div className="w-full max-w-[560px] mx-auto rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/12 shadow-2xl px-5 pt-3 pb-6 space-y-4">
             <div className="w-10 h-1.5 rounded-full bg-[#0f3d2e]/15 mx-auto" />
             <div className="flex flex-col items-center text-center">
               <div className="w-16 h-16 rounded-[24px] bg-[#c9f26b]/30 flex items-center justify-center">

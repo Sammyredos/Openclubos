@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none">
+  <rect width="200" height="200" rx="40" fill="#0E3829"/>
+  <path d="M100 26 L160 50 V104 C160 142 132 164 100 176 C68 164 40 142 40 104 V50 L100 26 Z" fill="#17523D" stroke="#C9F26B" stroke-width="3"/>
+  <line x1="100" y1="56" x2="100" y2="110" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+  <path d="M100 56 L128 68 L100 80 Z" fill="#C9F26B"/>
+  <text x="100" y="140" text-anchor="middle" fill="#FFFFFF" font-family="Arial, sans-serif" font-weight="700" font-size="14" letter-spacing="2">OTUKPO</text>
+  <text x="100" y="156" text-anchor="middle" fill="#C9F26B" font-family="Arial, sans-serif" font-weight="600" font-size="8.5" letter-spacing="1.6">ST. MARK&apos;S GOLF</text>
+</svg>

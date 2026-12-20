@@ -266,10 +266,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
           .map((name) => ({ value: name, label: name }));
 
         if (active) {
-          setPlayerClubOptions([
-            { value: "", label: "Independent Golfer (No Club)" },
-            ...sorted,
-          ]);
+          setPlayerClubOptions(sorted);
         }
       } catch {
         // Keep existing options
@@ -280,6 +277,8 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
       active = false;
     };
   }, [isOpen, isPageMode]);
+
+  const initialEditSnapshotRef = useRef<Record<string, any> | null>(null);
 
   useEffect(() => {
     if (propEditingUser) {
@@ -337,7 +336,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
           sur = lastParts[0] || "";
         }
 
-        setFormData({
+        const initialFormState = {
           firstName: first,
           middleName: mid,
           surname: sur,
@@ -354,11 +353,11 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
           clubId: editingUser.clubId || "",
           homeClubName: editingUser.club?.name || "",
           handicap: editingUser.handicap !== undefined && editingUser.handicap !== null ? String(editingUser.handicap) : "20",
-          classification: (editingUser.isPro || editingUser.classification === "PROFESSIONAL")
+          classification: ((editingUser.isPro || editingUser.classification === "PROFESSIONAL")
             ? "PROFESSIONAL"
             : editingUser.classification === "BEGINNER"
               ? "BEGINNER"
-              : "AMATEUR",
+              : "AMATEUR") as "PROFESSIONAL" | "AMATEUR" | "BEGINNER",
           proTourId: editingUser.proTourId || "",
           isVerifiedPro: Boolean((editingUser as any).isVerifiedPro),
           proBio: (editingUser as any).proBio || "",
@@ -371,9 +370,10 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
             : [],
           profileImage: editingUser.profilePhoto && !editingUser.profilePhoto.includes("ui-avatars.com") ? editingUser.profilePhoto : "",
           status: editingUser.status || "ACTIVE",
-        });
+        };
+        setFormData(initialFormState);
 
-        setOrgProfile({
+        const initialOrgState = {
           name: editingUser.club?.name || "",
           type: editingUser.club?.type || "Golf Club",
           customType: editingUser.club?.type === "Other" ? editingUser.club?.type : "",
@@ -390,8 +390,57 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
           country: editingUser.club?.country || "NG",
           state: editingUser.club?.state || "",
           city: editingUser.club?.city || "",
-        });
+        };
+        setOrgProfile(initialOrgState);
+
+        // Snapshot initial normalized payload so PATCH sends ONLY fields the admin actually modified
+        const initIsOrg = initialFormState.roles.includes("CLUB_ADMIN") || initialFormState.roles.includes("MARKER");
+        const initIsPlayer = initialFormState.roles.includes("PLAYER");
+        const initIsPro = initIsPlayer && initialFormState.classification === "PROFESSIONAL";
+        initialEditSnapshotRef.current = {
+          firstName: initialFormState.firstName.trim(),
+          lastName: `${initialFormState.middleName.trim()} ${initialFormState.surname.trim()}`.replace(/\s+/g, " ").trim(),
+          email: initialFormState.email.trim().toLowerCase(),
+          phone: initialFormState.phone ? `+${countryCode}${initialFormState.phone.replace(/\D/g, "")}` : undefined,
+          role: initialFormState.roles.includes("SUPER_ADMIN")
+            ? "SUPER_ADMIN"
+            : initialFormState.roles.includes("CLUB_ADMIN")
+              ? "CLUB_ADMIN"
+              : initialFormState.roles.includes("MARKER")
+                ? "MARKER"
+                : "PLAYER",
+          status: initialFormState.status,
+          profilePhoto: initialFormState.profileImage && !initialFormState.profileImage.includes("ui-avatars.com")
+            ? initialFormState.profileImage
+            : null,
+          handicap: initIsPlayer ? parseFloat(initialFormState.handicap) : undefined,
+          classification: initIsPlayer ? initialFormState.classification : undefined,
+          isPro: initIsPlayer ? initIsPro : undefined,
+          isVerifiedPro: initIsPro ? Boolean(initialFormState.isVerifiedPro) : false,
+          proTourId: initIsPro ? (initialFormState.proTourId.trim() || null) : null,
+          proBio: initIsPro ? (initialFormState.proBio.trim() || null) : null,
+          proExperienceYears:
+            initIsPro && initialFormState.proExperienceYears !== ""
+              ? Number(initialFormState.proExperienceYears)
+              : null,
+          proSpecialties: initIsPro ? initialFormState.proSpecialties : [],
+          dob: initialFormState.dob || undefined,
+          gender: initialFormState.gender || undefined,
+          state: initialFormState.state || undefined,
+          city: initialFormState.city || undefined,
+          address: initialFormState.address || undefined,
+          clubName: initIsOrg
+            ? initialOrgState.name.trim()
+            : initIsPlayer
+              ? initialFormState.homeClubName.trim()
+              : undefined,
+          clubAddress: initIsOrg ? initialOrgState.address.trim() : undefined,
+          orgState: initIsOrg ? initialOrgState.state : undefined,
+          orgCity: initIsOrg ? initialOrgState.city : undefined,
+          clubLogo: initIsOrg ? initialOrgState.logo : undefined,
+        };
       } else {
+        initialEditSnapshotRef.current = null;
         setFormData(DEFAULT_FORM);
         setOrgProfile({
           name: "",
@@ -812,7 +861,33 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
       };
 
       if (editingUser) {
-        await updateMember(editingUser.id, payload);
+        // Diff-only PATCH: send ONLY fields that were actually changed by the Super Admin / Organizer
+        const snapshot = initialEditSnapshotRef.current;
+        let patchPayload: Record<string, any> = payload;
+        if (snapshot) {
+          patchPayload = {};
+          for (const key of Object.keys(payload)) {
+            const nextVal = payload[key];
+            const prevVal = snapshot[key];
+            const changed =
+              Array.isArray(nextVal) || Array.isArray(prevVal)
+                ? JSON.stringify(nextVal ?? []) !== JSON.stringify(prevVal ?? [])
+                : nextVal !== prevVal;
+            if (changed) {
+              // Never send blank clubName for a Player so their attached club can never be wiped
+              if (key === "clubName" && !isOrg && !String(nextVal || "").trim()) {
+                continue;
+              }
+              patchPayload[key] = nextVal;
+            }
+          }
+          if (Object.keys(patchPayload).length === 0) {
+            toast.info("No changes detected", { id: toastId });
+            setLoading(false);
+            return;
+          }
+        }
+        await updateMember(editingUser.id, patchPayload);
         toast.success("User updated successfully", { id: toastId });
       } else {
         payload.password = generatedPassword;
@@ -1379,7 +1454,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                   <div>
                     <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] block">Home Golf Club</span>
                     <span className="text-[14px] text-[#0F172A] font-semibold mt-0.5 block">
-                      {formData.homeClubName || "Independent Golfer"}
+                      {formData.homeClubName || "No Club Selected"}
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-4">

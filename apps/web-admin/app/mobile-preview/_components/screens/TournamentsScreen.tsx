@@ -1380,7 +1380,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                 onClick={() => setShowTournamentFilterModal(false)}
               >
                 <div
-                  className={`relative z-10 bg-[#f5f1e6] rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[88%] flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
+                  className="relative z-10 bg-[#f5f1e6] rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[88%] flex flex-col w-full max-w-[560px] mx-auto"
                   onClick={(e) => e.stopPropagation()}
                 >
                   {/* Drag Handle */}

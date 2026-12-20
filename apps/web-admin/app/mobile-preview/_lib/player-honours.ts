@@ -201,7 +201,7 @@ export function computePlayerHonours(input: ComputeHonoursInput): HonourItem[] {
     !Number.isNaN(Number(rawHandicap));
   const numericHcp = hasValidHcp ? Number(rawHandicap) : null;
 
-  const isClubMember = Boolean(homeClub && homeClub !== "Independent Golfer");
+  const isClubMember = Boolean(homeClub && homeClub !== "No Club Attached" && homeClub !== "Select Home Club");
 
   const items: HonourItem[] = [
     // ── 1. SCORING MASTERY (10) ──

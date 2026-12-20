@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none">
+  <rect width="200" height="200" rx="40" fill="#0F3D2E"/>
+  <circle cx="100" cy="100" r="82" stroke="#E5C158" stroke-width="3.5"/>
+  <circle cx="100" cy="100" r="70" stroke="#FFFFFF" stroke-width="1" stroke-opacity="0.3"/>
+  <line x1="100" y1="48" x2="100" y2="106" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+  <path d="M100 48 L132 60 L100 72 Z" fill="#E5C158"/>
+  <text x="100" y="132" text-anchor="middle" fill="#E5C158" font-family="Arial, sans-serif" font-weight="700" font-size="11" letter-spacing="3">EST. 1908</text>
+  <text x="100" y="152" text-anchor="middle" fill="#FFFFFF" font-family="Arial, sans-serif" font-weight="700" font-size="15" letter-spacing="2">KANO GOLF</text>
+  <text x="100" y="168" text-anchor="middle" fill="#C9F26B" font-family="Arial, sans-serif" font-weight="600" font-size="9" letter-spacing="2">CLUB</text>
+</svg>

@@ -1543,7 +1543,7 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
           onClick={() => setShowHelp(false)}
         >
           <div
-            className="w-full max-h-[85%] flex flex-col rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/12 shadow-2xl overflow-hidden animate-in slide-in-from-bottom duration-200"
+            className="w-full max-w-[560px] mx-auto max-h-[85%] flex flex-col rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/12 shadow-2xl overflow-hidden animate-in slide-in-from-bottom duration-200"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Drag Handle */}
@@ -1664,7 +1664,7 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
           onClick={() => setShowDivisionSheet(false)}
         >
           <div
-            className="w-full max-h-[75%] rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/10 shadow-2xl flex flex-col overflow-hidden"
+            className="w-full max-w-[560px] mx-auto max-h-[75%] rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/10 shadow-2xl flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-4 border-b border-[#0f3d2e]/10 flex items-center justify-between gap-3 shrink-0">

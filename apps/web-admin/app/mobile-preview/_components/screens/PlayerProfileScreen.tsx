@@ -223,7 +223,7 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
     fetchedMember?.clubName ||
     profileTarget?.club ||
     profileTarget?.clubName ||
-    "Independent Golfer";
+    "No Club Attached";
 
   const locationText = useMemo(() => {
     const city = fetchedMember?.city || profileTarget?.city || "";
@@ -760,7 +760,7 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
           <div className="flex items-center flex-wrap gap-2 mt-4">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#C4F255] text-[#12412A] text-[10.5px] font-bold uppercase tracking-[0.08em]">
               <IdCard className="w-3.5 h-3.5" />
-              {isPro ? "PRO GOLFER" : homeClub !== "Independent Golfer" ? "CLUB MEMBER" : "GOLFER"}
+              {isPro ? "PRO GOLFER" : homeClub !== "No Club Attached" ? "CLUB MEMBER" : "GOLFER"}
             </span>
             {hcpDisplay !== "—" && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-[#C4F255]/30 text-[#C4F255] text-[10.5px] font-bold uppercase tracking-[0.08em]">

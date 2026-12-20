@@ -1520,7 +1520,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             onClick={() => setShowBookingReceiptSheet(false)}
           >
             <div
-              className="w-full rounded-t-[28px] bg-[#f5f1e6] border-t border-[#0f3d2e]/12 p-5 space-y-4 shadow-2xl"
+              className="w-full max-w-[560px] mx-auto rounded-t-[28px] bg-[#f5f1e6] border-t border-[#0f3d2e]/12 p-5 space-y-4 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/15 mx-auto" />
@@ -3686,7 +3686,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             onClick={() => setNotesModalBooking(null)}
           >
             <div
-              className="w-full rounded-t-[28px] bg-[#f5f1e6] border-t border-[#0f3d2e]/12 p-5 space-y-4 shadow-2xl"
+              className="w-full max-w-[560px] mx-auto rounded-t-[28px] bg-[#f5f1e6] border-t border-[#0f3d2e]/12 p-5 space-y-4 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/15 mx-auto" />
@@ -3747,7 +3747,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             onClick={() => !confirmingSheet && setConfirmSheet(null)}
           >
             <div
-              className="bg-[#f5f1e6] rounded-t-[28px] px-5 pt-3 pb-6 space-y-4 border-t border-[#0f3d2e]/15 animate-in slide-in-from-bottom duration-200"
+              className="w-full max-w-[560px] mx-auto bg-[#f5f1e6] rounded-t-[28px] px-5 pt-3 pb-6 space-y-4 border-t border-[#0f3d2e]/15 animate-in slide-in-from-bottom duration-200"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/20 mx-auto" />
@@ -3819,7 +3819,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             onClick={() => setReviewModalBooking(null)}
           >
             <div
-              className="w-full rounded-t-[28px] bg-[#f5f1e6] border-t border-[#0f3d2e]/12 p-5 space-y-4 shadow-2xl"
+              className="w-full max-w-[560px] mx-auto rounded-t-[28px] bg-[#f5f1e6] border-t border-[#0f3d2e]/12 p-5 space-y-4 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/15 mx-auto" />
@@ -3898,7 +3898,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             onClick={() => setDisputeModalBooking(null)}
           >
             <div
-              className="w-full rounded-t-[28px] bg-[#f5f1e6] border-t border-[#0f3d2e]/12 p-5 space-y-4 shadow-2xl"
+              className="w-full max-w-[560px] mx-auto rounded-t-[28px] bg-[#f5f1e6] border-t border-[#0f3d2e]/12 p-5 space-y-4 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/15 mx-auto" />
@@ -4679,7 +4679,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               onClick={() => !submittingPayout && setShowPayoutModal(false)}
             >
               <div
-                className="w-full bg-[#f5f1e6] rounded-t-[28px] px-5 pt-3 pb-6 space-y-4 border-t border-[#0f3d2e]/15 max-h-[88%] overflow-y-auto animate-in slide-in-from-bottom duration-200"
+                className="w-full max-w-[560px] mx-auto bg-[#f5f1e6] rounded-t-[28px] px-5 pt-3 pb-6 space-y-4 border-t border-[#0f3d2e]/15 max-h-[88%] overflow-y-auto animate-in slide-in-from-bottom duration-200"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/20 mx-auto" />
@@ -4902,7 +4902,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             onClick={() => setShowServiceModal(false)}
           >
             <div
-              className="bg-[#f5f1e6] rounded-t-[28px] px-5 pt-3 pb-6 space-y-4 border-t border-[#0f3d2e]/15 max-h-[85%] overflow-y-auto animate-in slide-in-from-bottom duration-200"
+              className="w-full max-w-[560px] mx-auto bg-[#f5f1e6] rounded-t-[28px] px-5 pt-3 pb-6 space-y-4 border-t border-[#0f3d2e]/15 max-h-[85%] overflow-y-auto animate-in slide-in-from-bottom duration-200"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/20 mx-auto" />
@@ -5105,7 +5105,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             onClick={() => setNotesModalBooking(null)}
           >
             <div
-              className="w-full rounded-t-[28px] bg-[#f5f1e6] border-t border-[#0f3d2e]/12 p-5 space-y-4 shadow-2xl"
+              className="w-full max-w-[560px] mx-auto rounded-t-[28px] bg-[#f5f1e6] border-t border-[#0f3d2e]/12 p-5 space-y-4 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/15 mx-auto" />
@@ -5228,7 +5228,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                 onClick={() => setShowBlockModal(false)}
               >
                 <div
-                  className="bg-[#f5f1e6] rounded-t-[28px] px-5 pt-3 pb-6 space-y-4 border-t border-[#0f3d2e]/15 max-h-[88%] overflow-y-auto scrollbar-hide animate-in slide-in-from-bottom duration-200"
+                  className="w-full max-w-[560px] mx-auto bg-[#f5f1e6] rounded-t-[28px] px-5 pt-3 pb-6 space-y-4 border-t border-[#0f3d2e]/15 max-h-[88%] overflow-y-auto scrollbar-hide animate-in slide-in-from-bottom duration-200"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/20 mx-auto" />
@@ -5557,7 +5557,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             onClick={() => !confirmingSheet && setConfirmSheet(null)}
           >
             <div
-              className="bg-[#f5f1e6] rounded-t-[28px] px-5 pt-3 pb-6 space-y-4 border-t border-[#0f3d2e]/15 animate-in slide-in-from-bottom duration-200"
+              className="w-full max-w-[560px] mx-auto bg-[#f5f1e6] rounded-t-[28px] px-5 pt-3 pb-6 space-y-4 border-t border-[#0f3d2e]/15 animate-in slide-in-from-bottom duration-200"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/20 mx-auto" />

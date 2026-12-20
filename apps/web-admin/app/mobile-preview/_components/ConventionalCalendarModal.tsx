@@ -77,7 +77,7 @@ export function ConventionalCalendarModal({
         className="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
         onClick={onClose}
       />
-      <div className="relative z-10 w-full bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 max-h-[92%] overflow-y-auto scrollbar-hide">
+      <div className="relative z-10 w-full max-w-[560px] mx-auto bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 max-h-[92%] overflow-y-auto scrollbar-hide">
         <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-3" />
 
         <div className="flex items-center justify-between pb-3 border-b border-[#f1f5f9] mb-3">

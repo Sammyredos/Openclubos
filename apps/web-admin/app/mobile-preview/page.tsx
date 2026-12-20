@@ -338,6 +338,9 @@ export default function MobilePreviewPage() {
   } | null>(null);
   const [pendingCoachingView, setPendingCoachingView] = useState<"my-lessons" | "my-coaching" | null>(null);
   const [scheduleClash, setScheduleClash] = useState<ScheduleClashInfo | null>(null);
+  const [attachClubSearch, setAttachClubSearch] = useState("");
+  const [attachClubChoice, setAttachClubChoice] = useState("");
+  const [attachingClub, setAttachingClub] = useState(false);
   const [landingSlide, setLandingSlide] = useState(0);
   const [landingTouchStartX, setLandingTouchStartX] = useState<number | null>(null);
   const [showInspector, setShowInspector] = useState(false);
@@ -647,6 +650,44 @@ export default function MobilePreviewPage() {
     return () => cancelAnimationFrame(raf);
   }, [activeScreen]);
 
+  // Single source of truth: maps every mobile screen & sub-page to its true parent bottom-nav tab
+  const resolveBottomNavTab = useCallback(
+    (screen?: ScreenId | null): "home" | "tournaments" | "play-golf" | "booking" | "deals" | null => {
+      if (!screen) return null;
+      switch (screen) {
+        case "hub":
+        case "notifications":
+        case "handicap-tracker":
+        case "my-rounds":
+          return "home";
+        case "tournaments":
+        case "tournament-filter":
+        case "tournament-details":
+        case "checkout-summary":
+        case "leaderboard":
+        case "saved-tournaments":
+          return "tournaments";
+        case "play-golf":
+        case "scoring":
+        case "attestation":
+        case "player-scorecard":
+          return "play-golf";
+        case "pro-coaching":
+          return "booking";
+        case "profile-hub":
+        case "player-profile":
+        case "my-friends":
+        case "add-friends":
+        case "sync-contacts":
+        case "chat":
+          return "deals";
+        default:
+          return null;
+      }
+    },
+    []
+  );
+
   // Sync screen with URL ?screen= and ?ref= query param when navigated externally
   useEffect(() => {
     if (urlScreen) {
@@ -654,14 +695,9 @@ export default function MobilePreviewPage() {
         if (lastSyncedScreenRef.current !== urlScreen) {
           lastSyncedScreenRef.current = urlScreen;
           setActiveScreen(urlScreen);
-          if (urlScreen === "tournaments") {
-            setActiveBottomNavTab("tournaments");
-          } else if (urlScreen === "pro-coaching") {
-            setActiveBottomNavTab("booking");
-          } else if (urlScreen === "play-golf") {
-            setActiveBottomNavTab("play-golf");
-          } else if (urlScreen === "hub") {
-            setActiveBottomNavTab("home");
+          const parentTab = resolveBottomNavTab(urlScreen);
+          if (parentTab) {
+            setActiveBottomNavTab(parentTab);
           }
         }
       } else {
@@ -700,14 +736,9 @@ export default function MobilePreviewPage() {
         if (s && validScreens.includes(s) && lastSyncedScreenRef.current !== s) {
           lastSyncedScreenRef.current = s;
           setActiveScreen(s);
-          if (s === "tournaments") {
-            setActiveBottomNavTab("tournaments");
-          } else if (s === "pro-coaching") {
-            setActiveBottomNavTab("booking");
-          } else if (s === "play-golf") {
-            setActiveBottomNavTab("play-golf");
-          } else if (s === "hub") {
-            setActiveBottomNavTab("home");
+          const parentTab = resolveBottomNavTab(s);
+          if (parentTab) {
+            setActiveBottomNavTab(parentTab);
           }
         }
       } catch { }
@@ -830,17 +861,9 @@ export default function MobilePreviewPage() {
     startTransition(() => {
       setActiveScreen(screen);
     });
-    if (screen === "tournaments") {
-      setActiveBottomNavTab("tournaments");
-    }
-    if (screen === "pro-coaching") {
-      setActiveBottomNavTab("booking");
-    }
-    if (screen === "play-golf") {
-      setActiveBottomNavTab("play-golf");
-    }
-    if (screen === "hub") {
-      setActiveBottomNavTab("home");
+    const parentTab = resolveBottomNavTab(screen);
+    if (parentTab) {
+      setActiveBottomNavTab(parentTab);
     }
     if (screen === "verify") {
       setVerifySuccess(false);
@@ -9257,12 +9280,8 @@ export default function MobilePreviewPage() {
   // --- Persistent Mobile Bottom Navigation Bar (Full Width, Zero Radius, Animated Icons) ---
   const renderBottomNav = (currentScreen?: ScreenId) => {
     if (currentScreen === "tournament-details") return null;
-    let activeTab: "home" | "tournaments" | "play-golf" | "booking" | "deals" = activeBottomNavTab;
-    if (currentScreen === "hub" || currentScreen === "my-friends" || currentScreen === "notifications") activeTab = "home";
-    else if (currentScreen === "tournaments" || currentScreen === "tournament-filter") activeTab = "tournaments";
-    else if (currentScreen === "scoring" || currentScreen === "play-golf") activeTab = "play-golf";
-    else if (currentScreen === "pro-coaching") activeTab = "booking";
-    else if (currentScreen === "profile-hub" || currentScreen === "player-profile") activeTab = "deals";
+    const activeTab: "home" | "tournaments" | "play-golf" | "booking" | "deals" =
+      resolveBottomNavTab(currentScreen) ?? activeBottomNavTab;
 
     return (
       <nav
@@ -9270,7 +9289,7 @@ export default function MobilePreviewPage() {
         aria-label="Mobile Tactical Bottom Navigation"
         className="mt-auto sticky bottom-0 left-0 right-0 z-30 bg-white border-t border-black/5 shadow-[0_-2px_14px_rgba(0,0,0,0.03)] shrink-0 w-full"
       >
-        <div className="grid grid-cols-5 items-end w-full h-20 max-w-sm mx-auto px-1 sm:px-2 pb-3 relative">
+        <div className="grid grid-cols-5 items-end w-full h-20 max-w-md mx-auto px-1 sm:px-2 pb-3 relative">
           {/* 1. Home */}
           <button
             type="button"
@@ -9450,7 +9469,7 @@ export default function MobilePreviewPage() {
         ? `${currentCity}, ${currentState}`.toUpperCase()
         : currentCity
           ? currentCity.toUpperCase()
-          : "INDEPENDENT GOLFER";
+          : "HOME GOLF CLUB";
     const currentHandicap = currentIsPro
       ? "0.0"
       : (authenticatedPlayer?.handicap !== undefined && authenticatedPlayer?.handicap !== null)
@@ -9738,7 +9757,7 @@ export default function MobilePreviewPage() {
           const nextFull = `${nextFirst} ${nextLast}`.trim() || prev?.name || "";
           const nextClub =
             updated.club?.name ??
-            (updated.clubId === null ? "Independent Golfer" : prev?.club ?? "Independent Golfer");
+            (updated.clubId === null ? "" : prev?.club ?? "");
           const nextPhoto =
             updated.profilePhoto !== undefined ? (updated.profilePhoto || "") : (prev?.avatar || "");
           return {
@@ -10871,6 +10890,162 @@ export default function MobilePreviewPage() {
                 switchScreen(clash.isOngoing ? "scoring" : "tournament-details");
               }}
             />
+
+            {/* --- MANDATORY HOME GOLF CLUB ATTACHMENT GATE (For Unattached Legacy Players) --- */}
+            {(() => {
+              const isPublicAuthScreen = [
+                "splash",
+                "landing",
+                "login",
+                "register",
+                "verify",
+                "forgot-password",
+                "reset-password",
+                "offline",
+                "not-found",
+                "error-state",
+                "session-expired",
+                "maintenance",
+                "update-required",
+              ].includes(activeScreen);
+              const playerClubText = String(authenticatedPlayer?.club || "").trim();
+              const needsHomeClub =
+                Boolean(authenticatedPlayer?.id) &&
+                !isPublicAuthScreen &&
+                !authenticatedPlayer?.clubId &&
+                (!playerClubText || /^(independent|home golf club|no club)/i.test(playerClubText));
+              if (!needsHomeClub) return null;
+
+              const q = attachClubSearch.trim().toLowerCase();
+              const clubChoices = Array.from(
+                new Set(
+                  coursesList
+                    .map((c) => c.name?.trim())
+                    .filter((name): name is string => Boolean(name)),
+                ),
+              ).sort((a, b) => a.localeCompare(b));
+              const filteredClubs = clubChoices.filter((c) =>
+                !q ? true : c.toLowerCase().includes(q),
+              );
+
+              const handleAttachHomeClub = async () => {
+                const chosen = attachClubChoice.trim();
+                if (!chosen || attachingClub) return;
+                setAttachingClub(true);
+                try {
+                  const backendBase = process.env.NEXT_PUBLIC_API_URL || "/api";
+                  const tok = getInMemoryMobileToken();
+                  const res = await fetch(`${backendBase}/members/me`, {
+                    method: "PATCH",
+                    headers: {
+                      "Content-Type": "application/json",
+                      ...(tok ? { Authorization: `Bearer ${tok}` } : {}),
+                    },
+                    body: JSON.stringify({ clubName: chosen }),
+                  });
+                  if (!res.ok) {
+                    const errBody = await res.json().catch(() => null);
+                    throw new Error(errBody?.message || "Could not attach Home Golf Club");
+                  }
+                  const updated = await res.json();
+                  setAuthenticatedPlayer((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          club: updated?.club?.name || chosen,
+                          clubId: updated?.clubId || updated?.club?.id || prev.clubId,
+                        }
+                      : prev,
+                  );
+                  setAttachClubChoice("");
+                  setAttachClubSearch("");
+                  showToast(
+                    `Attached to ${updated?.club?.name || chosen}!`,
+                    "success",
+                    "HOME CLUB SAVED",
+                  );
+                } catch (err: any) {
+                  showToast(err?.message || "Could not save Home Golf Club", "error", "ERROR");
+                } finally {
+                  setAttachingClub(false);
+                }
+              };
+
+              return (
+                <div className="absolute inset-0 z-[75] bg-[#0F172A]/60 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150">
+                  <div className="w-full max-w-[560px] mx-auto rounded-t-[28px] bg-[#f5f1e6] border-t border-[#0f3d2e]/12 shadow-2xl px-5 pt-3 pb-6 space-y-3.5 max-h-[85%] flex flex-col animate-in slide-in-from-bottom duration-200">
+                    <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/15 mx-auto shrink-0" />
+                    <div className="flex items-center gap-3 pb-3 border-b border-[#0f3d2e]/10 shrink-0">
+                      <div className="w-10 h-10 rounded-xl bg-[#c9f26b] border border-[#0f3d2e]/15 flex items-center justify-center text-[#0f3d2e] shrink-0">
+                        <Building2 className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug">
+                          Select Your Home Golf Club
+                        </h3>
+                        <p className="text-[12px] text-[#0f3d2e]/65 mt-0.5 leading-snug">
+                          Attach your profile to a golf club to unlock tournaments, handicap tracking &amp; coaching.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="relative shrink-0">
+                      <Search className="w-4 h-4 text-[#1f6b4f]/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={attachClubSearch}
+                        onChange={(e) => setAttachClubSearch(e.target.value)}
+                        placeholder="Search golf clubs..."
+                        className="w-full h-11 pl-10 pr-4 rounded-xl bg-[#fffdf7] border border-[#0f3d2e]/12 text-[13.5px] text-[#0f3d2e] placeholder:text-[#0f3d2e]/45 focus:outline-hidden focus:border-[#1f6b4f]"
+                      />
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto space-y-2 min-h-[160px] pr-0.5">
+                      {filteredClubs.length === 0 ? (
+                        <p className="text-center text-xs text-[#0f3d2e]/55 py-6">
+                          No clubs match &ldquo;{attachClubSearch}&rdquo;.
+                        </p>
+                      ) : (
+                        filteredClubs.map((clubName) => {
+                          const selected = attachClubChoice === clubName;
+                          return (
+                            <button
+                              key={clubName}
+                              type="button"
+                              onClick={() => setAttachClubChoice(clubName)}
+                              className={`w-full px-4 py-3 rounded-2xl border text-left flex items-center justify-between gap-3 transition-all cursor-pointer ${
+                                selected
+                                  ? "bg-[#fffdf7] border-[#0f3d2e] ring-2 ring-[#0f3d2e]/12 text-[#0f3d2e]"
+                                  : "bg-[#fffdf7] border-[#0f3d2e]/10 text-[#0f3d2e]/85 hover:border-[#1f6b4f]/40"
+                              }`}
+                            >
+                              <span className="text-[13.5px] font-semibold truncate">{clubName}</span>
+                              {selected ? (
+                                <span className="w-6 h-6 rounded-full bg-[#c9f26b] border border-[#0f3d2e]/15 text-[#0f3d2e] flex items-center justify-center shrink-0">
+                                  <Check className="w-3.5 h-3.5 stroke-[2.8]" />
+                                </span>
+                              ) : (
+                                <span className="w-5 h-5 rounded-full border border-[#0f3d2e]/20 bg-white shrink-0" />
+                              )}
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={!attachClubChoice || attachingClub}
+                      onClick={() => void handleAttachHomeClub()}
+                      className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] disabled:opacity-45 disabled:cursor-not-allowed text-white text-[14px] font-semibold flex items-center justify-center gap-2 shrink-0 cursor-pointer transition-all"
+                    >
+                      <span>{attachingClub ? "Saving Home Club..." : "Attach Home Club"}</span>
+                      {!attachingClub && <ArrowRight className="w-4 h-4 text-[#c9f26b]" />}
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* --- BOTTOM SHEET: FORFEIT ROUND CONFIRMATION MODAL --- */}
             {showForfeitModal && (
@@ -12400,7 +12575,7 @@ export default function MobilePreviewPage() {
                                   <span className="w-2 h-2 rounded-full bg-[#EF4444] shrink-0 animate-pulse" />
                                 </div>
                                 <div className="text-[10px] text-slate-500 truncate font-medium">
-                                  {req.senderClub || "Independent Golfer"} • {formatHandicap(req.senderHcp, "20.0")} HCP
+                                  {req.senderClub || "OpenClubOS Member"} • {formatHandicap(req.senderHcp, "20.0")} HCP
                                 </div>
                                 <span className="text-[11px] text-slate-600 block mt-0.5 leading-snug">
                                   Wants to connect with you on OpenClub.
@@ -12441,7 +12616,7 @@ export default function MobilePreviewPage() {
                             golfCompetitors.find((c: any) => c.id === targetId || c.email?.toLowerCase() === targetId.toLowerCase()) ||
                             registeredPlayers.find((p: any) => p.id === targetId || p.registrationId === targetId);
                           const name = matchedCompetitor?.name || "Golfer";
-                          const club = matchedCompetitor?.club || "Independent Golfer";
+                          const club = matchedCompetitor?.club || "OpenClubOS Member";
                           const hcp = (matchedCompetitor as any)?.hcp || (matchedCompetitor as any)?.handicap || "20";
                           const avatar = (matchedCompetitor as any)?.avatar || (matchedCompetitor as any)?.profilePhoto;
 
@@ -12719,7 +12894,7 @@ export default function MobilePreviewPage() {
                             <span className="px-1.5 py-0.2 rounded-full bg-[#f5f1e6] text-[#1f6b4f] text-[9px] font-bold border border-[#0f3d2e]/15">Verified</span>
                           </div>
                           <p className="text-[11px] text-slate-500 font-medium truncate mt-0.5">
-                            {authenticatedPlayer?.club || "Independent Golfer"} • HCP {authenticatedPlayer?.handicap ?? "0.0"}
+                            {authenticatedPlayer?.club || "OpenClubOS Member"} • HCP {authenticatedPlayer?.handicap ?? "0.0"}
                           </p>
                         </div>
                       </div>

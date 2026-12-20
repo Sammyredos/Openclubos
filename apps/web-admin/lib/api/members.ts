@@ -223,6 +223,28 @@ export async function forceLogoutUser(id: string): Promise<{ success: boolean }>
   return res.json();
 }
 
+export async function verifyMemberClubMembership(
+  id: string,
+  data: { status: 'VERIFIED' | 'UNVERIFIED'; clubMemberNumber?: string },
+) {
+  const token = getAuthToken();
+  const res = await fetch(`${API_BASE}/members/${id}/verify-club-membership`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : undefined),
+    },
+    body: JSON.stringify(data),
+  });
+
+  if (!res.ok) {
+    await handleAuthFailure(res);
+    const error = await res.json().catch(() => null);
+    throw new Error(error?.message || 'Failed to update club membership verification');
+  }
+  return res.json();
+}
+
 export async function inviteManager(data: {
   email: string;
   firstName: string;

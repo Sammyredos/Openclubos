@@ -166,6 +166,17 @@ export class MembersController {
     return this.membersService.findOne(id, req.user);
   }
 
+  @Patch(':id/verify-club-membership')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CLUB_ADMIN)
+  async verifyClubMembership(
+    @Request() req: any,
+    @Param('id') id: string,
+    @Body() body: { status: 'VERIFIED' | 'UNVERIFIED'; clubMemberNumber?: string },
+  ) {
+    return this.membersService.verifyClubMembership(id, body, req.user);
+  }
+
   @Patch(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CLUB_ADMIN)

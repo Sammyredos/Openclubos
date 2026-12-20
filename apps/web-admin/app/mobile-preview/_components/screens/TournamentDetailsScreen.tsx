@@ -952,7 +952,7 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                   onClick={() => setEligibilityModal(null)}
                 >
                   <div
-                    className="w-full max-h-[88%] flex flex-col rounded-t-[28px] bg-white border-t border-[#0f3d2e]/12 shadow-2xl overflow-hidden animate-in slide-in-from-bottom duration-200 normal-case"
+                    className="w-full max-w-[560px] mx-auto max-h-[88%] flex flex-col rounded-t-[28px] bg-white border-t border-[#0f3d2e]/12 shadow-2xl overflow-hidden animate-in slide-in-from-bottom duration-200 normal-case"
                     style={{ textTransform: "none" }}
                     onClick={(e) => e.stopPropagation()}
                   >
@@ -1153,7 +1153,7 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                   onClick={() => !isRegisteringTournament && setPaymentSheetTournament(null)}
                 >
                   <div
-                    className="w-full rounded-t-[28px] bg-white border-t border-[#0f3d2e]/12 shadow-2xl overflow-hidden animate-in slide-in-from-bottom duration-200"
+                    className="w-full max-w-[560px] mx-auto rounded-t-[28px] bg-white border-t border-[#0f3d2e]/12 shadow-2xl overflow-hidden animate-in slide-in-from-bottom duration-200"
                     onClick={(e) => e.stopPropagation()}
                   >
                     {/* Bottom Sheet Drag Handle */}

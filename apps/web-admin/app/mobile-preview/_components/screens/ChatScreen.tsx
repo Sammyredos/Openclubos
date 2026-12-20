@@ -433,7 +433,7 @@ export function ChatScreen({ ctx }: { ctx: any }) {
                     </div>
                     <div className="py-2 space-y-3.5 animate-in fade-in duration-200">
                       {/* Clean Image 2 End-to-End Encrypted Card (Compact, Non-Bulky Sizing) */}
-                      <div className="w-full max-w-sm mx-auto bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-4.5 text-center">
+                      <div className="w-full max-w-md mx-auto bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-4.5 text-center">
                         {/* Compact Squircle Shield Badge */}
                         <div className="w-10 h-10 rounded-xl bg-[#c9f26b] border border-[#0f3d2e]/15 flex items-center justify-center mx-auto mb-2.5 shadow-2xs text-[#0f3d2e]">
                           <ShieldCheck className="w-5 h-5 stroke-[2.2]" />
@@ -457,7 +457,7 @@ export function ChatScreen({ ctx }: { ctx: any }) {
                       </div>
 
                       {/* Quick Reply Templates (Image 4): Clean white bg, compact matching styling */}
-                      <div className="w-full max-w-sm mx-auto space-y-1.5 pt-0.5">
+                      <div className="w-full max-w-md mx-auto space-y-1.5 pt-0.5">
                         {[
                           "Ready For 18 Holes Tomorrow? ⛳",
                           "What Are The Pin Positions? 📍",

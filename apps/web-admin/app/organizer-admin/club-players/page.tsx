@@ -23,6 +23,7 @@ import { ActionModal } from "@/components/ui/action-modal";
 import { SmartImage } from "@/components/ui/smart-image";
 import { formatHandicap, formatNumber } from "@/lib/utils";
 import { exportToCsv } from "@/lib/export";
+import { verifyMemberClubMembership } from "@/lib/api/members";
 import { toast } from "sonner";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api";
@@ -37,6 +38,8 @@ interface ClubPlayer {
   gender?: string | null;
   dob?: string | null;
   status: string;
+  clubMembershipStatus?: string | null;
+  clubMemberNumber?: string | null;
   classification?: string | null;
   isPro?: boolean | null;
   isVerifiedPro?: boolean | null;
@@ -455,26 +458,37 @@ export default function OrganizerClubPlayersPage() {
                       </td>
 
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold uppercase ${
-                            st === "ACTIVE"
-                              ? "bg-[#E8F5ED] text-[#009A60]"
-                              : st === "SUSPENDED"
-                                ? "bg-rose-50 text-rose-600"
-                                : "bg-amber-50 text-amber-700"
-                          }`}
-                        >
+                        <div className="flex flex-col items-start gap-1">
                           <span
-                            className={`w-1.5 h-1.5 rounded-full ${
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold uppercase ${
                               st === "ACTIVE"
-                                ? "bg-[#009A60]"
+                                ? "bg-[#E8F5ED] text-[#009A60]"
                                 : st === "SUSPENDED"
-                                  ? "bg-rose-500"
-                                  : "bg-amber-500"
+                                  ? "bg-rose-50 text-rose-600"
+                                  : "bg-amber-50 text-amber-700"
                             }`}
-                          />
-                          {st}
-                        </span>
+                          >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                st === "ACTIVE"
+                                  ? "bg-[#009A60]"
+                                  : st === "SUSPENDED"
+                                    ? "bg-rose-500"
+                                    : "bg-amber-500"
+                              }`}
+                            />
+                            {st}
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold ${
+                              player.clubMembershipStatus === "VERIFIED"
+                                ? "bg-[#E8F5ED] text-[#009A60]"
+                                : "bg-slate-100 text-[#64748B]"
+                            }`}
+                          >
+                            {player.clubMembershipStatus === "VERIFIED" ? "Club Verified" : "Unverified Member"}
+                          </span>
+                        </div>
                       </td>
 
                       <td className="px-6 py-4 text-right whitespace-nowrap">
@@ -507,6 +521,37 @@ export default function OrganizerClubPlayersPage() {
                               onClick={(e) => e.stopPropagation()}
                               className="absolute right-0 top-11 z-40 w-56 rounded-2xl bg-white border border-[#E1EFE5] shadow-2xl p-1.5 text-left"
                             >
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  setOpenMenuId(null);
+                                  const nextStatus =
+                                    player.clubMembershipStatus === "VERIFIED" ? "UNVERIFIED" : "VERIFIED";
+                                  try {
+                                    await verifyMemberClubMembership(player.id, { status: nextStatus });
+                                    setPlayers((prev) =>
+                                      prev.map((row) =>
+                                        row.id === player.id
+                                          ? { ...row, clubMembershipStatus: nextStatus }
+                                          : row,
+                                      ),
+                                    );
+                                    toast.success(
+                                      nextStatus === "VERIFIED"
+                                        ? "Player verified as a Club Member"
+                                        : "Club verification removed",
+                                    );
+                                  } catch (err: any) {
+                                    toast.error(err?.message || "Failed to update verification");
+                                  }
+                                }}
+                                className="w-full px-3 py-2 rounded-lg text-[13px] font-medium text-[#0F172A] hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer"
+                              >
+                                <CheckCircle2 className="w-4 h-4 text-[#009A60]" />
+                                {player.clubMembershipStatus === "VERIFIED"
+                                  ? "Remove Club Verification"
+                                  : "Verify Club Member"}
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => {

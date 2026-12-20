@@ -74,6 +74,12 @@ model User {
   aiTournamentDescCount   Int       @default(0)
   aiTournamentDescResetAt DateTime?
 
+  // Club Membership Verification
+  clubMembershipStatus       String    @default("UNVERIFIED")
+  clubMemberNumber           String?
+  clubMembershipVerifiedAt   DateTime?
+  clubMembershipVerifiedById String?
+
   // Relations
   club          Club?          @relation(fields: [clubId], references: [id])
   clubId        String?
@@ -860,7 +866,11 @@ model ProCoachingApplication {
   id              String               @id @default(uuid(7))
   userId          String
   user            User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clubId          String?
   clubName        String?
+  clubEndorsedById     String?
+  clubEndorsedAt       DateTime?
+  clubEndorsementNotes String?
   proTourId       String?
   experienceYears Int?
   specialties        String[]             @default([])
@@ -879,6 +889,7 @@ model ProCoachingApplication {
 
   @@index([userId, status])
   @@index([status, createdAt])
+  @@index([clubId, status])
 }
 
 enum FriendshipStatus {

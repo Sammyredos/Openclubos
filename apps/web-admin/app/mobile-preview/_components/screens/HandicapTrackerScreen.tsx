@@ -274,7 +274,7 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
 
       {/* SCROLLABLE BODY */}
       <div className="flex-1 overflow-y-auto scrollbar-hide">
-        <div className={`w-full ${isTablet ? "max-w-xl" : "max-w-sm"} mx-auto px-4 pt-1 pb-10 space-y-4`}>
+        <div className={`w-full ${isTablet ? "px-6" : "px-4"} pt-1 pb-10 space-y-4`}>
           {/* 2. HERO HANDICAP INDEX CARD (Dark Forest Green) */}
           <section className="rounded-[24px] bg-[#0f3d2e] text-[#fffdf7] p-5 relative overflow-hidden shadow-[0_12px_28px_rgba(15,61,46,0.18)]">
             {/* Subtle top-right circular backdrop arc */}
@@ -531,7 +531,7 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
                 )}
               </div>
 
-              <div className="space-y-2.5">
+              <div className={isTablet ? "grid grid-cols-2 gap-3" : "space-y-2.5"}>
                 {visibleRounds.map((round: any) => (
                   <div
                     key={round.id}

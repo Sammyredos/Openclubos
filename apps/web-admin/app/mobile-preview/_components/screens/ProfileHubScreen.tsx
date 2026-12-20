@@ -182,7 +182,7 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
     authenticatedPlayer?.club &&
     !authenticatedPlayer.club.toLowerCase().includes("openclub")
       ? authenticatedPlayer.club
-      : "Independent Golfer";
+      : "Select Home Club";
   const email = authenticatedPlayer?.email || "";
   const avatarUrl = authenticatedPlayer?.avatar || authenticatedPlayer?.profilePhoto || null;
   const hcpText =

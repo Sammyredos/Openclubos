@@ -1180,7 +1180,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
 
               {/* Bottom Sheet Card */}
               <div
-                className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"} transition-all`}
+                className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 flex flex-col w-full max-w-[560px] mx-auto transition-all`}
                 style={{
                   marginBottom: virtualKeyboard?.isOpen ? "270px" : "0px",
                   maxHeight: virtualKeyboard?.isOpen ? "calc(100% - 280px)" : "88%",
@@ -1400,7 +1400,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                 onClick={() => setShowClassificationModal(false)}
               />
               {/* Bottom Sheet Card */}
-              <div className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[85%] flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}>
+              <div className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[85%] flex flex-col w-full max-w-[560px] mx-auto`}>
                 {/* Drag Pill Handle */}
                 <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-3 shrink-0" />
 
@@ -1722,7 +1722,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                 }}
               />
               <div
-                className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"} transition-all`}
+                className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 flex flex-col w-full max-w-[560px] mx-auto transition-all`}
                 style={{
                   marginBottom: virtualKeyboard?.isOpen ? "270px" : "0px",
                   maxHeight: virtualKeyboard?.isOpen ? "calc(100% - 280px)" : "85%",
@@ -1857,7 +1857,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                 }}
               />
               <div
-                className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"} transition-all`}
+                className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 flex flex-col w-full max-w-[560px] mx-auto transition-all`}
                 style={{
                   marginBottom: virtualKeyboard?.isOpen ? "270px" : "0px",
                   maxHeight: virtualKeyboard?.isOpen ? "calc(100% - 280px)" : "85%",
@@ -1985,7 +1985,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                 }}
               />
               <div
-                className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"} transition-all`}
+                className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 flex flex-col w-full max-w-[560px] mx-auto transition-all`}
                 style={{
                   marginBottom: virtualKeyboard?.isOpen ? "270px" : "0px",
                   maxHeight: virtualKeyboard?.isOpen ? "calc(100% - 280px)" : "85%",

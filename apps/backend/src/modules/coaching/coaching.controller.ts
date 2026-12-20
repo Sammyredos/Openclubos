@@ -459,6 +459,16 @@ export class CoachingController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Patch('admin/applications/:id/endorse')
+  endorseProApplication(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() body: { endorsed: boolean; notes?: string },
+  ) {
+    return this.coachingService.endorseProApplication(req.user, id, body);
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Patch('admin/applications/:id/review')
   reviewAdminProApplication(
     @Req() req: any,

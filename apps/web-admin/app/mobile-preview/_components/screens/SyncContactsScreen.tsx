@@ -174,7 +174,7 @@ export function SyncContactsScreen({ ctx }: { ctx: any }) {
           return (
             <div className="flex-1 min-h-full flex flex-col bg-[#f5f1e6] pb-8 relative overflow-y-auto">
               {/* Top Navigation Bar: Unified 16px top offset, 24px horizontal gutters */}
-              <div className="w-full max-w-sm mx-auto px-6 pt-4 pb-3 flex items-center justify-between shrink-0">
+              <div className="w-full px-6 pt-4 pb-3 flex items-center justify-between shrink-0">
                 <button
                   type="button"
                   onClick={() => (typeof goBack === "function" ? goBack("add-friends") : switchScreen("add-friends"))}
@@ -188,7 +188,7 @@ export function SyncContactsScreen({ ctx }: { ctx: any }) {
               </div>
 
               {/* Screen Content Body */}
-              <div className="w-full max-w-sm mx-auto px-6 flex-1 flex flex-col justify-between pt-2 pb-6">
+              <div className="w-full max-w-md mx-auto px-6 flex-1 flex flex-col justify-between pt-2 pb-6">
                 <div className="flex flex-col items-center text-center">
                   {/* Double-Halo Lime Hero Badge (Mobile Editorial Standard) */}
                   <div className="relative w-[104px] h-[104px] rounded-full bg-[#c9f26b]/35 border border-[#0f3d2e]/10 flex items-center justify-center shadow-xs mt-4 mb-8">

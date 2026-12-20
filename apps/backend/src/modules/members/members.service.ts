@@ -467,6 +467,9 @@ export class MembersService {
             profilePhoto: true,
             createdAt: true,
             clubId: true,
+            clubMembershipStatus: true,
+            clubMemberNumber: true,
+            clubMembershipVerifiedAt: true,
             managerScope: true,
             club: { select: { id: true, name: true } },
           },
@@ -631,6 +634,9 @@ export class MembersService {
           address: true,
           createdAt: true,
           clubId: true,
+          clubMembershipStatus: true,
+          clubMemberNumber: true,
+          clubMembershipVerifiedAt: true,
           managerScope: true,
           club: {
             select: {
@@ -972,9 +978,8 @@ export class MembersService {
     } else if (nextRole === UserRole.PLAYER) {
       if (updateMemberDto.clubName !== undefined) {
         const targetName = (updateMemberDto.clubName || '').trim();
-        if (!targetName || /^independent(\s+golf(er)?)?$/i.test(targetName)) {
-          clubId = null;
-        } else {
+        // Never detach a player from their attached club on blank or legacy "Independent Golfer" values
+        if (targetName && !/^independent(\s+golf(er)?)?$/i.test(targetName)) {
           const existingClub = await this.prisma.club.findFirst({
             where: {
               name: { equals: targetName, mode: 'insensitive' },
@@ -999,8 +1004,8 @@ export class MembersService {
             clubId = createdClub.id;
           }
         }
-      } else if (updateMemberDto.clubId !== undefined) {
-        clubId = updateMemberDto.clubId || null;
+      } else if (updateMemberDto.clubId !== undefined && String(updateMemberDto.clubId || '').trim()) {
+        clubId = String(updateMemberDto.clubId).trim();
       }
     }
 
@@ -1384,6 +1389,8 @@ export class MembersService {
       address?: string;
       profilePhoto?: string | null;
       clubName?: string;
+      clubId?: string;
+      clubMemberNumber?: string;
       handicap?: number;
       preferredTees?: string;
       favouriteFormat?: string;
@@ -1535,13 +1542,27 @@ export class MembersService {
       }
     }
 
-    if (body.clubName !== undefined) {
+    if (body.clubMemberNumber !== undefined) {
+      data.clubMemberNumber = String(body.clubMemberNumber || '').trim() || null;
+    }
+
+    if (body.clubName !== undefined || body.clubId !== undefined) {
+      const requestedClubId = String(body.clubId || '').trim();
       const requestedClub = String(body.clubName || '').trim();
       let nextClubId: string | null = null;
-      let nextClubName = 'Independent Golfer';
-      if (requestedClub && !/^independent\s*golfer$/i.test(requestedClub)) {
+      let nextClubName = '';
+
+      if (requestedClubId) {
+        const clubById = await this.prisma.club.findFirst({
+          where: { id: requestedClubId, deletedAt: null },
+        });
+        if (clubById) {
+          nextClubId = clubById.id;
+          nextClubName = clubById.name;
+        }
+      } else if (requestedClub && !/^independent(\s+golf(er)?)?$/i.test(requestedClub)) {
         let club = await this.prisma.club.findFirst({
-          where: { name: { equals: requestedClub, mode: 'insensitive' } },
+          where: { name: { equals: requestedClub, mode: 'insensitive' }, deletedAt: null },
         });
         if (!club) {
           club = await this.prisma.club.create({
@@ -1556,26 +1577,30 @@ export class MembersService {
         nextClubName = club.name;
       }
 
-      // Home club changes require email confirmation before they take effect
-      if ((nextClubId || null) !== (existing.clubId || null)) {
-        const currentClub = existing.clubId
-          ? await this.prisma.club.findUnique({
-              where: { id: existing.clubId },
-              select: { name: true },
-            })
-          : null;
-        identityChangePending = true;
-        if (!pendingToken) {
-          pendingToken = crypto.randomBytes(24).toString('hex');
-          data.identityChangeToken = pendingToken;
-          data.identityChangeExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      if (nextClubId && nextClubId !== (existing.clubId || null)) {
+        if (!existing.clubId) {
+          // First-time club attachment for previously unattached player: attach immediately
+          data.clubId = nextClubId;
+          data.clubMembershipStatus = 'PENDING';
+        } else {
+          // Switching from an existing Home Golf Club requires email confirmation
+          const currentClub = await this.prisma.club.findUnique({
+            where: { id: existing.clubId },
+            select: { name: true },
+          });
+          identityChangePending = true;
+          if (!pendingToken) {
+            pendingToken = crypto.randomBytes(24).toString('hex');
+            data.identityChangeToken = pendingToken;
+            data.identityChangeExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
+          }
+          data.pendingClubId = nextClubId;
+          pendingChanges.push({
+            label: 'Home Golf Club',
+            from: currentClub?.name || 'Previous Club',
+            to: nextClubName,
+          });
         }
-        data.pendingClubId = nextClubId || INDEPENDENT_CLUB_SENTINEL;
-        pendingChanges.push({
-          label: 'Home Golf Club',
-          from: currentClub?.name || 'Independent Golfer',
-          to: nextClubName,
-        });
       }
     }
 
@@ -1712,6 +1737,72 @@ export class MembersService {
       status: 'APPROVED',
       message: 'Confirmed! Your profile change has been applied to your OpenClubOS profile.',
     };
+  }
+
+  /**
+   * Club Admin / Super Admin verification of a player's club membership.
+   * Tenant-isolated: CLUB_ADMIN may only verify players attached to their own clubId.
+   */
+  async verifyClubMembership(
+    id: string,
+    dto: { status: 'VERIFIED' | 'UNVERIFIED'; clubMemberNumber?: string },
+    actor: MemberActor,
+  ) {
+    const existing = await this.prisma.user.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        role: true,
+        clubId: true,
+        firstName: true,
+        lastName: true,
+        club: { select: { name: true } },
+      },
+    });
+    if (!existing) {
+      throw new NotFoundException('Player not found.');
+    }
+    if (actor.role !== UserRole.SUPER_ADMIN) {
+      const actorClubId = this.assertClubAdminActor(actor);
+      if (!existing.clubId || existing.clubId !== actorClubId) {
+        throw new ForbiddenException('You can only verify players attached to your own golf club.');
+      }
+    }
+    const nextStatus = dto.status === 'VERIFIED' ? 'VERIFIED' : 'UNVERIFIED';
+    const updated = await this.prisma.user.update({
+      where: { id },
+      data: {
+        clubMembershipStatus: nextStatus,
+        clubMembershipVerifiedAt: nextStatus === 'VERIFIED' ? new Date() : null,
+        clubMembershipVerifiedById: nextStatus === 'VERIFIED' ? actor.id : null,
+        ...(dto.clubMemberNumber !== undefined
+          ? { clubMemberNumber: String(dto.clubMemberNumber || '').trim() || null }
+          : {}),
+      },
+      select: {
+        id: true,
+        clubId: true,
+        clubMembershipStatus: true,
+        clubMemberNumber: true,
+        clubMembershipVerifiedAt: true,
+      },
+    });
+
+    if (nextStatus === 'VERIFIED') {
+      try {
+        await this.notificationsService.createNotification({
+          userId: existing.id,
+          title: 'Club Membership Verified',
+          body: `Your membership at ${existing.club?.name || 'your home golf club'} has been verified by your club administrator.`,
+          type: 'SYSTEM' as any,
+          data: { type: 'CLUB_MEMBERSHIP_VERIFIED', clubId: existing.clubId },
+        });
+      } catch {
+        // Non-blocking
+      }
+    }
+
+    return updated;
   }
 
   /**

@@ -839,7 +839,7 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                               </div>
                               {/* Demarcation line '|' instead of dot '•' */}
                               <p className="text-[12px] font-medium text-[#64748B] truncate leading-tight mt-0.5 flex items-center">
-                                <span className="truncate">{player.club || "Independent Golfer"}</span>
+                                <span className="truncate">{player.club || "OpenClubOS Member"}</span>
                                 <span className="mx-1.5 text-slate-300 font-normal shrink-0">|</span>
                                 <span className="shrink-0">{formatHandicap(player.hcp, "12.0")} HCP</span>
                               </p>
@@ -1002,9 +1002,22 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                                 )}
                               </>
                             ) : isLoadingCompetitors ? (
-                              <div className="py-10 flex flex-col items-center justify-center gap-2 text-xs text-[#64748B]">
-                                <Loader2 className="w-5 h-5 animate-spin text-[#1f6b4f]" />
-                                <span>Loading golfers...</span>
+                              <div className="space-y-2 animate-pulse" aria-label="Loading golfers">
+                                {[0, 1, 2, 3, 4].map((idx) => (
+                                  <div
+                                    key={idx}
+                                    className="w-full bg-white rounded-2xl border border-slate-200/90 p-3.5 flex items-center justify-between gap-3"
+                                  >
+                                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                                      <div className="w-11 h-11 rounded-full bg-[#0f3d2e]/12 shrink-0" />
+                                      <div className="space-y-2 flex-1 min-w-0">
+                                        <div className="h-3.5 w-36 rounded-md bg-[#0f3d2e]/15" />
+                                        <div className="h-2.5 w-28 rounded-md bg-[#0f3d2e]/8" />
+                                      </div>
+                                    </div>
+                                    <div className="w-9 h-9 rounded-full bg-[#0f3d2e]/10 shrink-0" />
+                                  </div>
+                                ))}
                               </div>
                             ) : (
                               <div className="py-8 px-4 text-center">
@@ -1034,7 +1047,7 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                   onClick={() => setShowContactsModal(false)}
                 >
                   <div
-                    className="w-full bg-[#f5f1e6] rounded-t-[28px] px-5 pt-3 pb-6 shadow-2xl space-y-3.5 border-t border-[#0f3d2e]/12 flex flex-col max-h-[88%] animate-in slide-in-from-bottom duration-200"
+                    className="w-full max-w-[560px] mx-auto bg-[#f5f1e6] rounded-t-[28px] px-5 pt-3 pb-6 shadow-2xl space-y-3.5 border-t border-[#0f3d2e]/12 flex flex-col max-h-[88%] animate-in slide-in-from-bottom duration-200"
                     onClick={(e) => e.stopPropagation()}
                   >
                     {/* Bottom sheet drag handle */}
@@ -1241,7 +1254,7 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                                   </h5>
                                   <p className="text-[12px] text-[#64748B] leading-tight mt-0.5 truncate">
                                     {contact.isOnOpenclub
-                                      ? (contact.club || "Independent Golfer")
+                                      ? (contact.club || "OpenClubOS Member")
                                       : (contact.source || "Phone Contacts")}
                                   </p>
                                 </div>
