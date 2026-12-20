@@ -1660,11 +1660,11 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
       {/* Division Selector Bottom Sheet */}
       {showDivisionSheet && (
         <div
-          className="fixed inset-0 z-50 bg-[#0f3d2e]/50 backdrop-blur-xs flex items-end justify-center"
+          className="absolute inset-0 z-50 bg-[#0f3d2e]/50 backdrop-blur-xs flex flex-col justify-end"
           onClick={() => setShowDivisionSheet(false)}
         >
           <div
-            className="w-full max-w-[430px] max-h-[75vh] rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/10 shadow-2xl flex flex-col overflow-hidden"
+            className="w-full max-h-[75%] rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/10 shadow-2xl flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-4 border-b border-[#0f3d2e]/10 flex items-center justify-between gap-3 shrink-0">

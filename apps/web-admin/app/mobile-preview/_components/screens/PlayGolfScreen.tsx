@@ -1657,11 +1657,11 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
             {/* Host Officiating Bottom Sheet (Editorial Warm Paper + Deep Forest + Lime) */}
             {officiateTarget && activeMini.isHost && (
               <div
-                className="fixed inset-0 z-50 bg-[#0f3d2e]/50 backdrop-blur-xs flex items-end justify-center"
+                className="absolute inset-0 z-50 bg-[#0f3d2e]/50 backdrop-blur-xs flex flex-col justify-end"
                 onClick={() => !officiating && setOfficiateTarget(null)}
               >
                 <div
-                  className="w-full max-w-[430px] rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/10 shadow-2xl p-5 space-y-4"
+                  className="w-full rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/10 shadow-2xl p-5 space-y-4"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="flex items-start justify-between gap-3">

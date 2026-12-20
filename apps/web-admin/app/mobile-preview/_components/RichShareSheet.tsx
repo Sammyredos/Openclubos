@@ -455,11 +455,11 @@ export function RichShareSheet({ payload, onClose, showToast }: RichShareSheetPr
 
   return (
     <div
-      className="fixed inset-0 z-[90] bg-[#0F172A]/55 backdrop-blur-[2px] flex items-end justify-center p-0 sm:p-4"
+      className="absolute inset-0 z-[90] bg-[#0F172A]/55 backdrop-blur-[2px] flex flex-col justify-end"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[430px] rounded-t-[28px] sm:rounded-[28px] bg-[#f5f1e6] border border-[#0f3d2e]/12 p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto"
+        className="w-full rounded-t-[28px] bg-[#f5f1e6] border-t border-[#0f3d2e]/12 p-5 space-y-4 shadow-2xl max-h-[90%] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/15 mx-auto" />

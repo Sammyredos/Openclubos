@@ -742,7 +742,7 @@ export function ChatScreen({ ctx }: { ctx: any }) {
                 {/* Tap-to-Zoom Photo Lightbox */}
                 {lightboxImage && (
                   <div
-                    className="fixed inset-0 z-50 bg-black/90 backdrop-blur-xs flex items-center justify-center p-4"
+                    className="absolute inset-0 z-50 bg-black/90 backdrop-blur-xs flex items-center justify-center p-4"
                     onClick={() => setLightboxImage(null)}
                   >
                     <button
@@ -756,7 +756,7 @@ export function ChatScreen({ ctx }: { ctx: any }) {
                     <img
                       src={lightboxImage}
                       alt="Full preview"
-                      className="max-w-full max-h-[85vh] rounded-2xl object-contain shadow-2xl"
+                      className="max-w-full max-h-[85%] rounded-2xl object-contain shadow-2xl"
                       onClick={(e) => e.stopPropagation()}
                     />
                   </div>

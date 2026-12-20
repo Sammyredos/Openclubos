@@ -70,6 +70,18 @@ type BookingPaymentMethodOption = {
   icon?: "bank" | "card";
 };
 
+function formatCommaAmount(raw: string | number | null | undefined): string {
+  const digits = String(raw ?? "").replace(/\D/g, "");
+  if (!digits) return "";
+  return Number(digits).toLocaleString("en-US");
+}
+
+function parseCommaAmount(raw: string | number | null | undefined): number {
+  const cleaned = String(raw ?? "").replace(/,/g, "").trim();
+  if (!cleaned) return NaN;
+  return Number(cleaned);
+}
+
 const BOOKING_PAYMENT_METHODS: BookingPaymentMethodOption[] = [
   {
     id: "paystack",
@@ -493,7 +505,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
   const [svcBufferMinutes, setSvcBufferMinutes] = useState("0");
   const [svcMaxPlayers, setSvcMaxPlayers] = useState("1");
   const [svcSessionCount, setSvcSessionCount] = useState("1");
-  const [svcPrice, setSvcPrice] = useState("45000");
+  const [svcPrice, setSvcPrice] = useState("45,000");
   const [myPacks, setMyPacks] = useState<CoachingPackItem[]>([]);
   const [redeemingPack, setRedeemingPack] = useState<CoachingPackItem | null>(null);
   const [reviewModalBooking, setReviewModalBooking] = useState<CoachingBookingItem | null>(null);
@@ -1114,7 +1126,8 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
   };
 
   const handleSaveService = async () => {
-    if (!svcTitle.trim() || !svcPrice) return;
+    const parsedPrice = parseCommaAmount(svcPrice);
+    if (!svcTitle.trim() || !Number.isFinite(parsedPrice) || parsedPrice <= 0) return;
     setSavingService(true);
     try {
       if (editingService) {
@@ -1128,7 +1141,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             bufferMinutes: Number(svcBufferMinutes || 0),
             maxPlayers: Number(svcMaxPlayers || 1),
             sessionCount: Number(svcSessionCount || 1),
-            price: Number(svcPrice),
+            price: parsedPrice,
           },
           token,
         );
@@ -1143,7 +1156,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             bufferMinutes: Number(svcBufferMinutes || 0),
             maxPlayers: Number(svcMaxPlayers || 1),
             sessionCount: Number(svcSessionCount || 1),
-            price: Number(svcPrice),
+            price: parsedPrice,
           },
           token,
         );
@@ -1243,7 +1256,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
 
   const handleRequestPayout = async () => {
     if (payoutSubmitLockRef.current) return;
-    const amt = Number(payoutAmount);
+    const amt = parseCommaAmount(payoutAmount);
     const liveAvailable =
       proPayoutLedger?.summary?.availableBalance ??
       proDashboard?.earnings?.availableEarnings ??
@@ -1503,11 +1516,11 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         {/* Receipt Export Bottom Sheet (Matching Tournament Receipt Exporter) */}
         {showBookingReceiptSheet && (
           <div
-            className="fixed inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex items-end justify-center p-0 sm:p-4"
+            className="absolute inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex flex-col justify-end"
             onClick={() => setShowBookingReceiptSheet(false)}
           >
             <div
-              className="w-full max-w-[430px] rounded-t-[28px] sm:rounded-[28px] bg-[#f5f1e6] border border-[#0f3d2e]/12 p-5 space-y-4 shadow-2xl"
+              className="w-full rounded-t-[28px] bg-[#f5f1e6] border-t border-[#0f3d2e]/12 p-5 space-y-4 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/15 mx-auto" />
@@ -3669,11 +3682,11 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         {/* Coach Post-Lesson Notes & Drills Sheet (for Teaching cards in My Lessons) */}
         {notesModalBooking && (
           <div
-            className="fixed inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex items-end justify-center p-0 sm:p-4"
+            className="absolute inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex flex-col justify-end"
             onClick={() => setNotesModalBooking(null)}
           >
             <div
-              className="w-full max-w-[430px] rounded-t-[28px] sm:rounded-[28px] bg-[#f5f1e6] border border-[#0f3d2e]/12 p-5 space-y-4 shadow-2xl"
+              className="w-full rounded-t-[28px] bg-[#f5f1e6] border-t border-[#0f3d2e]/12 p-5 space-y-4 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/15 mx-auto" />
@@ -3802,11 +3815,11 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         {/* Review Modal */}
         {reviewModalBooking && (
           <div
-            className="fixed inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex items-end justify-center p-0 sm:p-4"
+            className="absolute inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex flex-col justify-end"
             onClick={() => setReviewModalBooking(null)}
           >
             <div
-              className="w-full max-w-[430px] rounded-t-[28px] sm:rounded-[28px] bg-[#f5f1e6] border border-[#0f3d2e]/12 p-5 space-y-4 shadow-2xl"
+              className="w-full rounded-t-[28px] bg-[#f5f1e6] border-t border-[#0f3d2e]/12 p-5 space-y-4 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/15 mx-auto" />
@@ -3881,11 +3894,11 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         {/* 48h Dispute Modal */}
         {disputeModalBooking && (
           <div
-            className="fixed inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex items-end justify-center p-0 sm:p-4"
+            className="absolute inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex flex-col justify-end"
             onClick={() => setDisputeModalBooking(null)}
           >
             <div
-              className="w-full max-w-[430px] rounded-t-[28px] sm:rounded-[28px] bg-[#f5f1e6] border border-[#0f3d2e]/12 p-5 space-y-4 shadow-2xl"
+              className="w-full rounded-t-[28px] bg-[#f5f1e6] border-t border-[#0f3d2e]/12 p-5 space-y-4 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/15 mx-auto" />
@@ -3997,7 +4010,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               setSvcBufferMinutes("0");
               setSvcMaxPlayers("1");
               setSvcSessionCount("1");
-              setSvcPrice("45000");
+              setSvcPrice("45,000");
               setShowServiceModal(true);
             }}
             className="h-9 px-3 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer"
@@ -4034,7 +4047,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                     );
                     return;
                   }
-                  setPayoutAmount(String(Math.floor(avail)));
+                  setPayoutAmount(formatCommaAmount(Math.floor(avail)));
                   setPayoutIdempotencyKey(
                     `pro-pay-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
                   );
@@ -4175,7 +4188,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                           setSvcBufferMinutes(String(svc.bufferMinutes ?? 0));
                           setSvcMaxPlayers(String(svc.maxPlayers ?? 1));
                           setSvcSessionCount(String(svc.sessionCount ?? 1));
-                          setSvcPrice(String(svc.price));
+                          setSvcPrice(formatCommaAmount(svc.price));
                           setShowServiceModal(true);
                         }}
                         className="w-9 h-9 rounded-full bg-[#f5f1e6] grid place-items-center text-[#0f3d2e] cursor-pointer"
@@ -4460,44 +4473,12 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                 </div>
               ) : (
                 <>
-                  {/* Payout Summary Tiles */}
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5">
-                      <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] block">
-                        TOTAL PAID OUT
-                      </span>
-                      <span
-                        className="font-serif text-[18px] font-bold text-[#0f3d2e] block mt-1 tabular-nums"
-                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                      >
-                        {formatMoney(
-                          proPayoutLedger?.summary?.totalPaidOut ?? earnings.totalPaidOut ?? 0,
-                          earnings.currency,
-                        )}
-                      </span>
-                    </div>
-                    <div className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5">
-                      <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] block">
-                        PENDING PAYOUTS
-                      </span>
-                      <span
-                        className="font-serif text-[18px] font-bold text-[#0f3d2e] block mt-1 tabular-nums"
-                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                      >
-                        {formatMoney(
-                          proPayoutLedger?.summary?.pendingPayouts ?? earnings.pendingPayouts ?? 0,
-                          earnings.currency,
-                        )}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Payouts Sub-Tabs: Payout Requests | Lesson Transactions (Matches Weekly Availability | Days Off) */}
+                  {/* Payouts Sub-Tabs: Payout Requests | Transactions (Matches Weekly Availability | Days Off) */}
                   <div className="flex rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 p-1 shrink-0">
                     <button
                       type="button"
                       onClick={() => setPayoutSubTab("requests")}
-                      className={`flex-1 py-2 rounded-lg text-[13px] transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                      className={`flex-1 py-2 rounded-lg text-[13.5px] transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
                         payoutSubTab === "requests"
                           ? "bg-[#0f3d2e] text-white font-semibold shadow-xs"
                           : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
@@ -4519,13 +4500,13 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                     <button
                       type="button"
                       onClick={() => setPayoutSubTab("transactions")}
-                      className={`flex-1 py-2 rounded-lg text-[13px] transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                      className={`flex-1 py-2 rounded-lg text-[13.5px] transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
                         payoutSubTab === "transactions"
                           ? "bg-[#0f3d2e] text-white font-semibold shadow-xs"
                           : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
                       }`}
                     >
-                      <span>Lesson Transactions</span>
+                      <span>Transactions</span>
                       {Array.isArray(proPayoutLedger?.transactions) &&
                         proPayoutLedger.transactions.length > 0 && (
                           <span
@@ -4635,31 +4616,70 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         </div>
         </div>
 
-        {/* Request Payout Bottom Sheet (Hardened: NUBAN Resolution, Idempotency & Settlement Hold) */}
+        {/* Request Payout Bottom Sheet (Contained strictly within phone frame + Owner Name Match) */}
         {showPayoutModal && (() => {
           const liveAvail =
             proPayoutLedger?.summary?.availableBalance ?? earnings.availableEarnings ?? 0;
           const livePendingLessons = proPayoutLedger?.summary?.pendingLessonsNet ?? 0;
           const livePendingPayouts = proPayoutLedger?.summary?.pendingPayouts ?? 0;
           const cleanAcct = payoutAccountNumber.replace(/\D/g, "");
-          const parsedAmt = Number(payoutAmount);
+          const parsedAmt = parseCommaAmount(payoutAmount);
           const isValidAmount =
             Number.isFinite(parsedAmt) && parsedAmt >= 10000 && parsedAmt <= liveAvail;
+
+          const HONORIFICS = new Set([
+            "PRO",
+            "MR",
+            "MRS",
+            "MS",
+            "MISS",
+            "DR",
+            "CHIEF",
+            "ENGR",
+            "ARC",
+            "ALH",
+            "ALHAJI",
+            "PASTOR",
+            "REV",
+            "SIR",
+            "LADY",
+          ]);
+          const tokenizeName = (raw: string) =>
+            String(raw || "")
+              .toUpperCase()
+              .replace(/[^A-Z0-9\s]/g, " ")
+              .split(/\s+/)
+              .filter((t) => t.length >= 2 && !HONORIFICS.has(t));
+          const ownerProfileName =
+            String(
+              authenticatedPlayer?.name ||
+                [authenticatedPlayer?.firstName, authenticatedPlayer?.lastName]
+                  .filter(Boolean)
+                  .join(" "),
+            ).trim();
+          const ownerTokens = tokenizeName(ownerProfileName);
+          const bankTokens = new Set(tokenizeName(payoutAccountName));
+          const hasEnteredAcctName = Boolean(payoutAccountName.trim());
+          const accountNameMatchesOwner =
+            hasEnteredAcctName &&
+            (ownerTokens.length === 0 || ownerTokens.every((t) => bankTokens.has(t)));
+          const showNameMismatchError = hasEnteredAcctName && !resolvingAccount && !accountNameMatchesOwner;
+
           const canSubmit =
             !submittingPayout &&
             !resolvingAccount &&
             isValidAmount &&
             Boolean(payoutBankName.trim()) &&
             /^\d{10}$/.test(cleanAcct) &&
-            Boolean(payoutAccountName.trim());
+            accountNameMatchesOwner;
 
           return (
             <div
-              className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[1px] flex items-end justify-center p-0 sm:p-4"
+              className="absolute inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150"
               onClick={() => !submittingPayout && setShowPayoutModal(false)}
             >
               <div
-                className="w-full max-w-[430px] bg-[#f5f1e6] rounded-t-[28px] sm:rounded-[28px] px-5 pt-3 pb-6 space-y-4 border-t border-[#0f3d2e]/15 max-h-[88vh] overflow-y-auto animate-in slide-in-from-bottom duration-200"
+                className="w-full bg-[#f5f1e6] rounded-t-[28px] px-5 pt-3 pb-6 space-y-4 border-t border-[#0f3d2e]/15 max-h-[88%] overflow-y-auto animate-in slide-in-from-bottom duration-200"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/20 mx-auto" />
@@ -4672,7 +4692,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       Request Payout
                     </h3>
                     <p className="text-[11.5px] text-[#1f6b4f]">
-                      Verified Nigerian bank · Protected by idempotency lock
+                      Withdraw directly to your Nigerian bank account
                     </p>
                   </div>
                   <button
@@ -4697,7 +4717,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                   </div>
                   <div className="min-w-0 px-1">
                     <span className="text-[9.5px] font-bold uppercase tracking-wider text-white/60 block truncate">
-                      PENDING LESSONS
+                      PENDING
                     </span>
                     <span className="font-serif text-[14.5px] font-bold block mt-0.5 truncate tabular-nums">
                       {formatMoney(livePendingLessons, earnings.currency)}
@@ -4705,7 +4725,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                   </div>
                   <div className="min-w-0 px-1">
                     <span className="text-[9.5px] font-bold uppercase tracking-wider text-white/60 block truncate">
-                      LOCKED PAYOUTS
+                      LOCKED
                     </span>
                     <span className="font-serif text-[14.5px] font-bold block mt-0.5 truncate tabular-nums">
                       {formatMoney(livePendingPayouts, earnings.currency)}
@@ -4721,20 +4741,19 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       </label>
                       <button
                         type="button"
-                        onClick={() => setPayoutAmount(String(Math.floor(liveAvail)))}
+                        onClick={() => setPayoutAmount(formatCommaAmount(Math.floor(liveAvail)))}
                         className="text-[11px] font-bold text-[#1f6b4f] hover:text-[#0f3d2e] cursor-pointer"
                       >
                         Max: {formatMoney(liveAvail, earnings.currency)}
                       </button>
                     </div>
                     <input
-                      type="number"
-                      min={10000}
-                      max={Math.floor(liveAvail)}
+                      type="text"
+                      inputMode="numeric"
                       value={payoutAmount}
-                      onChange={(e) => setPayoutAmount(e.target.value)}
-                      placeholder="Min ₦10,000"
-                      className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e] focus:outline-none focus:border-[#0f3d2e]"
+                      onChange={(e) => setPayoutAmount(formatCommaAmount(e.target.value))}
+                      placeholder="Min 10,000"
+                      className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e] tabular-nums focus:outline-none focus:border-[#0f3d2e]"
                     />
                     {payoutAmount && parsedAmt > 0 && parsedAmt < 10000 && (
                       <p className="text-[11px] text-rose-600 mt-1">
@@ -4830,11 +4849,19 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       onChange={(e) => setPayoutAccountName(e.target.value)}
                       placeholder="Auto-fills once bank & 10-digit account are entered"
                       className={`w-full h-11 rounded-xl border px-3.5 text-[13.5px] text-[#0f3d2e] ${
-                        accountVerified
-                          ? "bg-[#e8f5ed] border-[#1f6b4f]/30 font-semibold"
-                          : "bg-white border-[#0f3d2e]/12"
+                        showNameMismatchError
+                          ? "bg-rose-50 border-rose-300 font-semibold text-rose-800"
+                          : accountVerified
+                            ? "bg-[#e8f5ed] border-[#1f6b4f]/30 font-semibold"
+                            : "bg-white border-[#0f3d2e]/12"
                       }`}
                     />
+                    {showNameMismatchError && (
+                      <p className="text-[11px] font-medium text-rose-600 mt-1.5 leading-snug">
+                        Account name must match your profile name ({ownerProfileName}). Payouts can
+                        only be sent to a bank account in your own name.
+                      </p>
+                    )}
                     {accountResolveError && !accountVerified && (
                       <p className="text-[11px] text-amber-700 mt-1">{accountResolveError}</p>
                     )}
@@ -4989,12 +5016,12 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       Price (₦)
                     </label>
                     <input
-                      type="number"
-                      min={1000}
+                      type="text"
+                      inputMode="numeric"
                       value={svcPrice}
-                      onChange={(e) => setSvcPrice(e.target.value)}
-                      placeholder="45000"
-                      className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e] placeholder:text-[#0f3d2e]/40 focus:outline-none focus:border-[#1f6b4f]"
+                      onChange={(e) => setSvcPrice(formatCommaAmount(e.target.value))}
+                      placeholder="45,000"
+                      className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e] tabular-nums placeholder:text-[#0f3d2e]/40 focus:outline-none focus:border-[#1f6b4f]"
                     />
                   </div>
                 </div>
@@ -5047,7 +5074,8 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                 type="button"
                 disabled={savingService}
                 onClick={() => {
-                  if (!svcTitle.trim() || !svcPrice || Number(svcPrice) <= 0) {
+                  const parsedSvcPrice = parseCommaAmount(svcPrice);
+                  if (!svcTitle.trim() || !Number.isFinite(parsedSvcPrice) || parsedSvcPrice <= 0) {
                     showToast?.("Please enter a valid title and price", "error", "MISSING FIELDS");
                     return;
                   }
@@ -5055,9 +5083,9 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                     tone: "primary",
                     title: editingService ? "Save Service Changes?" : "Publish New Service?",
                     description: editingService
-                      ? `Update "${svcTitle.trim()}" (${svcCategory}) to ${formatMoney(Number(svcPrice), "NGN")} for ${formatDurationHuman(svcDuration) || `${svcDuration} min`}?`
-                      : `Publish "${svcTitle.trim()}" (${svcCategory}) so players at your club can book it for ${formatMoney(Number(svcPrice), "NGN")}?`,
-                    summary: `${svcTitle.trim()} · ${formatDurationHuman(svcDuration) || `${svcDuration} min`} · ${formatMoney(Number(svcPrice), "NGN")}`,
+                      ? `Update "${svcTitle.trim()}" (${svcCategory}) to ${formatMoney(parsedSvcPrice, "NGN")} for ${formatDurationHuman(svcDuration) || `${svcDuration} min`}?`
+                      : `Publish "${svcTitle.trim()}" (${svcCategory}) so players at your club can book it for ${formatMoney(parsedSvcPrice, "NGN")}?`,
+                    summary: `${svcTitle.trim()} · ${formatDurationHuman(svcDuration) || `${svcDuration} min`} · ${formatMoney(parsedSvcPrice, "NGN")}`,
                     confirmLabel: editingService ? "Confirm & Save" : "Confirm & Publish",
                     onConfirm: handleSaveService,
                   });
@@ -5073,11 +5101,11 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         {/* Coach Post-Lesson Notes & Drills Bottom Sheet */}
         {notesModalBooking && (
           <div
-            className="fixed inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex items-end justify-center p-0 sm:p-4"
+            className="absolute inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex flex-col justify-end"
             onClick={() => setNotesModalBooking(null)}
           >
             <div
-              className="w-full max-w-[430px] rounded-t-[28px] sm:rounded-[28px] bg-[#f5f1e6] border border-[#0f3d2e]/12 p-5 space-y-4 shadow-2xl"
+              className="w-full rounded-t-[28px] bg-[#f5f1e6] border-t border-[#0f3d2e]/12 p-5 space-y-4 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/15 mx-auto" />

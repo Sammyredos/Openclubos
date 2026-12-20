@@ -2866,6 +2866,43 @@ export class CoachingService {
     if (!/^\d{10}$/.test(accountNumber)) {
       throw new BadRequestException('Account number must be a valid 10-digit NUBAN number.');
     }
+
+    // Verify payout bank account holder name tallies with the Pro's registered profile name
+    const HONORIFICS = new Set([
+      'PRO',
+      'MR',
+      'MRS',
+      'MS',
+      'MISS',
+      'DR',
+      'CHIEF',
+      'ENGR',
+      'ARC',
+      'ALH',
+      'ALHAJI',
+      'PASTOR',
+      'REV',
+      'SIR',
+      'LADY',
+    ]);
+    const tokenizeName = (raw: string) =>
+      String(raw || '')
+        .toUpperCase()
+        .replace(/[^A-Z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .filter((t) => t.length >= 2 && !HONORIFICS.has(t));
+    const ownerTokens = tokenizeName(`${pro.firstName || ''} ${pro.lastName || ''}`);
+    const bankTokens = new Set(tokenizeName(accountName));
+    const ownerNameDisplay =
+      `${pro.firstName || ''} ${pro.lastName || ''}`.trim() || pro.email;
+    const ownerMatchesBank =
+      ownerTokens.length > 0 && ownerTokens.every((t) => bankTokens.has(t));
+    if (!ownerMatchesBank) {
+      throw new BadRequestException(
+        `Payout account name (${accountName}) does not match your registered profile name (${ownerNameDisplay}). Payouts can only be sent to a bank account in your own name.`,
+      );
+    }
+
     const trimmedKey = dto.idempotencyKey?.trim() || undefined;
 
     return this.withProWalletLock(pro.id, async () => {
