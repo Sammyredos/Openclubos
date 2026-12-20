@@ -1314,6 +1314,11 @@ export default function MobilePreviewPage() {
     classification?: string;
   }[]>([]);
   const [isLoadingCompetitors, setIsLoadingCompetitors] = useState(false);
+  const [isLoadingMoreCompetitors, setIsLoadingMoreCompetitors] = useState(false);
+  const [hasMoreCompetitors, setHasMoreCompetitors] = useState(false);
+  const [totalCompetitorsCount, setTotalCompetitorsCount] = useState<number>(0);
+  const competitorsNextSkipRef = useRef<number>(0);
+  const competitorsLoadingMoreRef = useRef<boolean>(false);
 
   // --- Friends on Course State (Derived dynamically from active tournament registered players) ---
   const [friendsOnCourse, setFriendsOnCourse] = useState<{
@@ -5649,11 +5654,90 @@ export default function MobilePreviewPage() {
     return () => { isMounted = false; };
   }, [authenticatedPlayer?.id, groupingsRefreshKey, activeScreen === "add-friends" || activeScreen === "my-friends" || activeScreen === "notifications"]);
 
-  // Load real members from database for Add Golf Friends search
+  // Load real members from database for Add Golf Friends search (paginated 50 per page for fast first paint + lazy load)
+  const mapMemberRowsToCompetitors = useCallback((rawItems: any[], selfId: string, selfEmail: string) => {
+    const items = rawItems.filter((m: any) => {
+      if ((m.role && m.role !== "PLAYER") || m.status === "PENDING") return false;
+      if (selfId && String(m.id || "").toLowerCase().trim() === selfId) return false;
+      if (selfEmail && String(m.email || "").toLowerCase().trim() === selfEmail) return false;
+      return true;
+    });
+    return items.map((m: any) => {
+      const firstName = m.firstName || "";
+      const lastName = m.lastName || "";
+      const fullName = `${firstName} ${lastName}`.trim() || m.email?.split("@")[0] || "Player";
+      const photoUrl = m.profilePhoto || m.avatar || m.image || undefined;
+      return {
+        id: m.id,
+        name: fullName,
+        email: m.email || "",
+        club: m.club?.name || m.homeClub || "",
+        hcp: m.handicap !== undefined && m.handicap !== null ? String(m.handicap) : "0.0",
+        initial: getTwoInitials(fullName),
+        avatar: photoUrl,
+        profilePhoto: photoUrl,
+        isPro: Boolean(m.isPro || m.classification === "PROFESSIONAL"),
+        classification: m.classification,
+      };
+    });
+  }, []);
+
+  const loadMoreGolfCompetitors = useCallback(async () => {
+    if (competitorsLoadingMoreRef.current || !hasMoreCompetitors) return;
+    competitorsLoadingMoreRef.current = true;
+    setIsLoadingMoreCompetitors(true);
+    try {
+      const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+      const token = typeof window !== "undefined" ? (getInMemoryMobileToken()) : null;
+      const currentUserId = authenticatedPlayer?.id;
+      const headers: Record<string, string> = {};
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      if (currentUserId) {
+        headers["x-user-id"] = currentUserId;
+        headers["x-player-id"] = currentUserId;
+      }
+      const skip = competitorsNextSkipRef.current;
+      const pageSize = 50;
+      const res = await fetch(`${backendBase}/members?role=PLAYER&skip=${skip}&take=${pageSize}`, { headers }).catch(() => null);
+      if (res && res.ok) {
+        const data = await res.json().catch(() => null);
+        const rawItems = Array.isArray(data) ? data : data?.items || [];
+        const total = typeof data?.total === "number" ? data.total : 0;
+        const selfEmail = String(authenticatedPlayer?.email || "").toLowerCase().trim();
+        const selfId = String(currentUserId || "").toLowerCase().trim();
+        const mapped = mapMemberRowsToCompetitors(rawItems, selfId, selfEmail);
+        const nextSkip = skip + rawItems.length;
+        competitorsNextSkipRef.current = nextSkip;
+        if (total > 0) setTotalCompetitorsCount(total);
+        setHasMoreCompetitors(rawItems.length >= pageSize && (total === 0 || nextSkip < total));
+        if (mapped.length > 0) {
+          setGolfCompetitors((prev) => {
+            const combined = [...prev];
+            for (const m of mapped) {
+              if (!combined.some((c) => c.id === m.id || c.name.toLowerCase() === m.name.toLowerCase())) {
+                combined.push(m);
+              }
+            }
+            return combined;
+          });
+        }
+      } else {
+        setHasMoreCompetitors(false);
+      }
+    } catch {
+      setHasMoreCompetitors(false);
+    } finally {
+      competitorsLoadingMoreRef.current = false;
+      setIsLoadingMoreCompetitors(false);
+    }
+  }, [authenticatedPlayer?.id, authenticatedPlayer?.email, hasMoreCompetitors, mapMemberRowsToCompetitors]);
+
   useEffect(() => {
     let isMounted = true;
     async function loadGolfCompetitors() {
       setIsLoadingCompetitors(true);
+      competitorsNextSkipRef.current = 0;
+      competitorsLoadingMoreRef.current = false;
       try {
         const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
         const token = typeof window !== "undefined" ? (getInMemoryMobileToken()) : null;
@@ -5666,37 +5750,19 @@ export default function MobilePreviewPage() {
           headers["x-user-id"] = currentUserId;
           headers["x-player-id"] = currentUserId;
         }
-        const res = await fetch(`${backendBase}/members?role=PLAYER&take=100`, { headers }).catch(() => null);
+        const pageSize = 50;
+        const res = await fetch(`${backendBase}/members?role=PLAYER&skip=0&take=${pageSize}`, { headers }).catch(() => null);
         if (res && res.ok) {
           const data = await res.json().catch(() => null);
           const rawItems = Array.isArray(data) ? data : data?.items || [];
+          const total = typeof data?.total === "number" ? data.total : rawItems.length;
           const selfEmail = String(authenticatedPlayer?.email || "").toLowerCase().trim();
           const selfId = String(currentUserId || "").toLowerCase().trim();
-          const items = rawItems.filter((m: any) => {
-            if ((m.role && m.role !== "PLAYER") || m.status === "PENDING") return false;
-            if (selfId && String(m.id || "").toLowerCase().trim() === selfId) return false;
-            if (selfEmail && String(m.email || "").toLowerCase().trim() === selfEmail) return false;
-            return true;
-          });
-          if (isMounted && Array.isArray(items)) {
-            const mapped = items.map((m: any) => {
-              const firstName = m.firstName || "";
-              const lastName = m.lastName || "";
-              const fullName = `${firstName} ${lastName}`.trim() || m.email?.split("@")[0] || "Player";
-              const photoUrl = m.profilePhoto || m.avatar || m.image || undefined;
-              return {
-                id: m.id,
-                name: fullName,
-                email: m.email || "",
-                club: m.club?.name || m.homeClub || "",
-                hcp: m.handicap !== undefined && m.handicap !== null ? String(m.handicap) : "0.0",
-                initial: getTwoInitials(fullName),
-                avatar: photoUrl,
-                profilePhoto: photoUrl,
-                isPro: Boolean(m.isPro || m.classification === "PROFESSIONAL"),
-                classification: m.classification,
-              };
-            });
+          const mapped = mapMemberRowsToCompetitors(rawItems, selfId, selfEmail);
+          if (isMounted) {
+            competitorsNextSkipRef.current = rawItems.length;
+            setTotalCompetitorsCount(total);
+            setHasMoreCompetitors(rawItems.length >= pageSize && (total === 0 || rawItems.length < total));
             setGolfCompetitors((prev) => {
               const combined: typeof prev = [...mapped];
               for (const p of prev) {
@@ -5716,7 +5782,7 @@ export default function MobilePreviewPage() {
     }
     loadGolfCompetitors();
     return () => { isMounted = false; };
-  }, [authenticatedPlayer?.id]);
+  }, [authenticatedPlayer?.id, authenticatedPlayer?.email, mapMemberRowsToCompetitors]);
 
   // Dynamic server-side search query when typing in Add Golf Friends
   useEffect(() => {
@@ -9617,6 +9683,10 @@ export default function MobilePreviewPage() {
       setGolfCompetitors,
       isLoadingCompetitors,
       setIsLoadingCompetitors,
+      isLoadingMoreCompetitors,
+      hasMoreCompetitors,
+      totalCompetitorsCount,
+      loadMoreGolfCompetitors,
       friendsOnCourse,
       setFriendsOnCourse,
       simulatedActiveFriendIds,

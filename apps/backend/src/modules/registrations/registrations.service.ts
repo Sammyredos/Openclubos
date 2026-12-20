@@ -585,6 +585,90 @@ export class RegistrationsService {
           }
         }
 
+        // 5.7 Validate Age-Based Divisions (Juniors < 18, Seniors >= 55, Amateur only)
+        const computeUserAge = (dob?: Date | string | null): number | null => {
+          if (!dob) return null;
+          const birth = dob instanceof Date ? dob : new Date(dob);
+          if (Number.isNaN(birth.getTime())) return null;
+          const today = new Date();
+          let age = today.getFullYear() - birth.getFullYear();
+          const m = today.getMonth() - birth.getMonth();
+          if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
+          return age >= 0 && age < 120 ? age : null;
+        };
+        const userAge = computeUserAge((user as any).dob);
+        const isSeniorsOnlyTournament =
+          tournamentDivisions.length > 0 &&
+          tournamentDivisions.every((d: string) =>
+            /^(seniors?|veterans?)$/i.test(d),
+          );
+        const isJuniorsOnlyTournament =
+          tournamentDivisions.length > 0 &&
+          tournamentDivisions.every((d: string) => /^juniors?$/i.test(d));
+
+        if (isSeniorsOnlyTournament) {
+          if (isUserPro) {
+            throw new BadRequestException(
+              'This tournament is for Senior Amateurs (age 55+) only.',
+            );
+          }
+          if (userAge === null) {
+            throw new BadRequestException(
+              'Please add your Date of Birth in Profile to verify eligibility for this Seniors (55+) tournament.',
+            );
+          }
+          if (userAge < 55) {
+            throw new BadRequestException(
+              `This tournament is for Senior Amateurs aged 55 and above (your age: ${userAge}).`,
+            );
+          }
+        }
+        if (isJuniorsOnlyTournament) {
+          if (isUserPro) {
+            throw new BadRequestException(
+              'This tournament is for Junior Amateurs (under 18) only.',
+            );
+          }
+          if (userAge === null) {
+            throw new BadRequestException(
+              'Please add your Date of Birth in Profile to verify eligibility for this Juniors (under 18) tournament.',
+            );
+          }
+          if (userAge >= 18) {
+            throw new BadRequestException(
+              `This tournament is for Junior Amateurs under 18 years old (your age: ${userAge}).`,
+            );
+          }
+        }
+        if (requestedDivision && /^(seniors?|veterans?)$/i.test(requestedDivision)) {
+          if (isUserPro) {
+            throw new BadRequestException(
+              'Professionals cannot register in the Seniors Amateur division.',
+            );
+          }
+          if (userAge === null || userAge < 55) {
+            throw new BadRequestException(
+              userAge === null
+                ? 'Add your Date of Birth in Profile to register for the Seniors (55+) division.'
+                : `Seniors division requires age 55 or older (your age: ${userAge}). Please select Amateur instead.`,
+            );
+          }
+        }
+        if (requestedDivision && /^juniors?$/i.test(requestedDivision)) {
+          if (isUserPro) {
+            throw new BadRequestException(
+              'Professionals cannot register in the Juniors Amateur division.',
+            );
+          }
+          if (userAge === null || userAge >= 18) {
+            throw new BadRequestException(
+              userAge === null
+                ? 'Add your Date of Birth in Profile to register for the Juniors (under 18) division.'
+                : `Juniors division requires age under 18 (your age: ${userAge}). Please select Amateur instead.`,
+            );
+          }
+        }
+
         // 6. Validate Eligibility (Handicap)
         if (tournament.hasHandicapRestriction) {
           if (user.handicap === null) {

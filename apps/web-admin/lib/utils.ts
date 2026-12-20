@@ -389,11 +389,13 @@ export function matchesTournamentDivision(
     return !pro;
   }
   if (div === "seniors" || div === "senior") {
+    if (pro) return false;
     if (entry.division && entry.division.toLowerCase() === div) return true;
     const age = getPlayerAge(user?.dob);
     return age !== null && age >= 55;
   }
   if (div === "juniors" || div === "junior") {
+    if (pro) return false;
     if (entry.division && entry.division.toLowerCase() === div) return true;
     const age = getPlayerAge(user?.dob);
     return age !== null && age < 18;

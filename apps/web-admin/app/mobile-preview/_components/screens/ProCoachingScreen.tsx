@@ -466,6 +466,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
   const [proDashboard, setProDashboard] = useState<any | null>(null);
   const [loadingProDash, setLoadingProDash] = useState(false);
   const [proTab, setProTab] = useState<"services" | "availability" | "payouts">("services");
+  const [payoutSubTab, setPayoutSubTab] = useState<"requests" | "transactions">("requests");
   const [proPayoutLedger, setProPayoutLedger] = useState<any | null>(null);
   const [loadingPayouts, setLoadingPayouts] = useState(false);
   const [showPayoutModal, setShowPayoutModal] = useState(false);
@@ -1247,8 +1248,8 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
       proPayoutLedger?.summary?.availableBalance ??
       proDashboard?.earnings?.availableEarnings ??
       0;
-    if (!Number.isFinite(amt) || amt < 1000) {
-      showToast?.("Minimum payout amount is ₦1,000", "error", "INVALID AMOUNT");
+    if (!Number.isFinite(amt) || amt < 10000) {
+      showToast?.("Minimum payout amount is ₦10,000", "error", "INVALID AMOUNT");
       return;
     }
     if (amt > liveAvailable) {
@@ -3344,7 +3345,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                         </div>
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[10px] font-bold uppercase tracking-wide shrink-0">
                           {b.status === "CONFIRMED" && <Check className="w-3 h-3 stroke-[3]" />}
-                          <span>{b.status}</span>
+                          <span>{String(b.status || "").replace(/_/g, " ")}</span>
                         </span>
                       </div>
 
@@ -3524,7 +3525,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                             {b.service?.title}
                           </h3>
                           <span className="px-2 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[9.5px] font-bold uppercase shrink-0">
-                            {b.status}
+                            {String(b.status || "").replace(/_/g, " ")}
                           </span>
                         </div>
                         <p className="text-[12.5px] text-[#0f3d2e]/65 truncate mt-1">
@@ -4025,9 +4026,9 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                 onClick={() => {
                   const avail =
                     proPayoutLedger?.summary?.availableBalance ?? earnings.availableEarnings ?? 0;
-                  if (avail < 1000) {
+                  if (avail < 10000) {
                     showToast?.(
-                      "Minimum withdrawable balance is ₦1,000 from completed lessons.",
+                      "Minimum withdrawable balance is ₦10,000 from completed lessons.",
                       "error",
                       "NOT ELIGIBLE YET",
                     );
@@ -4042,7 +4043,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                 }}
                 className={`px-4 py-2 rounded-full text-[12px] font-semibold inline-flex items-center gap-1 shrink-0 transition-all ${
                   (proPayoutLedger?.summary?.availableBalance ?? earnings.availableEarnings ?? 0) >=
-                  1000
+                  10000
                     ? "bg-[#c9f26b] text-[#0f3d2e] cursor-pointer hover:brightness-95"
                     : "bg-white/15 text-white/60 cursor-not-allowed"
                 }`}
@@ -4466,10 +4467,13 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                         TOTAL PAID OUT
                       </span>
                       <span
-                        className="font-serif text-[18px] font-bold text-[#0f3d2e] block mt-1"
+                        className="font-serif text-[18px] font-bold text-[#0f3d2e] block mt-1 tabular-nums"
                         style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                       >
-                        {formatMoney(proPayoutLedger?.summary?.totalPaidOut || 0, earnings.currency)}
+                        {formatMoney(
+                          proPayoutLedger?.summary?.totalPaidOut ?? earnings.totalPaidOut ?? 0,
+                          earnings.currency,
+                        )}
                       </span>
                     </div>
                     <div className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5">
@@ -4477,95 +4481,153 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                         PENDING PAYOUTS
                       </span>
                       <span
-                        className="font-serif text-[18px] font-bold text-[#0f3d2e] block mt-1"
+                        className="font-serif text-[18px] font-bold text-[#0f3d2e] block mt-1 tabular-nums"
                         style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                       >
-                        {formatMoney(proPayoutLedger?.summary?.pendingPayouts || 0, earnings.currency)}
+                        {formatMoney(
+                          proPayoutLedger?.summary?.pendingPayouts ?? earnings.pendingPayouts ?? 0,
+                          earnings.currency,
+                        )}
                       </span>
                     </div>
                   </div>
 
-                  {/* Payout Requests */}
-                  <div className="space-y-2">
-                    <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] block px-1">
-                      PAYOUT REQUESTS
-                    </span>
-                    {Array.isArray(proPayoutLedger?.payouts) && proPayoutLedger.payouts.length > 0 ? (
-                      proPayoutLedger.payouts.map((p: any) => (
-                        <div
-                          key={p.id}
-                          className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 flex items-center justify-between gap-2"
+                  {/* Payouts Sub-Tabs: Payout Requests | Lesson Transactions (Matches Weekly Availability | Days Off) */}
+                  <div className="flex rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 p-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setPayoutSubTab("requests")}
+                      className={`flex-1 py-2 rounded-lg text-[13px] transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                        payoutSubTab === "requests"
+                          ? "bg-[#0f3d2e] text-white font-semibold shadow-xs"
+                          : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
+                      }`}
+                    >
+                      <span>Payout Requests</span>
+                      {Array.isArray(proPayoutLedger?.payouts) && proPayoutLedger.payouts.length > 0 && (
+                        <span
+                          className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
+                            payoutSubTab === "requests"
+                              ? "bg-[#c9f26b] text-[#0f3d2e]"
+                              : "bg-[#ebe6da] text-[#0f3d2e]"
+                          }`}
                         >
-                          <div className="min-w-0">
-                            <div className="text-[13.5px] font-bold text-[#0f3d2e] truncate">
-                              {p.bankName} · {p.accountNumber}
-                            </div>
-                            <div className="text-[11.5px] text-[#0f3d2e]/55">
-                              {p.reference} ·{" "}
-                              {new Date(p.createdAt).toLocaleDateString("en-US", {
-                                month: "short",
-                                day: "numeric",
-                              })}
-                            </div>
-                          </div>
-                          <div className="text-right shrink-0">
-                            <div className="font-serif text-[15px] font-bold text-[#0f3d2e]">
-                              {formatMoney(p.amount, p.currency)}
-                            </div>
-                            <span className="inline-block px-2 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[9.5px] font-bold uppercase">
-                              {p.status}
-                            </span>
-                          </div>
-                        </div>
-                      ))
-                    ) : (
-                      <div className="rounded-2xl bg-[#fffdf7] border border-dashed border-[#0f3d2e]/15 p-4 text-center text-[12.5px] text-[#0f3d2e]/60">
-                        No payout requests yet. Tap <strong>Withdraw</strong> above when you have available earnings.
-                      </div>
-                    )}
+                          {proPayoutLedger.payouts.length}
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPayoutSubTab("transactions")}
+                      className={`flex-1 py-2 rounded-lg text-[13px] transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                        payoutSubTab === "transactions"
+                          ? "bg-[#0f3d2e] text-white font-semibold shadow-xs"
+                          : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
+                      }`}
+                    >
+                      <span>Lesson Transactions</span>
+                      {Array.isArray(proPayoutLedger?.transactions) &&
+                        proPayoutLedger.transactions.length > 0 && (
+                          <span
+                            className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
+                              payoutSubTab === "transactions"
+                                ? "bg-[#c9f26b] text-[#0f3d2e]"
+                                : "bg-[#ebe6da] text-[#0f3d2e]"
+                            }`}
+                          >
+                            {proPayoutLedger.transactions.length}
+                          </span>
+                        )}
+                    </button>
                   </div>
 
-                  {/* Lesson Transactions Ledger */}
-                  <div className="space-y-2">
-                    <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] block px-1">
-                      LESSON TRANSACTIONS
-                    </span>
-                    {Array.isArray(proPayoutLedger?.transactions) &&
-                    proPayoutLedger.transactions.length > 0 ? (
-                      proPayoutLedger.transactions.map((t: any) => {
-                        const playerName =
-                          `${t.player?.firstName || ""} ${t.player?.lastName || ""}`.trim() ||
-                          "Player";
-                        return (
-                          <div
-                            key={t.id}
-                            className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 flex items-center justify-between gap-2"
-                          >
-                            <div className="min-w-0">
-                              <div className="text-[13.5px] font-bold text-[#0f3d2e] truncate">
-                                {t.service?.title}
+                  {payoutSubTab === "requests" ? (
+                    <div className="space-y-2">
+                      {Array.isArray(proPayoutLedger?.payouts) && proPayoutLedger.payouts.length > 0 ? (
+                        proPayoutLedger.payouts.map((p: any) => {
+                          const statusBadgeClass =
+                            p.status === "PAID"
+                              ? "bg-[#c9f26b] text-[#0f3d2e]"
+                              : p.status === "APPROVED"
+                                ? "bg-[#e8f5ed] text-[#1f6b4f]"
+                                : p.status === "REJECTED"
+                                  ? "bg-rose-50 text-rose-600"
+                                  : "bg-[#f5f1e6] text-[#0f3d2e] border border-[#0f3d2e]/15";
+                          return (
+                            <div
+                              key={p.id}
+                              className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 flex items-center justify-between gap-2"
+                            >
+                              <div className="min-w-0">
+                                <div className="text-[13.5px] font-bold text-[#0f3d2e] truncate">
+                                  {p.bankName} · {p.accountNumber}
+                                </div>
+                                <div className="text-[11.5px] text-[#0f3d2e]/55">
+                                  {p.reference} ·{" "}
+                                  {new Date(p.createdAt).toLocaleDateString("en-US", {
+                                    month: "short",
+                                    day: "numeric",
+                                  })}
+                                </div>
                               </div>
-                              <div className="text-[11.5px] text-[#0f3d2e]/55 truncate">
-                                {playerName} · {t.bookingCode}
+                              <div className="text-right shrink-0">
+                                <div className="font-serif text-[15px] font-bold text-[#0f3d2e] tabular-nums">
+                                  {formatMoney(p.amount, p.currency)}
+                                </div>
+                                <span
+                                  className={`inline-block px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase ${statusBadgeClass}`}
+                                >
+                                  {String(p.status || "").replace(/_/g, " ")}
+                                </span>
                               </div>
                             </div>
-                            <div className="text-right shrink-0">
-                              <div className="font-serif text-[15px] font-bold text-[#1f6b4f]">
-                                +{formatMoney(t.proNetAmount, t.currency)}
+                          );
+                        })
+                      ) : (
+                        <div className="rounded-2xl bg-[#fffdf7] border border-dashed border-[#0f3d2e]/15 p-4 text-center text-[12.5px] text-[#0f3d2e]/60">
+                          No payout requests yet. Tap <strong>Withdraw</strong> above once you have at least <strong>₦10,000</strong> available.
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {Array.isArray(proPayoutLedger?.transactions) &&
+                      proPayoutLedger.transactions.length > 0 ? (
+                        proPayoutLedger.transactions.map((t: any) => {
+                          const playerName =
+                            `${t.player?.firstName || ""} ${t.player?.lastName || ""}`.trim() ||
+                            "Player";
+                          return (
+                            <div
+                              key={t.id}
+                              className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 flex items-center justify-between gap-2"
+                            >
+                              <div className="min-w-0">
+                                <div className="text-[13.5px] font-bold text-[#0f3d2e] truncate">
+                                  {t.service?.title}
+                                </div>
+                                <div className="text-[11.5px] text-[#0f3d2e]/55 truncate">
+                                  {playerName} · {t.bookingCode}
+                                </div>
                               </div>
-                              <div className="text-[10.5px] text-[#0f3d2e]/45">
-                                Net · {t.status}
+                              <div className="text-right shrink-0">
+                                <div className="font-serif text-[15px] font-bold text-[#1f6b4f] tabular-nums">
+                                  +{formatMoney(t.proNetAmount, t.currency)}
+                                </div>
+                                <div className="text-[10.5px] text-[#0f3d2e]/45">
+                                  Net · {String(t.status || "").replace(/_/g, " ")}
+                                </div>
                               </div>
                             </div>
-                          </div>
-                        );
-                      })
-                    ) : (
-                      <div className="rounded-2xl bg-[#fffdf7] border border-dashed border-[#0f3d2e]/15 p-4 text-center text-[12.5px] text-[#0f3d2e]/60">
-                        No paid lesson transactions yet.
-                      </div>
-                    )}
-                  </div>
+                          );
+                        })
+                      ) : (
+                        <div className="rounded-2xl bg-[#fffdf7] border border-dashed border-[#0f3d2e]/15 p-4 text-center text-[12.5px] text-[#0f3d2e]/60">
+                          No paid lesson transactions yet.
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </>
               )}
             </div>
@@ -4582,7 +4644,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
           const cleanAcct = payoutAccountNumber.replace(/\D/g, "");
           const parsedAmt = Number(payoutAmount);
           const isValidAmount =
-            Number.isFinite(parsedAmt) && parsedAmt >= 1000 && parsedAmt <= liveAvail;
+            Number.isFinite(parsedAmt) && parsedAmt >= 10000 && parsedAmt <= liveAvail;
           const canSubmit =
             !submittingPayout &&
             !resolvingAccount &&
@@ -4667,13 +4729,18 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                     </div>
                     <input
                       type="number"
-                      min={1000}
+                      min={10000}
                       max={Math.floor(liveAvail)}
                       value={payoutAmount}
                       onChange={(e) => setPayoutAmount(e.target.value)}
-                      placeholder="Min ₦1,000"
+                      placeholder="Min ₦10,000"
                       className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e] focus:outline-none focus:border-[#0f3d2e]"
                     />
+                    {payoutAmount && parsedAmt > 0 && parsedAmt < 10000 && (
+                      <p className="text-[11px] text-rose-600 mt-1">
+                        Minimum withdrawable balance is ₦10,000.
+                      </p>
+                    )}
                     {payoutAmount && parsedAmt > liveAvail && (
                       <p className="text-[11px] text-rose-600 mt-1">
                         Exceeds available balance. Upcoming lessons unlock once marked completed.

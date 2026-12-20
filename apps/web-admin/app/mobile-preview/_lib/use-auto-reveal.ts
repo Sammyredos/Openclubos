@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 
 /**
  * Progressive auto-reveal hook backed by IntersectionObserver.
@@ -8,11 +8,17 @@ import { useEffect, useRef, useState } from "react";
  */
 export function useAutoRevealCount(
   totalCount: number,
-  options?: { initialCount?: number; step?: number; resetKey?: string | number },
+  options?: {
+    initialCount?: number;
+    step?: number;
+    resetKey?: string | number;
+    rootRef?: RefObject<HTMLElement | null>;
+  },
 ) {
   const initialCount = options?.initialCount ?? 15;
   const step = options?.step ?? 15;
   const resetKey = options?.resetKey ?? "";
+  const rootRef = options?.rootRef;
 
   const [visibleCount, setVisibleCount] = useState<number>(initialCount);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -35,11 +41,14 @@ export function useAutoRevealCount(
           setVisibleCount((prev) => Math.min(totalCount, prev + step));
         }
       },
-      { rootMargin: "200px 0px" },
+      {
+        root: rootRef?.current ?? null,
+        rootMargin: "200px 0px",
+      },
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [visibleCount, totalCount, step]);
+  }, [visibleCount, totalCount, step, rootRef]);
 
   return {
     visibleCount: Math.min(visibleCount, totalCount),

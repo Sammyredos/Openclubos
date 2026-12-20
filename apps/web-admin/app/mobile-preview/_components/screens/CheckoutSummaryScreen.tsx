@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  Award,
   Bookmark,
   Calendar,
   CalendarPlus,
@@ -30,7 +31,13 @@ import {
   Tag,
   X,
 } from "lucide-react";
-import { formatHandicap, formatRegistrationCode, normalizeTournamentDivisions } from "@/lib/utils";
+import {
+  formatHandicap,
+  formatRegistrationCode,
+  getGolfCategory,
+  getPlayerAge,
+  normalizeTournamentDivisions,
+} from "@/lib/utils";
 import { nativeShare } from "../../_lib/helpers";
 import { buildReceiptPdfBlob, buildReceiptPngBlob, ReceiptExportData } from "../receiptExport";
 
@@ -150,6 +157,10 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
   const [promoInput, setPromoInput] = useState("");
   const [appliedPromo, setAppliedPromo] = useState<{ code: string; discount: number } | null>(null);
   const [showEditDivisionSheet, setShowEditDivisionSheet] = useState(false);
+  const [divisionConfirmedForTourId, setDivisionConfirmedForTourId] = useState<string | null>(null);
+  const [draftDivisionChoice, setDraftDivisionChoice] = useState<string | null>(null);
+  const [pendingDivisionAction, setPendingDivisionAction] = useState<"free" | "paid" | null>(null);
+  const autoPromptedTourIdRef = useRef<string | null>(null);
   const [showReceiptSheet, setShowReceiptSheet] = useState(false);
   const [receiptFormat, setReceiptFormat] = useState<"pdf" | "image">("pdf");
   const [isExportingReceipt, setIsExportingReceipt] = useState(false);
@@ -249,6 +260,11 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
     [authenticatedPlayer]
   );
 
+  const playerAge = useMemo(
+    () => getPlayerAge((authenticatedPlayer as any)?.dob),
+    [authenticatedPlayer]
+  );
+
   const nullablePlayerHcp = useMemo(() => {
     const raw = handicapProfile?.handicapIndex ?? (authenticatedPlayer as any)?.handicap;
     if (raw === null || raw === undefined || raw === "") return null;
@@ -274,6 +290,10 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
       all.length > 0 && all.every((d) => /^(pro\s*tour|pro(fessional)?s?)$/i.test(d));
     const isAmateurOnlyTour =
       all.length > 0 && !all.some((d) => /^(pro\s*tour|pro(fessional)?s?)$/i.test(d));
+    const isSeniorsOnlyTour =
+      all.length > 0 && all.every((d) => /^(seniors?|veterans?)$/i.test(d));
+    const isJuniorsOnlyTour =
+      all.length > 0 && all.every((d) => /^juniors?$/i.test(d));
     const isStrictProOnly = Boolean((activeTournament as any).strictProOnly);
     const tourMaxHcp =
       (activeTournament as any).hasHandicapRestriction && (activeTournament as any).maxHandicap != null
@@ -287,6 +307,24 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
     let ineligibleReason: string | null = null;
     if (isAmateurOnlyTour && isPlayerPro) {
       ineligibleReason = "Professionals are not permitted to register for Amateur-only tournaments.";
+    } else if (isSeniorsOnlyTour) {
+      if (isPlayerPro) {
+        ineligibleReason = "This tournament is for Senior Amateurs (age 55+) only.";
+      } else if (playerAge === null) {
+        ineligibleReason =
+          "Add your Date of Birth in Profile to verify eligibility for this Seniors (55+) tournament.";
+      } else if (playerAge < 55) {
+        ineligibleReason = `This tournament is for Senior Amateurs aged 55 and above (your age: ${playerAge}).`;
+      }
+    } else if (isJuniorsOnlyTour) {
+      if (isPlayerPro) {
+        ineligibleReason = "This tournament is for Junior Amateurs (under 18) only.";
+      } else if (playerAge === null) {
+        ineligibleReason =
+          "Add your Date of Birth in Profile to verify eligibility for this Juniors (under 18) tournament.";
+      } else if (playerAge >= 18) {
+        ineligibleReason = `This tournament is for Junior Amateurs under 18 years old (your age: ${playerAge}).`;
+      }
     } else if (isProOnlyTour && !isPlayerPro) {
       if (isStrictProOnly) {
         ineligibleReason =
@@ -298,10 +336,20 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
       }
     }
 
-    const evaluated: Array<{ name: string; eligible: boolean; lockReason?: string }> = all.map((div) => {
+    const amateurCategoryLabel = getGolfCategory(nullablePlayerHcp, authenticatedPlayer);
+
+    const evaluated: Array<{
+      name: string;
+      eligible: boolean;
+      lockReason?: string;
+      subtitle?: string;
+      recommended?: boolean;
+    }> = all.map((div) => {
       const lower = div.toLowerCase();
       const isProDiv = /\bpro\b|professional/.test(lower);
       const isAmateurDiv = /\bamateur\b/.test(lower);
+      const isSeniorsDiv = /^(seniors?|veterans?)$/.test(lower);
+      const isJuniorsDiv = /^juniors?$/.test(lower);
       const isChampionshipDiv = /\bchampionship\b/.test(lower);
       const isLadiesDiv = /lad(y|ies)|women|female/.test(lower);
       const isMenDiv = /\bmen'?s?\b|\bmale\b/.test(lower);
@@ -318,6 +366,56 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
       if (isAmateurDiv && isPlayerPro) {
         return { name: div, eligible: false, lockReason: "Amateur players only" };
       }
+      if (isSeniorsDiv) {
+        if (isPlayerPro) {
+          return { name: div, eligible: false, lockReason: "Senior Amateurs (55+) only" };
+        }
+        if (playerAge === null) {
+          return {
+            name: div,
+            eligible: false,
+            lockReason: "Add your Date of Birth in Profile to qualify (55+)",
+          };
+        }
+        if (playerAge < 55) {
+          return {
+            name: div,
+            eligible: false,
+            lockReason: `Requires age 55 or older (Your age: ${playerAge})`,
+          };
+        }
+        return {
+          name: div,
+          eligible: true,
+          subtitle: "Age 55+ division · Senior / Forward tees",
+          recommended: true,
+        };
+      }
+      if (isJuniorsDiv) {
+        if (isPlayerPro) {
+          return { name: div, eligible: false, lockReason: "Junior Amateurs (under 18) only" };
+        }
+        if (playerAge === null) {
+          return {
+            name: div,
+            eligible: false,
+            lockReason: "Add your Date of Birth in Profile to qualify (under 18)",
+          };
+        }
+        if (playerAge >= 18) {
+          return {
+            name: div,
+            eligible: false,
+            lockReason: `Requires age under 18 (Your age: ${playerAge})`,
+          };
+        }
+        return {
+          name: div,
+          eligible: true,
+          subtitle: "Under 18 division · Junior / Forward tees",
+          recommended: true,
+        };
+      }
       if (isChampionshipDiv && !isPlayerPro && numericPlayerHcp > CHAMPIONSHIP_MAX_HANDICAP) {
         return {
           name: div,
@@ -331,12 +429,30 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
       if (isMenDiv && playerGender === "FEMALE") {
         return { name: div, eligible: false, lockReason: "Men's division only" };
       }
+      if (isAmateurDiv) {
+        return {
+          name: div,
+          eligible: true,
+          subtitle: `Open Amateur (${amateurCategoryLabel}) · Standard tees`,
+        };
+      }
+      if (isProDiv) {
+        return {
+          name: div,
+          eligible: true,
+          subtitle: "Verified Professional · Championship tees",
+        };
+      }
       return { name: div, eligible: true };
     });
 
     // If a Category 1 Amateur (HCP <= 5.0) is eligible for an Open Pro Tour, offer Amateur (Low Amateur honours)
     if (isProOnlyTour && !isPlayerPro && !ineligibleReason) {
-      evaluated.unshift({ name: "Amateur", eligible: true });
+      evaluated.unshift({
+        name: "Amateur",
+        eligible: true,
+        subtitle: `Low Amateur honours (${amateurCategoryLabel})`,
+      });
     } else if (!ineligibleReason && !evaluated.some((d) => d.eligible)) {
       const fallbackName = isPlayerPro ? "Professional" : "Amateur";
       if (!evaluated.some((d) => d.name.toLowerCase() === fallbackName.toLowerCase())) {
@@ -344,7 +460,7 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
       }
     }
     return { divisionOptions: evaluated, proTourIneligibleReason: ineligibleReason };
-  }, [activeTournament, isPlayerPro, playerGender, nullablePlayerHcp, numericPlayerHcp]);
+  }, [activeTournament, authenticatedPlayer, isPlayerPro, playerAge, playerGender, nullablePlayerHcp, numericPlayerHcp]);
 
   const availableDivisions = useMemo(
     () => divisionOptions.filter((d) => d.eligible).map((d) => d.name),
@@ -355,11 +471,53 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
     if (isPlayerPro && availableDivisions.some((d) => /\bpro\b|professional/i.test(d))) {
       return availableDivisions.find((d) => /\bpro\b|professional/i.test(d)) || availableDivisions[0];
     }
+    if (
+      !isPlayerPro &&
+      playerAge !== null &&
+      playerAge >= 55 &&
+      availableDivisions.some((d) => /^(seniors?|veterans?)$/i.test(d))
+    ) {
+      return (
+        availableDivisions.find((d) => /^(seniors?|veterans?)$/i.test(d)) || availableDivisions[0]
+      );
+    }
+    if (
+      !isPlayerPro &&
+      playerAge !== null &&
+      playerAge < 18 &&
+      availableDivisions.some((d) => /^juniors?$/i.test(d))
+    ) {
+      return availableDivisions.find((d) => /^juniors?$/i.test(d)) || availableDivisions[0];
+    }
     if (!isPlayerPro && availableDivisions.some((d) => /\bamateur\b/i.test(d))) {
       return availableDivisions.find((d) => /\bamateur\b/i.test(d)) || availableDivisions[0];
     }
     return availableDivisions[0] || (isPlayerPro ? "Professional" : "Amateur");
-  }, [isPlayerPro, availableDivisions]);
+  }, [isPlayerPro, playerAge, availableDivisions]);
+
+  // Auto-open the division confirmation bottom sheet when a player qualifies for 2+ divisions
+  // (e.g. a 58-year-old Amateur eligible for both Seniors and Amateur, or <18 eligible for Juniors and Amateur)
+  useEffect(() => {
+    if (targetScreen !== "checkout-summary") return;
+    if (checkoutStep !== "review") return;
+    if (proTourIneligibleReason) return;
+    const tourKey = String(activeTournament.id || "");
+    if (!tourKey) return;
+    if (availableDivisions.length > 1 && autoPromptedTourIdRef.current !== tourKey) {
+      autoPromptedTourIdRef.current = tourKey;
+      setDraftDivisionChoice(selectedDivisionOverride || defaultDivision);
+      setPendingDivisionAction(null);
+      setShowEditDivisionSheet(true);
+    }
+  }, [
+    targetScreen,
+    checkoutStep,
+    proTourIneligibleReason,
+    activeTournament.id,
+    availableDivisions.length,
+    defaultDivision,
+    selectedDivisionOverride,
+  ]);
 
   const activeDivision =
     selectedDivisionOverride && availableDivisions.includes(selectedDivisionOverride)
@@ -867,7 +1025,11 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
                 </h3>
                 <button
                   type="button"
-                  onClick={() => setShowEditDivisionSheet(true)}
+                  onClick={() => {
+                    setDraftDivisionChoice(activeDivision);
+                    setPendingDivisionAction(null);
+                    setShowEditDivisionSheet(true);
+                  }}
                   className="text-[13px] font-medium underline underline-offset-4 decoration-[#1f6b4f]/60 text-[#1f6b4f] hover:text-[#0f3d2e] cursor-pointer transition-colors"
                 >
                   Edit
@@ -1714,6 +1876,16 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
                   disabled={!agreed || isRegisteringTournament || Boolean(proTourIneligibleReason)}
                   onClick={() => {
                     if (!agreed || isRegisteringTournament || proTourIneligibleReason) return;
+                    const tourKey = String(activeTournament.id || "");
+                    if (
+                      availableDivisions.length > 1 &&
+                      divisionConfirmedForTourId !== tourKey
+                    ) {
+                      setDraftDivisionChoice(activeDivision);
+                      setPendingDivisionAction(isFreeEntry ? "free" : "paid");
+                      setShowEditDivisionSheet(true);
+                      return;
+                    }
                     if (isFreeEntry) {
                       void handleFreeRegistration();
                     } else {
@@ -1956,80 +2128,147 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
         );
       })()}
 
-      {/* Bottom Sheet: Edit Division */}
-      {showEditDivisionSheet && (
-        <div
-          className="absolute inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150"
-          onClick={() => setShowEditDivisionSheet(false)}
-        >
+      {/* Bottom Sheet: Choose / Confirm Division (Consistent Editorial Sheet) */}
+      {showEditDivisionSheet && (() => {
+        const chosenDiv =
+          draftDivisionChoice && availableDivisions.includes(draftDivisionChoice)
+            ? draftDivisionChoice
+            : activeDivision;
+        const isMultiEligible = availableDivisions.length > 1;
+        return (
           <div
-            className="w-full rounded-t-[28px] bg-white border-t border-[#0f3d2e]/12 shadow-2xl px-5 pt-3 pb-6 animate-in slide-in-from-bottom duration-200"
-            onClick={(e) => e.stopPropagation()}
+            className="absolute inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150"
+            onClick={() => {
+              setPendingDivisionAction(null);
+              setShowEditDivisionSheet(false);
+            }}
           >
-            <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/15 mx-auto mb-3" />
-            <div className="flex items-center justify-between pb-3.5 border-b border-[#0f3d2e]/10">
-              <div>
-                <h4 className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug">
-                  Select Division
-                </h4>
-                <p className="text-[13px] text-[#0f3d2e]/60 mt-0.5">
-                  Choose the division you are competing in
+            <div
+              className="w-full rounded-t-[28px] bg-[#f5f1e6] border-t border-[#0f3d2e]/12 shadow-2xl px-5 pt-3 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[85%] flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/15 mx-auto mb-3 shrink-0" />
+              <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-[#0f3d2e]/10 shrink-0">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-[#c9f26b] border border-[#0f3d2e]/15 flex items-center justify-center text-[#0f3d2e] shadow-xs shrink-0">
+                    <Award className="w-5 h-5 text-[#0f3d2e]" />
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug truncate">
+                      {isMultiEligible ? "Choose Your Division" : "Select Division"}
+                    </h4>
+                    <p className="text-[12.5px] text-[#0f3d2e]/65 mt-0.5 leading-snug">
+                      {isMultiEligible && playerAge !== null
+                        ? `Age ${playerAge} · You qualify for ${availableDivisions.join(" & ")}`
+                        : "Choose the division you are competing in"}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingDivisionAction(null);
+                    setShowEditDivisionSheet(false);
+                  }}
+                  className="w-9 h-9 rounded-xl border border-[#0f3d2e]/12 bg-[#fffdf7] hover:bg-white flex items-center justify-center text-[#0f3d2e]/70 cursor-pointer shrink-0"
+                  aria-label="Close"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="py-4 space-y-2.5 overflow-y-auto flex-1">
+                {isMultiEligible && (
+                  <p className="text-[12.5px] text-[#0f3d2e]/70 leading-relaxed px-0.5 pb-1">
+                    You are eligible for multiple divisions in this tournament. Pick which division
+                    you want to compete in — your tee box and leaderboard standings will follow your
+                    selection.
+                  </p>
+                )}
+
+                {divisionOptions.map((opt) => {
+                  const isSelected = opt.eligible && chosenDiv === opt.name;
+                  return (
+                    <button
+                      key={opt.name}
+                      type="button"
+                      disabled={!opt.eligible}
+                      onClick={() => {
+                        if (!opt.eligible) return;
+                        setDraftDivisionChoice(opt.name);
+                      }}
+                      className={`w-full px-4 py-3.5 rounded-2xl border flex items-center justify-between gap-3 text-left transition-all ${
+                        !opt.eligible
+                          ? "bg-[#fffdf7]/55 border-[#0f3d2e]/8 text-[#0f3d2e]/40 cursor-not-allowed"
+                          : isSelected
+                            ? "bg-[#fffdf7] border-[#0f3d2e] ring-2 ring-[#0f3d2e]/12 text-[#0f3d2e] cursor-pointer shadow-2xs"
+                            : "bg-[#fffdf7] border-[#0f3d2e]/12 text-[#0f3d2e]/85 hover:border-[#1f6b4f]/40 cursor-pointer"
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[14.5px] font-bold block truncate">{opt.name}</span>
+                          {opt.eligible && opt.recommended && (
+                            <span className="px-2 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[9.5px] font-bold uppercase tracking-wider shrink-0">
+                              Recommended
+                            </span>
+                          )}
+                        </div>
+                        {opt.eligible && opt.subtitle && (
+                          <span className="text-[11.5px] font-normal text-[#1f6b4f] block mt-0.5">
+                            {opt.subtitle}
+                          </span>
+                        )}
+                        {!opt.eligible && opt.lockReason && (
+                          <span className="text-[11.5px] font-normal text-[#0f3d2e]/50 block mt-0.5">
+                            {opt.lockReason}
+                          </span>
+                        )}
+                      </div>
+                      {!opt.eligible ? (
+                        <Lock className="w-4 h-4 text-[#0f3d2e]/35 shrink-0" />
+                      ) : isSelected ? (
+                        <span className="w-6 h-6 rounded-full bg-[#c9f26b] border border-[#0f3d2e]/15 text-[#0f3d2e] flex items-center justify-center shrink-0">
+                          <Check className="w-3.5 h-3.5 stroke-[2.8]" />
+                        </span>
+                      ) : (
+                        <span className="w-6 h-6 rounded-full border border-[#0f3d2e]/20 bg-white shrink-0" />
+                      )}
+                    </button>
+                  );
+                })}
+
+                <p className="pt-1.5 px-1 text-[11.5px] text-[#0f3d2e]/55 leading-relaxed">
+                  Under WHS rules, your Name, Date of Birth, and Handicap Index are locked to your
+                  verified profile.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowEditDivisionSheet(false)}
-                className="w-9 h-9 rounded-xl border border-[#0f3d2e]/12 bg-white hover:bg-[#f5f1e6] flex items-center justify-center text-[#0f3d2e]/60 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="py-4 space-y-2">
-              {divisionOptions.map((opt) => {
-                const isSelected = opt.eligible && activeDivision === opt.name;
-                return (
-                  <button
-                    key={opt.name}
-                    type="button"
-                    disabled={!opt.eligible}
-                    onClick={() => {
-                      if (!opt.eligible) return;
-                      setSelectedDivisionOverride(opt.name);
-                      setShowEditDivisionSheet(false);
-                    }}
-                    className={`w-full px-4 py-3.5 rounded-2xl border flex items-center justify-between gap-3 text-left transition-all ${
-                      !opt.eligible
-                        ? "bg-[#f5f1e6]/50 border-[#0f3d2e]/10 text-[#0f3d2e]/45 cursor-not-allowed"
-                        : isSelected
-                          ? "bg-[#f5f1e6] border-[#0f3d2e] text-[#0f3d2e] cursor-pointer"
-                          : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/80 hover:bg-[#f5f1e6]/60 cursor-pointer"
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <span className="text-[14.5px] font-semibold block truncate">{opt.name}</span>
-                      {!opt.eligible && opt.lockReason && (
-                        <span className="text-[11.5px] font-normal text-[#0f3d2e]/55 block mt-0.5">
-                          {opt.lockReason}
-                        </span>
-                      )}
-                    </div>
-                    {!opt.eligible ? (
-                      <Lock className="w-4 h-4 text-[#0f3d2e]/35 shrink-0" />
-                    ) : isSelected ? (
-                      <span className="w-6 h-6 rounded-full bg-[#c9f26b] text-[#0f3d2e] flex items-center justify-center shrink-0">
-                        <Check className="w-3.5 h-3.5 stroke-[2.8]" />
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
-              <p className="pt-2 px-1 text-[11.5px] text-[#0f3d2e]/55 leading-relaxed">
-                Under WHS rules, your Name and Handicap Index are locked to your verified profile.
-              </p>
+
+              <div className="pt-3 border-t border-[#0f3d2e]/10 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedDivisionOverride(chosenDiv);
+                    setDivisionConfirmedForTourId(String(activeTournament.id || ""));
+                    const nextAction = pendingDivisionAction;
+                    setPendingDivisionAction(null);
+                    setShowEditDivisionSheet(false);
+                    if (nextAction === "free") {
+                      void handleFreeRegistration();
+                    } else if (nextAction === "paid") {
+                      setCheckoutStep("method");
+                    }
+                  }}
+                  className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.99] text-white font-semibold text-[14.5px] flex items-center justify-center gap-2 shadow-lg shadow-[#0f3d2e]/15 cursor-pointer transition-all"
+                >
+                  <span>Continue as {chosenDiv}</span>
+                  <ArrowRight className="w-4 h-4 text-[#c9f26b] stroke-[2.5]" />
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

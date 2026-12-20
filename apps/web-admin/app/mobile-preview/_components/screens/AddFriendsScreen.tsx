@@ -189,6 +189,11 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
     dbAcceptedFriends,
     incomingFriendRequests,
     golfCompetitors,
+    isLoadingCompetitors,
+    isLoadingMoreCompetitors,
+    hasMoreCompetitors,
+    totalCompetitorsCount,
+    loadMoreGolfCompetitors,
     friendsOnCourse,
     setFriendActionUser,
     blockedUserIds,
@@ -206,11 +211,40 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
     isTablet
   } = ctx;
 
-  const friendsAutoReveal = useAutoRevealCount(200, {
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const estimatedPoolCapacity = Math.max(
+    (golfCompetitors?.length || 0) +
+      (registeredPlayers?.length || 0) +
+      (dbAcceptedFriends?.length || 0) +
+      (incomingFriendRequests?.length || 0) +
+      50,
+    Number(totalCompetitorsCount || 0),
+    15,
+  );
+  const friendsAutoReveal = useAutoRevealCount(estimatedPoolCapacity, {
     initialCount: 15,
     step: 15,
     resetKey: friendsSearchQuery,
+    rootRef: scrollContainerRef,
   });
+
+  // Automatically fetch the next paginated batch from /members as the user scrolls near the end
+  useEffect(() => {
+    if (targetScreen !== "add-friends") return;
+    if (!hasMoreCompetitors || isLoadingMoreCompetitors) return;
+    if (typeof loadMoreGolfCompetitors !== "function") return;
+    const loadedCount = golfCompetitors?.length || 0;
+    if (friendsAutoReveal.visibleCount >= Math.max(loadedCount - 10, 15)) {
+      loadMoreGolfCompetitors();
+    }
+  }, [
+    targetScreen,
+    friendsAutoReveal.visibleCount,
+    golfCompetitors?.length,
+    hasMoreCompetitors,
+    isLoadingMoreCompetitors,
+    loadMoreGolfCompetitors,
+  ]);
 
   return (
     <>
@@ -565,7 +599,9 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
           }
 
           const connectedGolfers = realGolfersPool.filter((p) => (p as any)._isConnected);
-          const suggestedGolfers = realGolfersPool.filter((p) => !(p as any)._isIncoming && !(p as any)._isConnected && !sentFriendRequests.includes(p.id)).slice(0, 3);
+          const suggestedGolfers = realGolfersPool.filter((p) => !(p as any)._isIncoming && !(p as any)._isConnected && !sentFriendRequests.includes(p.id));
+          const displayedSuggestedGolfers = suggestedGolfers.slice(0, friendsAutoReveal.visibleCount);
+          const hasMoreSuggested = suggestedGolfers.length > displayedSuggestedGolfers.length || Boolean(hasMoreCompetitors);
 
           const cq = contactsSearchQuery.trim().toLowerCase();
           const displayedContacts = phoneAddressBookContacts.filter((c) => {
@@ -657,7 +693,7 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
               </div>
 
               {/* SCROLLABLE BODY CONTENT */}
-              <div className="flex-1 overflow-y-auto">
+              <div ref={scrollContainerRef} className="flex-1 overflow-y-auto">
                 <div className="w-full px-4 py-4 space-y-4 pb-8">
                   {/* Find from Contacts Deep Green Card Banner with Fitted Topographic Contour Background */}
                   <div
@@ -770,6 +806,8 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                                 <img
                                   src={player.avatar || player.profilePhoto}
                                   alt={player.name}
+                                  loading="lazy"
+                                  decoding="async"
                                   className="w-11 h-11 rounded-full object-cover border border-slate-200"
                                   onError={(e) => {
                                     (e.currentTarget as HTMLElement).style.display = "none";
@@ -935,16 +973,39 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
 
                     return (
                       <div className="space-y-5">
-                        {/* 3. PLAYERS YOU MAY KNOW (Recommendations) */}
+                        {/* 3. PLAYERS YOU MAY KNOW (All golfers with IntersectionObserver lazy loading) */}
                         <div className="space-y-2.5">
                           <div className="flex items-center justify-between pt-1">
                             <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-                              PLAYERS YOU MAY KNOW
+                              PLAYERS YOU MAY KNOW{suggestedGolfers.length > 0 ? ` (${suggestedGolfers.length}${hasMoreCompetitors ? "+" : ""})` : ""}
                             </span>
+                            {suggestedGolfers.length > 0 && (
+                              <span className="text-[10px] font-bold text-[#94A3B8] tracking-wide">
+                                {displayedSuggestedGolfers.length < suggestedGolfers.length || hasMoreCompetitors
+                                  ? `Showing ${displayedSuggestedGolfers.length} of ${suggestedGolfers.length}${hasMoreCompetitors ? "+" : ""}`
+                                  : `All ${suggestedGolfers.length}`}
+                              </span>
+                            )}
                           </div>
                           <div className="space-y-1.5">
-                            {suggestedGolfers.length > 0 ? (
-                              suggestedGolfers.map(renderGolferCard)
+                            {displayedSuggestedGolfers.length > 0 ? (
+                              <>
+                                {displayedSuggestedGolfers.map(renderGolferCard)}
+                                {hasMoreSuggested && (
+                                  <div
+                                    ref={friendsAutoReveal.sentinelRef}
+                                    className="py-3 flex items-center justify-center gap-2 text-[11px] font-semibold text-[#64748B]"
+                                  >
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#1f6b4f]" />
+                                    <span>{isLoadingMoreCompetitors ? "Loading more golfers..." : "Scroll for more..."}</span>
+                                  </div>
+                                )}
+                              </>
+                            ) : isLoadingCompetitors ? (
+                              <div className="py-10 flex flex-col items-center justify-center gap-2 text-xs text-[#64748B]">
+                                <Loader2 className="w-5 h-5 animate-spin text-[#1f6b4f]" />
+                                <span>Loading golfers...</span>
+                              </div>
                             ) : (
                               <div className="py-8 px-4 text-center">
                                 <div className="w-14 h-14 rounded-2xl bg-[#c9f26b] border border-[#0f3d2e]/15 flex items-center justify-center mx-auto mb-3 text-[#0f3d2e] shadow-xs">

@@ -2807,7 +2807,12 @@ export class CoachingService {
     ]);
 
     const completedNet = paidBookings
-      .filter((b) => b.status === CoachingBookingStatus.COMPLETED)
+      .filter(
+        (b) =>
+          (b.status === CoachingBookingStatus.COMPLETED ||
+            b.status === CoachingBookingStatus.NO_SHOW) &&
+          !b.disputedAt,
+      )
       .reduce((s, b) => s + b.proNetAmount, 0);
     const pendingLessonsNet = paidBookings
       .filter((b) => b.status === CoachingBookingStatus.CONFIRMED)
@@ -2849,8 +2854,8 @@ export class CoachingService {
   ) {
     const pro = await this.assertVerifiedPro(proId);
     const amount = Number(dto.amount);
-    if (!Number.isFinite(amount) || amount < 1000) {
-      throw new BadRequestException('Minimum payout request is ₦1,000.');
+    if (!Number.isFinite(amount) || amount < 10000) {
+      throw new BadRequestException('Minimum payout request is ₦10,000.');
     }
     const bankName = dto.bankName?.trim();
     const accountNumber = dto.accountNumber?.replace(/\s+/g, '').trim();
@@ -2990,7 +2995,12 @@ export class CoachingService {
 
     const paid = bookings.filter((b) => b.paymentStatus === CoachingPaymentStatus.PAID);
     const completedNet = paid
-      .filter((b) => b.status === CoachingBookingStatus.COMPLETED)
+      .filter(
+        (b) =>
+          (b.status === CoachingBookingStatus.COMPLETED ||
+            b.status === CoachingBookingStatus.NO_SHOW) &&
+          !b.disputedAt,
+      )
       .reduce((s, b) => s + b.proNetAmount, 0);
     const grossVolume = paid.reduce((s, b) => s + b.grossAmount, 0);
     const platformCommission = paid.reduce((s, b) => s + b.platformFeeAmount, 0);
