@@ -13,16 +13,20 @@ import { FloatingMenu } from "@/components/ui/floating-menu";
 import { exportToCsv, exportToPdf } from "@/lib/export";
 import { toast } from "sonner";
 import {
+  BarChart3,
   CheckCircle2,
   Eye,
   FileSpreadsheet,
   FileText,
+  Flag,
+  Landmark,
   RotateCcw,
   Search,
   Settings,
   ShieldCheck,
   ShieldOff,
   Upload,
+  Wallet,
   X,
 } from "lucide-react";
 
@@ -992,9 +996,9 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                       .toUpperCase();
                     return (
                       <tr key={p.id} className="hover:bg-[#F8FBF9] transition-colors">
-                        <td className="pl-6 pr-4 py-4">
-                          <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-full bg-[#E8F5ED] text-[#009A60] font-semibold text-xs flex items-center justify-center overflow-hidden shrink-0">
+                        <td className="pl-5 pr-3 py-3.5 max-w-[220px]">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-9 h-9 rounded-full bg-[#E8F5ED] text-[#009A60] font-semibold text-xs flex items-center justify-center overflow-hidden shrink-0">
                               <SmartImage
                                 src={p.profilePhoto || undefined}
                                 alt={name}
@@ -1002,60 +1006,77 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                                 fallback={<span>{initials}</span>}
                               />
                             </div>
-                            <div>
-                              <div className="text-[15px] font-medium text-[#0F172A]">{name}</div>
-                              <div className="text-[12px] text-[#94A3B8]">
+                            <div className="min-w-0">
+                              <div className="text-[14.5px] font-medium text-[#0F172A] truncate" title={name}>{name}</div>
+                              <div
+                                className="text-[11.5px] text-[#94A3B8] truncate"
+                                title={`${p.proTourId ? `${p.proTourId} · ` : ""}${p.email}`}
+                              >
                                 {p.proTourId ? `${p.proTourId} · ` : ""}
                                 {p.email}
                               </div>
                             </div>
                           </div>
                         </td>
-                        <td className="px-4 py-4 text-[14px] text-[#475569]">
-                          {p.club?.name || "Unassigned"}
+                        <td className="px-3 py-3.5 max-w-[165px]">
+                          <div
+                            className="text-[13.5px] text-[#475569] truncate"
+                            title={p.club?.name || "Unassigned"}
+                          >
+                            {p.club?.name || "Unassigned"}
+                          </div>
                         </td>
-                        <td className="px-4 py-4">
+                        <td className="px-3 py-3.5 max-w-[160px]">
                           {Array.isArray(p.proSpecialties) && p.proSpecialties.length > 0 ? (
-                            <div className="flex flex-wrap gap-1 max-w-[220px]">
-                              {p.proSpecialties.slice(0, 3).map((tag: string) => (
+                            <div className="flex flex-wrap gap-1 max-w-[155px]">
+                              {p.proSpecialties.slice(0, 2).map((tag: string) => (
                                 <span
                                   key={tag}
-                                  className="px-2 py-0.5 rounded-full bg-[#F4F7F5] border border-[#E1EFE5] text-[#475569] text-[11px] font-medium"
+                                  className="px-2 py-0.5 rounded-full bg-[#F4F7F5] border border-[#E1EFE5] text-[#475569] text-[11px] font-medium truncate max-w-[140px]"
+                                  title={tag}
                                 >
                                   {tag}
                                 </span>
                               ))}
+                              {p.proSpecialties.length > 2 && (
+                                <span
+                                  className="px-2 py-0.5 rounded-full bg-[#F4F7F5] border border-[#E1EFE5] text-[#64748B] text-[11px] font-medium"
+                                  title={p.proSpecialties.slice(2).join(", ")}
+                                >
+                                  +{p.proSpecialties.length - 2}
+                                </span>
+                              )}
                             </div>
                           ) : (
                             <span className="text-[12px] text-[#94A3B8]">—</span>
                           )}
                         </td>
-                        <td className="px-4 py-4">
-                          <div className="text-[14px] font-medium text-[#0F172A]">
+                        <td className="px-3 py-3.5 whitespace-nowrap">
+                          <div className="text-[13.5px] font-medium text-[#0F172A]">
                             {p._count?.coachingServices ?? 0} Services
                           </div>
-                          <div className="text-[12px] text-[#94A3B8]">
+                          <div className="text-[11.5px] text-[#94A3B8]">
                             {p._count?.proBookings ?? 0} Completed
                           </div>
                         </td>
-                        <td className="px-4 py-4">
+                        <td className="px-3 py-3.5 whitespace-nowrap">
                           {p.isVerifiedPro ? (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#E8F5ED] text-[#009A60] text-[11px] font-semibold uppercase tracking-wide">
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              Verified Pro
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#E8F5ED] text-[#009A60] text-[11px] font-semibold uppercase tracking-wide">
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                              Verified
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 text-[11px] font-semibold uppercase tracking-wide">
-                              Pending Verification
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 text-[11px] font-semibold uppercase tracking-wide">
+                              Pending
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-4 pr-6 text-right">
-                          <div className="inline-flex items-center gap-2">
+                        <td className="pl-2 pr-5 py-3.5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => void openProDetail(p.id)}
-                              className="h-9 px-3 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#334155] hover:text-[#009A60] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                              className="h-8 px-2.5 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#334155] hover:text-[#009A60] text-[12.5px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                             >
                               <Eye className="w-3.5 h-3.5" />
                               <span>View</span>
@@ -1063,17 +1084,17 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                             {isSuperAdmin && p.proCoachingApplications?.[0]?.id && (
                               <a
                                 href={`/super-admin/coaching/applications/${p.proCoachingApplications[0].id}`}
-                                className="h-9 px-3 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#009A60] text-[13px] font-medium inline-flex items-center gap-1.5 no-underline transition-colors"
+                                className="h-8 px-2.5 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#009A60] text-[12.5px] font-medium inline-flex items-center gap-1 no-underline transition-colors"
                                 title="Preview submitted ID & PGA certificate"
                               >
-                                <span>View Docs</span>
+                                <span>Docs</span>
                               </a>
                             )}
                             <button
                               type="button"
                               onClick={() => setVerifyTarget(p)}
                               className={cn(
-                                "h-9 px-3.5 rounded-xl text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer",
+                                "h-8 px-2.5 rounded-xl text-[12.5px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer",
                                 p.isVerifiedPro
                                   ? "border border-rose-200 bg-rose-50/70 text-rose-600 hover:bg-rose-100"
                                   : "bg-[#009A60] hover:bg-[#008754] text-white shadow-xs",
@@ -1087,7 +1108,7 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                               ) : (
                                 <>
                                   <ShieldCheck className="w-3.5 h-3.5" />
-                                  <span>Verify Pro</span>
+                                  <span>Verify</span>
                                 </>
                               )}
                             </button>
@@ -1482,7 +1503,29 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
       </div>
 
       {/* Pro Detail Modal (All Services, Bookings & Payouts for a Specific Pro) */}
-      {detailProId && (
+      {detailProId && (() => {
+        const proFullName = detailData?.pro
+          ? `${detailData.pro.firstName || ""} ${detailData.pro.lastName || ""}`.trim()
+          : "";
+        const proInitials = proFullName
+          ? proFullName
+              .split(/\s+/)
+              .map((w: string) => w[0])
+              .join("")
+              .slice(0, 2)
+              .toUpperCase()
+          : "PR";
+        const servicesCount = detailData?.services?.length || 0;
+        const bookingsCount = detailData?.bookings?.length || 0;
+        const payoutsCount = detailData?.payouts?.length || 0;
+        const activeTabSummary =
+          detailTab === "services"
+            ? `${servicesCount} ${servicesCount === 1 ? "service" : "services"} listed`
+            : detailTab === "bookings"
+              ? `${bookingsCount} ${bookingsCount === 1 ? "booking" : "bookings"}`
+              : `${payoutsCount} ${payoutsCount === 1 ? "payout" : "payouts"}`;
+
+        return (
         <div
           className="fixed inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setDetailProId(null)}
@@ -1491,21 +1534,45 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
             className="w-full max-w-3xl max-h-[88vh] rounded-3xl bg-white border border-[#E1EFE5] shadow-2xl overflow-hidden flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-6 py-4 border-b border-[#E1EFE5] flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="text-[18px] font-semibold text-[#0F172A] truncate">
-                  {detailData?.pro
-                    ? `Pro ${`${detailData.pro.firstName || ""} ${detailData.pro.lastName || ""}`.trim()}`
-                    : "Professional Profile"}
-                </h2>
-                <p className="text-[12px] text-[#94A3B8] truncate">
-                  {detailData?.pro?.club?.name || "Golf Club"} · Services, Bookings &amp; Earnings
-                </p>
+            {/* Header */}
+            <div className="px-6 py-5 border-b border-[#E1EFE5] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="w-11 h-11 rounded-2xl bg-[#0F172A] text-white font-semibold text-sm flex items-center justify-center overflow-hidden shrink-0">
+                  <SmartImage
+                    src={detailData?.pro?.profilePhoto || undefined}
+                    alt={proFullName || "Pro"}
+                    className="w-full h-full object-cover"
+                    fallback={<span>{proInitials}</span>}
+                  />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h2 className="text-[18px] font-semibold text-[#0F172A] truncate">
+                      {proFullName ? `Pro ${proFullName}` : "Professional Profile"}
+                    </h2>
+                    {detailData?.pro && (
+                      detailData.pro.isVerifiedPro ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#E8F5ED] text-[#009A60] text-[11px] font-semibold uppercase tracking-wide shrink-0">
+                          <CheckCircle2 className="w-3 h-3" />
+                          Verified
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[11px] font-semibold uppercase tracking-wide shrink-0">
+                          Pending
+                        </span>
+                      )
+                    )}
+                  </div>
+                  <p className="text-[13px] text-[#64748B] truncate mt-0.5">
+                    {detailData?.pro?.club?.name || "Golf Club"} · Services, bookings and earnings
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setDetailProId(null)}
-                className="w-9 h-9 rounded-xl border border-[#E1EFE5] text-[#64748B] hover:text-[#0F172A] flex items-center justify-center cursor-pointer shrink-0"
+                className="w-9 h-9 rounded-xl border border-[#E1EFE5] text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FBF9] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                aria-label="Close modal"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1513,9 +1580,9 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
 
             {detailLoading || !detailData ? (
               <div className="p-6 space-y-4">
-                <div className="grid grid-cols-4 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {[0, 1, 2, 3].map((i) => (
-                    <Skeleton key={i} className="h-20 rounded-2xl" />
+                    <Skeleton key={i} className="h-28 rounded-2xl" />
                   ))}
                 </div>
                 <Skeleton className="h-44 rounded-2xl" />
@@ -1524,72 +1591,114 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
               <div className="flex-1 overflow-y-auto p-6 space-y-5">
                 {/* 4-Metric Earnings Summary */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="rounded-2xl border border-[#E1EFE5] bg-[#FAFCFB] p-3.5">
-                    <div className="text-[11px] font-medium uppercase tracking-wider text-[#94A3B8]">
-                      Gross Volume
+                  <div className="rounded-2xl border border-[#E1EFE5] bg-white p-4 flex flex-col justify-between">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#64748B] leading-snug">
+                        Gross Volume
+                      </span>
+                      <span className="w-7 h-7 rounded-lg bg-slate-100 text-[#475569] flex items-center justify-center shrink-0">
+                        <BarChart3 className="w-3.5 h-3.5" />
+                      </span>
                     </div>
-                    <div className="text-[18px] font-semibold text-[#0F172A] mt-1">
-                      {formatCurrency(detailData.earnings?.grossVolume || 0, "NGN")}
-                    </div>
-                  </div>
-                  <div className="rounded-2xl border border-[#E1EFE5] bg-[#FAFCFB] p-3.5">
-                    <div className="text-[11px] font-medium uppercase tracking-wider text-[#94A3B8]">
-                      Pro Net Earned
-                    </div>
-                    <div className="text-[18px] font-semibold text-[#009A60] mt-1">
-                      {formatCurrency(detailData.earnings?.netEarned || 0, "NGN")}
-                    </div>
-                  </div>
-                  <div className="rounded-2xl border border-[#E1EFE5] bg-[#FAFCFB] p-3.5">
-                    <div className="text-[11px] font-medium uppercase tracking-wider text-[#94A3B8]">
-                      Total Paid Out
-                    </div>
-                    <div className="text-[18px] font-semibold text-[#0F172A] mt-1">
-                      {formatCurrency(detailData.earnings?.totalPaidOut || 0, "NGN")}
+                    <div className="mt-3">
+                      <div className="text-[20px] font-semibold text-[#0F172A] leading-tight">
+                        {formatCurrency(detailData.earnings?.grossVolume || 0, "NGN")}
+                      </div>
+                      <div className="text-[12px] text-[#94A3B8] mt-1">Before fees</div>
                     </div>
                   </div>
-                  <div className="rounded-2xl border border-[#E1EFE5] bg-[#E8F5ED]/60 p-3.5">
-                    <div className="text-[11px] font-medium uppercase tracking-wider text-[#009A60]">
-                      Available Balance
+
+                  <div className="rounded-2xl border border-[#E1EFE5] bg-white p-4 flex flex-col justify-between">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#64748B] leading-snug">
+                        Pro Net Earned
+                      </span>
+                      <span className="w-7 h-7 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+                        <Wallet className="w-3.5 h-3.5" />
+                      </span>
                     </div>
-                    <div className="text-[18px] font-semibold text-[#009A60] mt-1">
-                      {formatCurrency(detailData.earnings?.availableBalance || 0, "NGN")}
+                    <div className="mt-3">
+                      <div className="text-[20px] font-semibold text-[#0F172A] leading-tight">
+                        {formatCurrency(detailData.earnings?.netEarned || 0, "NGN")}
+                      </div>
+                      <div className="text-[12px] text-[#94A3B8] mt-1">After platform share</div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-[#E1EFE5] bg-white p-4 flex flex-col justify-between">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#64748B] leading-snug">
+                        Total Paid Out
+                      </span>
+                      <span className="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                        <Landmark className="w-3.5 h-3.5" />
+                      </span>
+                    </div>
+                    <div className="mt-3">
+                      <div className="text-[20px] font-semibold text-[#0F172A] leading-tight">
+                        {formatCurrency(detailData.earnings?.totalPaidOut || 0, "NGN")}
+                      </div>
+                      <div className="text-[12px] text-[#94A3B8] mt-1">Sent to bank</div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-[#009A60]/45 bg-[#F5FAF6] p-4 flex flex-col justify-between">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#009A60] leading-snug">
+                        Available Balance
+                      </span>
+                      <span className="w-7 h-7 rounded-lg bg-[#009A60] text-white flex items-center justify-center shrink-0">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                      </span>
+                    </div>
+                    <div className="mt-3">
+                      <div className="text-[20px] font-semibold text-[#009A60] leading-tight">
+                        {formatCurrency(detailData.earnings?.availableBalance || 0, "NGN")}
+                      </div>
+                      <div className="text-[12px] text-[#009A60]/80 mt-1">Ready to withdraw</div>
                     </div>
                   </div>
                 </div>
 
-                {/* Inner Tabs */}
-                <div className="inline-flex items-center bg-[#E8F1EC]/60 border border-[#E1EFE5] p-1 rounded-xl gap-1">
-                  {(
-                    [
-                      {
-                        id: "services",
-                        label: `Services (${detailData.services?.length || 0})`,
-                      },
-                      {
-                        id: "bookings",
-                        label: `Bookings (${detailData.bookings?.length || 0})`,
-                      },
-                      {
-                        id: "payouts",
-                        label: `Payouts (${detailData.payouts?.length || 0})`,
-                      },
-                    ] as const
-                  ).map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setDetailTab(t.id)}
-                      className={cn(
-                        "px-3.5 py-1.5 rounded-lg text-[13px] transition-all cursor-pointer",
-                        detailTab === t.id
-                          ? "bg-white text-[#009A60] font-semibold shadow-xs"
-                          : "text-[#475569] font-medium hover:text-[#0F172A]",
-                      )}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
+                {/* Inner Tabs + Right Summary Count */}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="inline-flex items-center bg-[#F4F7F5] border border-[#E1EFE5] p-1 rounded-xl gap-1">
+                    {(
+                      [
+                        { id: "services", label: "Services", count: servicesCount },
+                        { id: "bookings", label: "Bookings", count: bookingsCount },
+                        { id: "payouts", label: "Payouts", count: payoutsCount },
+                      ] as const
+                    ).map((t) => {
+                      const active = detailTab === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => setDetailTab(t.id)}
+                          className={cn(
+                            "px-3.5 py-1.5 rounded-lg text-[13.5px] transition-all cursor-pointer inline-flex items-center gap-2",
+                            active
+                              ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                              : "text-[#475569] font-medium hover:text-[#0F172A]",
+                          )}
+                        >
+                          <span>{t.label}</span>
+                          <span
+                            className={cn(
+                              "px-1.5 py-0.5 rounded-md text-[11px] font-semibold leading-none",
+                              active
+                                ? "bg-[#E8F5ED] text-[#009A60]"
+                                : "bg-slate-200/70 text-[#64748B]",
+                            )}
+                          >
+                            {t.count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <span className="text-[13px] text-[#64748B]">{activeTabSummary}</span>
                 </div>
 
                 {detailTab === "services" ? (
@@ -1602,28 +1711,33 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                       {detailData.services.map((s: any) => (
                         <div
                           key={s.id}
-                          className="rounded-2xl border border-[#E1EFE5] p-4 flex items-center justify-between gap-4"
+                          className="rounded-2xl border border-[#E1EFE5] bg-white hover:border-[#009A60]/30 transition-colors p-4 flex items-center justify-between gap-4"
                         >
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="text-[15px] font-semibold text-[#0F172A]">
-                                {s.title}
-                              </span>
-                              <span className="px-2 py-0.5 rounded-full bg-[#F4F7F5] text-[#475569] text-[11px] font-medium">
-                                {s.category}
-                              </span>
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <div className="w-11 h-11 rounded-xl bg-[#E8F5ED] text-[#009A60] flex items-center justify-center shrink-0">
+                              <Flag className="w-5 h-5" />
                             </div>
-                            <p className="text-[12.5px] text-[#64748B] mt-0.5">
-                              {s.durationMinutes} min{s.description ? ` · ${s.description}` : ""}
-                            </p>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-[15px] font-semibold text-[#0F172A]">
+                                  {s.title}
+                                </span>
+                                <span className="px-2.5 py-0.5 rounded-full bg-[#F4F7F5] border border-[#E1EFE5] text-[#475569] text-[11.5px] font-medium">
+                                  {s.category}
+                                </span>
+                              </div>
+                              <p className="text-[13px] text-[#64748B] mt-0.5 line-clamp-2">
+                                {s.durationMinutes} min{s.description ? ` · ${s.description}` : ""}
+                              </p>
+                            </div>
                           </div>
                           <div className="text-right shrink-0">
-                            <div className="text-[15px] font-semibold text-[#009A60]">
+                            <div className="text-[15px] font-semibold text-[#0F172A]">
                               {formatCurrency(s.price || 0, s.currency || "NGN")}
                             </div>
                             <span
                               className={cn(
-                                "inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase",
+                                "inline-block mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold",
                                 s.isActive
                                   ? "bg-[#E8F5ED] text-[#009A60]"
                                   : "bg-slate-100 text-[#64748B]",
@@ -1714,9 +1828,25 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                 )}
               </div>
             )}
+            {/* Footer */}
+            <div className="px-6 py-4 border-t border-[#E1EFE5] bg-[#FAFCFB] flex flex-wrap items-center justify-between gap-3">
+              <p className="text-[13px] text-[#64748B]">
+                Payouts are released after each completed lesson.
+              </p>
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setDetailProId(null)}
+                  className="h-10 px-4 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#F4F7F5] text-[#334155] text-[14px] font-medium transition-colors cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Verify / Revoke Pro Confirmation Modal */}
       <ActionModal
