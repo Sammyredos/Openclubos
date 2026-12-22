@@ -1131,10 +1131,10 @@ export class AuthService implements OnModuleInit {
     const ua = String(userAgent || '');
     const plat = String(platform || '').toLowerCase();
     if (/android/i.test(ua)) {
-      return plat === 'mobile' ? 'Android · OpenClubOS Mobile' : 'Android Browser';
+      return plat === 'mobile' ? 'Android · Openclub Golf Mobile' : 'Android Browser';
     }
     if (/iphone|ipad|ios/i.test(ua)) {
-      return plat === 'mobile' ? 'iPhone · OpenClubOS Mobile' : 'iOS Safari';
+      return plat === 'mobile' ? 'iPhone · Openclub Golf Mobile' : 'iOS Safari';
     }
     if (/mac os x|macintosh/i.test(ua)) {
       if (/chrome/i.test(ua)) return 'Chrome on macOS';
@@ -1147,7 +1147,7 @@ export class AuthService implements OnModuleInit {
       if (/firefox/i.test(ua)) return 'Firefox on Windows';
       return 'Windows Browser';
     }
-    return plat === 'mobile' ? 'OpenClubOS Mobile' : 'OpenClubOS Web';
+    return plat === 'mobile' ? 'Openclub Golf Mobile' : 'Openclub Golf Web';
   }
 
   private resolveSessionLocation(
@@ -1425,7 +1425,7 @@ export class AuthService implements OnModuleInit {
       }
       if (!isMobileReq && isPlayerRole) {
         throw new ForbiddenException(
-          'Access restricted: This portal is designated for administrative accounts only. Player accounts must reset their password in the OpenClubOS mobile app.',
+          'Access restricted: This portal is designated for administrative accounts only. Player accounts must reset their password in the Openclub Golf mobile app.',
         );
       }
     }
@@ -1564,7 +1564,7 @@ export class AuthService implements OnModuleInit {
     // Enforce role isolation: players must reset in mobile app, organizers must reset in web admin portal
     if (isPlayer && !isMobileClient) {
       throw new ForbiddenException(
-        'Access restricted: Player accounts must reset their password in the OpenClubOS mobile app.',
+        'Access restricted: Player accounts must reset their password in the Openclub Golf mobile app.',
       );
     }
 
@@ -1959,7 +1959,7 @@ export class AuthService implements OnModuleInit {
         const created = await (this.prisma as any).userSession.create({
           data: {
             userId: updatedUser.id,
-            deviceName: 'OpenClubOS Mobile',
+            deviceName: 'Openclub Golf Mobile',
             platform: 'MOBILE',
             location: 'Verified Network',
           },

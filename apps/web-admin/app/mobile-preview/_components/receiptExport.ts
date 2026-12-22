@@ -122,7 +122,7 @@ export function renderReceiptCanvas(data: ReceiptExportData): HTMLCanvasElement 
   ctx.fill();
   ctx.restore();
 
-  // Brand Row: Lime tile + OpenClubOS + Status Pill
+  // Brand Row: Lime tile + Openclub Golf + Status Pill
   const padX = cardX + 60;
   let y = cardY + 64;
 
@@ -151,7 +151,7 @@ export function renderReceiptCanvas(data: ReceiptExportData): HTMLCanvasElement 
   ctx.fillStyle = "#ffffff";
   ctx.font = "700 32px Georgia, serif";
   ctx.textBaseline = "middle";
-  ctx.fillText("OpenClubOS", padX + 72, y + 20);
+  ctx.fillText("Openclub Golf", padX + 72, y + 20);
   ctx.fillStyle = "rgba(245, 241, 230, 0.65)";
   ctx.font = "600 18px system-ui, -apple-system, sans-serif";
   ctx.fillText(data.isWaitlist ? "OFFICIAL WAITLIST SLIP" : "OFFICIAL ENTRY RECEIPT", padX + 72, y + 46);
@@ -304,7 +304,7 @@ export function renderReceiptCanvas(data: ReceiptExportData): HTMLCanvasElement 
 
   ctx.fillStyle = "#0f3d2e";
   ctx.font = "700 22px system-ui, -apple-system, sans-serif";
-  ctx.fillText("Verified by OpenClubOS", padX + 68, footerY + 36);
+  ctx.fillText("Verified by Openclub Golf", padX + 68, footerY + 36);
   ctx.fillStyle = "rgba(15, 61, 46, 0.62)";
   ctx.font = "500 19px system-ui, -apple-system, sans-serif";
   ctx.fillText("Present this confirmation at tournament check-in.", padX + 68, footerY + 64);
@@ -353,7 +353,7 @@ function base64ToUint8Array(base64: string): Uint8Array {
 
 /**
  * Generates a real, self-contained binary PDF 1.4 file embedding the high-DPI
- * OpenClubOS branded receipt image (no external libraries or print popups needed).
+ * Openclub Golf branded receipt image (no external libraries or print popups needed).
  */
 export async function buildReceiptPdfBlob(data: ReceiptExportData): Promise<Blob> {
   const canvas = renderReceiptCanvas(data);

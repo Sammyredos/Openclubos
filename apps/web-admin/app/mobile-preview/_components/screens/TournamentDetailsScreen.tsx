@@ -642,7 +642,7 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                               <SolidTrophy className="w-4 h-4" />
                             </div>
                             <p className="text-sm font-semibold text-[#0f3d2e] mt-3 leading-tight">
-                              OpenClubOS Tour Partners
+                              Openclub Golf Tour Partners
                             </p>
                             <p className="text-[10px] font-bold tracking-wider text-[#1f6b4f] uppercase mt-1">
                               GOLD

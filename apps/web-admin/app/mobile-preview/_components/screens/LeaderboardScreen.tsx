@@ -961,7 +961,7 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
               titleSponsor?.name ||
               activeTournament?.organizerClub ||
               activeTournament?.clubName ||
-              "OpenClubOS Championship";
+              "Openclub Golf Championship";
             return (
               <div className="mt-4 flex items-center gap-3 rounded-2xl bg-[#f5f1e6] p-3">
                 <div className="w-12 h-12 rounded-full bg-white border border-[#0f3d2e]/10 flex items-center justify-center shrink-0 overflow-hidden p-2">

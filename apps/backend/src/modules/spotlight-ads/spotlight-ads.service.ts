@@ -546,7 +546,7 @@ export class SpotlightAdsService {
     const paymentReference = `OC_SPOT_${Date.now()}_${Math.floor(1000 + Math.random() * 9000)}`;
     const headline = clip(dto.headline || tournament.name, MAX_LENGTHS.headline, 'Club Championship');
     const subtitle = clip(
-      dto.subtitle || tournament.course?.name || tournament.club?.name || 'Register now on OpenClubOS',
+      dto.subtitle || tournament.course?.name || tournament.club?.name || 'Register now on Openclub Golf',
       MAX_LENGTHS.subtitle,
       'Register now',
     );
@@ -611,7 +611,7 @@ export class SpotlightAdsService {
                 { display_name: 'Payment Category', variable_name: 'payment_category', value: 'Spotlight Sponsorship' },
                 { display_name: 'Sponsorship Tier', variable_name: 'sponsorship_tier', value: `${tier.name} (${tier.durationDays} Days)` },
                 { display_name: 'Tournament', variable_name: 'tournament_name', value: tournament.name },
-                { display_name: 'Golf Club', variable_name: 'club_name', value: tournament.club?.name || 'OpenClubOS Club' },
+                { display_name: 'Golf Club', variable_name: 'club_name', value: tournament.club?.name || 'Openclub Golf Club' },
               ],
             },
           }),

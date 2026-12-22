@@ -521,7 +521,7 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
           const hasMoreResults = Boolean(q && allMatchedGolfers.length > displayedGolfers.length);
 
           // Populate real contacts list: (1) any real contacts picked via Web Contact Picker API
-          // matched against real DB golfers, plus (2) real OpenClubOS golfers from club & network (zero dummy data)
+          // matched against real DB golfers, plus (2) real Openclub Golf golfers from club & network (zero dummy data)
           const myClubLower = String(authenticatedPlayer?.club || "").trim().toLowerCase();
           const seenContactKeys = new Set<string>();
           let pickedContacts: Array<{ name: string; phone: string; email?: string }> = [];
@@ -730,7 +730,7 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                         Find from Contacts
                       </h3>
                       <p className="text-xs text-[#8FAEA2] mt-1 leading-snug">
-                        Connect to see who&apos;s on OpenclubOS
+                        Connect to see who&apos;s on Openclub Golf
                       </p>
                     </div>
                     <button
@@ -838,7 +838,7 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                               </div>
                               {/* Demarcation line '|' instead of dot '•' */}
                               <p className="text-[12px] font-medium text-[#64748B] truncate leading-tight mt-0.5 flex items-center">
-                                <span className="truncate">{player.club || "OpenClubOS Member"}</span>
+                                <span className="truncate">{player.club || "Openclub Golf Member"}</span>
                                 <span className="mx-1.5 text-slate-300 font-normal shrink-0">|</span>
                                 <span className="shrink-0">{formatHandicap(player.hcp, "12.0")} HCP</span>
                               </p>
@@ -1063,7 +1063,7 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                             Find Golfers
                           </h3>
                           <p className="text-[12.5px] font-normal text-[#0f3d2e]/60 leading-snug">
-                            Clubmates &amp; phone contacts on OpenClubOS
+                            Clubmates &amp; phone contacts on Openclub Golf
                           </p>
                         </div>
                       </div>
@@ -1253,7 +1253,7 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                                   </h5>
                                   <p className="text-[12px] text-[#64748B] leading-tight mt-0.5 truncate">
                                     {contact.isOnOpenclub
-                                      ? (contact.club || "OpenClubOS Member")
+                                      ? (contact.club || "Openclub Golf Member")
                                       : (contact.source || "Phone Contacts")}
                                   </p>
                                 </div>

@@ -1564,7 +1564,7 @@ export function ProfileSubPages({
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-[14px] font-bold text-[#103725] truncate">
-                        {sess.deviceName || "OpenClubOS Mobile"}
+                        {sess.deviceName || "Openclub Golf Mobile"}
                       </p>
                       <div className="flex items-center gap-1.5 mt-0.5 text-[12px] text-[#6E756F]">
                         <span
@@ -1600,7 +1600,7 @@ export function ProfileSubPages({
                   <DevicePhoneMobileIcon className="w-5 h-5" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[14px] font-bold text-[#103725]">OpenClubOS Mobile</p>
+                  <p className="text-[14px] font-bold text-[#103725]">Openclub Golf Mobile</p>
                   <div className="flex items-center gap-1.5 mt-0.5 text-[12px] text-[#6E756F]">
                     <span className="w-2 h-2 rounded-full bg-[#009A60]" />
                     <span>Active now · {authenticatedPlayer?.city || "Lagos"}</span>
@@ -1870,14 +1870,14 @@ export function ProfileSubPages({
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
                   <a
-                    href="mailto:support@openclubos.com?subject=OpenClubOS%20Mobile%20Support"
+                    href="mailto:support@openclubos.com?subject=Openclub Golf%20Mobile%20Support"
                     className="h-11 rounded-full bg-[#C3F452] text-[#0F3D27] text-[13px] font-bold flex items-center justify-center gap-1.5 no-underline"
                   >
                     <EnvelopeIcon className="w-4 h-4" />
                     <span>Email Support</span>
                   </a>
                   <a
-                    href="mailto:support@openclubos.com?subject=Issue%20Report%20-%20OpenClubOS"
+                    href="mailto:support@openclubos.com?subject=Issue%20Report%20-%20Openclub Golf"
                     className="h-11 rounded-full bg-white/10 border border-white/20 text-white text-[13px] font-semibold flex items-center justify-center gap-1.5 no-underline"
                   >
                     <FlagIcon className="w-4 h-4" />
@@ -1954,10 +1954,10 @@ export function ProfileSubPages({
           ) : (
             <section className="rounded-[24px] bg-white border border-[#EAE6DF] p-5 space-y-4 text-[13.5px] text-[#6E756F] leading-relaxed">
               <h2 className="font-serif text-[20px] font-bold text-[#0F3D27]">
-                OpenClubOS Terms &amp; Privacy
+                Openclub Golf Terms &amp; Privacy
               </h2>
               <p>
-                OpenClubOS stores your golf profile, tournament entries, WHS handicap history, and Pro coaching bookings securely in PostgreSQL. Your private contact details (email, phone, residential address) are never shared with other players.
+                Openclub Golf stores your golf profile, tournament entries, WHS handicap history, and Pro coaching bookings securely in PostgreSQL. Your private contact details (email, phone, residential address) are never shared with other players.
               </p>
               <p>
                 Your public golf identity (name, club affiliation, WHS handicap index, and attested tournament scores) is visible to club organizers and accepted golf friends according to your Privacy &amp; Visibility settings.
@@ -2177,7 +2177,7 @@ export function ProfileSubPages({
           application: created,
         });
         showToast?.(
-          "Application & documents sent to OpenClubOS Super Admin for verification.",
+          "Application & documents sent to Openclub Golf Super Admin for verification.",
           "success",
           "APPLICATION SENT",
         );
@@ -2236,7 +2236,7 @@ export function ProfileSubPages({
                   Coaching Mode Is Active
                 </h2>
                 <p className="text-[13px] text-white/75 mt-1.5 leading-relaxed">
-                  Your account has been approved by OpenClubOS Super Admin. Open Coaching Studio to manage lessons, availability, and payouts.
+                  Your account has been approved by Openclub Golf Super Admin. Open Coaching Studio to manage lessons, availability, and payouts.
                 </p>
               </div>
               <button
@@ -2263,7 +2263,7 @@ export function ProfileSubPages({
                   Application Under Review
                 </h2>
                 <p className="text-[13px] text-[#6E756F] mt-1.5 leading-relaxed">
-                  Your Pro Coaching application and verification documents have been submitted to the OpenClubOS Super Admin team. You&apos;ll receive a notification once verified.
+                  Your Pro Coaching application and verification documents have been submitted to the Openclub Golf Super Admin team. You&apos;ll receive a notification once verified.
                 </p>
               </div>
               <div className="rounded-[16px] bg-[#F4F2EC] p-4 space-y-2 text-[13px]">
@@ -2293,7 +2293,7 @@ export function ProfileSubPages({
                   Become a Verified Club Pro
                 </h2>
                 <p className="text-[12.5px] text-white/75 leading-relaxed">
-                  Submit your club affiliation and official credentials for OpenClubOS Super Admin verification.
+                  Submit your club affiliation and official credentials for Openclub Golf Super Admin verification.
                 </p>
                 {!isProAccount && (
                   <p className="text-[12px] text-[#C3F452] font-medium leading-relaxed pt-0.5">

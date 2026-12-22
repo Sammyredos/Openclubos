@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { SpotlightAdWizard } from "@/components/spotlight-ads/SpotlightAdWizard";
 
 export const metadata: Metadata = {
-  title: "Edit Spotlight Ad | OpenClubOS Admin",
+  title: "Edit Spotlight Ad | Openclub Golf Admin",
   description:
     "Update copy, schedule, targeting, or destination for an existing Home Spotlight Ad.",
 };

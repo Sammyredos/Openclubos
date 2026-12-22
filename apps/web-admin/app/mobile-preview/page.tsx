@@ -12231,8 +12231,8 @@ export default function MobilePreviewPage() {
                               }
                               openRichShare({
                                 eyebrow: "GOLF FRIEND INVITE",
-                                title: authenticatedPlayer?.name || "OpenClubOS Golfer",
-                                subtitle: authenticatedPlayer?.club || "Scan QR to connect on OpenClubOS",
+                                title: authenticatedPlayer?.name || "Openclub Golf Golfer",
+                                subtitle: authenticatedPlayer?.club || "Scan QR to connect on Openclub Golf",
                                 heroLabel: "INVITE CODE",
                                 heroValue: activeCode,
                                 qrDataUrl: qrImg,
@@ -12240,7 +12240,7 @@ export default function MobilePreviewPage() {
                                   { label: "Handicap Index", value: formatHandicap(authenticatedPlayer?.handicap) },
                                   { label: "Invite Link", value: shareUrl },
                                 ],
-                                shareText: `Hey! Add me as a golf friend on OpenClubOS (${activeCode}).`,
+                                shareText: `Hey! Add me as a golf friend on Openclub Golf (${activeCode}).`,
                                 shareUrl,
                                 fileNameBase: `OpenClubOS-QR-${activeCode}`,
                               });
@@ -12799,7 +12799,7 @@ export default function MobilePreviewPage() {
                                   <span className="w-2 h-2 rounded-full bg-[#EF4444] shrink-0 animate-pulse" />
                                 </div>
                                 <div className="text-[10px] text-slate-500 truncate font-medium">
-                                  {req.senderClub || "OpenClubOS Member"} • {formatHandicap(req.senderHcp, "20.0")} HCP
+                                  {req.senderClub || "Openclub Golf Member"} • {formatHandicap(req.senderHcp, "20.0")} HCP
                                 </div>
                                 <span className="text-[11px] text-slate-600 block mt-0.5 leading-snug">
                                   Wants to connect with you on OpenClub.
@@ -12840,7 +12840,7 @@ export default function MobilePreviewPage() {
                             golfCompetitors.find((c: any) => c.id === targetId || c.email?.toLowerCase() === targetId.toLowerCase()) ||
                             registeredPlayers.find((p: any) => p.id === targetId || p.registrationId === targetId);
                           const name = matchedCompetitor?.name || "Golfer";
-                          const club = matchedCompetitor?.club || "OpenClubOS Member";
+                          const club = matchedCompetitor?.club || "Openclub Golf Member";
                           const hcp = (matchedCompetitor as any)?.hcp || (matchedCompetitor as any)?.handicap || "20";
                           const avatar = (matchedCompetitor as any)?.avatar || (matchedCompetitor as any)?.profilePhoto;
 
@@ -13118,7 +13118,7 @@ export default function MobilePreviewPage() {
                             <span className="px-1.5 py-0.2 rounded-full bg-[#f5f1e6] text-[#1f6b4f] text-[9px] font-bold border border-[#0f3d2e]/15">Verified</span>
                           </div>
                           <p className="text-[11px] text-slate-500 font-medium truncate mt-0.5">
-                            {authenticatedPlayer?.club || "OpenClubOS Member"} • HCP {authenticatedPlayer?.handicap ?? "0.0"}
+                            {authenticatedPlayer?.club || "Openclub Golf Member"} • HCP {authenticatedPlayer?.handicap ?? "0.0"}
                           </p>
                         </div>
                       </div>

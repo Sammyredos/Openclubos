@@ -104,7 +104,7 @@ const STATE_CONFIG: Record<
     eyebrow: "SCHEDULED UPGRADE · 503",
     title: "Clubhouse maintenance",
     description:
-      "We're grooming the greens and upgrading OpenClubOS for faster Golfing. We'll be back online shortly.",
+      "We're grooming the greens and upgrading Openclub Golf for faster Golfing. We'll be back online shortly.",
     badge: "Back in ~15 mins",
     primaryLabel: "Check status",
     secondaryLabel: "Back to home",
@@ -114,9 +114,9 @@ const STATE_CONFIG: Record<
   },
   "update-required": {
     eyebrow: "NEW VERSION AVAILABLE",
-    title: "Update OpenClubOS",
+    title: "Update Openclub Golf",
     description:
-      "A newer version of OpenClubOS is required for live scoring, WHS handicap updates, and tournament check-in.",
+      "A newer version of Openclub Golf is required for live scoring, WHS handicap updates, and tournament check-in.",
     badge: "Latest build ready",
     primaryLabel: "Update now",
     secondaryLabel: "Not now",

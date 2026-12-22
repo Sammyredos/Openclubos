@@ -211,11 +211,11 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
   const visibleRounds = realRounds;
 
   const handleShareHandicap = async () => {
-    const shareText = `OpenClubOS Handicap Index: ${displayIndex} (${realRoundsCount} rounds · Best ${bestMetric})`;
+    const shareText = `Openclub Golf Handicap Index: ${displayIndex} (${realRoundsCount} rounds · Best ${bestMetric})`;
     if (typeof ctx?.openRichShare === "function") {
       ctx.openRichShare({
         eyebrow: "WHS HANDICAP INDEX",
-        title: authenticatedPlayer?.name || "OpenClubOS Golfer",
+        title: authenticatedPlayer?.name || "Openclub Golf Golfer",
         subtitle: `${realRoundsCount} Official Rounds · Best ${bestMetric}`,
         heroLabel: "HANDICAP INDEX",
         heroValue: String(displayIndex),
@@ -229,7 +229,7 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
       return;
     }
     const res = await nativeShare({
-      title: "My OpenClubOS Handicap",
+      title: "My Openclub Golf Handicap",
       text: shareText,
       dialogTitle: "Share Handicap Index",
     });

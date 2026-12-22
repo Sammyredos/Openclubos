@@ -29,7 +29,7 @@ export const DART_CODE_MAP: Record<
     splash: {
       path: "apps/mobile-app/lib/screens/splash_screen.dart",
       summary:
-        "Official OpenclubOS brand splash screen featuring the emerald golf ball & tee squircle emblem over a luminous green gradient, centralized 2-second system load bar, Precision Management tagline, and active 3-dot loading sequence.",
+        "Official Openclub Golf brand splash screen featuring the emerald golf ball & tee squircle emblem over a luminous green gradient, centralized 2-second system load bar, Precision Management tagline, and active 3-dot loading sequence.",
       snippet: `// Dart & Flutter: splash_screen.dart (Brand Splash & Launch Screen)
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -76,7 +76,7 @@ class _SplashScreenState extends State<SplashScreen> {
                       ),
                     ),
                     const SizedBox(height: 24),
-                    Text('OPENCLUBOS', style: GoogleFonts.plusJakartaSans(fontSize: 28, fontWeight: FontWeight.w700)),
+                    Text('OPENCLUB GOLF', style: GoogleFonts.plusJakartaSans(fontSize: 28, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 8),
                     Text('THE ULTIMATE GOLF ECOSYSTEM', style: GoogleFonts.plusJakartaSans(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 2.2, color: Color(0xFF009A60))),
                     const SizedBox(height: 8),
@@ -95,7 +95,7 @@ class _SplashScreenState extends State<SplashScreen> {
     landing: {
       path: "apps/mobile-app/lib/screens/landing_screen.dart",
       summary:
-        "High-conversion mobile landing screen with 3-slide editorial carousel, smooth PageView slide transitions, centered OpenclubOS branding, italic emerald headlines, dynamic pill pagination indicators, and certified SOC2/GDPR badges.",
+        "High-conversion mobile landing screen with 3-slide editorial carousel, smooth PageView slide transitions, centered Openclub Golf branding, italic emerald headlines, dynamic pill pagination indicators, and certified SOC2/GDPR badges.",
       snippet: `// Dart & Flutter: landing_screen.dart (Executive Onboarding UI)
 class LandingScreen extends StatefulWidget {
   const LandingScreen({super.key});
@@ -427,11 +427,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
               const SizedBox(height: 28),
               
-              // 8. Footer: New to OpenclubOS? Create Player Account
+              // 8. Footer: New to Openclub Golf? Create Player Account
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Text('New to OpenclubOS? ', style: TextStyle(fontSize: 13, color: Color(0xFF64748B))),
+                  const Text('New to Openclub Golf? ', style: TextStyle(fontSize: 13, color: Color(0xFF64748B))),
                   GestureDetector(
                     onTap: () => Navigator.of(context).pushNamed('/register'),
                     child: const Text('Create Player Account', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF009A60), decoration: TextDecoration.underline)),

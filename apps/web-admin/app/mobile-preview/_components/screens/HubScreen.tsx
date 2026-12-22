@@ -1022,7 +1022,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
             {/* --- 2.65 MY ROUNDS SECTION (PRESERVED ROYAL NAVY #132247 + GOLD #E5C158) --- */}
             {myRoundsSection}
 
-            {/* --- 2.75 OPENCLUBOS LIVE / SPONSORED SPOTLIGHT CARD (RESTORED ORIGINAL DESIGN) --- */}
+            {/* --- 2.75 OPENCLUB GOLF LIVE / SPONSORED SPOTLIGHT CARD (RESTORED ORIGINAL DESIGN) --- */}
             <div className="w-full px-4 pb-2.5">
               {spotlightAds.length > 0 ? (
                 <>
@@ -1161,7 +1161,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                     {/* Brand Tag + LIVE Pill */}
                     <div className="flex items-center gap-2 mb-1.5">
                       <span className="text-[11px] font-bold tracking-[0.14em] text-[#0f3d2e] uppercase">
-                        OPENCLUBOS
+                        OPENCLUB GOLF
                       </span>
                       <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[9.5px] font-bold uppercase tracking-wider bg-[#0f3d2e] text-white">
                         LIVE

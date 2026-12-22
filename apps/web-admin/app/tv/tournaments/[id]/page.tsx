@@ -430,7 +430,7 @@ function TVGroupingsContent() {
       {/* Footer */}
       <footer className="bg-[#070B14] border-t border-white/10 text-slate-400 py-3 px-10 flex items-center justify-between text-sm shrink-0">
         <div>
-          Live Pairings via <span className="text-white font-semibold">OpenClubOS</span> &bull;{" "}
+          Live Pairings via <span className="text-white font-semibold">Openclub Golf</span> &bull;{" "}
           {groups.length} {groups.length === 1 ? "Flight" : "Flights"} Scheduled
         </div>
         <div className="flex items-center gap-2">

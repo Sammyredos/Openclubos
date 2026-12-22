@@ -776,7 +776,7 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
     const isFree = Boolean(confirmedReceipt?.isFree) || entryFee <= 0;
     return {
       reference: refCode,
-      tournamentName: activeTournament.name || "OpenClubOS Tournament",
+      tournamentName: activeTournament.name || "Openclub Golf Tournament",
       dateDisplay,
       venueDisplay,
       playerName,
@@ -1383,7 +1383,7 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
                       </button>
                     </div>
                     <p className="text-[12px] text-white/65 mt-2">
-                      OpenClubOS · Tournament Entry
+                      Openclub Golf · Tournament Entry
                     </p>
                   </div>
 
@@ -1447,7 +1447,7 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
                       </button>
                     </div>
                     <p className="text-[12px] text-white/65 mt-2">
-                      OpenClubOS · Tournament Entry
+                      Openclub Golf · Tournament Entry
                     </p>
                   </div>
 
@@ -2097,7 +2097,7 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
                 <div className="px-4 py-3.5 bg-gradient-to-br from-[#0f3d2e] via-[#0d4a36] to-[#06241a] text-white">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] font-bold tracking-[0.16em] uppercase text-[#c9f26b]">
-                      OPENCLUBOS · {receiptFormat === "pdf" ? "A4 PDF" : "HD PNG"}
+                      OPENCLUB GOLF · {receiptFormat === "pdf" ? "A4 PDF" : "HD PNG"}
                     </span>
                     <span
                       className={`text-[9.5px] font-bold tracking-[0.12em] uppercase px-2 py-0.5 rounded-full ${

@@ -424,14 +424,14 @@ export interface NativeShareOptions {
 export type NativeShareResult = "shared" | "copied" | "cancelled" | "failed";
 
 /**
- * Unified share helper for OpenClubOS Mobile:
+ * Unified share helper for Openclub Golf Mobile:
  * 1. On Capacitor (Android & iOS), invokes the native @capacitor/share system Share Sheet.
  * 2. On Mobile/Desktop Web, invokes navigator.share (with file support when available).
  * 3. Falls back reliably to clipboard copy on browsers without native share support.
  */
 export async function nativeShare(options: NativeShareOptions): Promise<NativeShareResult> {
   if (typeof window === "undefined") return "failed";
-  const title = options.title?.trim() || "OpenClubOS";
+  const title = options.title?.trim() || "Openclub Golf";
   const text = options.text?.trim() || "";
   const url = options.url?.trim() || undefined;
   const dialogTitle = options.dialogTitle?.trim() || title;

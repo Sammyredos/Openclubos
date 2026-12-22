@@ -553,15 +553,15 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
           { label: "Home Club", value: homeClub },
           { label: "Invite Code", value: code },
         ],
-        shareText: `${displayName} (${homeClub}) · HCP ${hcpDisplay} on OpenClubOS`,
+        shareText: `${displayName} (${homeClub}) · HCP ${hcpDisplay} on Openclub Golf`,
         shareUrl,
         fileNameBase: `OpenClubOS-${code}`,
       });
       return;
     }
     const res = await nativeShare({
-      title: `${displayName} · OpenClubOS Golf Profile`,
-      text: `${displayName} (${homeClub}) · HCP ${hcpDisplay} on OpenClubOS`,
+      title: `${displayName} · Openclub Golf Golf Profile`,
+      text: `${displayName} (${homeClub}) · HCP ${hcpDisplay} on Openclub Golf`,
       url: shareUrl,
       dialogTitle: `Share ${displayName}'s Profile`,
     });

@@ -2203,7 +2203,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
       hardCapApplied: whsResult.hardCapApplied,
       esrApplied,
       esrAdjustment: latestEsrAdjustment,
-      club: user.club?.name || 'OpenClubOS Member',
+      club: user.club?.name || 'Openclub Golf Member',
       strokeAllocation,
       indexTrend,
       recentRounds: calculatedRounds.slice(0, 20),

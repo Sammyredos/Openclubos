@@ -646,7 +646,7 @@ export function MyFriendsScreen({ ctx }: { ctx: any }) {
                                     id: friend.id,
                                     name: friend.name,
                                     avatar: friend.avatar || friend.profilePhoto,
-                                    club: friend.club || "OpenClubOS Member",
+                                    club: friend.club || "Openclub Golf Member",
                                     hcp: friend.hcp || "12.0",
                                   });
                                   switchScreen("chat");
@@ -688,7 +688,7 @@ export function MyFriendsScreen({ ctx }: { ctx: any }) {
                         <p className="text-xs text-[#64748B] max-w-[270px] mx-auto mb-5 leading-relaxed">
                           {mq
                             ? "Try searching with a different name or ID."
-                            : "Connect with golfers on OpenclubOS to track rounds, view leaderboards, and schedule matches."}
+                            : "Connect with golfers on Openclub Golf to track rounds, view leaderboards, and schedule matches."}
                         </p>
                         <button
                           type="button"

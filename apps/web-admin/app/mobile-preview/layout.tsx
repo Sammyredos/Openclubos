@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 export const metadata: Metadata = {
   title: "Mobile App Preview",
-  description: "Interactive preview of the OpenClubOS golfer mobile experience.",
+  description: "Interactive preview of the Openclub Golf golfer mobile experience.",
 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {

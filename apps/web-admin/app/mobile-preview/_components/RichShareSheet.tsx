@@ -152,7 +152,7 @@ async function buildBrandedSharePng(
   ctx.fill();
   ctx.fillStyle = "#0f3d2e";
   ctx.font = "800 22px 'TikTok Sans Variable', 'TikTok Sans', system-ui, sans-serif";
-  ctx.fillText("OPENCLUBOS", 160, 158);
+  ctx.fillText("OPENCLUB GOLF", 160, 158);
 
   // Eyebrow
   ctx.fillStyle = "rgba(201, 242, 107, 0.9)";
@@ -226,7 +226,7 @@ async function buildBrandedSharePng(
   // Footer
   ctx.fillStyle = "rgba(245, 241, 230, 0.55)";
   ctx.font = "500 22px 'TikTok Sans Variable', 'TikTok Sans', system-ui, sans-serif";
-  ctx.fillText("Shared via OpenClubOS · Golf Operating System", 120, H - 120);
+  ctx.fillText("Shared via Openclub Golf · Golf Operating System", 120, H - 120);
 
   const dataUrl = canvas.toDataURL("image/png", 0.95);
   const blob = await new Promise<Blob>((resolve) => {

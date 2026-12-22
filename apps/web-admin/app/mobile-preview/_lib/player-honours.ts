@@ -388,7 +388,7 @@ export function computePlayerHonours(input: ComputeHonoursInput): HonourItem[] {
       category: "holes",
       icon: Star,
       title: "Hole-in-One",
-      subtitle: hasHoleInOne ? "Recorded on OpenClubOS" : "Ace any par 3",
+      subtitle: hasHoleInOne ? "Recorded on Openclub Golf" : "Ace any par 3",
       unlocked: hasHoleInOne,
     },
 

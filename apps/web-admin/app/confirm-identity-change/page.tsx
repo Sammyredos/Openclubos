@@ -45,7 +45,7 @@ function ConfirmIdentityChangeInner() {
       .catch(() => {
         if (!active) return;
         setState("error");
-        setMessage("Unable to reach OpenClubOS servers. Please try again.");
+        setMessage("Unable to reach Openclub Golf servers. Please try again.");
       });
     return () => {
       active = false;
@@ -86,7 +86,7 @@ function ConfirmIdentityChangeInner() {
         </div>
 
         <p className="text-[12px] text-[#94A3B8] pt-2">
-          You can safely close this page and return to the OpenClubOS mobile app.
+          You can safely close this page and return to the Openclub Golf mobile app.
         </p>
       </div>
     </div>

@@ -1104,7 +1104,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
 
       if (isNative || canWebShareFile) {
         const res = await nativeShare({
-          title: `Coaching Receipt · ${confirmedBooking.bookingCode || "OpenClubOS"}`,
+          title: `Coaching Receipt · ${confirmedBooking.bookingCode || "Openclub Golf"}`,
           text: `${receiptData.tournamentName} · ${receiptData.amountDisplay}`,
           dialogTitle: "Share Coaching Receipt",
           files: [file],
@@ -1994,7 +1994,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                         </button>
                       </div>
                       <p className="text-[12px] text-white/65 mt-2">
-                        OpenClubOS · Pro Coaching Booking
+                        Openclub Golf · Pro Coaching Booking
                       </p>
                     </div>
                     <div className="mt-4 flex items-center justify-between rounded-xl bg-[#f5f1e6] px-4 py-3 text-[13.5px]">
@@ -2052,7 +2052,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                         </button>
                       </div>
                       <p className="text-[12px] text-white/65 mt-2">
-                        OpenClubOS · Pro Coaching Booking
+                        Openclub Golf · Pro Coaching Booking
                       </p>
                     </div>
                     <p className="text-[12.5px] text-[#0f3d2e]/60 text-center leading-relaxed">

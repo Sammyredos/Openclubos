@@ -41,14 +41,14 @@ export class EmailService {
   }
 
   // ────────────────────────────────────────────────────────────────
-  // Shared layout helpers (OpenClubOS Light Emerald Email Template · TikTok Sans)
+  // Shared layout helpers (Openclub Golf Light Emerald Email Template · TikTok Sans)
   // ────────────────────────────────────────────────────────────────
 
   private wrap(
     title: string,
     body: string,
     _gradient = '#009A60, #008754',
-    categoryTag = 'OPENCLUBOS UPDATE',
+    categoryTag = 'OPENCLUB GOLF UPDATE',
   ): string {
     const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
     const fontStack =
@@ -87,7 +87,7 @@ export class EmailService {
                                 <span style="color: #009A60; font-size: 16px; line-height: 36px; font-weight: 800;">&#9873;</span>
                               </td>
                               <td style="padding-left: 10px; font-size: 17px; font-weight: 800; letter-spacing: -0.3px; color: #111827;">
-                                Openclub<span style="color: #009A60;">OS</span>
+                                Openclub 
                               </td>
                             </tr>
                           </table>
@@ -121,7 +121,7 @@ export class EmailService {
                   <td style="padding: 28px 32px 32px 32px;">
                     <div style="border-top: 1px solid #E1EFE5; padding-top: 24px; font-size: 15px; line-height: 1.6; color: #64748B;">
                       <p style="margin: 0;">See you on the course,</p>
-                      <p style="margin: 4px 0 0 0; font-weight: 700; color: #111827;">The OpenClubOS team</p>
+                      <p style="margin: 4px 0 0 0; font-weight: 700; color: #111827;">The Openclub Golf team</p>
                     </div>
                   </td>
                 </tr>
@@ -135,7 +135,7 @@ export class EmailService {
                       <span style="color: #94A3B8; padding: 0 8px;">&bull;</span>
                       <a href="${frontendUrl}" style="color: #64748B; text-decoration: none;">Unsubscribe</a>
                     </p>
-                    <p style="margin: 0 0 4px 0; font-size: 12px; color: #94A3B8; font-weight: 500;">OpenClubOS &middot; Lagos, Nigeria</p>
+                    <p style="margin: 0 0 4px 0; font-size: 12px; color: #94A3B8; font-weight: 500;">Openclub Golf &middot; Lagos, Nigeria</p>
                     <p style="margin: 0; font-size: 11.5px; line-height: 1.5; color: #94A3B8;">This email was sent automatically from OpenClubOS. Please do not reply directly to this address.</p>
                   </td>
                 </tr>
@@ -299,11 +299,11 @@ export class EmailService {
   ): Promise<EmailResult> {
     const recipientName = await this.getRecipientName(to, firstName);
     const html = this.wrap(
-      'Welcome to OpenClubOS',
+      'Welcome to Openclub Golf',
       `
       ${this.p(`Dear <strong>${recipientName}</strong>,`)}
-      ${this.p('Welcome to OpenClubOS! We are thrilled to have you join our premier platform for golf tournament management and player engagement.')}
-      ${this.p('Your account has been successfully created and is now active. OpenClubOS is designed to elevate your golfing experience by providing a central hub for all your tournament needs.')}
+      ${this.p('Welcome to Openclub Golf! We are thrilled to have you join our premier platform for golf tournament management and player engagement.')}
+      ${this.p('Your account has been successfully created and is now active. Openclub Golf is designed to elevate your golfing experience by providing a central hub for all your tournament needs.')}
       ${this.h2('What you can do next:')}
       ${this.list([
         '<strong>Browse Tournaments:</strong> Discover and register for upcoming exclusive events.',
@@ -313,12 +313,12 @@ export class EmailService {
       ${verifyUrl ? this.p('To ensure the security of your account and to receive important updates, please verify your email address by clicking the button below.') : ''}
       ${verifyUrl ? this.button('Verify Email Address', verifyUrl) : ''}
       ${this.p('If you have any questions or require assistance navigating the platform, our support team is always ready to help.')}
-      ${this.p('Best regards,<br/><strong>The OpenClubOS Team</strong>')}
+      ${this.p('Best regards,<br/><strong>The Openclub Golf Team</strong>')}
     `,
     );
     return this.send(
       to,
-      'Welcome to OpenClubOS',
+      'Welcome to Openclub Golf',
       html,
       `Welcome email sent to ${to}`,
     );
@@ -348,7 +348,7 @@ export class EmailService {
 
     return this.send(
       to,
-      'Action Required: Verify your OpenClubOS email',
+      'Action Required: Verify your Openclub Golf email',
       html,
       `Email verification sent to ${to}`,
     );
@@ -378,13 +378,13 @@ export class EmailService {
       </table>
       ${verifyUrl ? this.p(`Or click here to verify on the web: <a href="${verifyUrl}" style="color: #059669; text-decoration: underline;">${verifyUrl}</a>`) : ''}
       ${this.infoBox('<strong>⏱ Expires in 10 minutes:</strong> This verification code will expire after 10 minutes. If you did not initiate this registration, you can safely ignore this email.', '#f0fdf4', '#bbf7d0', '#166534')}
-      ${this.p('Best regards,<br/><strong>The OpenClubOS Tournament Committee</strong>')}
+      ${this.p('Best regards,<br/><strong>The Openclub Golf Tournament Committee</strong>')}
     `,
     );
 
     return this.send(
       to,
-      `${otpCode} is your OpenClubOS verification code`,
+      `${otpCode} is your Openclub Golf verification code`,
       html,
       `Email verification OTP sent to ${to}`,
     );
@@ -401,7 +401,7 @@ export class EmailService {
       'Admin Sign-In Security Code',
       `
       ${this.p(`Hello <strong>${recipientName}</strong>,`)}
-      ${this.p(`A sign-in attempt was made to your OpenClubOS <strong>${roleLabel}</strong> account. Enter the 6-digit verification code below to complete your sign-in:`)}
+      ${this.p(`A sign-in attempt was made to your Openclub Golf <strong>${roleLabel}</strong> account. Enter the 6-digit verification code below to complete your sign-in:`)}
       <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin: 28px 0;">
         <tr>
           <td align="center">
@@ -413,13 +413,13 @@ export class EmailService {
         </tr>
       </table>
       ${this.infoBox('<strong>⏱ Expires in 10 minutes:</strong> Never share this code with anyone. If you did not try to sign in, please reset your password immediately.', '#fef2f2', '#fecaca', '#991b1b')}
-      ${this.p('Best regards,<br/><strong>OpenClubOS Security</strong>')}
+      ${this.p('Best regards,<br/><strong>Openclub Golf Security</strong>')}
     `,
     );
 
     return this.send(
       to,
-      `${otpCode} is your OpenClubOS Admin sign-in code`,
+      `${otpCode} is your Openclub Golf Admin sign-in code`,
       html,
       `Admin 2FA login OTP sent to ${to}`,
     );
@@ -468,13 +468,13 @@ export class EmailService {
         </tr>
       </table>
       ${this.infoBox('<strong>⏱ Expires in 24 hours:</strong> If you did not request this change, click <strong>Reject Request</strong> or ignore this email — your existing profile details will remain unchanged.', '#f0fdf4', '#bbf7d0', '#166534')}
-      ${this.p('Best regards,<br/><strong>OpenClubOS Security</strong>')}
+      ${this.p('Best regards,<br/><strong>Openclub Golf Security</strong>')}
     `,
     );
 
     return this.send(
       to,
-      `Confirm your OpenClubOS ${changes.map((c) => c.label).join(' / ')} update`,
+      `Confirm your Openclub Golf ${changes.map((c) => c.label).join(' / ')} update`,
       html,
       `Identity change confirmation email sent to ${to}`,
     );
@@ -492,10 +492,10 @@ export class EmailService {
   ): Promise<EmailResult> {
     const recipientName = await this.getRecipientName(to, firstName);
     const html = this.wrap(
-      'Welcome to OpenClubOS',
+      'Welcome to Openclub Golf',
       `
       ${this.p(`Dear <strong>${recipientName}</strong>,`)}
-      ${this.p(`Welcome to OpenClubOS! We are thrilled to have your organization, <strong>${clubName}</strong>, join our premier platform for golf tournament management.`)}
+      ${this.p(`Welcome to Openclub Golf! We are thrilled to have your organization, <strong>${clubName}</strong>, join our premier platform for golf tournament management.`)}
       ${this.p('Your administrative account has been successfully created and is now active.')}
       ${this.h2('What you can do next:')}
       ${this.list([
@@ -506,12 +506,12 @@ export class EmailService {
       ${verifyUrl ? this.p('To ensure the security of your account and to receive important updates, please verify your email address by clicking the button below.') : ''}
       ${verifyUrl ? this.button('Verify Email Address', verifyUrl) : ''}
       ${this.p('If you have any questions or require assistance navigating the platform, our support team is always ready to help.')}
-      ${this.p('Best regards,<br/><strong>The OpenClubOS Team</strong>')}
+      ${this.p('Best regards,<br/><strong>The Openclub Golf Team</strong>')}
     `,
     );
     return this.send(
       to,
-      'Welcome to OpenClubOS (Club Admin)',
+      'Welcome to Openclub Golf (Club Admin)',
       html,
       `Club Admin welcome email sent to ${to}`,
     );
@@ -543,8 +543,8 @@ export class EmailService {
         'Reset Your Password',
         `
         ${this.p('Hello,')}
-        ${this.p('We received a request to reset the password associated with your <strong>OpenClubOS Mobile</strong> competitor account. Tap the button below on your mobile device to open the OpenClubOS app and establish your new password.')}
-        ${this.button('Open in OpenClubOS App', actionUrl, '#009A60')}
+        ${this.p('We received a request to reset the password associated with your <strong>Openclub Golf Mobile</strong> competitor account. Tap the button below on your mobile device to open the Openclub Golf app and establish your new password.')}
+        ${this.button('Open in Openclub Golf App', actionUrl, '#009A60')}
         ${this.p('For security purposes, this link will expire in 5 minutes and can only be used once.')}
         ${this.p(`<span style="color: #64748B; font-size: 13px;">Opening on a computer or browser? You can also reset via our web simulator: <a href="${resetUrl}" style="color: #009A60; text-decoration: underline; font-weight: 600;">Open Web Simulator</a></span>`)}
         ${this.infoBox('<strong>Security Notice:</strong> If you did not request a password reset, you can safely ignore this email. Your golfer account remains secure.', '#fef2f2', '#fecaca', '#991b1b')}
@@ -553,7 +553,7 @@ export class EmailService {
       );
       return this.send(
         to,
-        'Reset Your Password — OpenClubOS Mobile App',
+        'Reset Your Password — Openclub Golf Mobile App',
         html,
         `Password reset email sent to ${to} (Mobile App)`,
       );
@@ -564,7 +564,7 @@ export class EmailService {
       'Password Reset Request',
       `
       ${this.p('Hello,')}
-      ${this.p('We received a request to reset the password associated with your <strong>OpenClubOS Administrative</strong> account. Please proceed by clicking the button below to set a new password on the web portal.')}
+      ${this.p('We received a request to reset the password associated with your <strong>Openclub Golf Administrative</strong> account. Please proceed by clicking the button below to set a new password on the web portal.')}
       ${this.button('Reset My Password', resetUrl, '#2563eb')}
       ${this.p('For security purposes, this link will expire in 5 minutes and can only be used once.')}
       ${this.infoBox('<strong>Security Notice:</strong> If you did not request a password reset, you can safely ignore this email. Your administrative account will remain unchanged and secure.', '#fef2f2', '#fecaca', '#991b1b')}
@@ -573,7 +573,7 @@ export class EmailService {
     );
     return this.send(
       to,
-      'Password Reset Request — OpenClubOS Admin Portal',
+      'Password Reset Request — Openclub Golf Admin Portal',
       html,
       `Password reset email sent to ${to} (Web Admin)`,
     );
@@ -654,7 +654,7 @@ export class EmailService {
       
       ${this.h2('Important Next Steps')}
       ${this.list([
-        'Log in to your OpenClubOS dashboard to view the official schedule and venue details.',
+        'Log in to your Openclub Golf dashboard to view the official schedule and venue details.',
         'Review your handicap index to ensure it is accurate and up-to-date prior to the event.',
         'Keep an eye on your email for final tee time allocations and groupings, which will be published closer to the tournament date.',
       ])}
@@ -691,7 +691,7 @@ export class EmailService {
       
       ${this.infoBox('If you believe this decision was made in error or if you require further clarification, please reach out to the tournament organizers directly. We apologize for any disappointment this may cause.', '#fef2f2', '#fecaca', '#991b1b')}
       
-      ${this.p('We hope to welcome you to future events on the OpenClubOS platform.')}
+      ${this.p('We hope to welcome you to future events on the Openclub Golf platform.')}
       ${this.p(`Sincerely,<br/><strong>${organizerName || 'The Tournament Team'}</strong>`)}
     `,
       '#991b1b, #7f1d1d',
@@ -777,7 +777,7 @@ export class EmailService {
       ])}
       
       ${this.p('Please retain this receipt for your records. If you require a formal invoice for accounting purposes, you can download it directly from your player dashboard.')}
-      ${this.p('Thank you,<br/><strong>OpenClubOS Billing</strong>')}
+      ${this.p('Thank you,<br/><strong>Openclub Golf Billing</strong>')}
     `,
       '#0f766e, #0f766e',
     );
@@ -855,7 +855,7 @@ export class EmailService {
       
       ${this.infoBox('⛳ <strong>Play is now active.</strong> Please ensure you are aware of your tee time and grouping. Late arrivals may be subject to penalty or disqualification according to the rules of golf.', '#eff6ff', '#bfdbfe', '#1e40af')}
       
-      ${this.p('Live scoring is now enabled on the platform. We encourage you to input your scores progressively via the OpenClubOS mobile interface to keep the live leaderboard updated for all participants and spectators.')}
+      ${this.p('Live scoring is now enabled on the platform. We encourage you to input your scores progressively via the Openclub Golf mobile interface to keep the live leaderboard updated for all participants and spectators.')}
       
       ${this.p('Play well and enjoy the competition.')}
       ${this.p(`Best regards,<br/><strong>${organizerName || 'The Tournament Team'}</strong>`)}
@@ -990,7 +990,7 @@ export class EmailService {
       'Administrative Access Granted',
       `
       ${this.p(`Dear ${recipientName},`)}
-      ${this.p(`An administrative profile has been provisioned for you to manage the organization: <strong>${clubName}</strong> on the OpenClubOS platform.`)}
+      ${this.p(`An administrative profile has been provisioned for you to manage the organization: <strong>${clubName}</strong> on the Openclub Golf platform.`)}
       
       ${this.p('You now have authorized access to manage tournaments, oversee player registrations, and configure organizational settings.')}
       
@@ -1027,7 +1027,7 @@ export class EmailService {
       'Account Access Suspended',
       `
       ${this.p(`Dear ${recipientName},`)}
-      ${this.p(`This is a formal notification that your access to <strong>${clubName}</strong> via the OpenClubOS platform has been suspended.`)}
+      ${this.p(`This is a formal notification that your access to <strong>${clubName}</strong> via the Openclub Golf platform has been suspended.`)}
       
       ${this.infoBox('🚫 <strong>Account Suspended</strong><br/>You will no longer be able to log in, register for events, or view club-specific data.', '#fef2f2', '#fecaca', '#991b1b')}
       
@@ -1084,10 +1084,10 @@ export class EmailService {
   ): Promise<EmailResult> {
     const recipientName = await this.getRecipientName(to, firstName);
     const html = this.wrap(
-      'Your OpenClubOS Account',
+      'Your Openclub Golf Account',
       `
       ${this.p(`Dear <strong>${recipientName}</strong>,`)}
-      ${this.p('An official player account has been provisioned for you on the OpenClubOS platform by a tournament administrator.')}
+      ${this.p('An official player account has been provisioned for you on the Openclub Golf platform by a tournament administrator.')}
       
       ${this.p('This account will serve as your central hub for managing event registrations, tracking your scores, and maintaining your official handicap.')}
       
@@ -1100,12 +1100,12 @@ export class EmailService {
       ${this.infoBox('🔒 <strong>Security Requirement:</strong><br/>For your protection, you must update your password immediately after logging in for the first time.', '#fffbeb', '#fde68a', '#92400e')}
       
       ${this.p('We look forward to seeing you on the leaderboard.')}
-      ${this.p('Best regards,<br/><strong>The OpenClubOS Team</strong>')}
+      ${this.p('Best regards,<br/><strong>The Openclub Golf Team</strong>')}
     `,
     );
     return this.send(
       to,
-      'Your OpenClubOS Player Account',
+      'Your Openclub Golf Player Account',
       html,
       `Member created email sent to ${to}`,
     );
@@ -1123,7 +1123,7 @@ export class EmailService {
   ): Promise<EmailResult> {
     const recipientName = await this.getRecipientName(to, firstName);
     const html = this.wrap(
-      'Welcome to OpenClubOS as a Marker',
+      'Welcome to Openclub Golf as a Marker',
       `
       ${this.p(`Dear <strong>${recipientName}</strong>,`)}
       ${this.p('You have been added as a Marker for a tournament on OpenClubOS.')}
@@ -1148,7 +1148,7 @@ export class EmailService {
       'Important Security Alert',
       `
       ${this.p(`Dear ${recipientName},`)}
-      ${this.p('Our automated security systems have detected a critical event regarding your OpenClubOS account.')}
+      ${this.p('Our automated security systems have detected a critical event regarding your Openclub Golf account.')}
       
       ${this.h2('Detected Activity')}
       ${this.infoBox(`⚠️ <strong>${action}</strong>`, '#fef2f2', '#fecaca', '#991b1b')}
@@ -1186,7 +1186,7 @@ export class EmailService {
       
       ${updateDetails ? this.infoBox('<strong>Update Details:</strong><br/>' + updateDetails, '#f3f4f6', '#e5e7eb', '#1f2937') : ''}
       
-      ${this.p('Please log in to your OpenClubOS account to view the full updated tournament details, tee times, and guidelines.')}
+      ${this.p('Please log in to your Openclub Golf account to view the full updated tournament details, tee times, and guidelines.')}
       ${this.p('If you have any questions, please reach out to the tournament organizers directly.')}
       ${this.p(`Best regards,<br/><strong>${organizerName || 'The Tournament Team'}</strong>`)}
     `,
@@ -1370,7 +1370,7 @@ export class EmailService {
     );
     return this.send(
       to,
-      `You're invited to manage ${clubName} on OpenClubOS (Link expires in ${expiresIn})`,
+      `You're invited to manage ${clubName} on Openclub Golf (Link expires in ${expiresIn})`,
       html,
       `Manager invite email sent to ${to} for ${clubName}`,
     );
@@ -1399,7 +1399,7 @@ export class EmailService {
 
       ${this.p(`If the button doesn't work, you can copy and paste this link into your browser:<br/><a href="${inviteUrl}" style="color: #10b981; word-break: break-all;">${inviteUrl}</a>`)}
       ${this.p('See you on the green!')}
-      ${this.p(`Best regards,<br/><strong>${clubName} & OpenClubOS</strong>`)}
+      ${this.p(`Best regards,<br/><strong>${clubName} & Openclub Golf</strong>`)}
     `,
       '#10b981, #059669',
     );
@@ -1478,7 +1478,7 @@ export class EmailService {
       </div>
 
       ${this.button('View Financial Ledger', `${frontendUrl}/organizer-admin/payments/withdrawals`, '#15803d')}
-      ${this.p(`Best regards,<br/><strong>OpenClubOS Financial Operations</strong>`)}
+      ${this.p(`Best regards,<br/><strong>Openclub Golf Financial Operations</strong>`)}
       `,
       '#15803d, #166534',
     );
@@ -1567,7 +1567,7 @@ export class EmailService {
       </div>
 
       ${this.button('View Wallet & Payout History', `${frontendUrl}/organizer-admin/payments/withdrawals`, '#15803d')}
-      ${this.p(`Best regards,<br/><strong>OpenClubOS Financial Operations</strong>`)}
+      ${this.p(`Best regards,<br/><strong>Openclub Golf Financial Operations</strong>`)}
       `,
       '#15803d, #047857',
     );
@@ -1626,7 +1626,7 @@ export class EmailService {
       </table>
 
       ${this.button('Update Details & Re-Submit', `${frontendUrl}/organizer-admin/payments/withdrawals`, '#15803d')}
-      ${this.p(`Best regards,<br/><strong>OpenClubOS Financial Operations</strong>`)}
+      ${this.p(`Best regards,<br/><strong>Openclub Golf Financial Operations</strong>`)}
       `,
       '#dc2626, #b91c1c',
     );
@@ -1664,7 +1664,7 @@ export class EmailService {
       : `Hello <strong>${recipient}</strong>, your Verified Club Pro coaching status at <strong>${clubName}</strong> has been revoked/paused by an administrator.`;
 
     const detailsText = isVerified
-      ? `You now have full access to <strong>My Coaching Studio</strong> in the OpenClubOS mobile app. You can publish coaching services, set your weekly availability, accept paid bookings from players across all divisions, and request payouts.`
+      ? `You now have full access to <strong>My Coaching Studio</strong> in the Openclub Golf mobile app. You can publish coaching services, set your weekly availability, accept paid bookings from players across all divisions, and request payouts.`
       : `Your coaching services are currently hidden from new player bookings. Any existing confirmed lessons remain intact. Please contact your club administrator if you have questions.`;
 
     const html = this.wrap(
@@ -1690,7 +1690,7 @@ export class EmailService {
         </tr>
       </table>
       ${isVerified ? this.button('Open My Coaching Studio', `${frontendUrl}/mobile-preview`, '#009A60') : ''}
-      ${this.p(`Best regards,<br/><strong>The OpenClubOS Team</strong>`)}
+      ${this.p(`Best regards,<br/><strong>The Openclub Golf Team</strong>`)}
       `,
       isVerified ? '#065f46, #047857' : '#b45309, #92400e',
     );

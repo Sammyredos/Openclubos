@@ -352,7 +352,7 @@ export default function OrganizerSpotlightAdsPage() {
                       No Spotlight campaigns yet
                     </p>
                     <p className="text-[14px] text-[#64748B] mt-1 max-w-md mx-auto">
-                      Sponsor an upcoming tournament to pin it on the OpenClubOS mobile app Home &amp; Discover Spotlight carousel.
+                      Sponsor an upcoming tournament to pin it on the Openclub Golf mobile app Home &amp; Discover Spotlight carousel.
                     </p>
                   </td>
                 </tr>

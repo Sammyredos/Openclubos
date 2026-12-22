@@ -925,7 +925,7 @@ export default function OrganizerClubPlayersPage() {
         }
         description={
           confirmAction?.type === "REMOVE_CLUB"
-            ? "This player will be detached from your golf club roster. Their OpenClubOS account and tournament history remain intact."
+            ? "This player will be detached from your golf club roster. Their Openclub Golf account and tournament history remain intact."
             : confirmAction?.type === "SUSPEND"
               ? "The player will temporarily lose access to register for new club tournaments until reactivated."
               : "The player will immediately regain full active access to your club."

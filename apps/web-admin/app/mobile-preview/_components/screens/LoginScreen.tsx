@@ -378,10 +378,10 @@ export function LoginScreen({ ctx }: { ctx: any }) {
               </div>
             </div>
 
-            {/* 7. Footer: "New to OpenclubOS? Create Player Account" */}
+            {/* 7. Footer: "New to Openclub Golf? Create Player Account" */}
             <div className="w-full max-w-sm mx-auto text-center pt-8 pb-1 mt-auto">
               <span className="text-[13px] text-[#64748B] font-normal">
-                New to OpenclubOS?{" "}
+                New to Openclub Golf?{" "}
               </span>
               <button
                 type="button"

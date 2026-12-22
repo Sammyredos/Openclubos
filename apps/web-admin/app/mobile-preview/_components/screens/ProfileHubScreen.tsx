@@ -298,7 +298,7 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
     const shareUrl = `${getAppOrigin()}/invite/${code}`;
     if (typeof ctx?.openRichShare === "function") {
       ctx.openRichShare({
-        eyebrow: "OPENCLUBOS GOLFER PROFILE",
+        eyebrow: "OPENCLUB GOLF GOLFER PROFILE",
         title: displayName,
         subtitle: homeClub,
         heroLabel: "HANDICAP INDEX",
@@ -307,15 +307,15 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
           { label: "Home Club", value: homeClub },
           { label: "Invite Code", value: code },
         ],
-        shareText: `Connect with ${displayName} (${homeClub} · HCP ${hcpText}) on OpenClubOS!`,
+        shareText: `Connect with ${displayName} (${homeClub} · HCP ${hcpText}) on Openclub Golf!`,
         shareUrl,
         fileNameBase: `OpenClubOS-Profile-${code}`,
       });
       return;
     }
     const res = await nativeShare({
-      title: `${displayName} · OpenClubOS Profile`,
-      text: `Connect with ${displayName} (${homeClub} · HCP ${hcpText}) on OpenClubOS!`,
+      title: `${displayName} · Openclub Golf Profile`,
+      text: `Connect with ${displayName} (${homeClub} · HCP ${hcpText}) on Openclub Golf!`,
       url: shareUrl,
       dialogTitle: "Share Your Golf Profile",
     });
@@ -735,7 +735,7 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
             <span>Sign Out</span>
           </button>
           <p className="text-center text-[12px] text-[#8A8E88] pb-2">
-            OpenClubOS Mobile · v1.0.0
+            Openclub Golf Mobile · v1.0.0
           </p>
         </div>
       </div>

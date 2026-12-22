@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "System Health & Module Monitor | OpenClubOS Super Admin",
+  title: "System Health & Module Monitor | Openclub Golf Super Admin",
   description:
-    "Live diagnostics, latency metrics, and automated incident alerts across all OpenClubOS platform modules.",
+    "Live diagnostics, latency metrics, and automated incident alerts across all Openclub Golf platform modules.",
 };
 
 export default function SuperAdminSystemHealthLayout({

@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.openclubos.mobile',
-  appName: 'OpenClubOS',
+  appName: 'Openclub Golf',
   webDir: 'www',
   server: {
     androidScheme: 'https',

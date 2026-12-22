@@ -126,9 +126,9 @@ async function bootstrap() {
     process.env.ENABLE_SWAGGER === 'true'
   ) {
     const config = new DocumentBuilder()
-      .setTitle('OpenclubOS REST API')
+      .setTitle('Openclub Golf REST API')
       .setDescription(
-        'OpenclubOS tournament management, real-time leaderboard, purse payouts, and golfer networking backend API.',
+        'Openclub Golf tournament management, real-time leaderboard, purse payouts, and golfer networking backend API.',
       )
       .setVersion('1.0.0')
       .addBearerAuth(

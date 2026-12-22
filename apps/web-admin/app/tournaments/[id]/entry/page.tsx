@@ -496,7 +496,7 @@ export default function ExternalTournamentEntryPage() {
             </div>
             <div className="leading-tight">
               <div className="text-[16px] font-semibold text-[#0F172A] tracking-tight">
-                OpenClub<span className="text-[#009A60]">OS</span>
+                Openclub 
               </div>
               <p className="text-[10px] tracking-[0.16em] font-semibold uppercase text-[#94A3B8]">
                 TOURNAMENT ENTRY
@@ -660,7 +660,7 @@ export default function ExternalTournamentEntryPage() {
                     className="h-11 px-5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium inline-flex items-center gap-2 transition-colors no-underline"
                   >
                     <Smartphone className="w-4 h-4" />
-                    <span>Download OpenClubOS App</span>
+                    <span>Download Openclub Golf App</span>
                   </Link>
                 </div>
               </div>
@@ -803,7 +803,7 @@ export default function ExternalTournamentEntryPage() {
                     </div>
                   </div>
 
-                  {/* Gender — Preserved OpenClubOS Segmented Tab UI */}
+                  {/* Gender — Preserved Openclub Golf Segmented Tab UI */}
                   <div className="mt-5">
                     <p className={CONTROL_LABEL_CLASS}>
                       Gender <span className="text-rose-500">*</span>
@@ -848,7 +848,7 @@ export default function ExternalTournamentEntryPage() {
                     GOLF PROFILE
                   </p>
 
-                  {/* Division — Preserved OpenClubOS Segmented Tab UI */}
+                  {/* Division — Preserved Openclub Golf Segmented Tab UI */}
                   <div>
                     <p className={CONTROL_LABEL_CLASS}>
                       Division <span className="text-rose-500">*</span>
@@ -895,7 +895,7 @@ export default function ExternalTournamentEntryPage() {
                           {tournament.strictProOnly ? (
                             <>
                               <strong className="font-semibold">Strict Pro-Only Event:</strong>{" "}
-                              Only Verified Professional accounts registered on OpenClubOS are eligible. Amateur and Category 1 entries are not permitted.
+                              Only Verified Professional accounts registered on Openclub Golf are eligible. Amateur and Category 1 entries are not permitted.
                             </>
                           ) : (
                             <>
@@ -1010,7 +1010,7 @@ export default function ExternalTournamentEntryPage() {
               <div className="relative">
                 <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.14em] uppercase text-[#4ADE80] border border-[#009A60]/40 rounded-full px-3 py-1">
                   <Smartphone className="w-3 h-3" />
-                  <span>OPENCLUBOS MOBILE APP</span>
+                  <span>OPENCLUB GOLF MOBILE APP</span>
                 </span>
 
                 <h3 className="text-[20px] font-semibold text-white mt-4 leading-snug">
@@ -1156,7 +1156,7 @@ export default function ExternalTournamentEntryPage() {
       </main>
 
       <footer className="py-8 text-center text-[12px] text-[#94A3B8]">
-        Powered by OpenClubOS
+        Powered by Openclub Golf
       </footer>
     </div>
   );

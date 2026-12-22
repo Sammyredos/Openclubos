@@ -17,7 +17,7 @@ export default function GlobalAppError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error("OpenClubOS App Error:", error);
+    console.error("Openclub Golf App Error:", error);
   }, [error]);
 
   return (

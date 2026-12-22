@@ -2362,7 +2362,7 @@ export class TournamentsService implements OnModuleInit {
             ? `\n• Date: *${scheduledDateStr}*`
             : '';
 
-          const message = `⛳ *OpenClubOS Tee-Off Assignment*
+          const message = `⛳ *Openclub Golf Tee-Off Assignment*
 
 Tournament: *${tournament.name}*
 Schedule: *${roundName}${scheduledDateStr ? ` (${scheduledDateStr})` : ''}*

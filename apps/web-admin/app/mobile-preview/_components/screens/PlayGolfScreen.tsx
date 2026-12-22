@@ -1410,7 +1410,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
               <button
                 type="button"
                 onClick={async () => {
-                  const summary = `OpenClubOS Casual Round at ${activeCasualRound.course.name} (${holesModeLabel(activeCasualRound.holesMode)}): Gross ${gross} (${formatToPar(toPar)}), ${putts} Putts.`;
+                  const summary = `Openclub Golf Casual Round at ${activeCasualRound.course.name} (${holesModeLabel(activeCasualRound.holesMode)}): Gross ${gross} (${formatToPar(toPar)}), ${putts} Putts.`;
                   if (typeof ctx?.openRichShare === "function") {
                     ctx.openRichShare({
                       eyebrow: "CASUAL ROUND SCORECARD",
@@ -2853,7 +2853,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                     <button
                       type="button"
                       onClick={() => {
-                        const inviteText = `Join my OpenClubOS Mini Tournament "${activeMini.name}" at ${activeMini.course.name}! Use join code: ${activeMini.joinCode}`;
+                        const inviteText = `Join my Openclub Golf Mini Tournament "${activeMini.name}" at ${activeMini.course.name}! Use join code: ${activeMini.joinCode}`;
                         setShowShareInviteSheet(false);
                         ctx.openRichShare({
                           eyebrow: "MINI TOURNAMENT INVITE",
@@ -2880,7 +2880,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   <button
                     type="button"
                     onClick={async () => {
-                      const inviteText = `Join my OpenClubOS Mini Tournament "${activeMini.name}" at ${activeMini.course.name}! Use join code: ${activeMini.joinCode}`;
+                      const inviteText = `Join my Openclub Golf Mini Tournament "${activeMini.name}" at ${activeMini.course.name}! Use join code: ${activeMini.joinCode}`;
                       const ok = await copyTextReliably(inviteText);
                       showToast?.(
                         ok

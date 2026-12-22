@@ -335,7 +335,7 @@ export default function SuperAdminSystemHealthPage() {
         </div>
       </div>
 
-      {/* 2. OpenClubOS Consistent KPI StatStrip */}
+      {/* 2. Openclub Golf Consistent KPI StatStrip */}
       <StatStrip>
         <StatItem
           label="Healthy modules"

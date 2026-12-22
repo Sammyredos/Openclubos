@@ -57,7 +57,7 @@ export function BrandLogoIcon({
       height={size}
       fill="none"
       className={className}
-      aria-label="OpenclubOS Logo"
+      aria-label="Openclub Golf Logo"
     >
       <rect width="64" height="64" rx="18" fill="#009A60" />
       <g stroke="#FFFFFF" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round">
@@ -112,7 +112,7 @@ export function BrandLogo({
             textClassName
           )}
         >
-          Openclub<span className="text-[#009A60]">OS</span>
+          Openclub <span className="text-[#009A60]">Golf</span>
         </span>
       )}
     </div>

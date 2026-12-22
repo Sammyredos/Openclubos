@@ -710,7 +710,7 @@ export default function GolfCourseDetailPage() {
         isOpen={isStatusModalOpen}
         onClose={() => setIsStatusModalOpen(false)}
         title={statusAction === "activate" ? "Activate Course" : "Deactivate Course"}
-        subtitle="Golf Courses · OpenClubOS"
+        subtitle="Golf Courses · Openclub Golf"
         iconType={statusAction === "activate" ? "success" : "danger"}
         heading={statusAction === "activate" ? "Activate Course?" : "Deactivate Course?"}
         description={
@@ -729,7 +729,7 @@ export default function GolfCourseDetailPage() {
         isOpen={isDeleteModalOpen}
         onClose={() => setIsDeleteModalOpen(false)}
         title="Delete Golf Course"
-        subtitle="Golf Courses · OpenClubOS"
+        subtitle="Golf Courses · Openclub Golf"
         iconType="danger"
         heading="Delete Golf Course?"
         description="This action is permanent and cannot be undone. All data related to this course will be deleted."

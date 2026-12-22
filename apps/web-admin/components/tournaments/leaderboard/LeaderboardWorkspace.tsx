@@ -3104,7 +3104,7 @@ function LeaderboardWorkspaceInner({ role }: { role: LeaderboardRole }) {
 
           <div className="bg-[#fafafa] border border-[#e1efe5] rounded-xl p-5 shadow-sm space-y-4">
             <div className="border-b border-[#e1efe5] pb-3 mb-3">
-              <p className="text-[12px] text-gray-500 font-normal">From: <span className="text-gray-900">OpenClubOS &lt;no-reply@openclubos.com&gt;</span></p>
+              <p className="text-[12px] text-gray-500 font-normal">From: <span className="text-gray-900">Openclub Golf &lt;no-reply@openclubos.com&gt;</span></p>
               <p className="text-[12px] text-gray-500 font-normal mt-1">Subject: <span className="text-gray-900 font-normal">Your Tee Time for Day {selectedDay} - {selectedTournament?.name}</span></p>
             </div>
 
@@ -3134,7 +3134,7 @@ function LeaderboardWorkspaceInner({ role }: { role: LeaderboardRole }) {
 
               <div className="pt-4 mt-4 border-t border-[#e1efe5]">
                 <p className="text-[12px] text-gray-500">
-                  Powered by OpenClubOS
+                  Powered by Openclub Golf
                 </p>
               </div>
             </div>

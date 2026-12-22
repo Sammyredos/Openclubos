@@ -385,7 +385,7 @@ function SidebarInner() {
               </div>
               <div className="flex flex-col">
                 <span className="text-[16px] font-semibold text-[#0F172A] leading-none">
-                  Openclub<span className="text-[#009A60]">OS</span>
+                  Openclub 
                 </span>
                 <span className="text-[10px] font-semibold tracking-[0.14em] text-[#94A3B8] uppercase mt-1.5 leading-none">
                   ADMIN CONSOLE

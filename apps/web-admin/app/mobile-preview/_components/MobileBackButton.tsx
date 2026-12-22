@@ -12,7 +12,7 @@ interface MobileBackButtonProps {
 }
 
 /**
- * Standardized 44x44px circular back button for the entire OpenClubOS mobile app.
+ * Standardized 44x44px circular back button for the entire Openclub Golf mobile app.
  * Enforces `shrink-0 aspect-square` so long club or tournament names can never
  * squish the button into an oval on narrow phones.
  */

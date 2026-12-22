@@ -500,7 +500,7 @@ export default function ReportsPage() {
         isOpen={!!deleteReportId}
         onClose={() => setDeleteReportId(null)}
         title="Delete Report"
-        subtitle="Reports · OpenClubOS"
+        subtitle="Reports · Openclub Golf"
         iconType="danger"
         heading="Delete this report?"
         description="Are you sure you want to delete this report? This action cannot be undone."

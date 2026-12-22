@@ -1132,7 +1132,7 @@ export default function OrganizerAdminMembersPage() {
         isOpen={isForceLogoutModalOpen}
         onClose={() => setIsForceLogoutModalOpen(false)}
         title="Force Logout User"
-        subtitle="User Management · OpenClubOS"
+        subtitle="User Management · Openclub Golf"
         iconType="danger"
         headerIcon={<LogOut className="w-5 h-5" />}
         heroIcon={<LogOut className="w-6 h-6" />}
@@ -1153,7 +1153,7 @@ export default function OrganizerAdminMembersPage() {
         isOpen={isStatusModalOpen}
         onClose={() => setIsStatusModalOpen(false)}
         title={statusAction === "activate" ? "Activate User" : "Suspend User"}
-        subtitle="User Management · OpenClubOS"
+        subtitle="User Management · Openclub Golf"
         iconType={statusAction === "activate" ? "success" : "danger"}
         heading={statusAction === "activate" ? "Activate this user?" : "Suspend this user?"}
         description={
@@ -1205,7 +1205,7 @@ export default function OrganizerAdminMembersPage() {
             isOpen={isDeleteModalOpen}
             onClose={() => setIsDeleteModalOpen(false)}
             title="Cannot Delete Administrator"
-            subtitle="User Management · OpenClubOS"
+            subtitle="User Management · Openclub Golf"
             iconType="warning"
             heading="At Least One Administrator Required"
             description="You must have at least one organizer administrator to manage this organization. Please invite or assign another administrator before deleting this user."
@@ -1217,7 +1217,7 @@ export default function OrganizerAdminMembersPage() {
             isOpen={isDeleteModalOpen}
             onClose={() => setIsDeleteModalOpen(false)}
             title="Delete User Permanently"
-            subtitle="User Management · OpenClubOS"
+            subtitle="User Management · Openclub Golf"
             iconType="danger"
             heading="Delete User Permanently?"
             description="Deleting this user will permanently remove their profile, authentication records, and all associated platform data. This action cannot be undone."
@@ -1246,7 +1246,7 @@ export default function OrganizerAdminMembersPage() {
         isOpen={isMakeAdminModalOpen}
         onClose={() => setIsMakeAdminModalOpen(false)}
         title="Make Organizer Admin"
-        subtitle="Role & Permissions · OpenClubOS"
+        subtitle="Role & Permissions · Openclub Golf"
         iconType="success"
         headerIcon={<Crown className="w-5 h-5" />}
         heroIcon={<Crown className="w-6 h-6" />}
@@ -1266,7 +1266,7 @@ export default function OrganizerAdminMembersPage() {
         isOpen={isRemoveAdminModalOpen}
         onClose={() => setIsRemoveAdminModalOpen(false)}
         title="Remove Organizer Admin"
-        subtitle="Role & Permissions · OpenClubOS"
+        subtitle="Role & Permissions · Openclub Golf"
         iconType="danger"
         headerIcon={<Ban className="w-5 h-5" />}
         heroIcon={<Ban className="w-6 h-6" />}
@@ -1287,7 +1287,7 @@ export default function OrganizerAdminMembersPage() {
         isOpen={isChangeRoleModalOpen}
         onClose={() => setIsChangeRoleModalOpen(false)}
         title={selectedUser?.role === "CLUB_ADMIN" && !(selectedUser as any)?.managerScope ? "Switch to Manager" : "Change Manager Role"}
-        subtitle="Role & Permissions · OpenClubOS"
+        subtitle="Role & Permissions · Openclub Golf"
         iconType="info"
         headerIcon={<ShieldCheck className="w-5 h-5" />}
         heroIcon={<ShieldCheck className="w-6 h-6" />}
@@ -1321,7 +1321,7 @@ export default function OrganizerAdminMembersPage() {
         isOpen={isResetPasswordModalOpen}
         onClose={() => setIsResetPasswordModalOpen(false)}
         title="Reset Password"
-        subtitle="User Management · OpenClubOS"
+        subtitle="User Management · Openclub Golf"
         iconType="info"
         headerIcon={resetTab === "link" ? <Mail className="w-5 h-5" /> : <KeyRound className="w-5 h-5" />}
         heroIcon={resetTab === "link" ? <Mail className="w-6 h-6" /> : <KeyRound className="w-6 h-6" />}

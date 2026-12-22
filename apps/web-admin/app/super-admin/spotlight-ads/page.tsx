@@ -203,7 +203,7 @@ export default function SuperAdminSpotlightAdsPage() {
           <h2 className="text-[16px] font-semibold text-[#0F172A]">Home Spotlight Campaigns</h2>
           <p className="text-[14px] text-[#64748B]">
             Promote major tournaments or brand sponsors in the mobile Home{" "}
-            <span className="font-medium text-[#0F172A]">OpenClubOS Live</span> spotlight slot.
+            <span className="font-medium text-[#0F172A]">Openclub Golf Live</span> spotlight slot.
           </p>
         </div>
         <Link
@@ -302,7 +302,7 @@ export default function SuperAdminSpotlightAdsPage() {
                     </h3>
                     <p className="text-[14px] text-[#64748B] mt-1 max-w-md mx-auto">
                       When no campaign is active, golfers see the default{" "}
-                      <span className="font-medium text-[#0F172A]">OpenClubOS Live</span>{" "}
+                      <span className="font-medium text-[#0F172A]">Openclub Golf Live</span>{" "}
                       leaderboard card.
                     </p>
                   </td>
@@ -437,10 +437,10 @@ export default function SuperAdminSpotlightAdsPage() {
         isOpen={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}
         title="Delete Spotlight Ad"
-        subtitle="Spotlight Ads · OpenClubOS"
+        subtitle="Spotlight Ads · Openclub Golf"
         iconType="danger"
         heading={`Delete "${deleteTarget?.headline || ""}"?`}
-        description="This campaign and its impression/click analytics will be permanently removed. If no other Spotlight Ad is active, the mobile Home screen will automatically show the default OpenClubOS Live card."
+        description="This campaign and its impression/click analytics will be permanently removed. If no other Spotlight Ad is active, the mobile Home screen will automatically show the default Openclub Golf Live card."
         actionLabel={deleting ? "Deleting..." : "Delete Campaign"}
         actionVariant="destructive"
         isActionLoading={deleting}

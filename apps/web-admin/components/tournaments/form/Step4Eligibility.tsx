@@ -95,7 +95,7 @@ export function Step4Eligibility({
               Set maximum player limits and configure queue overflow.
             </p>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="w-full">
             <Field label="Max Total Players">
               <Input
                 type="number"

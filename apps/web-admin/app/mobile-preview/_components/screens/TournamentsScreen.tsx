@@ -256,7 +256,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
             teeIntervalMinutes: t.teeIntervalMinutes ?? 10,
             format: `${t.divisions || "Championship"} • ${t.courseHoles || 18} Holes`,
             formatType: formatType,
-            purse: t.purse || "Official OpenclubOS Purse",
+            purse: t.purse || "Official Openclub Golf Purse",
             rawPurse: t.rawPurse,
             holes: t.courseHoles || 18,
             cutLine: t.cutLine || "Standard Cut",
@@ -727,11 +727,11 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                               const tournId = tournament.id || "";
                                               const shareTitle = tournament.name || "Tournament";
                                               const venueName = tournament.courseName || tournament.venue || tournament.club || "OpenClub Championship Course";
-                                              const shareText = `Join the ${shareTitle} at ${venueName} on the OpenClubOS app!`;
+                                              const shareText = `Join the ${shareTitle} at ${venueName} on the Openclub Golf app!`;
                                               const shareUrl = `${getAppOrigin()}/tournaments/${tournId}`;
                                               if (typeof ctx?.openRichShare === "function") {
                                                 ctx.openRichShare({
-                                                  eyebrow: "OPENCLUBOS TOURNAMENT",
+                                                  eyebrow: "OPENCLUB GOLF TOURNAMENT",
                                                   title: shareTitle,
                                                   subtitle: venueName,
                                                   heroLabel: "EVENT DATE",
@@ -1155,11 +1155,11 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                         const tournId = tournament.id || "";
                                         const shareTitle = tournament.name || "Tournament";
                                         const venueName = tournament.courseName || tournament.venue || tournament.club || "OpenClub Championship Course";
-                                        const shareText = `Join the ${shareTitle} at ${venueName} on the OpenClubOS app!`;
+                                        const shareText = `Join the ${shareTitle} at ${venueName} on the Openclub Golf app!`;
                                         const shareUrl = `${getAppOrigin()}/tournaments/${tournId}`;
                                         if (typeof ctx?.openRichShare === "function") {
                                           ctx.openRichShare({
-                                            eyebrow: "OPENCLUBOS TOURNAMENT",
+                                            eyebrow: "OPENCLUB GOLF TOURNAMENT",
                                             title: shareTitle,
                                             subtitle: venueName,
                                             heroLabel: "EVENT DATE",

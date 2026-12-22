@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Club Players | OpenClubOS Organizer",
+  title: "Club Players | Openclub Golf Organizer",
   description:
     "View and manage Golf Club members categorized by Pro, Amateur, and All with handicap and membership controls.",
 };

@@ -775,7 +775,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
       text += `\n`;
     });
 
-    text += `📱 Powered by OpenClubOS`;
+    text += `📱 Powered by Openclub Golf`;
 
     navigator.clipboard.writeText(text);
     toast.success("Tournament flight roster copied to clipboard!");
@@ -3583,7 +3583,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
 
               <div className="bg-[#fafafa] border border-[#e1efe5] rounded-xl p-5 shadow-sm space-y-4">
                 <div className="border-b border-[#e1efe5] pb-3 mb-3">
-                  <p className="text-[12px] text-gray-500 font-normal">From: <span className="text-gray-900 font-medium">OpenClubOS &lt;no-reply@openclubos.com&gt;</span></p>
+                  <p className="text-[12px] text-gray-500 font-normal">From: <span className="text-gray-900 font-medium">Openclub Golf &lt;no-reply@openclubos.com&gt;</span></p>
                   <p className="text-[12px] text-gray-500 font-normal mt-1">Subject: <span className="text-gray-900 font-medium">Your Tee Time for Day {selectedDay}{scheduledDate ? ` (${scheduledDate})` : ''} - {selectedTournament?.name}</span></p>
                 </div>
 
@@ -3624,7 +3624,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
 
                   <div className="pt-4 mt-4 border-t border-[#e1efe5]">
                     <p className="text-[12px] text-gray-500">
-                      Powered by OpenClubOS
+                      Powered by Openclub Golf
                     </p>
                   </div>
                 </div>
@@ -3689,7 +3689,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                     </div>
                     <div>
                       <p className="text-[12px] font-medium text-gray-900 dark:text-gray-100">Sendchamp WhatsApp Gateway</p>
-                      <p className="text-[10px] text-gray-500">Official OpenClubOS Verified Sender</p>
+                      <p className="text-[10px] text-gray-500">Official Openclub Golf Verified Sender</p>
                     </div>
                   </div>
                   <span className="text-[11px] bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-medium px-2.5 py-0.5 rounded-full">

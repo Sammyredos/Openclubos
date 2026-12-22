@@ -52,6 +52,7 @@ export default function OrganizerAnalyticsPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
+  const [activeTab, setActiveTab] = useState<"revenue" | "tournaments" | "players" | "operations">("revenue");
   const [tournamentSort, setTournamentSort] = useState<"revenue" | "registrations" | "fillRate">("revenue");
   const [formatMetric, setFormatMetric] = useState<"turnout" | "revenue">("turnout");
 
@@ -377,7 +378,45 @@ export default function OrganizerAnalyticsPage() {
         </div>
       </div>
 
+      {/* Analytics Section Tabs */}
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div
+          role="tablist"
+          aria-label="Club analytics sections"
+          className="inline-flex flex-wrap items-center gap-1 p-1 bg-white rounded-2xl border border-[#E1EFE5] shadow-xs"
+        >
+          {(
+            [
+              { id: "revenue", label: "Revenue & Funnel" },
+              { id: "tournaments", label: "Tournaments & Capacity" },
+              { id: "players", label: "Players & Formats" },
+              { id: "operations", label: "Scoring & Health" },
+            ] as const
+          ).map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveTab(tab.id)}
+                className={cn(
+                  "px-4 py-2 rounded-xl text-[13.5px] transition-all cursor-pointer whitespace-nowrap",
+                  active
+                    ? "bg-[#E8F5ED] text-[#009A60] font-semibold shadow-2xs"
+                    : "text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FBF9] font-medium",
+                )}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Row 1: Club Revenue Over Time (2/3) + Registration-to-Paid Funnel (1/3) */}
+      {activeTab === "revenue" && (
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 bg-white border border-[#E1EFE5] rounded-3xl p-6 shadow-xs flex flex-col justify-between">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
@@ -521,8 +560,10 @@ export default function OrganizerAnalyticsPage() {
           </div>
         </div>
       </div>
+      )}
 
       {/* Row 2: Top Tournaments Performance + Fill Rate & Waitlist Demand */}
+      {activeTab === "tournaments" && (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white border border-[#E1EFE5] rounded-3xl p-6 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
@@ -676,8 +717,10 @@ export default function OrganizerAnalyticsPage() {
           )}
         </div>
       </div>
+      )}
 
       {/* Row 3: Handicap Distribution (WHS) + Format & Tee Type Popularity */}
+      {activeTab === "players" && (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white border border-[#E1EFE5] rounded-3xl p-6 shadow-xs">
           <div className="mb-5">
@@ -853,8 +896,10 @@ export default function OrganizerAnalyticsPage() {
           )}
         </div>
       </div>
+      )}
 
       {/* Row 4: Live Scoring Adoption + Tournament Health & Exceptions */}
+      {activeTab === "operations" && (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white border border-[#E1EFE5] rounded-3xl p-6 shadow-xs flex flex-col justify-between">
           <div>
@@ -988,6 +1033,7 @@ export default function OrganizerAnalyticsPage() {
           )}
         </div>
       </div>
+      )}
     </div>
   );
 }

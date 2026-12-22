@@ -248,7 +248,7 @@ export default function ArchitecturePage() {
                 </span>
               </div>
               <h1 className="text-base sm:text-lg font-bold text-[#0F172A] tracking-tight">
-                OpenClubOS System Architecture
+                Openclub Golf System Architecture
               </h1>
             </div>
           </div>

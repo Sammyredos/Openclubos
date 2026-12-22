@@ -878,7 +878,7 @@ export function SpotlightAdWizard({
                         <span>
                           Leave Start/End dates blank to run immediately until paused. When no
                           campaign is active, golfers automatically see the default{" "}
-                          <strong className="text-[#0F172A]">OpenClubOS Live</strong> card.
+                          <strong className="text-[#0F172A]">Openclub Golf Live</strong> card.
                         </span>
                       </div>
                     </div>

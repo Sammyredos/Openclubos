@@ -17,8 +17,8 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: {
-    template: "%s | Openclub Admin",
-    default: "Openclub Admin",
+    template: "%s | Openclub Golf",
+    default: "Openclub Golf",
   },
   description: "Openclub Golf Tournament Administration",
 };

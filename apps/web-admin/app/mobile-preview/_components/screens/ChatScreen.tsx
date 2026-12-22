@@ -443,7 +443,7 @@ export function ChatScreen({ ctx }: { ctx: any }) {
                         </span>
 
                         <p className="text-[10.5px] font-medium text-[#64748B] leading-relaxed capitalize max-w-[260px] mx-auto mb-2.5">
-                          Messages and calls stay between you and {activeFriend.name.split(" ")[0]}. Not even OpenclubOS can access them.
+                          Messages and calls stay between you and {activeFriend.name.split(" ")[0]}. Not even Openclub Golf can access them.
                         </p>
 
                         <button
@@ -709,7 +709,7 @@ export function ChatScreen({ ctx }: { ctx: any }) {
                         type="button"
                         onClick={() => {
                           const myHcp = currentHandicap ?? authenticatedPlayer?.handicap ?? "0.0";
-                          const myClub = authenticatedPlayer?.club || "OpenClubOS";
+                          const myClub = authenticatedPlayer?.club || "Openclub Golf";
                           handleSendPreset(`⛳ My Golf Card: ${myClub} · WHS HCP ${myHcp}`);
                           setShowChatAttachSheet(false);
                         }}

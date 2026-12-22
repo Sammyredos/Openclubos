@@ -216,7 +216,7 @@ export function SyncContactsScreen({ ctx }: { ctx: any }) {
 
                   {/* Description */}
                   <p className="text-[13.5px] text-[#0f3d2e]/65 leading-snug max-w-[285px] mb-8">
-                    Find friends and fellow club members who are already on <strong className="font-bold text-[#0f3d2e]">OpenclubOS</strong>.
+                    Find friends and fellow club members who are already on <strong className="font-bold text-[#0f3d2e]">Openclub Golf</strong>.
                   </p>
 
                   {/* Benefit Cards */}
@@ -316,7 +316,7 @@ export function SyncContactsScreen({ ctx }: { ctx: any }) {
                                 .filter((c) => c.name || c.phone || c.email);
                             }
                           } catch {
-                            // User cancelled picker or device denied; fall back to real OpenClubOS clubmates
+                            // User cancelled picker or device denied; fall back to real Openclub Golf clubmates
                           }
                         }
                         try {

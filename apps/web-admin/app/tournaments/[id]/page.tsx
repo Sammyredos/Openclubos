@@ -379,7 +379,7 @@ export default function TournamentDetailPage() {
     const title = encodeURIComponent(tournament.name)
     const location = encodeURIComponent(tournament.course?.name || tournament.club?.name || "Golf Club")
     const details = encodeURIComponent(
-      `OpenclubOS Tournament: ${tournament.name}\nVenue: ${tournament.course?.name || tournament.club?.name || ""}`
+      `Openclub Golf Tournament: ${tournament.name}\nVenue: ${tournament.course?.name || tournament.club?.name || ""}`
     )
     const startDate = tournament.startDate ? new Date(tournament.startDate) : new Date()
     const endDate = tournament.endDate ? new Date(tournament.endDate) : startDate

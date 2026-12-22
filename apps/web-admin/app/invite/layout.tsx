@@ -1,8 +1,8 @@
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Join OpenclubOS",
-  description: "View and accept your OpenClubOS tournament or club invitation.",
+  title: "Join Openclub Golf",
+  description: "View and accept your Openclub Golf tournament or club invitation.",
 };
 
 export default function InviteLayout({

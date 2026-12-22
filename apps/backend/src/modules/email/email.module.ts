@@ -20,7 +20,7 @@ const logger = new Logger('EmailModule');
         const port = config.get<number>('SMTP_PORT', isLocal ? 1025 : 587);
         const user = config.get<string>('SMTP_USER', '');
         const pass = config.get<string>('SMTP_PASS', '');
-        const fromName = config.get<string>('SMTP_FROM_NAME', 'OpenClubOS');
+        const fromName = config.get<string>('SMTP_FROM_NAME', 'Openclub Golf');
         const fromAddress = config.get<string>(
           'SMTP_FROM_ADDRESS',
           'noreply@localhost',

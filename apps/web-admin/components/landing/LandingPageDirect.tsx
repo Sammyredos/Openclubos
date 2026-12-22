@@ -411,7 +411,7 @@ export function LandingPageDirect() {
               <Flag className="w-4 h-4 text-[#009A60] stroke-[2.5]" />
             </span>
             <span className="text-[18px] font-extrabold tracking-tight text-[#0F172A]">
-              Openclub<span className="text-[#009A60]">OS</span>
+              Openclub 
             </span>
           </a>
 
@@ -1740,7 +1740,7 @@ export function LandingPageDirect() {
                   <Flag className="w-4 h-4 text-[#009A60] stroke-[2.5]" />
                 </span>
                 <span className="text-[17px] font-extrabold tracking-tight text-[#0F172A]">
-                  Openclub<span className="text-[#009A60]">OS</span>
+                  Openclub 
                 </span>
               </a>
               <p className="mt-3 text-[13.5px] text-[#64748B] leading-relaxed max-w-xs">
@@ -1831,7 +1831,7 @@ export function LandingPageDirect() {
           </div>
 
           <div className="mt-12 pt-6 border-t border-[#E1EFE5] text-center text-[13px] text-[#94A3B8]">
-            © {new Date().getFullYear()} OpenClubOS
+            © {new Date().getFullYear()} Openclub Golf
           </div>
         </div>
       </footer>

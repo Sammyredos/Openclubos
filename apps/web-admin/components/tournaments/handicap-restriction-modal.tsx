@@ -86,7 +86,7 @@ export function HandicapRestrictionModal({
           </div>
 
           <p className="text-[15px] font-normal text-[#64748B] leading-relaxed">
-            When you activate <strong className="font-semibold text-[#0F172A]">Handicap Restrictions</strong> for an OpenClubOS tournament, the tournament management engine enforces strict eligibility rules on all participant registrations. Both a lower bound (<strong className="font-semibold text-[#0F172A]">Minimum Handicap</strong>) and an upper bound (<strong className="font-semibold text-[#0F172A]">Maximum Handicap</strong>) must be explicitly stated to create a complete index bracket.
+            When you activate <strong className="font-semibold text-[#0F172A]">Handicap Restrictions</strong> for an Openclub Golf tournament, the tournament management engine enforces strict eligibility rules on all participant registrations. Both a lower bound (<strong className="font-semibold text-[#0F172A]">Minimum Handicap</strong>) and an upper bound (<strong className="font-semibold text-[#0F172A]">Maximum Handicap</strong>) must be explicitly stated to create a complete index bracket.
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">

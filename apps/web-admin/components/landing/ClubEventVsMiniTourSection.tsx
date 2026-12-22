@@ -76,7 +76,7 @@ export function ClubEventVsMiniTourSection() {
           </h2>
           <p className="text-[15px] text-[#64748B] mt-3 leading-relaxed">
             Whether you are running a 200-player club championship with Paystack entry fees and WHS
-            handicaps, or hosting a Saturday morning fourball with friends via QR code, OpenClubOS
+            handicaps, or hosting a Saturday morning fourball with friends via QR code, Openclub Golf
             powers both seamlessly.
           </p>
         </div>

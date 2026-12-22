@@ -119,7 +119,7 @@ export default function MemberInvitePage({ params }: InvitePageProps) {
           </div>
 
           <p className="text-xs sm:text-[13px] font-normal text-slate-500 leading-relaxed mt-3.5 max-w-[280px]">
-            Join OpenclubOS to play rounds together, view real-time tournament leaderboards, submit attested scorecards, and track your official handicap.
+            Join Openclub Golf to play rounds together, view real-time tournament leaderboards, submit attested scorecards, and track your official handicap.
           </p>
 
           {/* Feature Highlights Grid */}

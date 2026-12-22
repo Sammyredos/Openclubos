@@ -56,7 +56,7 @@ export function ActionModal({
   isOpen,
   onClose,
   title,
-  subtitle = "Tournament Management · OpenClubOS",
+  subtitle = "Tournament Management · Openclub Golf",
   iconType = "warning",
   headerIcon,
   heroIcon,

@@ -3669,6 +3669,13 @@ export class CoachingService {
       if (raw.startsWith('data:image/')) {
         return (await optimizeImageDataUri(raw, 'banner')) || raw;
       }
+      if (raw.startsWith('data:application/pdf;base64,')) {
+        const b64 = raw.slice('data:application/pdf;base64,'.length);
+        const buf = Buffer.from(b64, 'base64');
+        if (buf.subarray(0, 5).toString('ascii') !== '%PDF-') {
+          throw new BadRequestException('Invalid PDF signature. Please upload a real PDF document.');
+        }
+      }
       return raw;
     };
 

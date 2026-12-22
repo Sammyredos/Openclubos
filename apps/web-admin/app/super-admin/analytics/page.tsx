@@ -82,6 +82,7 @@ export default function AnalyticsPage() {
   const [showExportMenu, setShowExportMenu] = useState(false);
 
   // Interactive Card Toggles
+  const [activeTab, setActiveTab] = useState<"revenue" | "clubs" | "golf" | "operations">("revenue");
   const [clubSort, setClubSort] = useState<ClubSortKey>("revenue");
   const [formatMetric, setFormatMetric] = useState<FormatMetric>("turnout");
 
@@ -480,7 +481,7 @@ export default function AnalyticsPage() {
           Compared with previous period · currency in ₦
         </div>
 
-        {/* Section 0: Unified OpenClubOS KPI Stat Strip (2x4 divided card) */}
+        {/* Section 0: Unified Openclub Golf KPI Stat Strip (2x4 divided card) */}
         <div className="w-full bg-white rounded-2xl border border-[#E1EFE5] shadow-xs overflow-hidden">
           <div className="grid grid-cols-2 lg:grid-cols-4 divide-x divide-y divide-[#E1EFE5]/70">
             {kpiCards.map((card) => (
@@ -510,7 +511,45 @@ export default function AnalyticsPage() {
         </div>
       </div>
 
+      {/* Analytics Section Tabs */}
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div
+          role="tablist"
+          aria-label="Analytics sections"
+          className="inline-flex flex-wrap items-center gap-1 p-1 bg-white rounded-2xl border border-[#E1EFE5] shadow-xs"
+        >
+          {(
+            [
+              { id: "revenue", label: "Revenue & Financial" },
+              { id: "clubs", label: "Clubs & Capacity" },
+              { id: "golf", label: "Players & Scoring" },
+              { id: "operations", label: "Operations & Flags" },
+            ] as const
+          ).map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveTab(tab.id)}
+                className={cn(
+                  "px-4 py-2 rounded-xl text-[13.5px] transition-all cursor-pointer whitespace-nowrap",
+                  active
+                    ? "bg-[#E8F5ED] text-[#009A60] font-semibold shadow-2xs"
+                    : "text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FBF9] font-medium",
+                )}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Section 1: Financial & SaaS Health */}
+      {activeTab === "revenue" && (
       <section>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -661,8 +700,10 @@ export default function AnalyticsPage() {
           </div>
         </div>
       </section>
+      )}
 
       {/* Section 2: Organizer (Club) Performance & Growth */}
+      {activeTab === "clubs" && (
       <section>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -875,8 +916,10 @@ export default function AnalyticsPage() {
           </div>
         </div>
       </section>
+      )}
 
       {/* Section 3: Golf-Specific Insights */}
+      {activeTab === "golf" && (
       <section>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -1092,8 +1135,10 @@ export default function AnalyticsPage() {
           </div>
         </div>
       </section>
+      )}
 
       {/* Section 4: Trust, Safety & Operations */}
+      {activeTab === "operations" && (
       <section>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -1242,10 +1287,11 @@ export default function AnalyticsPage() {
           </div>
         </div>
       </section>
+      )}
 
       {/* Footer */}
       <div className="text-center text-[12px] text-[#94A3B8] pt-2">
-        OpenclubOS Analytics · Data refreshed {lastRefreshed}
+        Openclub Golf Analytics · Data refreshed {lastRefreshed}
       </div>
     </div>
   );

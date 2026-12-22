@@ -450,7 +450,7 @@ function AcceptInvitePageInner() {
             </div>
             <div className="leading-tight">
               <div className="text-[16px] font-semibold text-[#0F172A] tracking-tight">
-                OpenClub<span className="text-[#009A60]">OS</span>
+                Openclub 
               </div>
               <p className="text-[10px] tracking-[0.16em] font-semibold uppercase text-[#94A3B8]">
                 TEAM INVITATION
@@ -830,7 +830,7 @@ function AcceptInvitePageInner() {
                       {roleLabel} Access
                     </h3>
                     <p className="text-[14px] text-white/65 mt-2 leading-relaxed">
-                      Once activated, you&apos;ll sign directly into the OpenClubOS admin console with these tools:
+                      Once activated, you&apos;ll sign directly into the Openclub Golf admin console with these tools:
                     </p>
 
                     <div className="mt-5 space-y-4">
@@ -881,7 +881,7 @@ function AcceptInvitePageInner() {
       </main>
 
       <footer className="py-8 text-center text-[12px] text-[#94A3B8]">
-        Powered by OpenClubOS
+        Powered by Openclub Golf
       </footer>
     </div>
   );

@@ -938,7 +938,7 @@ export default function SuperAdminGolfCoursesPage() {
         isOpen={isStatusModalOpen}
         onClose={() => setIsStatusModalOpen(false)}
         title={statusAction === "activate" ? "Activate Course" : "Deactivate Course"}
-        subtitle="Golf Courses · OpenClubOS"
+        subtitle="Golf Courses · Openclub Golf"
         iconType={statusAction === "activate" ? "success" : "danger"}
         heading={statusAction === "activate" ? "Activate Course?" : "Deactivate Course?"}
         description={
@@ -975,7 +975,7 @@ export default function SuperAdminGolfCoursesPage() {
         isOpen={isDeleteModalOpen}
         onClose={() => setIsDeleteModalOpen(false)}
         title="Delete Course Permanently"
-        subtitle="Golf Courses · OpenClubOS"
+        subtitle="Golf Courses · Openclub Golf"
         iconType="danger"
         heading="Delete Course Permanently?"
         description="Deleting this golf course will permanently remove its hole data, tees, ratings, and course details. Past tournaments played here may lose course reference data. This action cannot be undone."

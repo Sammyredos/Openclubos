@@ -1765,7 +1765,7 @@ export class MembersService {
       await this.notificationsService.createNotification({
         userId: user.id,
         title: 'Profile Update Confirmed',
-        body: 'Your confirmed profile change has been applied to your OpenClubOS profile.',
+        body: 'Your confirmed profile change has been applied to your Openclub Golf profile.',
         type: 'SYSTEM' as any,
       });
     } catch {
@@ -1774,7 +1774,7 @@ export class MembersService {
 
     return {
       status: 'APPROVED',
-      message: 'Confirmed! Your profile change has been applied to your OpenClubOS profile.',
+      message: 'Confirmed! Your profile change has been applied to your Openclub Golf profile.',
     };
   }
 
