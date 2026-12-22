@@ -546,41 +546,10 @@ export class HealthMonitorService {
         this.logger.log(`[SYSTEM HEALTH] ${incident.message}`);
       }
 
-      if (!notifySuperAdmins || !this.notifications) continue;
-
-      const lastAlert = this.lastAlertSentAt.get(mod.id) || 0;
-      if (mod.status !== 'HEALTHY' && now - lastAlert < this.ALERT_COOLDOWN_MS) {
-        continue;
-      }
-      this.lastAlertSentAt.set(mod.id, now);
-
-      try {
-        const superAdmins = await this.prisma.user.findMany({
-          where: { role: UserRole.SUPER_ADMIN, deletedAt: null },
-          select: { id: true },
-        });
-        await Promise.all(
-          superAdmins.map((admin) =>
-            this.notifications!.createNotification({
-              userId: admin.id,
-              title:
-                mod.status === 'HEALTHY'
-                  ? `Module Recovered: ${mod.name}`
-                  : `System Alert: ${mod.name} is ${mod.status}`,
-              body: incident.message,
-              type: 'SYSTEM' as any,
-              data: {
-                type: 'SYSTEM_HEALTH_ALERT',
-                moduleId: mod.id,
-                status: mod.status,
-                route: '/super-admin/system',
-              },
-            }),
-          ),
-        );
-      } catch {
-        // Non-blocking notification failure
-      }
+      // Platform/system health incidents are surfaced exclusively via the dedicated
+      // System Health monitor (/super-admin/system & TopNav SystemHealthDropdown),
+      // never pushed into the general Notifications bell feed.
+      void notifySuperAdmins;
     }
   }
 

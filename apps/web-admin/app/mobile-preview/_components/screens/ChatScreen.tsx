@@ -811,7 +811,7 @@ export function ChatScreen({ ctx }: { ctx: any }) {
               {/* Real Conversation Options Bottom Sheet (3-Dot Button) */}
               {showChatOptionsSheet && (
                 <div
-                  className="absolute inset-0 z-40 bg-black/40 backdrop-blur-[1px] flex items-end justify-center"
+                  className="absolute inset-0 z-40 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex items-end justify-center"
                   onClick={() => setShowChatOptionsSheet(false)}
                 >
                   <div

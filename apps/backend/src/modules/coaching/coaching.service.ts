@@ -153,9 +153,12 @@ export class CoachingService {
     return this.prisma.coachingPlatformConfig.create({
       data: {
         id: 'default',
-        platformFeePercent: 10.0,
-        rescheduleCutoffHours: 24,
-        maxReschedules: 2,
+        platformFeePercent: 0.0,
+        monthlyPlanPrice: 1000.0,
+        yearlyPlanPrice: 10000.0,
+        flatBookingFee: 0.0,
+        rescheduleCutoffHours: 0,
+        maxReschedules: 99,
       },
     });
   }
@@ -164,18 +167,29 @@ export class CoachingService {
     actor: CoachingActor,
     dto: {
       platformFeePercent?: number;
+      monthlyPlanPrice?: number;
+      yearlyPlanPrice?: number;
+      flatBookingFee?: number;
       rescheduleCutoffHours?: number;
       maxReschedules?: number;
     },
   ) {
     if (actor.role !== UserRole.SUPER_ADMIN) {
       throw new ForbiddenException(
-        'Only a Super Administrator can update coaching commission and policy settings.',
+        'Only a Super Administrator can update coaching pricing and plan settings.',
       );
     }
-    const fee =
-      dto.platformFeePercent !== undefined
-        ? Math.max(0, Math.min(50, Number(dto.platformFeePercent)))
+    const monthly =
+      dto.monthlyPlanPrice !== undefined
+        ? Math.max(0, Math.round(Number(dto.monthlyPlanPrice)))
+        : undefined;
+    const yearly =
+      dto.yearlyPlanPrice !== undefined
+        ? Math.max(0, Math.round(Number(dto.yearlyPlanPrice)))
+        : undefined;
+    const flatFee =
+      dto.flatBookingFee !== undefined
+        ? Math.max(0, Math.round(Number(dto.flatBookingFee)))
         : undefined;
     const cutoff =
       dto.rescheduleCutoffHours !== undefined
@@ -183,7 +197,7 @@ export class CoachingService {
         : undefined;
     const maxRes =
       dto.maxReschedules !== undefined
-        ? Math.max(0, Math.min(10, Math.round(Number(dto.maxReschedules))))
+        ? Math.max(0, Math.min(99, Math.round(Number(dto.maxReschedules))))
         : undefined;
 
     await this.getPlatformConfig();
@@ -192,11 +206,276 @@ export class CoachingService {
     return this.prisma.coachingPlatformConfig.update({
       where: { id: 'default' },
       data: {
-        ...(fee !== undefined ? { platformFeePercent: fee } : {}),
+        platformFeePercent: 0,
+        ...(monthly !== undefined ? { monthlyPlanPrice: monthly } : {}),
+        ...(yearly !== undefined ? { yearlyPlanPrice: yearly } : {}),
+        ...(flatFee !== undefined ? { flatBookingFee: flatFee } : {}),
         ...(cutoff !== undefined ? { rescheduleCutoffHours: cutoff } : {}),
         ...(maxRes !== undefined ? { maxReschedules: maxRes } : {}),
       },
     });
+  }
+
+  async initializeProPlanPayment(proId: string, planType: 'MONTHLY' | 'YEARLY') {
+    const pro = await this.assertVerifiedPro(proId);
+    const config = await this.getPlatformConfig();
+    const normalized = String(planType || '').toUpperCase() === 'YEARLY' ? 'YEARLY' : 'MONTHLY';
+    const amount =
+      normalized === 'YEARLY'
+        ? Number((config as any).yearlyPlanPrice ?? 10000)
+        : Number((config as any).monthlyPlanPrice ?? 1000);
+    const paymentReference = `OC_PROPLAN_${Date.now()}_${Math.floor(1000 + Math.random() * 9000)}`;
+
+    const payment = await this.prisma.proPlanPayment.create({
+      data: {
+        proId: pro.id,
+        planType: normalized,
+        amount,
+        currency: 'NGN',
+        paymentStatus: CoachingPaymentStatus.PENDING,
+        paymentReference,
+      },
+    });
+
+    let paystackAuthorizationUrl: string | null = null;
+    const paystackSecret = process.env.PAYSTACK_SECRET_KEY?.trim();
+    const hasRealPaystackKey = this.isUsablePaystackSecret(paystackSecret);
+
+    if (hasRealPaystackKey && amount > 0 && pro.email) {
+      try {
+        const resp = await fetch('https://api.paystack.co/transaction/initialize', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${paystackSecret}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            email: pro.email,
+            amount: Math.round(amount * 100),
+            currency: 'NGN',
+            reference: paymentReference,
+            metadata: {
+              type: 'PRO_COACHING_PLAN',
+              kind: 'PRO_COACHING_PLAN',
+              proId: pro.id,
+              planType: normalized,
+              custom_fields: [
+                { display_name: 'Payment Category', variable_name: 'payment_category', value: 'Pro Coaching Plan' },
+                { display_name: 'Plan Tier', variable_name: 'plan_tier', value: normalized === 'YEARLY' ? 'Yearly (365 Days)' : 'Monthly (30 Days)' },
+                { display_name: 'Pro Email', variable_name: 'pro_email', value: pro.email },
+              ],
+            },
+          }),
+        });
+        const psData = (await resp.json().catch(() => null)) as any;
+        if (resp.ok && psData?.status && psData?.data?.authorization_url) {
+          paystackAuthorizationUrl = psData.data.authorization_url;
+        }
+      } catch {
+        // Fall back to reference verification if Paystack unreachable
+      }
+    }
+
+    return {
+      payment,
+      paymentReference,
+      paystackAuthorizationUrl,
+      mode: paystackAuthorizationUrl ? 'PAYSTACK' : 'SANDBOX',
+      amount,
+      planType: normalized,
+      currency: 'NGN',
+    };
+  }
+
+  async verifyProPlanPayment(proId: string, paymentReference: string) {
+    const ref = String(paymentReference || '').trim();
+    if (!ref) throw new BadRequestException('Payment reference is required.');
+
+    const payment = await this.prisma.proPlanPayment.findUnique({
+      where: { paymentReference: ref },
+    });
+    if (!payment) throw new NotFoundException('Plan payment record not found.');
+    if (payment.proId !== proId) {
+      throw new ForbiddenException('You can only verify your own subscription payment.');
+    }
+
+    if (payment.paymentStatus === CoachingPaymentStatus.PAID) {
+      return {
+        alreadyPaid: true,
+        payment,
+        hasActivePlan: true,
+      };
+    }
+
+    const paystackSecret = process.env.PAYSTACK_SECRET_KEY?.trim();
+    const hasRealPaystackKey = this.isUsablePaystackSecret(paystackSecret);
+
+    if (hasRealPaystackKey && payment.amount > 0) {
+      const resp = await fetch(
+        `https://api.paystack.co/transaction/verify/${encodeURIComponent(ref)}`,
+        {
+          headers: { Authorization: `Bearer ${paystackSecret}` },
+        },
+      );
+      const psData = (await resp.json().catch(() => null)) as any;
+      const verifiedStatus = psData?.data?.status;
+      const verifiedAmountKobo = Number(psData?.data?.amount ?? 0);
+      const expectedKobo = Math.round(payment.amount * 100);
+      if (!resp.ok || !psData?.status || verifiedStatus !== 'success') {
+        throw new BadRequestException(
+          psData?.message || 'Paystack payment has not been completed yet.',
+        );
+      }
+      if (verifiedAmountKobo < expectedKobo) {
+        throw new BadRequestException('Verified payment amount does not match plan price.');
+      }
+    }
+
+    const existingUser = await this.prisma.user.findUnique({
+      where: { id: proId },
+      select: { proPlanExpiresAt: true },
+    });
+    const now = new Date();
+    const baseStart =
+      existingUser?.proPlanExpiresAt && existingUser.proPlanExpiresAt.getTime() > now.getTime()
+        ? existingUser.proPlanExpiresAt
+        : now;
+    const durationDays = payment.planType === 'YEARLY' ? 365 : 30;
+    const periodEnd = new Date(baseStart.getTime() + durationDays * 24 * 60 * 60 * 1000);
+
+    const [updatedPayment, updatedUser] = await this.prisma.$transaction([
+      this.prisma.proPlanPayment.update({
+        where: { id: payment.id },
+        data: {
+          paymentStatus: CoachingPaymentStatus.PAID,
+          paidAt: now,
+          periodStart: baseStart,
+          periodEnd,
+        },
+      }),
+      this.prisma.user.update({
+        where: { id: proId },
+        data: {
+          proPlanType: payment.planType,
+          proPlanPaidAt: now,
+          proPlanExpiresAt: periodEnd,
+          proPlanAmount: payment.amount,
+        },
+        select: {
+          id: true,
+          proPlanType: true,
+          proPlanPaidAt: true,
+          proPlanExpiresAt: true,
+          proPlanAmount: true,
+        },
+      }),
+    ]);
+
+    this.proProfileCache.clear();
+    this.clubProsCache.clear();
+
+    return {
+      alreadyPaid: false,
+      payment: updatedPayment,
+      pro: updatedUser,
+      hasActivePlan: true,
+      currency: 'NGN',
+    };
+  }
+
+  async confirmProPlanFromWebhook(payload: { reference: string; amountKobo?: number }) {
+    const ref = String(payload.reference || '').trim();
+    if (!ref) return { received: true, ignored: true };
+    const payment = await this.prisma.proPlanPayment.findUnique({
+      where: { paymentReference: ref },
+    });
+    if (!payment) return { received: true, ignored: true };
+    if (payment.paymentStatus === CoachingPaymentStatus.PAID) {
+      return { received: true, alreadyPaid: true, paymentId: payment.id };
+    }
+    const expectedKobo = Math.round(payment.amount * 100);
+    if (payload.amountKobo != null && payload.amountKobo < expectedKobo) {
+      return { received: true, ignored: true, reason: 'UNDERPAID' };
+    }
+    const existingUser = await this.prisma.user.findUnique({
+      where: { id: payment.proId },
+      select: { proPlanExpiresAt: true },
+    });
+    const now = new Date();
+    const baseStart =
+      existingUser?.proPlanExpiresAt && existingUser.proPlanExpiresAt.getTime() > now.getTime()
+        ? existingUser.proPlanExpiresAt
+        : now;
+    const durationDays = payment.planType === 'YEARLY' ? 365 : 30;
+    const periodEnd = new Date(baseStart.getTime() + durationDays * 24 * 60 * 60 * 1000);
+    await this.prisma.$transaction([
+      this.prisma.proPlanPayment.update({
+        where: { id: payment.id },
+        data: {
+          paymentStatus: CoachingPaymentStatus.PAID,
+          paidAt: now,
+          periodStart: baseStart,
+          periodEnd,
+        },
+      }),
+      this.prisma.user.update({
+        where: { id: payment.proId },
+        data: {
+          proPlanType: payment.planType,
+          proPlanPaidAt: now,
+          proPlanExpiresAt: periodEnd,
+          proPlanAmount: payment.amount,
+        },
+      }),
+    ]);
+    this.proProfileCache.clear();
+    this.clubProsCache.clear();
+    return { received: true, activated: true, paymentId: payment.id };
+  }
+
+  async toggleFeaturedPro(
+    actor: CoachingActor,
+    proId: string,
+    featured: boolean,
+    days = 30,
+  ) {
+    if (actor.role !== UserRole.SUPER_ADMIN) {
+      throw new ForbiddenException('Only a Super Administrator can feature Club Pros.');
+    }
+    const existing = await this.prisma.user.findUnique({
+      where: { id: proId },
+      select: { id: true, isVerifiedPro: true },
+    });
+    if (!existing) throw new NotFoundException('Club Pro not found.');
+
+    const safeDays = Math.max(1, Math.min(365, Math.round(Number(days) || 30)));
+    const featuredProUntil = featured
+      ? new Date(Date.now() + safeDays * 24 * 60 * 60 * 1000)
+      : null;
+
+    const updated = await this.prisma.user.update({
+      where: { id: proId },
+      data: {
+        isFeaturedPro: Boolean(featured),
+        featuredProUntil,
+      },
+      select: {
+        id: true,
+        isFeaturedPro: true,
+        featuredProUntil: true,
+      },
+    });
+    this.clubProsCache.clear();
+    this.proProfileCache.clear();
+    return updated;
+  }
+
+  async subscribeProPlan(proId: string, planType: 'MONTHLY' | 'YEARLY') {
+    const init = await this.initializeProPlanPayment(proId, planType);
+    if (init.paystackAuthorizationUrl) {
+      return init;
+    }
+    return this.verifyProPlanPayment(proId, init.paymentReference);
   }
 
   private async assertVerifiedPro(userId: string) {
@@ -653,6 +932,10 @@ export class CoachingService {
         proBio: true,
         proSpecialties: true,
         proExperienceYears: true,
+        isFeaturedPro: true,
+        featuredProUntil: true,
+        proPlanType: true,
+        proPlanExpiresAt: true,
         coachingServices: {
           where: { isActive: true },
           orderBy: { price: 'asc' },
@@ -705,10 +988,18 @@ export class CoachingService {
       ? buildCourseLogoUrl(linkedCourse.id, '__DATA_URI__', linkedCourse.updatedAt)
       : club.logo || null;
 
-    return {
-      club: { ...club, logo: resolvedClubLogo },
-      pros: filtered.map((p) => {
+    const nowMs = Date.now();
+    const rankedPros = filtered
+      .map((p) => {
         const minService = p.coachingServices[0] || null;
+        const isFeaturedActive = Boolean(
+          p.isFeaturedPro && (!p.featuredProUntil || p.featuredProUntil.getTime() > nowMs),
+        );
+        const isYearlyActive = Boolean(
+          p.proPlanType === 'YEARLY' &&
+            p.proPlanExpiresAt &&
+            p.proPlanExpiresAt.getTime() > nowMs,
+        );
         return {
           id: p.id,
           name: `${p.firstName || ''} ${p.lastName || ''}`.trim() || 'Club Pro',
@@ -719,6 +1010,9 @@ export class CoachingService {
           proBio: p.proBio,
           proSpecialties: p.proSpecialties || [],
           proExperienceYears: p.proExperienceYears,
+          isFeaturedPro: isFeaturedActive,
+          proPlanType: p.proPlanType ?? null,
+          isYearlyPro: isYearlyActive,
           clubName: club.name,
           clubLogo: resolvedClubLogo,
           servicesCount: p.coachingServices.length,
@@ -726,7 +1020,19 @@ export class CoachingService {
           currency: minService?.currency || 'NGN',
           completedLessonsCount: p._count.proBookings,
         };
-      }),
+      })
+      .sort((a, b) => {
+        if (a.isFeaturedPro !== b.isFeaturedPro) return a.isFeaturedPro ? -1 : 1;
+        if (a.isYearlyPro !== b.isYearlyPro) return a.isYearlyPro ? -1 : 1;
+        if (b.completedLessonsCount !== a.completedLessonsCount) {
+          return b.completedLessonsCount - a.completedLessonsCount;
+        }
+        return a.name.localeCompare(b.name);
+      });
+
+    return {
+      club: { ...club, logo: resolvedClubLogo },
+      pros: rankedPros,
     };
   }
 
@@ -1166,10 +1472,20 @@ export class CoachingService {
 
     const config = await this.getPlatformConfig();
     const grossAmount = Number(service.price);
-    const platformFeePercent = Number(config.platformFeePercent ?? 10);
-    const platformFeeAmount = Math.round((grossAmount * platformFeePercent) / 100);
-    const totalPaidAmount = grossAmount + platformFeeAmount;
-    const proNetAmount = grossAmount;
+    const paymentMode =
+      String((service as any).paymentMode || 'ADVANCE').toUpperCase() === 'ONSITE'
+        ? 'ONSITE'
+        : 'ADVANCE';
+    // 0% commission taken from Pros; optional flat player booking/slot-lock fee configured by Super Admin
+    const platformFeePercent = 0;
+    const platformFeeAmount = Math.max(0, Math.round(Number((config as any).flatBookingFee ?? 0)));
+    const isOnsiteNoUpfront = paymentMode === 'ONSITE' && platformFeeAmount <= 0;
+    const totalPaidAmount =
+      paymentMode === 'ONSITE'
+        ? platformFeeAmount
+        : grossAmount + platformFeeAmount;
+    // For Onsite lessons, player pays the Pro directly at the club (0 online escrow)
+    const proNetAmount = paymentMode === 'ONSITE' ? 0 : grossAmount;
 
     let bookingCode = generateBookingCode();
     for (let i = 0; i < 5; i++) {
@@ -1199,9 +1515,12 @@ export class CoachingService {
         totalPaidAmount,
         proNetAmount,
         currency: service.currency || 'NGN',
+        paymentMode,
         paymentStatus: CoachingPaymentStatus.PENDING,
         paymentReference,
-        status: CoachingBookingStatus.PENDING_PAYMENT,
+        status: isOnsiteNoUpfront
+          ? CoachingBookingStatus.CONFIRMED
+          : CoachingBookingStatus.PENDING_PAYMENT,
         notes: dto.notes?.trim() || null,
       },
       include: {
@@ -1212,6 +1531,24 @@ export class CoachingService {
         },
       },
     });
+
+    if (isOnsiteNoUpfront) {
+      this.notifications
+        .createNotification({
+          userId: service.proId,
+          title: 'New Onsite Lesson Booked',
+          body: `A player booked "${service.title}" (Pay Onsite · ${booking.bookingCode}) for ${this.formatLessonWhen(start)}.`,
+          type: 'TOURNAMENT_UPDATE' as any,
+          data: { type: 'COACHING_BOOKING', bookingId: booking.id, bookingCode: booking.bookingCode },
+        })
+        .catch(() => {});
+      return {
+        booking,
+        paymentReference,
+        paystackAuthorizationUrl: null,
+        confirmedOnsite: true,
+      };
+    }
 
     // Optional Paystack initialization if a real (non-placeholder) key is configured
     let paystackAuthorizationUrl: string | null = null;
@@ -1497,16 +1834,12 @@ export class CoachingService {
     });
 
     const nowMs = Date.now();
-    const cutoffMs = config.rescheduleCutoffHours * 60 * 60 * 1000;
 
     return bookings.map((b) => {
       const isTeaching = b.proId === userId;
       const msUntil = b.scheduledStart.getTime() - nowMs;
-      const canReschedule = isTeaching
-        ? b.status === CoachingBookingStatus.CONFIRMED && msUntil > 0
-        : b.status === CoachingBookingStatus.CONFIRMED &&
-          msUntil >= cutoffMs &&
-          b.rescheduleCount < config.maxReschedules;
+      // Both coach and player can reschedule anytime before the session starts
+      const canReschedule = b.status === CoachingBookingStatus.CONFIRMED && msUntil > 0;
       const completedRef = b.completedAt || b.updatedAt;
       const canDispute =
         !isTeaching &&
@@ -1518,8 +1851,8 @@ export class CoachingService {
         isTeaching,
         canReschedule,
         canDispute,
-        rescheduleCutoffHours: config.rescheduleCutoffHours,
-        hasPendingProposal: this.isProposalActive(b),
+        rescheduleCutoffHours: 0,
+        hasPendingProposal: false,
       };
     });
   }
@@ -1529,7 +1862,6 @@ export class CoachingService {
     playerId: string,
     newScheduledStart: string,
   ) {
-    const config = await this.getPlatformConfig();
     const booking = await this.prisma.coachingBooking.findUnique({
       where: { id: bookingId },
       include: { service: true },
@@ -1546,19 +1878,6 @@ export class CoachingService {
       throw new BadRequestException('This session has already started and cannot be rescheduled.');
     }
 
-    // The booker is bound by the cutoff window and reschedule limit; the Pro is not.
-    const cutoffMs = config.rescheduleCutoffHours * 60 * 60 * 1000;
-    if (!isBookingPro && booking.scheduledStart.getTime() - Date.now() < cutoffMs) {
-      throw new BadRequestException(
-        `Rescheduling is locked within ${config.rescheduleCutoffHours} hours of the scheduled session.`,
-      );
-    }
-    if (!isBookingPro && booking.rescheduleCount >= config.maxReschedules) {
-      throw new BadRequestException(
-        `Maximum of ${config.maxReschedules} reschedules reached for this booking.`,
-      );
-    }
-
     const nextStart = new Date(newScheduledStart);
     if (Number.isNaN(nextStart.getTime()) || nextStart.getTime() <= Date.now()) {
       throw new BadRequestException('Please choose a valid future time slot.');
@@ -1569,6 +1888,10 @@ export class CoachingService {
 
     await this.assertRescheduleSlotFree(booking.id, booking.proId, nextStart, nextEnd);
 
+    if (!isBookingPro) {
+      await this.assertNoTournamentConflictForDate(booking.playerId, nextStart);
+    }
+
     const bookingInclude = {
       service: true,
       club: { select: { id: true, name: true, logo: true } },
@@ -1577,39 +1900,7 @@ export class CoachingService {
     } as const;
     const newWhenLabel = this.formatLessonWhen(nextStart);
 
-    // Pro-initiated change → store as a proposal; the booker must accept before the time moves.
-    if (isBookingPro) {
-      const proposed = await this.prisma.coachingBooking.update({
-        where: { id: booking.id },
-        data: { proposedStart: nextStart, proposedEnd: nextEnd, proposedAt: new Date() },
-        include: bookingInclude,
-      });
-      try {
-        const proName =
-          `${proposed.pro?.firstName || ''} ${proposed.pro?.lastName || ''}`.trim() || 'Your Pro';
-        await this.notifications.createNotification({
-          userId: proposed.playerId,
-          title: 'New Lesson Time Proposed',
-          body: `${proName} proposed moving "${proposed.service.title}" (${proposed.bookingCode}) to ${newWhenLabel}. Open My Lessons to accept or decline.`,
-          type: 'TOURNAMENT_UPDATE' as any,
-          data: {
-            type: 'COACHING_BOOKING',
-            bookingId: proposed.id,
-            bookingCode: proposed.bookingCode,
-            serviceTitle: proposed.service.title,
-            proposedStart: nextStart,
-          },
-        });
-      } catch {
-        // Non-blocking
-      }
-      return proposed;
-    }
-
-    if (!isBookingPro) {
-      await this.assertNoTournamentConflictForDate(booking.playerId, nextStart);
-    }
-
+    // Direct instant reschedule for BOTH coach and player (no agree/disagree wait)
     const updated = await this.prisma.coachingBooking.update({
       where: { id: booking.id },
       data: {
@@ -1617,7 +1908,6 @@ export class CoachingService {
         scheduledStart: nextStart,
         scheduledEnd: nextEnd,
         rescheduleCount: booking.rescheduleCount + 1,
-        // Booker picking their own new time supersedes any pending Pro proposal
         proposedStart: null,
         proposedEnd: null,
         proposedAt: null,
@@ -1626,22 +1916,40 @@ export class CoachingService {
     });
 
     try {
-      const playerName =
-        `${updated.player?.firstName || ''} ${updated.player?.lastName || ''}`.trim() || 'A player';
-      await this.notifications.createNotification({
-        userId: updated.proId,
-        title: 'Lesson Rescheduled',
-        body: `${playerName} rescheduled "${updated.service.title}" (${updated.bookingCode}) to ${newWhenLabel}.`,
-        type: 'TOURNAMENT_UPDATE' as any,
-        data: {
-          type: 'COACHING_BOOKING',
-          bookingId: updated.id,
-          bookingCode: updated.bookingCode,
-          serviceTitle: updated.service.title,
-          playerName,
-          scheduledStart: updated.scheduledStart,
-        },
-      });
+      if (isBookingPro) {
+        const proName =
+          `${updated.pro?.firstName || ''} ${updated.pro?.lastName || ''}`.trim() || 'Your Pro';
+        await this.notifications.createNotification({
+          userId: updated.playerId,
+          title: 'Lesson Time Updated',
+          body: `${proName} rescheduled "${updated.service.title}" (${updated.bookingCode}) to ${newWhenLabel}.`,
+          type: 'TOURNAMENT_UPDATE' as any,
+          data: {
+            type: 'COACHING_BOOKING',
+            bookingId: updated.id,
+            bookingCode: updated.bookingCode,
+            serviceTitle: updated.service.title,
+            scheduledStart: updated.scheduledStart,
+          },
+        });
+      } else {
+        const playerName =
+          `${updated.player?.firstName || ''} ${updated.player?.lastName || ''}`.trim() || 'A player';
+        await this.notifications.createNotification({
+          userId: updated.proId,
+          title: 'Lesson Rescheduled',
+          body: `${playerName} rescheduled "${updated.service.title}" (${updated.bookingCode}) to ${newWhenLabel}.`,
+          type: 'TOURNAMENT_UPDATE' as any,
+          data: {
+            type: 'COACHING_BOOKING',
+            bookingId: updated.id,
+            bookingCode: updated.bookingCode,
+            serviceTitle: updated.service.title,
+            playerName,
+            scheduledStart: updated.scheduledStart,
+          },
+        });
+      }
     } catch {
       // Non-blocking
     }
@@ -1849,11 +2157,41 @@ export class CoachingService {
     const availableEarnings = Math.max(0, totalCompletedNet - reservedOrPaidPayouts);
     const pendingEarnings = upcomingConfirmed.reduce((sum, b) => sum + b.proNetAmount, 0);
 
+    const proPlanRow = await this.prisma.user.findUnique({
+      where: { id: pro.id },
+      select: {
+        proPlanType: true,
+        proPlanPaidAt: true,
+        proPlanExpiresAt: true,
+        proPlanAmount: true,
+      },
+    });
+    const planTypeNormalized =
+      proPlanRow?.proPlanType === 'MONTHLY' || proPlanRow?.proPlanType === 'YEARLY'
+        ? proPlanRow.proPlanType
+        : null;
+    const hasActivePlan = Boolean(
+      planTypeNormalized &&
+        proPlanRow?.proPlanExpiresAt &&
+        proPlanRow.proPlanExpiresAt.getTime() > Date.now(),
+    );
+
     return {
       pro: {
         id: pro.id,
         clubId: pro.clubId,
         isVerifiedPro: pro.isVerifiedPro,
+        proPlanType: planTypeNormalized,
+        proPlanPaidAt: proPlanRow?.proPlanPaidAt ?? null,
+        proPlanExpiresAt: proPlanRow?.proPlanExpiresAt ?? null,
+        proPlanAmount: proPlanRow?.proPlanAmount ?? null,
+        hasActivePlan,
+      },
+      pricing: {
+        monthlyPlanPrice: Number((config as any).monthlyPlanPrice ?? 1000),
+        yearlyPlanPrice: Number((config as any).yearlyPlanPrice ?? 10000),
+        flatBookingFee: Number((config as any).flatBookingFee ?? 0),
+        platformFeePercent: 0,
       },
       earnings: {
         availableEarnings,
@@ -1863,7 +2201,7 @@ export class CoachingService {
         pendingPayouts,
         completedLessonsCount: completedBookings.length,
         upcomingLessonsCount: upcomingConfirmed.length,
-        platformFeePercent: config.platformFeePercent,
+        platformFeePercent: 0,
         currency: services[0]?.currency || 'NGN',
       },
       services,
@@ -2029,6 +2367,7 @@ export class CoachingService {
       sessionCount?: number;
       price: number;
       currency?: string;
+      paymentMode?: 'ADVANCE' | 'ONSITE';
     },
   ) {
     const pro = await this.assertVerifiedPro(proId);
@@ -2045,6 +2384,8 @@ export class CoachingService {
     const bufferMinutes = Math.max(0, Math.min(60, Math.round(Number(dto.bufferMinutes ?? 0))));
     const maxPlayers = Math.max(1, Math.min(20, Math.round(Number(dto.maxPlayers ?? 1))));
     const sessionCount = Math.max(1, Math.min(20, Math.round(Number(dto.sessionCount ?? 1))));
+    const paymentMode =
+      String(dto.paymentMode || 'ADVANCE').toUpperCase() === 'ONSITE' ? 'ONSITE' : 'ADVANCE';
 
     const created = await this.prisma.coachingService.create({
       data: {
@@ -2059,6 +2400,7 @@ export class CoachingService {
         sessionCount,
         price,
         currency: (dto.currency || 'NGN').toUpperCase(),
+        paymentMode,
         isActive: true,
       },
     });
@@ -2078,6 +2420,7 @@ export class CoachingService {
       maxPlayers?: number;
       sessionCount?: number;
       price?: number;
+      paymentMode?: 'ADVANCE' | 'ONSITE';
       isActive?: boolean;
     },
   ) {
@@ -2111,6 +2454,12 @@ export class CoachingService {
           : {}),
         ...(dto.price !== undefined
           ? { price: Math.max(1, Number(dto.price)) }
+          : {}),
+        ...(dto.paymentMode !== undefined
+          ? {
+              paymentMode:
+                String(dto.paymentMode).toUpperCase() === 'ONSITE' ? 'ONSITE' : 'ADVANCE',
+            }
           : {}),
         ...(dto.isActive !== undefined ? { isActive: Boolean(dto.isActive) } : {}),
       },
@@ -2747,6 +3096,12 @@ export class CoachingService {
           proBio: true,
           proSpecialties: true,
           proExperienceYears: true,
+          proPlanType: true,
+          proPlanExpiresAt: true,
+          proPlanPaidAt: true,
+          proPlanAmount: true,
+          isFeaturedPro: true,
+          featuredProUntil: true,
           club: { select: { id: true, name: true, logo: true } },
           proCoachingApplications: {
             orderBy: { createdAt: 'desc' },
@@ -2778,7 +3133,9 @@ export class CoachingService {
       (b) => b.status === CoachingBookingStatus.CONFIRMED,
     ).length;
     const grossVolume = paidBookings.reduce((s, b) => s + b.grossAmount, 0);
-    const platformCommission = paidBookings.reduce((s, b) => s + b.platformFeeAmount, 0);
+    const flatFeesCollected = paidBookings.reduce((s, b) => s + b.platformFeeAmount, 0);
+    const proPlanRevenue = pros.reduce((s, p) => s + Number((p as any).proPlanAmount || 0), 0);
+    const platformCommission = proPlanRevenue + flatFeesCollected;
 
     return {
       stats: {
@@ -2786,6 +3143,8 @@ export class CoachingService {
         confirmedUpcoming,
         grossVolume,
         platformCommission,
+        proPlanRevenue,
+        flatFeesCollected,
         verifiedProsCount: pros.filter((p) => p.isVerifiedPro).length,
       },
       config,

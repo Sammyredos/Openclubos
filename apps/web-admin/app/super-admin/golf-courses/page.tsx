@@ -452,6 +452,8 @@ export default function SuperAdminGolfCoursesPage() {
           </div>
         </div>
 
+        <div className="border-b border-[#E1EFE5]" />
+
         {/* Filter & Search Controls Row */}
         <div className="p-4 sm:p-5 border-b border-[#E1EFE5] bg-[#F8FBF9] flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="relative flex-1">

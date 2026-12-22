@@ -1516,7 +1516,7 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
       {/* More Options Bottom Sheet */}
       {showMoreSheet && (
         <div
-          className="absolute inset-0 z-50 bg-[#0f3d2e]/45 backdrop-blur-[2px] flex flex-col justify-end"
+          className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end"
           onClick={() => setShowMoreSheet(false)}
         >
           <div

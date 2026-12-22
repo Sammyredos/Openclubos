@@ -30,6 +30,12 @@ model User {
   proBio             String?
   proSpecialties     String[]             @default([])
   proExperienceYears Int?
+  proPlanType        String?              // "MONTHLY" | "YEARLY"
+  proPlanExpiresAt   DateTime?
+  proPlanPaidAt      DateTime?
+  proPlanAmount      Float?
+  isFeaturedPro      Boolean              @default(false)
+  featuredProUntil   DateTime?
   dob            DateTime? @db.Date
   gender       Gender?
   country      String?
@@ -109,6 +115,7 @@ model User {
   proCoachingPacks       CoachingPack[]    @relation("ProPacks")
   playerCoachingPacks    CoachingPack[]    @relation("PlayerPacks")
   proPayoutRequests      ProPayoutRequest[] @relation("ProPayouts")
+  proPlanPayments        ProPlanPayment[]
 
   @@index([clubId])
   @@index([clubId, isVerifiedPro, deletedAt])
@@ -1004,10 +1011,32 @@ enum CoachingPaymentStatus {
 
 model CoachingPlatformConfig {
   id                    String   @id @default("default")
-  platformFeePercent    Float    @default(10.0)
-  rescheduleCutoffHours Int      @default(24)
-  maxReschedules        Int      @default(2)
+  platformFeePercent    Float    @default(0.0)
+  monthlyPlanPrice      Float    @default(1000.0)
+  yearlyPlanPrice       Float    @default(10000.0)
+  flatBookingFee        Float    @default(0.0)
+  rescheduleCutoffHours Int      @default(0)
+  maxReschedules        Int      @default(99)
   updatedAt             DateTime @updatedAt
+}
+
+model ProPlanPayment {
+  id               String                @id @default(uuid(7))
+  proId            String
+  planType         String                // "MONTHLY" | "YEARLY"
+  amount           Float
+  currency         String                @default("NGN")
+  paymentStatus    CoachingPaymentStatus @default(PENDING)
+  paymentReference String                @unique
+  paidAt           DateTime?
+  periodStart      DateTime?
+  periodEnd        DateTime?
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  pro              User                  @relation(fields: [proId], references: [id], onDelete: Cascade)
+
+  @@index([proId, paymentStatus, createdAt])
 }
 
 model CoachingService {
@@ -1023,6 +1052,7 @@ model CoachingService {
   sessionCount    Int               @default(1)
   price           Float
   currency        String            @default("NGN")
+  paymentMode     String            @default("ADVANCE") // "ADVANCE" | "ONSITE"
   isActive        Boolean           @default(true)
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
@@ -1084,6 +1114,7 @@ model CoachingBooking {
   totalPaidAmount        Float
   proNetAmount           Float
   currency               String                @default("NGN")
+  paymentMode            String                @default("ADVANCE") // "ADVANCE" | "ONSITE"
   paymentStatus          CoachingPaymentStatus @default(PENDING)
   paymentReference       String?               @unique
   paidAt                 DateTime?
@@ -1310,30 +1341,38 @@ enum SpotlightAdStatus {
 }
 
 model SpotlightAd {
-  id            String            @id @default(uuid(7))
-  eyebrow       String            @default("FEATURED TOUR")
-  badgeText     String            @default("AD")
-  headline      String
-  subtitle      String
-  ctaLabel      String            @default("REGISTER NOW")
-  theme         String            @default("WARM_PAPER")
-  imageUrl      String?
-  tournamentId  String?
-  targetUrl     String?
-  targetCountry String?
-  status        SpotlightAdStatus @default(ACTIVE)
-  priority      Int               @default(1)
-  startsAt      DateTime?
-  endsAt        DateTime?
-  impressions   Int               @default(0)
-  clicks        Int               @default(0)
-  createdById   String?
-  createdAt     DateTime          @default(now())
-  updatedAt     DateTime          @updatedAt
+  id               String            @id @default(uuid(7))
+  clubId           String?
+  eyebrow          String            @default("FEATURED TOUR")
+  badgeText        String            @default("AD")
+  headline         String
+  subtitle         String
+  ctaLabel         String            @default("REGISTER NOW")
+  theme            String            @default("WARM_PAPER")
+  imageUrl         String?
+  tournamentId     String?
+  targetUrl        String?
+  targetCountry    String?
+  status           SpotlightAdStatus @default(ACTIVE)
+  priority         Int               @default(1)
+  sponsorshipTier  String?           // "BRONZE" (40) | "SILVER" (60) | "GOLD" (80)
+  amountPaid       Float?
+  currency         String            @default("NGN")
+  paymentStatus    String?           // "PENDING" | "PAID" | "FREE"
+  paymentReference String?           @unique
+  paidAt           DateTime?
+  startsAt         DateTime?
+  endsAt           DateTime?
+  impressions      Int               @default(0)
+  clicks           Int               @default(0)
+  createdById      String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
 
   tournament Tournament? @relation(fields: [tournamentId], references: [id], onDelete: SetNull)
 
   @@index([status, startsAt, endsAt, priority])
+  @@index([clubId, status, createdAt])
   @@index([tournamentId])
   @@index([targetCountry, status])
   @@index([createdAt])

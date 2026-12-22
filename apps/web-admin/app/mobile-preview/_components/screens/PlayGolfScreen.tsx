@@ -1662,7 +1662,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
             {/* Host Officiating Bottom Sheet (Editorial Warm Paper + Deep Forest + Lime) */}
             {officiateTarget && activeMini.isHost && (
               <div
-                className="absolute inset-0 z-50 bg-[#0f3d2e]/50 backdrop-blur-xs flex flex-col justify-end"
+                className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end"
                 onClick={() => !officiating && setOfficiateTarget(null)}
               >
                 <div
@@ -2474,7 +2474,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
 
         {/* Forfeit Current Ongoing Game & Join Bottom Sheet */}
         {forfeitPrompt && forfeitPrompt.action === "join" && (
-          <div className="absolute inset-0 z-50 bg-[#0f3d2e]/50 backdrop-blur-[2px] flex flex-col justify-end">
+          <div className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end">
             <div className="w-full max-w-[560px] mx-auto rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/12 shadow-2xl px-5 pt-3 pb-6 space-y-4">
               <div className="w-10 h-1.5 rounded-full bg-[#0f3d2e]/15 mx-auto" />
               <div className="flex flex-col items-center text-center">
@@ -2792,7 +2792,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
 
         {/* Share Invite Bottom Sheet */}
         {showShareInviteSheet && (
-          <div className="absolute inset-0 z-50 bg-[#0f3d2e]/50 backdrop-blur-[2px] flex flex-col justify-end">
+          <div className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end">
             <div className="w-full max-w-[560px] mx-auto rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/12 shadow-2xl overflow-hidden">
               <div className="pt-3 pb-1 flex justify-center">
                 <div className="w-10 h-1.5 rounded-full bg-[#0f3d2e]/15" />
@@ -2904,7 +2904,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
 
         {/* Start Mini Tournament Confirmation Bottom Sheet (Host) */}
         {showStartMiniConfirm && (
-          <div className="absolute inset-0 z-50 bg-[#0f3d2e]/50 backdrop-blur-[2px] flex flex-col justify-end">
+          <div className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end">
             <div className="w-full max-w-[560px] mx-auto rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/12 shadow-2xl px-5 pt-3 pb-6 space-y-4">
               <div className="w-10 h-1.5 rounded-full bg-[#0f3d2e]/15 mx-auto" />
               <div className="flex flex-col items-center text-center">
@@ -2953,7 +2953,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
 
         {/* Remove my Registration Confirmation Bottom Sheet (Player) */}
         {showRemoveRegConfirm && (
-          <div className="absolute inset-0 z-50 bg-[#0f3d2e]/50 backdrop-blur-[2px] flex flex-col justify-end">
+          <div className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end">
             <div className="w-full max-w-[560px] mx-auto rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/12 shadow-2xl px-5 pt-3 pb-6 space-y-4">
               <div className="w-10 h-1.5 rounded-full bg-[#0f3d2e]/15 mx-auto" />
               <div className="flex flex-col items-center text-center">
@@ -2998,7 +2998,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
 
         {/* Forfeit Current Ongoing Game & Start Tour Bottom Sheet */}
         {forfeitPrompt && forfeitPrompt.action === "start" && (
-          <div className="absolute inset-0 z-50 bg-[#0f3d2e]/50 backdrop-blur-[2px] flex flex-col justify-end">
+          <div className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end">
             <div className="w-full max-w-[560px] mx-auto rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/12 shadow-2xl px-5 pt-3 pb-6 space-y-4">
               <div className="w-10 h-1.5 rounded-full bg-[#0f3d2e]/15 mx-auto" />
               <div className="flex flex-col items-center text-center">
@@ -4269,7 +4269,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
 
       {/* End / Abandon Normal Round Confirmation Bottom Sheet */}
       {abandonTargetRound && (
-        <div className="absolute inset-0 z-50 bg-[#0f3d2e]/50 backdrop-blur-[2px] flex flex-col justify-end">
+        <div className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end">
           <div className="w-full max-w-[560px] mx-auto rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/12 shadow-2xl px-5 pt-3 pb-6 space-y-4">
             <div className="w-10 h-1.5 rounded-full bg-[#0f3d2e]/15 mx-auto" />
             <div className="flex flex-col items-center text-center">
@@ -4317,7 +4317,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
 
       {/* Cancel / Leave Mini Tournament Confirmation Bottom Sheet */}
       {cancelTargetMini && (
-        <div className="absolute inset-0 z-50 bg-[#0f3d2e]/50 backdrop-blur-[2px] flex flex-col justify-end">
+        <div className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end">
           <div className="w-full max-w-[560px] mx-auto rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/12 shadow-2xl px-5 pt-3 pb-6 space-y-4">
             <div className="w-10 h-1.5 rounded-full bg-[#0f3d2e]/15 mx-auto" />
             <div className="flex flex-col items-center text-center">
@@ -4389,7 +4389,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
 
       {/* Single Active Mini Tournament Guard Bottom Sheet (Host or Player) */}
       {blockedByActiveMini && (
-        <div className="absolute inset-0 z-50 bg-[#0f3d2e]/50 backdrop-blur-[2px] flex flex-col justify-end">
+        <div className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end">
           <div className="w-full max-w-[560px] mx-auto rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/12 shadow-2xl px-5 pt-3 pb-6 space-y-4">
             <div className="w-10 h-1.5 rounded-full bg-[#0f3d2e]/15 mx-auto" />
             <div className="flex flex-col items-center text-center">
@@ -4454,7 +4454,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
 
       {/* Single Active Normal Round Guard Bottom Sheet */}
       {blockedByActiveRound && (
-        <div className="absolute inset-0 z-50 bg-[#0f3d2e]/50 backdrop-blur-[2px] flex flex-col justify-end">
+        <div className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end">
           <div className="w-full max-w-[560px] mx-auto rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/12 shadow-2xl px-5 pt-3 pb-6 space-y-4">
             <div className="w-10 h-1.5 rounded-full bg-[#0f3d2e]/15 mx-auto" />
             <div className="flex flex-col items-center text-center">
@@ -4515,7 +4515,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
       )}
       {/* Max 2 Hosted Mini Tournaments Limit Bottom Sheet */}
       {showHostLimitSheet && (
-        <div className="absolute inset-0 z-50 bg-[#0f3d2e]/50 backdrop-blur-[2px] flex flex-col justify-end">
+        <div className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end">
           <div className="w-full max-w-[560px] mx-auto rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/12 shadow-2xl px-5 pt-3 pb-6 space-y-4">
             <div className="w-10 h-1.5 rounded-full bg-[#0f3d2e]/15 mx-auto" />
             <div className="flex flex-col items-center text-center">

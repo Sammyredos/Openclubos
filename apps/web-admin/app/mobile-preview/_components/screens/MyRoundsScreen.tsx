@@ -1625,9 +1625,10 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
               <button
                 type="button"
                 onClick={() => setSelectedPlayGolfDetail(null)}
-                className="px-3 py-1.5 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/12 text-[12px] font-semibold text-[#0f3d2e] cursor-pointer shrink-0"
+                aria-label="Close"
+                className="w-9 h-9 rounded-full bg-[#f5f1e6] hover:bg-[#ebe5d5] border border-[#0f3d2e]/12 grid place-items-center text-[#0f3d2e] transition-colors cursor-pointer shrink-0"
               >
-                Close
+                <XMarkIcon className="w-4 h-4" />
               </button>
             </div>
 

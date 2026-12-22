@@ -1074,7 +1074,14 @@ export function HubScreen({ ctx }: { ctx: any }) {
                             </div>
 
                             <h3
-                              className={`font-serif text-[21px] font-bold tracking-tight leading-tight break-words ${adTheme.headlineText}`}
+                              title={ad.headline}
+                              className={`font-serif font-bold tracking-tight leading-tight whitespace-nowrap truncate ${
+                                (ad.headline || "").length <= 16
+                                  ? "text-[20px]"
+                                  : (ad.headline || "").length <= 21
+                                    ? "text-[17.5px]"
+                                    : "text-[15.5px]"
+                              } ${adTheme.headlineText}`}
                             >
                               {ad.headline}
                             </h3>

@@ -15,7 +15,11 @@ import { SkipClubGuard } from '../../common/guards/club.guard';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { Roles } from '../../common/guards/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
-import { SpotlightAdsService, type UpsertSpotlightAdDto } from './spotlight-ads.service';
+import {
+  SpotlightAdsService,
+  type OrganizerSponsorDto,
+  type UpsertSpotlightAdDto,
+} from './spotlight-ads.service';
 
 @Controller('spotlight-ads')
 export class SpotlightAdsController {
@@ -37,6 +41,58 @@ export class SpotlightAdsController {
   @SkipClubGuard()
   recordClick(@Param('id') id: string) {
     return this.spotlightAdsService.recordClick(id);
+  }
+
+  @Get('tiers')
+  @SkipClubGuard()
+  getSponsorshipTiers() {
+    return this.spotlightAdsService.getSponsorshipTiers();
+  }
+
+  @Get('my')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN)
+  listMyClubAds(
+    @Req() req: any,
+    @Query('status') status?: string,
+    @Query('search') search?: string,
+  ) {
+    return this.spotlightAdsService.listForClub(req.user, { status, search });
+  }
+
+  @Post('sponsor/initialize')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN)
+  initializeOrganizerSponsorship(@Req() req: any, @Body() dto: OrganizerSponsorDto) {
+    return this.spotlightAdsService.initializeOrganizerSponsorship(req.user, dto);
+  }
+
+  @Post('sponsor/verify')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN)
+  verifyOrganizerSponsorship(
+    @Req() req: any,
+    @Body() body: { paymentReference: string },
+  ) {
+    return this.spotlightAdsService.verifyOrganizerSponsorship(
+      req.user,
+      body?.paymentReference,
+    );
+  }
+
+  @Patch('my/:id/status')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN)
+  toggleOrganizerAdStatus(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() body: { status: 'ACTIVE' | 'PAUSED' },
+  ) {
+    return this.spotlightAdsService.toggleOrganizerAdStatus(
+      req.user,
+      id,
+      body?.status === 'ACTIVE' ? 'ACTIVE' : 'PAUSED',
+    );
   }
 
   @Get()

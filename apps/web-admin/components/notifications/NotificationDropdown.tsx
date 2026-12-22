@@ -109,8 +109,20 @@ export function NotificationDropdown() {
 
       const [notifRes, withdrawRes] = await Promise.all([notifPromise, withdrawalsPromise]);
 
-      const unreadDbItems = (notifRes.items || []).filter((n) => !n.isRead);
-      const unreadLiveAlerts = getStoredLiveAlerts().filter((n) => !n.isRead);
+      const isSystemHealthItem = (n: AppNotification) => {
+        const dataType = String((n.data as any)?.type || "").toUpperCase();
+        const route = String((n.data as any)?.route || "");
+        const title = String(n.title || "");
+        return (
+          dataType === "SYSTEM_HEALTH_ALERT" ||
+          route === "/super-admin/system" ||
+          title.startsWith("System Alert:") ||
+          title.startsWith("Module Recovered:")
+        );
+      };
+
+      const unreadDbItems = (notifRes.items || []).filter((n) => !n.isRead && !isSystemHealthItem(n));
+      const unreadLiveAlerts = getStoredLiveAlerts().filter((n) => !n.isRead && !isSystemHealthItem(n));
       const combinedMap = new Map<string, AppNotification>();
       unreadLiveAlerts.forEach((a) => combinedMap.set(a.id, a));
       unreadDbItems.forEach((u) => combinedMap.set(u.id, u));

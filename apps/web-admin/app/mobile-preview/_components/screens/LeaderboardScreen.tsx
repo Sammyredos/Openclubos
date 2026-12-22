@@ -1663,7 +1663,7 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
       {/* Division Selector Bottom Sheet */}
       {showDivisionSheet && (
         <div
-          className="absolute inset-0 z-50 bg-[#0f3d2e]/50 backdrop-blur-xs flex flex-col justify-end"
+          className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end"
           onClick={() => setShowDivisionSheet(false)}
         >
           <div

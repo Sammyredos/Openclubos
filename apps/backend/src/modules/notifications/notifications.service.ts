@@ -187,18 +187,20 @@ export class NotificationsService {
       );
     }
 
-    // Exclude FRIEND_REQUEST and FRIEND_REQUEST_SENT notifications from the general feed.
-    // These are managed exclusively by the friends system (GET /friends/requests) and
-    // rendered via the dedicated friend request cards in the notifications screen.
-    // Including them here causes them to re-appear after logout/login.
-    const friendRequestFilter = {
+    // Exclude FRIEND_REQUEST / FRIEND_REQUEST_SENT (managed by /friends/requests) and
+    // Platform/System Health alerts (managed exclusively by the dedicated System Health icon/page).
+    const excludedNotificationFilter = {
       NOT: [
         { data: { path: ['type'], equals: 'FRIEND_REQUEST' } },
         { data: { path: ['type'], equals: 'FRIEND_REQUEST_SENT' } },
+        { data: { path: ['type'], equals: 'SYSTEM_HEALTH_ALERT' } },
+        { data: { path: ['route'], equals: '/super-admin/system' } },
+        { title: { startsWith: 'System Alert:' } },
+        { title: { startsWith: 'Module Recovered:' } },
       ],
     };
 
-    const where: any = { userId, ...friendRequestFilter };
+    const where: any = { userId, ...excludedNotificationFilter };
     if (query?.unreadOnly === true || query?.unreadOnly === 'true') {
       where.isRead = false;
     }
@@ -212,7 +214,7 @@ export class NotificationsService {
       }),
       this.prisma.notification.count({ where }),
       this.prisma.notification.count({
-        where: { userId, isRead: false, ...friendRequestFilter },
+        where: { userId, isRead: false, ...excludedNotificationFilter },
       }),
     ]);
 

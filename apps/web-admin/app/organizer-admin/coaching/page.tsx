@@ -1,7 +1,5 @@
-"use client";
-
-import { CoachingAdminWorkspace } from "@/components/coaching/CoachingAdminWorkspace";
+import { redirect } from "next/navigation";
 
 export default function OrganizerAdminCoachingPage() {
-  return <CoachingAdminWorkspace isSuperAdmin={false} />;
+  redirect("/organizer-admin/dashboard");
 }

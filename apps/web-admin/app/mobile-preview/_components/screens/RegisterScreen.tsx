@@ -1170,7 +1170,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
             <div className="absolute inset-0 z-50 flex flex-col justify-end">
               {/* Dark Backdrop Overlay */}
               <div
-                className="absolute inset-0 bg-black/40 backdrop-blur-[2px] transition-opacity animate-in fade-in duration-200"
+                className="absolute inset-0 bg-[#0f3d2e]/55 backdrop-blur-[2px] transition-opacity animate-in fade-in duration-200"
                 onClick={() => {
                   setShowClubModal(false);
                   setVirtualKeyboard(null);
@@ -1395,7 +1395,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
             <div className="absolute inset-0 z-50 flex flex-col justify-end">
               {/* Dark Backdrop Overlay */}
               <div
-                className="absolute inset-0 bg-black/40 backdrop-blur-[2px] transition-opacity animate-in fade-in duration-200"
+                className="absolute inset-0 bg-[#0f3d2e]/55 backdrop-blur-[2px] transition-opacity animate-in fade-in duration-200"
                 onClick={() => setShowClassificationModal(false)}
               />
               {/* Bottom Sheet Card */}
@@ -1536,7 +1536,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
               <div className="absolute inset-0 z-50 flex flex-col justify-end">
                 {/* Dark Backdrop Overlay */}
                 <div
-                  className="absolute inset-0 bg-black/40 backdrop-blur-[2px] transition-opacity animate-in fade-in duration-200"
+                  className="absolute inset-0 bg-[#0f3d2e]/55 backdrop-blur-[2px] transition-opacity animate-in fade-in duration-200"
                   onClick={() => setShowDobCalendar(false)}
                 />
 
@@ -1714,7 +1714,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
           {showCountryModal && (
             <div className="absolute inset-0 z-50 flex flex-col justify-end">
               <div
-                className="absolute inset-0 bg-black/40 backdrop-blur-[2px] transition-opacity animate-in fade-in duration-200"
+                className="absolute inset-0 bg-[#0f3d2e]/55 backdrop-blur-[2px] transition-opacity animate-in fade-in duration-200"
                 onClick={() => {
                   setShowCountryModal(false);
                   setVirtualKeyboard(null);
@@ -1849,7 +1849,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
           {showStateModal && (
             <div className="absolute inset-0 z-50 flex flex-col justify-end">
               <div
-                className="absolute inset-0 bg-black/40 backdrop-blur-[2px] transition-opacity animate-in fade-in duration-200"
+                className="absolute inset-0 bg-[#0f3d2e]/55 backdrop-blur-[2px] transition-opacity animate-in fade-in duration-200"
                 onClick={() => {
                   setShowStateModal(false);
                   setVirtualKeyboard(null);
@@ -1977,7 +1977,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
           {showCityModal && (
             <div className="absolute inset-0 z-50 flex flex-col justify-end">
               <div
-                className="absolute inset-0 bg-black/40 backdrop-blur-[2px] transition-opacity animate-in fade-in duration-200"
+                className="absolute inset-0 bg-[#0f3d2e]/55 backdrop-blur-[2px] transition-opacity animate-in fade-in duration-200"
                 onClick={() => {
                   setShowCityModal(false);
                   setVirtualKeyboard(null);

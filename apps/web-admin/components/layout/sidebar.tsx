@@ -177,8 +177,8 @@ const CLUB_ADMIN_SECTIONS: SidebarSection[] = [
         ],
       },
       { name: "Club Players", href: "/organizer-admin/club-players", icon: Users },
-      { name: "Users", href: "/organizer-admin/users", icon: User },
-      { name: "Pro Coaching", href: "/organizer-admin/coaching", icon: AcademicCap },
+      { name: "Administrators", href: "/organizer-admin/users", icon: User },
+      { name: "Spotlight Ads", href: "/organizer-admin/spotlight-ads", icon: Megaphone },
       { name: "Reports", href: "/organizer-admin/reports", icon: FileText },
     ],
   },
@@ -455,6 +455,7 @@ function SidebarInner() {
                       ) : (
                         <Link
                           href={item.href}
+                          prefetch={false}
                           className={cn(
                             "flex items-center justify-between h-10 px-3 py-2.5 rounded-xl text-[15px] transition-all duration-150 group no-underline",
                             isActive

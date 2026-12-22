@@ -54,6 +54,9 @@ export interface CoachingProSummary {
   proBio?: string | null;
   proSpecialties: string[];
   proExperienceYears?: number | null;
+  isFeaturedPro?: boolean;
+  isYearlyPro?: boolean;
+  proPlanType?: string | null;
   clubName: string;
   clubLogo?: string | null;
   servicesCount: number;
@@ -75,6 +78,7 @@ export interface CoachingServiceItem {
   sessionCount?: number;
   price: number;
   currency: string;
+  paymentMode?: "ADVANCE" | "ONSITE";
   isActive: boolean;
 }
 
@@ -119,6 +123,7 @@ export interface CoachingBookingItem {
   totalPaidAmount: number;
   proNetAmount: number;
   currency: string;
+  paymentMode?: "ADVANCE" | "ONSITE";
   paymentStatus: "PENDING" | "PAID" | "REFUNDED";
   paymentReference?: string | null;
   paidAt?: string | null;
@@ -275,6 +280,7 @@ export const coachingApi = {
       sessionCount?: number;
       price: number;
       currency?: string;
+      paymentMode?: "ADVANCE" | "ONSITE";
     },
     token?: string | null,
   ) =>
@@ -295,6 +301,7 @@ export const coachingApi = {
       maxPlayers: number;
       sessionCount: number;
       price: number;
+      paymentMode: "ADVANCE" | "ONSITE";
       isActive: boolean;
     }>,
     token?: string | null,
@@ -302,6 +309,55 @@ export const coachingApi = {
     coachingFetch<CoachingServiceItem>(
       `/coaching/pro/services/${serviceId}`,
       { method: "PATCH", body: JSON.stringify(payload) },
+      token,
+    ),
+
+  subscribeProPlan: (
+    planType: "MONTHLY" | "YEARLY",
+    token?: string | null,
+  ) =>
+    coachingFetch<{
+      id: string;
+      proPlanType: "MONTHLY" | "YEARLY";
+      proPlanPaidAt: string;
+      proPlanExpiresAt: string | null;
+      proPlanAmount: number;
+      hasActivePlan: boolean;
+      currency: string;
+    }>(
+      `/coaching/pro/plan`,
+      { method: "POST", body: JSON.stringify({ planType }) },
+      token,
+    ),
+
+  initializeProPlanPayment: (
+    planType: "MONTHLY" | "YEARLY",
+    token?: string | null,
+  ) =>
+    coachingFetch<{
+      payment: any;
+      paymentReference: string;
+      paystackAuthorizationUrl: string | null;
+      mode: "PAYSTACK" | "SANDBOX";
+      amount: number;
+      planType: "MONTHLY" | "YEARLY";
+      currency: string;
+    }>(
+      `/coaching/pro/plan/initialize`,
+      { method: "POST", body: JSON.stringify({ planType }) },
+      token,
+    ),
+
+  verifyProPlanPayment: (paymentReference: string, token?: string | null) =>
+    coachingFetch<{
+      alreadyPaid: boolean;
+      payment: any;
+      pro?: any;
+      hasActivePlan: boolean;
+      currency?: string;
+    }>(
+      `/coaching/pro/plan/verify`,
+      { method: "POST", body: JSON.stringify({ paymentReference }) },
       token,
     ),
 
@@ -427,8 +483,17 @@ export const coachingApi = {
       body: JSON.stringify(payload),
     }),
 
+  toggleFeaturedPro: (memberId: string, featured: boolean, days = 30) =>
+    coachingFetch<{ id: string; isFeaturedPro: boolean; featuredProUntil: string | null }>(
+      `/coaching/admin/pros/${memberId}/feature`,
+      { method: "PATCH", body: JSON.stringify({ featured, days }) },
+    ),
+
   updatePlatformConfig: (payload: {
     platformFeePercent?: number;
+    monthlyPlanPrice?: number;
+    yearlyPlanPrice?: number;
+    flatBookingFee?: number;
     rescheduleCutoffHours?: number;
     maxReschedules?: number;
   }) =>

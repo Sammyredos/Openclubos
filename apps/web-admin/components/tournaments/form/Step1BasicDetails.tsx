@@ -11,7 +11,17 @@ import {
   ExclamationTriangleIcon,
   ShieldCheckIcon,
 } from "@heroicons/react/24/solid";
-import { Trophy, Sparkles, Loader2, Video, Upload, X } from "lucide-react";
+import {
+  Trophy,
+  Sparkles,
+  Loader2,
+  ImagePlus,
+  Upload,
+  RefreshCw,
+  Trash2,
+  CheckCircle2,
+} from "lucide-react";
+import { SmartImage } from "@/components/ui/smart-image";
 import { uploadMediaFileToStorage } from "@/lib/api/uploads";
 import { toast } from "sonner";
 import { Field } from "./FormPrimitives";
@@ -58,31 +68,61 @@ export function Step1BasicDetails({
   isAiLocked,
   remainingUses,
 }: Step1BasicDetailsProps) {
-  const [uploadingVideo, setUploadingVideo] = React.useState(false);
-  const videoInputRef = React.useRef<HTMLInputElement | null>(null);
+  const [uploadingBanner, setUploadingBanner] = React.useState(false);
+  const [isDraggingBanner, setIsDraggingBanner] = React.useState(false);
+  const [bannerMeta, setBannerMeta] = React.useState<{ name: string; sizeLabel: string } | null>(null);
+  const bannerInputRef = React.useRef<HTMLInputElement | null>(null);
 
-  const handleVideoSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const bannerPreviewSrc = formData.bannerPreview || formData.bannerUrl || "";
+
+  const formatFileSize = (bytes: number) => {
+    if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
+
+  const handleBannerFile = async (file?: File | null) => {
+    if (!file) return;
+    if (!/^image\/(png|jpeg|jpg|webp)$/i.test(file.type)) {
+      toast.error("Please select a PNG, JPG, or WebP tournament image.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Tournament banner image must be 5 MB or smaller.");
+      return;
+    }
+    setUploadingBanner(true);
+    try {
+      const res = await uploadMediaFileToStorage(file, "banners");
+      set("bannerUrl", res.url);
+      set("bannerPreview", res.url);
+      setBannerMeta({ name: file.name, sizeLabel: formatFileSize(file.size) });
+      toast.success("Tournament banner image uploaded.");
+    } catch (err: any) {
+      toast.error(err?.message || "Banner image upload failed.");
+    } finally {
+      setUploadingBanner(false);
+    }
+  };
+
+  const handleBannerSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
-    if (!file) return;
-    if (!file.type.startsWith("video/")) {
-      toast.error("Please select an MP4, WebM, or MOV tournament video.");
-      return;
-    }
-    if (file.size > 100 * 1024 * 1024) {
-      toast.error("Tournament video must be 100 MB or smaller.");
-      return;
-    }
-    setUploadingVideo(true);
-    try {
-      const res = await uploadMediaFileToStorage(file, "videos");
-      set("videoUrl", res.url);
-      toast.success("Tournament video uploaded to external object storage.");
-    } catch (err: any) {
-      toast.error(err?.message || "Video upload failed.");
-    } finally {
-      setUploadingVideo(false);
-    }
+    await handleBannerFile(file);
+  };
+
+  const handleBannerDrop = async (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDraggingBanner(false);
+    if (uploadingBanner) return;
+    const file = e.dataTransfer.files?.[0];
+    await handleBannerFile(file);
+  };
+
+  const handleRemoveBanner = () => {
+    set("bannerUrl", "");
+    set("bannerPreview", "");
+    setBannerMeta(null);
   };
 
   return (
@@ -286,51 +326,152 @@ export function Step1BasicDetails({
             </div>
           </Field>
 
-          {/* Tournament Promo Video (Direct to External Object Storage) */}
-          <Field label="Promo Video (Optional · Stored in External Object Storage)">
-            <input
-              ref={videoInputRef}
-              type="file"
-              accept="video/mp4,video/webm,video/quicktime"
-              className="hidden"
-              onChange={handleVideoSelected}
-            />
-            <div className="flex flex-wrap items-center gap-3">
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={uploadingVideo}
-                onClick={() => videoInputRef.current?.click()}
-                className="h-10 px-4 rounded-xl bg-[#F5F7F6] hover:bg-[#E8F5ED] text-[#0F172A] border border-[#E1EFE5] text-[14px] font-medium flex items-center gap-2 cursor-pointer"
-              >
-                {uploadingVideo ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin text-[#009A60]" />
-                    <span>Uploading Video...</span>
-                  </>
-                ) : (
-                  <>
-                    <Upload className="w-4 h-4 text-[#009A60]" />
-                    <span>{formData.videoUrl ? "Replace Promo Video" : "Upload Tournament Video (MP4 / WebM)"}</span>
-                  </>
-                )}
-              </Button>
-              {formData.videoUrl && (
-                <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#E8F5ED] border border-[#009A60]/25 text-[13px] font-medium text-[#009A60] min-w-0">
-                  <Video className="w-4 h-4 shrink-0" />
-                  <span className="truncate max-w-[240px]">Video attached ({formData.videoUrl.split("/").pop()})</span>
-                  <button
-                    type="button"
-                    onClick={() => set("videoUrl", "")}
-                    className="p-0.5 rounded hover:bg-[#009A60]/15 text-[#0F172A] cursor-pointer"
-                    aria-label="Remove video"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+          {/* Tournament Banner / Flyer Image */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">
+                Tournament Banner / Flyer (Optional)
+              </label>
+              {bannerPreviewSrc && (
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#E8F5ED] text-[#009A60] text-[11px] font-semibold uppercase tracking-wide">
+                  Ready
+                </span>
               )}
             </div>
-          </Field>
+
+            <input
+              ref={bannerInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={handleBannerSelected}
+            />
+
+            {!bannerPreviewSrc ? (
+              <div
+                onClick={() => !uploadingBanner && bannerInputRef.current?.click()}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (!uploadingBanner) setIsDraggingBanner(true);
+                }}
+                onDragLeave={(e) => {
+                  e.preventDefault();
+                  setIsDraggingBanner(false);
+                }}
+                onDrop={handleBannerDrop}
+                className={cn(
+                  "rounded-2xl border-2 border-dashed p-7 text-center transition-colors cursor-pointer",
+                  isDraggingBanner
+                    ? "border-[#009A60] bg-[#E8F5ED]/60"
+                    : "border-[#E1EFE5] bg-[#F8FBF9] hover:border-[#009A60]/50",
+                )}
+              >
+                <div className="mx-auto w-12 h-12 rounded-xl bg-[#E8F5ED] flex items-center justify-center text-[#009A60] mb-3">
+                  {uploadingBanner ? (
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                  ) : (
+                    <ImagePlus className="w-5 h-5" />
+                  )}
+                </div>
+
+                <p className="text-[15px] font-semibold text-[#0F172A]">
+                  {uploadingBanner ? "Uploading Tournament Banner..." : "Upload Tournament Banner / Flyer"}
+                </p>
+                <p className="text-[13px] font-normal text-[#64748B] mt-1">
+                  Drag and drop your image here, or click to browse
+                </p>
+
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  <span className="px-2.5 py-1 rounded-full bg-white border border-[#E1EFE5] text-[12px] font-medium text-[#64748B]">
+                    PNG, JPG or WebP
+                  </span>
+                  <span className="px-2.5 py-1 rounded-full bg-white border border-[#E1EFE5] text-[12px] font-medium text-[#64748B]">
+                    Max 5 MB
+                  </span>
+                  <span className="px-2.5 py-1 rounded-full bg-white border border-[#E1EFE5] text-[12px] font-medium text-[#64748B]">
+                    16:9 Recommended
+                  </span>
+                </div>
+
+                <div className="mt-5">
+                  <Button
+                    type="button"
+                    disabled={uploadingBanner}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      bannerInputRef.current?.click();
+                    }}
+                    className="h-10 px-5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium inline-flex items-center gap-2 shadow-sm shadow-[#009A60]/20 cursor-pointer"
+                  >
+                    {uploadingBanner ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Uploading...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="w-4 h-4" />
+                        <span>Choose Image</span>
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-[#E1EFE5] bg-white p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-36 h-20 rounded-xl overflow-hidden border border-[#E1EFE5] bg-[#F4F7F5] shrink-0">
+                    <SmartImage
+                      src={bannerPreviewSrc}
+                      alt="Tournament banner preview"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0 space-y-1">
+                    <p className="text-[14px] font-semibold text-[#0F172A] truncate">
+                      {bannerMeta?.name || "Tournament Banner Image"}
+                    </p>
+                    {bannerMeta?.sizeLabel && (
+                      <p className="text-[12px] font-normal text-[#64748B]">
+                        {bannerMeta.sizeLabel} · 16:9 Banner
+                      </p>
+                    )}
+                    <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#009A60]">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>Ready for tournament page &amp; mobile app</span>
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={uploadingBanner}
+                    onClick={() => bannerInputRef.current?.click()}
+                    className="h-9 px-3.5 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#F8FBF9] text-[13px] font-medium text-[#334155] inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {uploadingBanner ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#009A60]" />
+                    ) : (
+                      <RefreshCw className="w-3.5 h-3.5 text-[#64748B]" />
+                    )}
+                    <span>Replace</span>
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={handleRemoveBanner}
+                    disabled={uploadingBanner}
+                    aria-label="Remove tournament banner"
+                    title="Remove banner"
+                    className="h-9 w-9 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-100 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>

@@ -11274,7 +11274,7 @@ export default function MobilePreviewPage() {
             {/* --- BOTTOM SHEET: FORFEIT ROUND CONFIRMATION MODAL --- */}
             {showForfeitModal && (
               <div
-                className="absolute inset-0 z-50 bg-black/60 backdrop-blur-xs flex flex-col justify-end animate-in fade-in duration-150"
+                className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150"
                 onClick={() => setShowForfeitModal(false)}
               >
                 <div
@@ -11344,7 +11344,7 @@ export default function MobilePreviewPage() {
             {/* --- BOTTOM SHEET: UNFRIEND CONFIRMATION WARNING MODAL (MATCHING FORFEIT WARNING DISPLAY) --- */}
             {unfriendCandidate && (
               <div
-                className="absolute inset-0 z-50 bg-black/60 backdrop-blur-xs flex flex-col justify-end animate-in fade-in duration-150"
+                className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150"
                 onClick={() => setUnfriendCandidate(null)}
               >
                 <div
@@ -11403,7 +11403,7 @@ export default function MobilePreviewPage() {
             {/* --- BOTTOM SHEET: BLOCK CONFIRMATION WARNING MODAL (MATCHING FORFEIT & UNFRIEND WARNING DISPLAY) --- */}
             {blockCandidate && (
               <div
-                className="absolute inset-0 z-50 bg-black/60 backdrop-blur-xs flex flex-col justify-end animate-in fade-in duration-150"
+                className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150"
                 onClick={() => setBlockCandidate(null)}
               >
                 <div
@@ -11462,7 +11462,7 @@ export default function MobilePreviewPage() {
             {/* --- BOTTOM SHEET: FRIEND ACTIONS MODAL (MATCHING FORFEIT DISPLAY FORMAT) --- */}
             {friendActionUser && (
               <div
-                className="absolute inset-0 z-50 bg-black/60 backdrop-blur-xs flex flex-col justify-end animate-in fade-in duration-150"
+                className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150"
                 onClick={() => setFriendActionUser(null)}
               >
                 <div
@@ -11577,7 +11577,7 @@ export default function MobilePreviewPage() {
             {/* --- BOTTOM SHEET: END-TO-END ENCRYPTION VERIFICATION MODAL --- */}
             {showE2eeModal && (
               <div
-                className="absolute inset-0 z-50 bg-black/60 backdrop-blur-xs flex flex-col justify-end animate-in fade-in duration-150"
+                className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150"
                 onClick={() => setShowE2eeModal(false)}
               >
                 <div
@@ -11635,7 +11635,7 @@ export default function MobilePreviewPage() {
             {/* --- BOTTOM SHEET: REPORT GOLFER MODAL --- */}
             {reportCandidate && (
               <div
-                className="absolute inset-0 z-50 bg-black/60 backdrop-blur-xs flex flex-col justify-end animate-in fade-in duration-150"
+                className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150"
                 onClick={() => setReportCandidate(null)}
               >
                 <div
@@ -11731,7 +11731,7 @@ export default function MobilePreviewPage() {
             {/* --- BOTTOM SHEET: VIEW PLAYERS (ACTIVE ON-COURSE COMPETITORS) --- */}
             {showActivePlayersModal && (
               <div
-                className="absolute inset-0 z-50 bg-black/60 backdrop-blur-xs flex flex-col justify-end animate-in fade-in duration-150"
+                className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150"
                 onClick={() => {
                   setShowActivePlayersModal(false);
                   setVirtualKeyboard(null);
@@ -11918,7 +11918,7 @@ export default function MobilePreviewPage() {
             {/* --- BOTTOM SHEET: MY QR CODE & SCANNER (GLOBAL PHONE OVERLAY) --- */}
             {showQrCodeModal && (
               <div
-                className="absolute inset-0 z-50 bg-black/60 backdrop-blur-xs flex flex-col justify-end animate-in fade-in duration-150"
+                className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150"
                 onClick={() => setShowQrCodeModal(false)}
               >
                 <div
@@ -12371,7 +12371,7 @@ export default function MobilePreviewPage() {
             {/* --- BOTTOM SHEET: MY BOOKINGS (SESSIONS MADE WITH A PRO) --- */}
             {showBookingsModal && (
               <div
-                className="absolute inset-0 z-50 bg-black/60 backdrop-blur-xs flex flex-col justify-end animate-in fade-in duration-150"
+                className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150"
                 onClick={() => setShowBookingsModal(false)}
               >
                 <div
@@ -12496,7 +12496,7 @@ export default function MobilePreviewPage() {
             {/* --- BOTTOM SHEET: HANDICAP TRACKER / WHS ANALYTICS MODAL --- */}
             {showHandicapTrackerModal && (
               <div
-                className="absolute inset-0 z-50 bg-black/60 backdrop-blur-xs flex flex-col justify-end animate-in fade-in duration-150"
+                className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150"
                 onClick={() => setShowHandicapTrackerModal(false)}
               >
                 <div
@@ -12581,7 +12581,7 @@ export default function MobilePreviewPage() {
             {/* --- BOTTOM SHEET 2: NOTIFICATIONS MODAL (ONLY ACCEPTED FRIENDS & SYSTEM NOTICES) --- */}
             {showNotificationsModal && (
               <div
-                className="absolute inset-0 z-50 bg-black/60 backdrop-blur-xs flex flex-col justify-end animate-in fade-in duration-150"
+                className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150"
                 onClick={() => {
                   setShowNotificationsModal(false);
                   setVirtualKeyboard(null);
@@ -12709,7 +12709,7 @@ export default function MobilePreviewPage() {
             {/* --- BOTTOM SHEET 3: FRIEND REQUESTS & FRIENDS MODAL --- */}
             {showFriendRequestsModal && (
               <div
-                className="absolute inset-0 z-50 bg-black/60 backdrop-blur-xs flex flex-col justify-end animate-in fade-in duration-150"
+                className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150"
                 onClick={() => {
                   setShowFriendRequestsModal(false);
                   setVirtualKeyboard(null);
@@ -12932,7 +12932,7 @@ export default function MobilePreviewPage() {
             {/* --- BOTTOM SHEET 4: MENU DRAWER MODAL --- */}
             {showMenuDrawer && (
               <div
-                className="absolute inset-0 z-50 bg-black/60 backdrop-blur-xs flex flex-col justify-end animate-in fade-in duration-150"
+                className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150"
                 onClick={() => setShowMenuDrawer(false)}
               >
                 <div
@@ -13070,7 +13070,7 @@ export default function MobilePreviewPage() {
             {/* --- BOTTOM SHEET: SETTINGS & PREFERENCES (MATCHING QR CODE GEOMETRY) --- */}
             {showUserSettingsModal && (
               <div
-                className="absolute inset-0 z-50 bg-black/60 backdrop-blur-xs flex flex-col justify-end animate-in fade-in duration-150"
+                className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150"
                 onClick={() => setShowUserSettingsModal(false)}
               >
                 <div

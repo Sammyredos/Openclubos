@@ -209,6 +209,7 @@ export class CoachingController {
       sessionCount?: number;
       price: number;
       currency?: string;
+      paymentMode?: 'ADVANCE' | 'ONSITE';
     },
   ) {
     return this.coachingService.createService(req.user.id, body);
@@ -229,10 +230,38 @@ export class CoachingController {
       maxPlayers?: number;
       sessionCount?: number;
       price?: number;
+      paymentMode?: 'ADVANCE' | 'ONSITE';
       isActive?: boolean;
     },
   ) {
     return this.coachingService.updateService(req.user.id, serviceId, body);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('pro/plan')
+  subscribeProPlan(
+    @Req() req: any,
+    @Body() body: { planType: 'MONTHLY' | 'YEARLY' },
+  ) {
+    return this.coachingService.subscribeProPlan(req.user.id, body?.planType || 'MONTHLY');
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('pro/plan/initialize')
+  initializeProPlanPayment(
+    @Req() req: any,
+    @Body() body: { planType: 'MONTHLY' | 'YEARLY' },
+  ) {
+    return this.coachingService.initializeProPlanPayment(req.user.id, body?.planType || 'MONTHLY');
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('pro/plan/verify')
+  verifyProPlanPayment(
+    @Req() req: any,
+    @Body() body: { paymentReference: string },
+  ) {
+    return this.coachingService.verifyProPlanPayment(req.user.id, body?.paymentReference);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -398,6 +427,21 @@ export class CoachingController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Patch('admin/pros/:memberId/feature')
+  toggleFeaturedPro(
+    @Req() req: any,
+    @Param('memberId') memberId: string,
+    @Body() body: { featured: boolean; days?: number },
+  ) {
+    return this.coachingService.toggleFeaturedPro(
+      req.user,
+      memberId,
+      Boolean(body?.featured),
+      body?.days,
+    );
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Get('config')
   getConfig() {
     return this.coachingService.getPlatformConfig();
@@ -410,6 +454,9 @@ export class CoachingController {
     @Body()
     body: {
       platformFeePercent?: number;
+      monthlyPlanPrice?: number;
+      yearlyPlanPrice?: number;
+      flatBookingFee?: number;
       rescheduleCutoffHours?: number;
       maxReschedules?: number;
     },

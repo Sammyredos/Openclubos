@@ -350,3 +350,120 @@ export async function deleteSpotlightAd(id: string): Promise<void> {
   }
   cachedActiveAds = null;
 }
+
+export interface SpotlightSponsorshipTier {
+  key: "BRONZE" | "SILVER" | "GOLD";
+  name: string;
+  durationDays: number;
+  price: number;
+  priority: number;
+  badge: string;
+  description: string;
+}
+
+export async function getSpotlightTiers(): Promise<SpotlightSponsorshipTier[]> {
+  const res = await fetch(`${API_BASE}/spotlight-ads/tiers`, {
+    method: "GET",
+    cache: "no-store",
+  });
+  if (!res.ok) return [];
+  return res.json();
+}
+
+export async function listMySpotlightAds(params?: {
+  status?: string;
+  search?: string;
+}): Promise<SpotlightAdItem[]> {
+  const qs = new URLSearchParams();
+  if (params?.status && params.status !== "ALL") qs.set("status", params.status);
+  if (params?.search?.trim()) qs.set("search", params.search.trim());
+  const query = qs.toString() ? `?${qs.toString()}` : "";
+  const res = await fetch(`${API_BASE}/spotlight-ads/my${query}`, {
+    method: "GET",
+    headers: authHeaders(),
+    credentials: "include",
+    cache: "no-store",
+  });
+  if (res.status === 401) {
+    handleAuthFailure(res);
+    throw new Error("Unauthorized");
+  }
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.message || "Failed to load your Spotlight campaigns");
+  }
+  return res.json();
+}
+
+export async function initializeOrganizerSpotlight(payload: {
+  tournamentId: string;
+  tier: "BRONZE" | "SILVER" | "GOLD";
+  headline?: string;
+  subtitle?: string;
+  theme?: SpotlightAdTheme;
+}) {
+  const res = await fetch(`${API_BASE}/spotlight-ads/sponsor/initialize`, {
+    method: "POST",
+    headers: authHeaders(),
+    credentials: "include",
+    body: JSON.stringify(payload),
+  });
+  if (res.status === 401) {
+    handleAuthFailure(res);
+    throw new Error("Unauthorized");
+  }
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.message || "Failed to initialize Spotlight sponsorship");
+  }
+  return res.json() as Promise<{
+    ad: SpotlightAdItem;
+    paymentReference: string;
+    paystackAuthorizationUrl: string | null;
+    mode: "PAYSTACK" | "SANDBOX";
+    amount: number;
+    tier: SpotlightSponsorshipTier;
+    currency: string;
+  }>;
+}
+
+export async function verifyOrganizerSpotlight(paymentReference: string) {
+  const res = await fetch(`${API_BASE}/spotlight-ads/sponsor/verify`, {
+    method: "POST",
+    headers: authHeaders(),
+    credentials: "include",
+    body: JSON.stringify({ paymentReference }),
+  });
+  if (res.status === 401) {
+    handleAuthFailure(res);
+    throw new Error("Unauthorized");
+  }
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.message || "Could not verify Spotlight payment");
+  }
+  cachedActiveAds = null;
+  return res.json() as Promise<{ alreadyPaid: boolean; ad: SpotlightAdItem }>;
+}
+
+export async function toggleOrganizerSpotlightStatus(
+  id: string,
+  status: "ACTIVE" | "PAUSED",
+): Promise<SpotlightAdItem> {
+  const res = await fetch(`${API_BASE}/spotlight-ads/my/${encodeURIComponent(id)}/status`, {
+    method: "PATCH",
+    headers: authHeaders(),
+    credentials: "include",
+    body: JSON.stringify({ status }),
+  });
+  if (res.status === 401) {
+    handleAuthFailure(res);
+    throw new Error("Unauthorized");
+  }
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.message || "Failed to update Spotlight status");
+  }
+  cachedActiveAds = null;
+  return res.json();
+}

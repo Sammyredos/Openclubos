@@ -5,6 +5,7 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  Award,
   Calendar,
   Check,
   ChevronDown,
@@ -506,6 +507,18 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
   const [svcMaxPlayers, setSvcMaxPlayers] = useState("1");
   const [svcSessionCount, setSvcSessionCount] = useState("1");
   const [svcPrice, setSvcPrice] = useState("45,000");
+  const [svcPaymentMode, setSvcPaymentMode] = useState<"ADVANCE" | "ONSITE">("ADVANCE");
+  const [subscribingPlan, setSubscribingPlan] = useState<"MONTHLY" | "YEARLY" | null>(null);
+  const [selectedPlanChoice, setSelectedPlanChoice] = useState<"MONTHLY" | "YEARLY">("YEARLY");
+  const [planCheckout, setPlanCheckout] = useState<{
+    planType: "MONTHLY" | "YEARLY";
+    amount: number;
+    paymentReference: string;
+    paystackAuthorizationUrl: string | null;
+    mode: "PAYSTACK" | "SANDBOX";
+    method: "card" | "transfer" | "ussd";
+  } | null>(null);
+  const [verifyingPlanPayment, setVerifyingPlanPayment] = useState(false);
   const [myPacks, setMyPacks] = useState<CoachingPackItem[]>([]);
   const [redeemingPack, setRedeemingPack] = useState<CoachingPackItem | null>(null);
   const [reviewModalBooking, setReviewModalBooking] = useState<CoachingBookingItem | null>(null);
@@ -1142,6 +1155,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             maxPlayers: Number(svcMaxPlayers || 1),
             sessionCount: Number(svcSessionCount || 1),
             price: parsedPrice,
+            paymentMode: svcPaymentMode,
           },
           token,
         );
@@ -1157,6 +1171,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             maxPlayers: Number(svcMaxPlayers || 1),
             sessionCount: Number(svcSessionCount || 1),
             price: parsedPrice,
+            paymentMode: svcPaymentMode,
           },
           token,
         );
@@ -1393,10 +1408,10 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
     ) || null;
   const otherClubs = homeClub ? clubs.filter((c) => c.id !== homeClub.id) : clubs;
 
-  const feePct = Number(proProfile?.platformConfig?.platformFeePercent ?? 10);
+  const isOnsiteService = selectedService?.paymentMode === "ONSITE";
   const lessonFee = Number(selectedService?.price ?? 0);
-  const platformFee = Math.round((lessonFee * feePct) / 100);
-  const totalDue = lessonFee + platformFee;
+  const platformFee = Math.max(0, Math.round(Number((proProfile?.platformConfig as any)?.flatBookingFee ?? 0)));
+  const totalDue = isOnsiteService ? platformFee : lessonFee + platformFee;
 
   // ── SCREEN 6: LESSON CONFIRMED RECEIPT ──
   if (view === "confirmed" && confirmedBooking) {
@@ -1774,24 +1789,32 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                   PRICE BREAKDOWN
                 </span>
                 <div className="flex justify-between text-[13.5px]">
-                  <span className="text-[#0f3d2e]/65">Lesson Fee</span>
+                  <span className="text-[#0f3d2e]/65">
+                    Lesson Fee {isOnsiteService ? "(Pay Onsite at Club)" : "(0% Commission)"}
+                  </span>
                   <span className="font-semibold text-[#0f3d2e]">
                     {formatMoney(lessonFee, selectedService.currency)}
                   </span>
                 </div>
-                <div className="flex justify-between text-[13.5px]">
-                  <span className="text-[#0f3d2e]/65">Platform Service Fee ({feePct}%)</span>
-                  <span className="font-semibold text-[#0f3d2e]">
-                    {formatMoney(platformFee, selectedService.currency)}
-                  </span>
-                </div>
+                {platformFee > 0 && (
+                  <div className="flex justify-between text-[13.5px]">
+                    <span className="text-[#0f3d2e]/65">
+                      {isOnsiteService ? "Slot-Lock Booking Fee" : "Flat Booking Fee"}
+                    </span>
+                    <span className="font-semibold text-[#0f3d2e]">
+                      {formatMoney(platformFee, selectedService.currency)}
+                    </span>
+                  </div>
+                )}
                 <div className="border-t border-[#0f3d2e]/10 pt-3 flex items-center justify-between">
-                  <span className="text-[14px] font-bold text-[#0f3d2e]">Total Due</span>
+                  <span className="text-[14px] font-bold text-[#0f3d2e]">
+                    {isOnsiteService ? "Due Online Now" : "Total Due"}
+                  </span>
                   <span
                     className="font-serif text-[22px] font-bold text-[#0f3d2e]"
                     style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                   >
-                    {formattedTotal}
+                    {isOnsiteService && totalDue === 0 ? "₦0 (Pay Onsite)" : formattedTotal}
                   </span>
                 </div>
               </div>
@@ -1802,9 +1825,9 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                   <Info className="w-4 h-4" />
                 </div>
                 <p className="text-[12.5px] text-[#0f3d2e]/70 leading-relaxed">
-                  Bookings are non-refundable. Free rescheduling is available up to{" "}
-                  {proProfile?.platformConfig?.rescheduleCutoffHours ?? 24} hours before your
-                  session.
+                  {isOnsiteService
+                    ? "You will pay your coach directly onsite at the club. Both coach and player can reschedule anytime before the session."
+                    : "Pros keep 100% of your lesson fee. Both coach and player can reschedule anytime before the session."}
                 </p>
               </div>
 
@@ -3043,6 +3066,11 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                         >
                           {pro.name}
                         </h3>
+                        {pro.isFeaturedPro && (
+                          <span className="px-2 py-0.5 rounded-full bg-[#0f3d2e] text-[#c9f26b] text-[9.5px] font-bold uppercase tracking-wider inline-flex items-center gap-1">
+                            ★ FEATURED PRO
+                          </span>
+                        )}
                         <span className="px-2 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[9.5px] font-bold uppercase tracking-wider">
                           VERIFIED PRO
                         </span>
@@ -3372,28 +3400,6 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                         (() => {
                           const hasStarted = Date.now() >= dt.getTime();
                           if (!hasStarted) {
-                            if (isProposalPending(b)) {
-                              return (
-                                <div className="border-t border-[#0f3d2e]/8 pt-3 space-y-2">
-                                  <div className="w-full rounded-[14px] bg-[#c9f26b]/35 border border-[#0f3d2e]/10 px-3 py-2 text-[11.5px] text-[#0f3d2e] font-semibold flex items-center gap-1.5">
-                                    <Clock className="w-3.5 h-3.5 shrink-0" />
-                                    <span className="truncate">
-                                      Awaiting player · {formatProposalWhen(b.proposedStart)}
-                                    </span>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    disabled={respondingProposalId === b.id}
-                                    onClick={() => void handleRespondToProposal(b, false)}
-                                    className="w-full h-10 rounded-full bg-[#f5f1e6] hover:bg-[#ebe5d5] text-[#0f3d2e] text-[12.5px] font-semibold cursor-pointer disabled:opacity-50"
-                                  >
-                                    {respondingProposalId === b.id
-                                      ? "Withdrawing..."
-                                      : "Withdraw Proposed Time"}
-                                  </button>
-                                </div>
-                              );
-                            }
                             return (
                               <div className="border-t border-[#0f3d2e]/8 pt-3 grid grid-cols-2 gap-2.5">
                                 <button
@@ -3551,42 +3557,6 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       </div>
                     </div>
 
-                    {b.status === "CONFIRMED" && isProposalPending(b) && (
-                      <div className="rounded-[18px] bg-[#c9f26b]/35 border border-[#0f3d2e]/10 p-3 space-y-2.5">
-                        <div className="flex items-start gap-2.5">
-                          <div className="w-8 h-8 rounded-[10px] bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e] shrink-0">
-                            <RefreshCw className="w-4 h-4" />
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-[12.5px] font-semibold text-[#0f3d2e]">
-                              {proName} proposed a new time
-                            </p>
-                            <p className="text-[12px] text-[#1f6b4f] font-medium mt-0.5">
-                              {formatProposalWhen(b.proposedStart)}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="grid grid-cols-2 gap-2">
-                          <button
-                            type="button"
-                            disabled={respondingProposalId === b.id}
-                            onClick={() => void handleRespondToProposal(b, false)}
-                            className="h-9 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15 text-[#0f3d2e] text-[12px] font-semibold cursor-pointer disabled:opacity-50"
-                          >
-                            Decline
-                          </button>
-                          <button
-                            type="button"
-                            disabled={respondingProposalId === b.id}
-                            onClick={() => void handleRespondToProposal(b, true)}
-                            className="h-9 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-semibold cursor-pointer disabled:opacity-50"
-                          >
-                            {respondingProposalId === b.id ? "Updating..." : "Accept New Time"}
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
                     {b.coachNotes && (
                       <div className="rounded-[16px] bg-[#f5f1e6] border border-[#0f3d2e]/10 px-3.5 py-2.5 space-y-1">
                         <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f] block">
@@ -3743,7 +3713,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         {/* Confirmation Sheet (for Cancel & Refund / Complete / No-Show inside My Lessons) */}
         {confirmSheet && (
           <div
-            className="absolute inset-0 z-[60] bg-black/55 backdrop-blur-[2px] flex flex-col justify-end"
+            className="absolute inset-0 z-[60] bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end"
             onClick={() => !confirmingSheet && setConfirmSheet(null)}
           >
             <div
@@ -3973,6 +3943,397 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
       ? proDashboard.bookings
       : [];
 
+    const activePlan = proDashboard?.pro?.proPlanType as "MONTHLY" | "YEARLY" | null;
+    const hasActivePlan = Boolean(proDashboard?.pro?.hasActivePlan);
+    const planExpiresLabel = proDashboard?.pro?.proPlanExpiresAt
+      ? new Date(proDashboard.pro.proPlanExpiresAt).toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        })
+      : null;
+    const monthlyAmt = Number(proDashboard?.pricing?.monthlyPlanPrice ?? 1000);
+    const yearlyAmt = Number(proDashboard?.pricing?.yearlyPlanPrice ?? 10000);
+    const yearlySavingsPct =
+      monthlyAmt > 0
+        ? Math.max(0, Math.round((1 - yearlyAmt / (monthlyAmt * 12)) * 100))
+        : 0;
+
+    const handleActivatePlan = async (planType: "MONTHLY" | "YEARLY") => {
+      setSubscribingPlan(planType);
+      try {
+        const init = await coachingApi.initializeProPlanPayment(planType, token);
+        setPlanCheckout({
+          planType: init.planType,
+          amount: init.amount,
+          paymentReference: init.paymentReference,
+          paystackAuthorizationUrl: init.paystackAuthorizationUrl,
+          mode: init.mode,
+          method: "card",
+        });
+      } catch (err: any) {
+        showToast?.(err?.message || "Could not initialize plan payment", "error", "PAYMENT ERROR");
+      } finally {
+        setSubscribingPlan(null);
+      }
+    };
+
+    const handleVerifyPlanCheckout = async () => {
+      if (!planCheckout || verifyingPlanPayment) return;
+      setVerifyingPlanPayment(true);
+      try {
+        await coachingApi.verifyProPlanPayment(planCheckout.paymentReference, token);
+        showToast?.(
+          planCheckout.planType === "YEARLY"
+            ? "Yearly Pro Coaching Plan activated for 12 months!"
+            : "Monthly Pro Coaching Plan activated for 30 days!",
+          "success",
+          "STUDIO UNLOCKED",
+        );
+        setPlanCheckout(null);
+        await loadProDashboard();
+      } catch (err: any) {
+        showToast?.(
+          err?.message || "Payment not yet verified. Complete Paystack checkout first.",
+          "error",
+          "VERIFICATION PENDING",
+        );
+      } finally {
+        setVerifyingPlanPayment(false);
+      }
+    };
+
+    const renderPlanCheckoutModal = () => {
+      if (!planCheckout) return null;
+      const isLivePaystack = Boolean(planCheckout.paystackAuthorizationUrl);
+      return (
+        <div
+          className="absolute inset-0 z-50 bg-[#0F3D2E]/55 backdrop-blur-[2px] flex items-end justify-center p-3"
+          onClick={() => !verifyingPlanPayment && setPlanCheckout(null)}
+        >
+          <div
+            className="w-full max-w-[380px] rounded-[26px] bg-[#FFFDF7] border border-[#0F3D2E]/15 p-5 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#1F6B4F] block">
+                  PAYSTACK CHECKOUT
+                </span>
+                <h3
+                  className="font-serif text-[20px] font-bold text-[#0F3D2E] mt-0.5"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  {planCheckout.planType === "YEARLY" ? "Yearly Coaching Plan" : "Monthly Coaching Plan"}
+                </h3>
+              </div>
+              <button
+                type="button"
+                disabled={verifyingPlanPayment}
+                onClick={() => setPlanCheckout(null)}
+                className="w-8 h-8 rounded-full bg-[#F5F1E6] text-[#0F3D2E] grid place-items-center cursor-pointer"
+                aria-label="Close payment sheet"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="rounded-[18px] bg-[#0F3D2E] text-white p-4 flex items-center justify-between">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#C9F26B] block">
+                  AMOUNT DUE
+                </span>
+                <span
+                  className="font-serif text-[24px] font-bold text-white leading-none block mt-1"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  {formatMoney(planCheckout.amount, "NGN")}
+                </span>
+              </div>
+              <div className="text-right">
+                <span className="text-[10px] uppercase tracking-wider text-white/60 block">
+                  {planCheckout.planType === "YEARLY" ? "365 Days" : "30 Days"}
+                </span>
+                <span className="text-[11px] font-mono text-[#C9F26B] block mt-0.5">
+                  {planCheckout.paymentReference.slice(-10)}
+                </span>
+              </div>
+            </div>
+
+            {/* Payment Method Selector */}
+            <div className="space-y-2">
+              <span className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1F6B4F] block">
+                PAYMENT METHOD
+              </span>
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    { id: "card", label: "Card" },
+                    { id: "transfer", label: "Transfer" },
+                    { id: "ussd", label: "USSD" },
+                  ] as const
+                ).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setPlanCheckout((prev) => (prev ? { ...prev, method: m.id } : null))}
+                    className={`h-10 rounded-xl border text-[12px] font-semibold transition-all cursor-pointer ${
+                      planCheckout.method === m.id
+                        ? "border-[#0F3D2E] bg-[#0F3D2E] text-white"
+                        : "border-[#0F3D2E]/15 bg-white text-[#0F3D2E]"
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {isLivePaystack ? (
+              <div className="space-y-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (planCheckout.paystackAuthorizationUrl) {
+                      window.open(planCheckout.paystackAuthorizationUrl, "_blank", "noopener,noreferrer");
+                    }
+                  }}
+                  className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0F3D2E] hover:bg-[#1F6B4F] text-[13.5px] font-semibold text-white cursor-pointer"
+                >
+                  <span>Pay with Paystack · {formatMoney(planCheckout.amount, "NGN")}</span>
+                  <ArrowRight className="w-4 h-4 text-[#C9F26B]" />
+                </button>
+                <button
+                  type="button"
+                  disabled={verifyingPlanPayment}
+                  onClick={() => void handleVerifyPlanCheckout()}
+                  className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#C9F26B] text-[#0F3D2E] text-[13px] font-bold cursor-pointer disabled:opacity-60"
+                >
+                  {verifyingPlanPayment ? "Verifying with Paystack..." : "I've Paid · Verify & Unlock Studio"}
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                <button
+                  type="button"
+                  disabled={verifyingPlanPayment}
+                  onClick={() => void handleVerifyPlanCheckout()}
+                  className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0F3D2E] hover:bg-[#1F6B4F] text-[13.5px] font-semibold text-white cursor-pointer disabled:opacity-60"
+                >
+                  <span>
+                    {verifyingPlanPayment
+                      ? "Confirming Payment..."
+                      : `Pay ${formatMoney(planCheckout.amount, "NGN")} & Unlock Studio`}
+                  </span>
+                  <ArrowRight className="w-4 h-4 text-[#C9F26B]" />
+                </button>
+                <p className="text-[11px] text-center text-[#0F3D2E]/55">
+                  Test mode active · Add PAYSTACK_SECRET_KEY in .env to switch to live Paystack automatically.
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    };
+
+    // Paywall Gate: Exact UX Pilot Pro Coaching Plan UI (shown exclusively until Monthly or Yearly plan is active)
+    if (!loadingProDash && proDashboard && !hasActivePlan) {
+      const monthlyEquiv = Math.round(yearlyAmt / 12);
+      return (
+        <div className="flex-1 flex flex-col bg-[#F5F1E6] text-[#0F3D2E] h-full relative overflow-hidden">
+          <div className="flex-1 overflow-y-auto scrollbar-hide flex flex-col">
+            {/* 1. Top Navigation */}
+            <header className="flex items-center justify-between px-5 pt-5 pb-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  if (myLessonsReturnView === "external") {
+                    if (typeof goBack === "function") goBack("hub");
+                    else switchScreen("hub");
+                  } else {
+                    setView(myLessonsReturnView || "clubs");
+                  }
+                }}
+                className="h-11 w-11 shrink-0 aspect-square rounded-full bg-[#FFFDF7] hover:bg-white border border-[#0F3D2E]/15 grid place-items-center text-[#0F3D2E] active:scale-95 transition-all cursor-pointer"
+                aria-label="Back"
+              >
+                <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
+              </button>
+              <h1
+                className="font-serif text-[19px] font-bold text-[#0F3D2E]"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                Pro Coaching Plan
+              </h1>
+              <div className="h-11 w-11 shrink-0" />
+            </header>
+
+            {/* 2. Main Scrollable Content */}
+            <main className="flex-1 space-y-3 px-5 pt-3 pb-6">
+              {/* 3. Hero Card */}
+              <div className="rounded-[26px] bg-[#0F3D2E] px-5 pt-7 pb-6 text-center text-white">
+                <div className="mx-auto flex h-[76px] w-[76px] items-center justify-center rounded-[24px] bg-[#C9F26B]/30">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-[18px] bg-[#C9F26B] text-[#0F3D2E]">
+                    <Award className="h-6 w-6 stroke-[2.2]" />
+                  </div>
+                </div>
+                <div className="mt-5">
+                  <span className="inline-flex rounded-full bg-[#C9F26B] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#0F3D2E]">
+                    0% commission · Keep 100%
+                  </span>
+                </div>
+                <h2
+                  className="mt-4 font-serif text-[23px] font-bold leading-tight text-white"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  Unlock your coaching studio
+                </h2>
+                <p className="mx-auto mt-2 max-w-[300px] text-[12.5px] leading-relaxed text-white/75">
+                  Publish lessons, accept Pay in Advance or Pay Onsite bookings, and keep 100% of every session.
+                </p>
+              </div>
+
+              {/* 4. Plan Selector (Yearly & Monthly Only) */}
+              <div role="radiogroup" aria-label="Coaching subscription plans" className="space-y-3">
+                {/* Yearly Plan Card */}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={selectedPlanChoice === "YEARLY"}
+                  onClick={() => setSelectedPlanChoice("YEARLY")}
+                  className={`relative block w-full rounded-[22px] bg-[#FFFDF7] p-5 text-left transition-all cursor-pointer ${
+                    selectedPlanChoice === "YEARLY"
+                      ? "border-2 border-[#0F3D2E] shadow-[0_10px_24px_-14px_rgba(15,61,46,0.35)]"
+                      : "border border-[#0F3D2E]/12"
+                  }`}
+                >
+                  <span
+                    className={`absolute right-4 top-4 flex h-6 w-6 items-center justify-center rounded-full transition-colors ${
+                      selectedPlanChoice === "YEARLY"
+                        ? "bg-[#0F3D2E] text-[#C9F26B]"
+                        : "border-2 border-[#0F3D2E]/25 bg-transparent"
+                    }`}
+                  >
+                    {selectedPlanChoice === "YEARLY" && <Check className="h-3 w-3 stroke-[3]" />}
+                  </span>
+
+                  <div className="flex flex-wrap items-center gap-2 pr-8">
+                    <span className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1F6B4F]">
+                      Yearly plan
+                    </span>
+                    <span className="rounded-full bg-[#C9F26B] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#0F3D2E]">
+                      {yearlySavingsPct > 0 ? `Save ${yearlySavingsPct}% · Best value` : "Best value"}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 flex items-baseline gap-1.5">
+                    <span
+                      className="font-serif text-[26px] font-bold leading-none text-[#0F3D2E]"
+                      style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                    >
+                      {formatMoney(yearlyAmt, "NGN")}
+                    </span>
+                    <span className="text-[12px] text-[#0F3D2E]/60">/ year</span>
+                  </div>
+
+                  <p className="mt-2 text-[12px] text-[#0F3D2E]/65">
+                    {formatMoney(monthlyEquiv, "NGN")}/mo billed annually · Priority pro ranking &amp; unlimited services
+                  </p>
+                </button>
+
+                {/* Monthly Plan Card */}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={selectedPlanChoice === "MONTHLY"}
+                  onClick={() => setSelectedPlanChoice("MONTHLY")}
+                  className={`relative block w-full rounded-[22px] bg-[#FFFDF7] p-5 text-left transition-all cursor-pointer ${
+                    selectedPlanChoice === "MONTHLY"
+                      ? "border-2 border-[#0F3D2E] shadow-[0_10px_24px_-14px_rgba(15,61,46,0.35)]"
+                      : "border border-[#0F3D2E]/12"
+                  }`}
+                >
+                  <span
+                    className={`absolute right-4 top-4 flex h-6 w-6 items-center justify-center rounded-full transition-colors ${
+                      selectedPlanChoice === "MONTHLY"
+                        ? "bg-[#0F3D2E] text-[#C9F26B]"
+                        : "border-2 border-[#0F3D2E]/25 bg-transparent"
+                    }`}
+                  >
+                    {selectedPlanChoice === "MONTHLY" && <Check className="h-3 w-3 stroke-[3]" />}
+                  </span>
+
+                  <span className="block pr-8 text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1F6B4F]">
+                    Monthly plan
+                  </span>
+
+                  <div className="mt-3 flex items-baseline gap-1.5">
+                    <span
+                      className="font-serif text-[26px] font-bold leading-none text-[#0F3D2E]"
+                      style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                    >
+                      {formatMoney(monthlyAmt, "NGN")}
+                    </span>
+                    <span className="text-[12px] text-[#0F3D2E]/60">/ month</span>
+                  </div>
+
+                  <p className="mt-2 text-[12px] text-[#0F3D2E]/65">
+                    Flexible 30-day access · Upgrade to Yearly anytime
+                  </p>
+                </button>
+              </div>
+
+              {/* 5. Included Benefits Card */}
+              <div className="rounded-[22px] border border-[#0F3D2E]/10 bg-[#FFFDF7] p-4">
+                <p className="px-1 text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1F6B4F]">
+                  Included in your studio
+                </p>
+                <div className="mt-3 space-y-3.5">
+                  {[
+                    "Keep 100% of every lesson fee (0% platform commission)",
+                    "Pay in Advance or Pay Onsite. Let players pay online or cash/POS at the club",
+                    "Instant rescheduling and a live calendar. Set weekly hours and block days off",
+                    "Verified Club Pro badge and payouts. Withdraw online earnings to your bank",
+                  ].map((item) => (
+                    <div key={item} className="flex items-start gap-3">
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#C9F26B] text-[#0F3D2E]">
+                        <Check className="h-2.5 w-2.5 stroke-[3]" />
+                      </span>
+                      <span className="text-[13px] leading-snug text-[#0F3D2E]">{item}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </main>
+          </div>
+
+          {/* 6. Sticky Bottom CTA Area */}
+          <div className="shrink-0 border-t border-[#0F3D2E]/10 bg-[#F5F1E6] px-5 pt-4 pb-7">
+            <button
+              type="button"
+              disabled={subscribingPlan !== null}
+              onClick={() => void handleActivatePlan(selectedPlanChoice)}
+              className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#0F3D2E] hover:bg-[#1F6B4F] text-[14px] font-semibold text-white transition-colors cursor-pointer disabled:opacity-60"
+            >
+              <span>
+                {subscribingPlan
+                  ? "Activating Plan..."
+                  : selectedPlanChoice === "YEARLY"
+                    ? `Subscribe yearly · ${formatMoney(yearlyAmt, "NGN")}`
+                    : `Subscribe monthly · ${formatMoney(monthlyAmt, "NGN")}`}
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 text-[#C9F26B]" />
+            </button>
+            <p className="mt-3 text-center text-[11px] text-[#0F3D2E]/55">
+              Secured by Paystack · Instant studio activation · Cancel anytime
+            </p>
+          </div>
+          {renderPlanCheckoutModal()}
+        </div>
+      );
+    }
+
     return (
       <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full relative overflow-hidden">
         <div className="flex-1 overflow-y-auto scrollbar-hide pb-8">
@@ -4011,6 +4372,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               setSvcMaxPlayers("1");
               setSvcSessionCount("1");
               setSvcPrice("45,000");
+              setSvcPaymentMode("ADVANCE");
               setShowServiceModal(true);
             }}
             className="h-9 px-3 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer"
@@ -4066,8 +4428,35 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               </button>
             </div>
             <p className="text-[11.5px] text-white/65 mt-2.5">
-              {earnings.completedLessonsCount} completed lessons · {earnings.platformFeePercent}% platform service fee
+              {earnings.completedLessonsCount} completed lessons · 0% commission (keep 100%)
             </p>
+          </div>
+
+          {/* Active Pro Coaching Plan Status Card (Monthly / Yearly only) */}
+          {renderPlanCheckoutModal()}
+          <div className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 px-4 py-3 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] block">
+                {activePlan === "YEARLY" ? "YEARLY PLAN ACTIVE" : "MONTHLY PLAN ACTIVE"}
+              </span>
+              <p className="text-[12px] text-[#0f3d2e]/70 truncate mt-0.5">
+                {planExpiresLabel ? `Valid through ${planExpiresLabel}` : "0% commission studio active"}
+              </p>
+            </div>
+            {activePlan === "MONTHLY" ? (
+              <button
+                type="button"
+                disabled={subscribingPlan !== null}
+                onClick={() => void handleActivatePlan("YEARLY")}
+                className="px-3 py-1.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[11px] font-bold shrink-0 cursor-pointer hover:brightness-95 disabled:opacity-50"
+              >
+                {subscribingPlan === "YEARLY" ? "Upgrading..." : `Yearly (${formatMoney(yearlyAmt, "NGN")})`}
+              </button>
+            ) : (
+              <span className="px-2.5 py-1 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[10.5px] font-bold uppercase tracking-wide shrink-0">
+                Yearly
+              </span>
+            )}
           </div>
 
           {/* 3-Way Segmented Control (Services · Availability · Payouts — Bookings unified in My Lessons) */}
@@ -4189,6 +4578,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                           setSvcMaxPlayers(String(svc.maxPlayers ?? 1));
                           setSvcSessionCount(String(svc.sessionCount ?? 1));
                           setSvcPrice(formatCommaAmount(svc.price));
+                          setSvcPaymentMode(svc.paymentMode === "ONSITE" ? "ONSITE" : "ADVANCE");
                           setShowServiceModal(true);
                         }}
                         className="w-9 h-9 rounded-full bg-[#f5f1e6] grid place-items-center text-[#0f3d2e] cursor-pointer"
@@ -4898,7 +5288,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         {/* Add / Edit Service Sheet Modal */}
         {showServiceModal && (
           <div
-            className="absolute inset-0 z-50 bg-black/50 backdrop-blur-[1px] flex flex-col justify-end"
+            className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end"
             onClick={() => setShowServiceModal(false)}
           >
             <div
@@ -4994,7 +5384,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
-                      Duration (Minutes)
+                      Lesson Length (Mins)
                     </label>
                     <input
                       type="number"
@@ -5013,7 +5403,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                   </div>
                   <div>
                     <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
-                      Price (₦)
+                      Lesson Fee (₦)
                     </label>
                     <input
                       type="text"
@@ -5023,12 +5413,13 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       placeholder="45,000"
                       className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e] tabular-nums placeholder:text-[#0f3d2e]/40 focus:outline-none focus:border-[#1f6b4f]"
                     />
+                    <p className="text-[11px] text-[#0f3d2e]/55 mt-1">You keep 100%</p>
                   </div>
                 </div>
                 <div className="grid grid-cols-3 gap-2.5">
                   <div>
                     <label className="block text-[10.5px] font-medium uppercase tracking-[0.1em] text-[#0f3d2e]/70 mb-1.5">
-                      Break (Min)
+                      Rest Gap (Mins)
                     </label>
                     <input
                       type="number"
@@ -5039,10 +5430,11 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       placeholder="0"
                       className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3 text-[13.5px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
                     />
+                    <p className="text-[10px] text-[#0f3d2e]/50 mt-1">After lesson</p>
                   </div>
                   <div>
                     <label className="block text-[10.5px] font-medium uppercase tracking-[0.1em] text-[#0f3d2e]/70 mb-1.5">
-                      Max Players
+                      Players Allowed
                     </label>
                     <input
                       type="number"
@@ -5053,10 +5445,11 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       placeholder="1"
                       className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3 text-[13.5px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
                     />
+                    <p className="text-[10px] text-[#0f3d2e]/50 mt-1">1 = Private</p>
                   </div>
                   <div>
                     <label className="block text-[10.5px] font-medium uppercase tracking-[0.1em] text-[#0f3d2e]/70 mb-1.5">
-                      Sessions
+                      Total Lessons
                     </label>
                     <input
                       type="number"
@@ -5067,6 +5460,52 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       placeholder="1"
                       className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3 text-[13.5px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
                     />
+                    <p className="text-[10px] text-[#0f3d2e]/50 mt-1">1 = Single</p>
+                  </div>
+                </div>
+
+                {/* Payment Collection Option: Pay in Advance vs Pay Onsite */}
+                <div>
+                  <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
+                    How Should Players Pay?
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSvcPaymentMode("ADVANCE")}
+                      className={`rounded-xl border px-3 py-2.5 text-left transition-all cursor-pointer ${
+                        svcPaymentMode === "ADVANCE"
+                          ? "border-[#0f3d2e] bg-[#0f3d2e] text-white"
+                          : "border-[#0f3d2e]/15 bg-white text-[#0f3d2e]"
+                      }`}
+                    >
+                      <span className="block text-[12.5px] font-semibold">Pay in Advance</span>
+                      <span
+                        className={`block text-[10.5px] mt-0.5 ${
+                          svcPaymentMode === "ADVANCE" ? "text-[#c9f26b]" : "text-[#0f3d2e]/60"
+                        }`}
+                      >
+                        Online before lesson
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSvcPaymentMode("ONSITE")}
+                      className={`rounded-xl border px-3 py-2.5 text-left transition-all cursor-pointer ${
+                        svcPaymentMode === "ONSITE"
+                          ? "border-[#0f3d2e] bg-[#0f3d2e] text-white"
+                          : "border-[#0f3d2e]/15 bg-white text-[#0f3d2e]"
+                      }`}
+                    >
+                      <span className="block text-[12.5px] font-semibold">Pay Onsite</span>
+                      <span
+                        className={`block text-[10.5px] mt-0.5 ${
+                          svcPaymentMode === "ONSITE" ? "text-[#c9f26b]" : "text-[#0f3d2e]/60"
+                        }`}
+                      >
+                        Cash / POS at club
+                      </span>
+                    </button>
                   </div>
                 </div>
               </div>
@@ -5224,7 +5663,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
 
             return (
               <div
-                className="absolute inset-0 z-50 bg-black/50 backdrop-blur-[1px] flex flex-col justify-end"
+                className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end"
                 onClick={() => setShowBlockModal(false)}
               >
                 <div
@@ -5553,7 +5992,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         {/* Unified Editorial Confirmation Bottom Sheet (z-[60]) */}
         {confirmSheet && (
           <div
-            className="absolute inset-0 z-[60] bg-black/55 backdrop-blur-[2px] flex flex-col justify-end"
+            className="absolute inset-0 z-[60] bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end"
             onClick={() => !confirmingSheet && setConfirmSheet(null)}
           >
             <div

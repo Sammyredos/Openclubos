@@ -1,12 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { Plus, Edit2, Trash2, X } from "lucide-react";
+import React, { useState, useEffect, useMemo } from "react";
+import { Plus, Edit2, Trash2, X, Search, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { getPlans, createPlan, updatePlan, deletePlan } from "@/lib/api/subscriptions";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, SearchableSelect } from "@/components/ui/input";
 import { cn, formatCurrency, formatThousandsInput } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Modal } from "@/components/ui/modal";
@@ -16,6 +15,9 @@ export default function PlansPage() {
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingPlan, setEditingPlan] = useState<any>(null);
+  const [audienceTab, setAudienceTab] = useState<"ALL" | "ORGANIZER" | "PLAYER" | "ACTIVE">("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [cycleFilter, setCycleFilter] = useState("All Cycles");
 
   const [formData, setFormData] = useState({
     name: "",
@@ -119,123 +121,214 @@ export default function PlansPage() {
     }
   };
 
+  const filteredPlans = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return plans.filter((plan) => {
+      if (audienceTab === "ORGANIZER" && String(plan.targetAudience).toUpperCase() !== "ORGANIZER") return false;
+      if (audienceTab === "PLAYER" && String(plan.targetAudience).toUpperCase() !== "PLAYER") return false;
+      if (audienceTab === "ACTIVE" && !plan.isActive) return false;
+      if (cycleFilter !== "All Cycles" && String(plan.billingCycle).toUpperCase() !== cycleFilter.toUpperCase()) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        String(plan.name || "").toLowerCase().includes(q) ||
+        String(plan.description || "").toLowerCase().includes(q)
+      );
+    });
+  }, [plans, audienceTab, cycleFilter, searchQuery]);
+
   return (
-    <div className="flex-1 w-full flex flex-col p-6 space-y-6">
-      <Card className="border-none shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] overflow-hidden bg-white">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 pb-6">
-          <h2 className="text-zinc-700 text-xl font-medium whitespace-nowrap">Subscription Plans</h2>
-          <Button onClick={() => handleOpenModal()} className="h-10 bg-[#15803D] hover:bg-[#166534] border border-openclub-800/30 text-white gap-2 rounded-lg px-4 text-[14px] font-normal">
-            <Plus className="w-4 h-4" />
-            CREATE PLAN
-          </Button>
+    <div className="space-y-8 w-full max-w-full px-2 pb-10 font-sans">
+      <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden font-sans">
+        {/* Top Header Row: Segmented Tabs + New Plan CTA */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6">
+          <div className="inline-flex items-center bg-[#E8F1EC]/60 border border-[#E1EFE5] p-1 rounded-xl gap-1 overflow-x-auto max-w-full">
+            {(
+              [
+                { id: "ALL", label: "All Plans" },
+                { id: "ORGANIZER", label: "Organizers" },
+                { id: "PLAYER", label: "Players" },
+                { id: "ACTIVE", label: "Active" },
+              ] as const
+            ).map((tab) => {
+              const isSelected = audienceTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setAudienceTab(tab.id)}
+                  className={cn(
+                    "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap",
+                    isSelected
+                      ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                      : "text-[#475569] font-medium hover:text-[#0F172A]",
+                  )}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => handleOpenModal()}
+            className="h-10 px-5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium shadow-lg shadow-[#009A60]/25 transition-colors flex items-center gap-2 cursor-pointer active:scale-95"
+          >
+            <Plus className="w-4 h-4 stroke-[2.5]" />
+            <span>New Plan</span>
+          </button>
         </div>
-        <CardContent className="p-0">
-          <div className="overflow-x-auto relative">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-[#f5faf6] border-b border-[#e1efe5] text-[10px] font-normal text-[#15803D] uppercase tracking-wider">
-                  <th className="px-6 py-4">Plan Name</th>
-                  <th className="px-6 py-4">Audience</th>
-                  <th className="px-6 py-4">Billing Cycle</th>
-                  <th className="px-6 py-4">Amount</th>
-                  <th className="px-6 py-4">Status</th>
-                  <th className="px-6 py-4 text-center">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#e1efe5]">
-                {plans.length > 0 ? (
-                  plans.map((plan) => (
-                    <tr key={plan.id} className="hover:bg-slate-50/50 transition-colors group">
-                      <td className="px-6 py-5">
-                        <div className="flex flex-col min-w-0">
-                          <span className="text-slate-900 text-[14px] font-medium whitespace-nowrap">{plan.name}</span>
-                          <span className="text-gray-500 text-[12px] font-normal truncate max-w-[300px] mt-0.5 mb-2">{plan.description}</span>
-                          <div className="flex flex-wrap gap-1.5 mt-1">
+
+        {/* Horizontal Divider Line */}
+        <div className="border-b border-[#E1EFE5]" />
+
+        {/* Filter & Search Controls Row (#F8FBF9) */}
+        <div className="p-4 sm:p-5 border-b border-[#E1EFE5] bg-[#F8FBF9] flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#94A3B8] stroke-[2.2] pointer-events-none" />
+            <Input
+              placeholder="Search plan name or description..."
+              className="pl-10 h-10 rounded-xl text-[15px] font-normal border-[#E1EFE5] bg-white text-[#0F172A] focus:bg-white placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all shadow-xs"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <SearchableSelect
+              value={cycleFilter}
+              onValueChange={setCycleFilter}
+              options={[
+                { value: "All Cycles", label: "All Cycles" },
+                { value: "MONTHLY", label: "Monthly" },
+                { value: "YEARLY", label: "Yearly" },
+                { value: "ONE_TIME", label: "One-Time" },
+              ]}
+              className="min-w-[155px]"
+              triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#475569] font-normal text-[15px] shadow-xs hover:border-[#009A60]"
+              placeholder="All Cycles"
+            />
+          </div>
+        </div>
+
+        {/* Data Table */}
+        <div className="overflow-x-auto relative min-h-[340px]">
+          <table className="w-full text-left border-collapse text-sm whitespace-nowrap">
+            <thead>
+              <tr className="text-[12px] font-medium text-[#94A3B8] tracking-[0.14em] bg-[#FAFCFB] border-b border-[#E1EFE5]/70">
+                <th className="pl-6 pr-4 py-4 font-medium">Plan</th>
+                <th className="px-4 py-4 font-medium">Audience &amp; Cycle</th>
+                <th className="px-4 py-4 font-medium">Amount</th>
+                <th className="px-4 py-4 font-medium">Status</th>
+                <th className="px-4 py-4 font-medium text-right pr-6">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E1EFE5]/60">
+              {filteredPlans.length > 0 ? (
+                filteredPlans.map((plan) => (
+                  <tr key={plan.id} className="hover:bg-[#F8FBF9] transition-colors group">
+                    <td className="pl-6 pr-4 py-4">
+                      <div className="flex flex-col min-w-0">
+                        <span className="text-[15px] font-semibold text-[#0F172A] leading-snug whitespace-nowrap">
+                          {plan.name}
+                        </span>
+                        <span className="text-[12px] font-normal text-[#94A3B8] truncate max-w-[340px] mt-0.5">
+                          {plan.description || "Subscription tier"}
+                        </span>
+                        {Array.isArray(plan.features) && plan.features.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 mt-2">
                             {plan.features.slice(0, 3).map((feature: string, idx: number) => (
-                              <span key={idx} className="bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-medium px-2 py-0.5 rounded-full truncate max-w-[120px]">
+                              <span
+                                key={idx}
+                                className="bg-[#F4F7F5] text-[#475569] border border-[#E1EFE5] text-[11px] font-medium px-2 py-0.5 rounded-full truncate max-w-[140px]"
+                              >
                                 {feature}
                               </span>
                             ))}
                             {plan.features.length > 3 && (
-                              <span className="bg-blue-50 text-blue-600 border border-blue-100 text-[10px] font-medium px-2 py-0.5 rounded-full">
+                              <span className="bg-[#E8F5ED] text-[#009A60] text-[11px] font-medium px-2 py-0.5 rounded-full">
                                 +{plan.features.length - 3} more
                               </span>
                             )}
                           </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-5">
-                        <span className="text-[13px] text-gray-600 font-medium capitalize">{plan.targetAudience.toLowerCase()}</span>
-                      </td>
-                      <td className="px-6 py-5">
-                        <span className="text-[13px] text-gray-600 font-medium capitalize">{plan.billingCycle.toLowerCase()}</span>
-                      </td>
-                      <td className="px-6 py-5">
-                        <span className="text-[14px] font-medium text-slate-900 whitespace-nowrap">
-                          {formatCurrency(plan.amount)}
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-4 py-4">
+                      <div className="flex flex-col items-start gap-1">
+                        <span className="text-[14px] font-medium text-[#0F172A] capitalize">
+                          {String(plan.targetAudience || "").toLowerCase()}
                         </span>
-                      </td>
-                      <td className="px-6 py-5">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#E8F5ED] text-[#009A60] text-[11px] font-medium capitalize">
+                          {String(plan.billingCycle || "").replaceAll("_", " ").toLowerCase()}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-4">
+                      <span className="text-[15px] font-semibold text-[#0F172A] whitespace-nowrap">
+                        {formatCurrency(plan.amount)}
+                      </span>
+                    </td>
+                    <td className="px-4 py-4">
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-medium whitespace-nowrap",
+                          plan.isActive
+                            ? "bg-[#E8F5ED] text-[#009A60]"
+                            : "bg-slate-100 text-[#64748B]",
+                        )}
+                      >
                         <span
                           className={cn(
-                            "text-[11px] font-medium uppercase px-2.5 py-0.5 rounded-full whitespace-nowrap inline-flex items-center gap-1.5",
-                            plan.isActive ? "bg-[#f5faf6] text-[#15803D] border border-[#e1efe5]" : "bg-gray-100 text-gray-500 border border-gray-200"
+                            "w-1.5 h-1.5 rounded-full",
+                            plan.isActive ? "bg-[#009A60]" : "bg-[#94A3B8]",
                           )}
+                        />
+                        {plan.isActive ? "Active" : "Inactive"}
+                      </span>
+                    </td>
+                    <td className="pl-4 pr-6 py-4 text-right">
+                      <div className="inline-flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenModal(plan)}
+                          className="h-9 px-3.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[13px] font-medium inline-flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
                         >
-                          <span className={cn("w-1.5 h-1.5 rounded-full", plan.isActive ? "bg-[#15803D]" : "bg-gray-400")} />
-                          {plan.isActive ? "Active" : "Inactive"}
-                        </span>
-                      </td>
-                      <td className="px-6 py-5">
-                        <div className="flex items-center justify-center gap-2">
-                          <button onClick={() => handleOpenModal(plan)} className="h-7 w-7 inline-flex items-center justify-center rounded-md bg-gray-50 text-gray-600 hover:bg-gray-100 transition-colors border border-gray-200" title="Edit">
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button onClick={() => handleDelete(plan.id)} className="h-7 w-7 inline-flex items-center justify-center rounded-md bg-red-50 text-red-600 hover:bg-red-100 transition-colors border border-red-200" title="Delete">
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                ) : loading ? (
-                  <>{[1, 2, 3, 4, 5].map((i) => (
-                    <tr key={i} className="border-b border-[#e1efe5]">
-                      <td className="px-6 py-5">
-                        <div className="flex flex-col gap-2">
-                          <Skeleton className="h-4 w-36 rounded" />
-                          <Skeleton className="h-3 w-56 rounded" />
-                          <div className="flex gap-1.5 mt-1">
-                            <Skeleton className="h-5 w-20 rounded-full" />
-                            <Skeleton className="h-5 w-16 rounded-full" />
-                            <Skeleton className="h-5 w-24 rounded-full" />
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-5"><Skeleton className="h-4 w-20 rounded" /></td>
-                      <td className="px-6 py-5"><Skeleton className="h-4 w-16 rounded" /></td>
-                      <td className="px-6 py-5"><Skeleton className="h-4 w-24 rounded" /></td>
-                      <td className="px-6 py-5"><Skeleton className="h-5 w-16 rounded-full" /></td>
-                      <td className="px-6 py-5">
-                        <div className="flex items-center justify-center gap-2">
-                          <Skeleton className="h-7 w-7 rounded-md" />
-                          <Skeleton className="h-7 w-7 rounded-md" />
-                        </div>
-                      </td>
-                    </tr>
-                  ))}</>
-                ) : (
-                  <tr>
-                    <td colSpan={6} className="px-6 py-20 text-center text-gray-500 font-normal text-[13px]">
-                      No subscription plans found. Create one to get started.
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span>Manage</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(plan.id)}
+                          className="h-9 w-9 inline-flex items-center justify-center rounded-xl border border-[#E1EFE5] bg-white text-[#64748B] hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition-colors cursor-pointer"
+                          title="Delete Plan"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
+                ))
+              ) : loading ? (
+                [1, 2, 3, 4].map((i) => (
+                  <tr key={i}>
+                    <td className="px-6 py-4" colSpan={5}>
+                      <Skeleton className="h-10 w-full rounded-xl" />
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={5} className="px-6 py-16 text-center text-[#64748B] text-[14px]">
+                    No subscription plans found. Create one to get started.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
 
       {/* Edit/Create Modal */}
       <Modal

@@ -25,6 +25,8 @@ import {
   Upload,
   Eye,
   Edit2,
+  ExternalLink,
+  ChevronDown,
   MoreHorizontal,
   Trash2,
   CheckCircle2,
@@ -834,6 +836,8 @@ export default function OrganizerAdminMembersPage() {
           </div>
         </div>
 
+        <div className="border-b border-[#E1EFE5]" />
+
         {/* Filter & Search Controls Row */}
         <div className="p-4 sm:p-5 border-b border-[#E1EFE5] bg-[#F8FBF9] flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="relative flex-1">
@@ -948,7 +952,38 @@ export default function OrganizerAdminMembersPage() {
                       {formatJoinedDate(u.createdAt)}
                     </td>
                     <td className="px-4 py-4 text-right pr-6">
-                      <div className="flex items-center justify-end gap-2">
+                      <div className="inline-flex items-center justify-end gap-2">
+                        <div className="inline-flex items-center rounded-xl bg-[#009A60] text-white shadow-xs overflow-hidden">
+                          <button
+                            type="button"
+                            onClick={() => openViewModal(u)}
+                            className="h-9 pl-3.5 pr-2.5 inline-flex items-center gap-1.5 text-[13px] font-medium hover:bg-[#008754] transition-colors cursor-pointer"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            <span>Manage</span>
+                          </button>
+                          <div className="w-px h-4 bg-white/30" />
+                          <button
+                            type="button"
+                            onClick={(e: any) => {
+                              if (activeDropdown === u.id) {
+                                closeDropdown();
+                              } else {
+                                if (closeTimeoutRef.current != null) {
+                                  window.clearTimeout(closeTimeoutRef.current);
+                                  closeTimeoutRef.current = null;
+                                }
+                                setActiveDropdown(u.id);
+                                setDropdownAnchorEl(e.currentTarget);
+                                setDropdownUser(u);
+                              }
+                            }}
+                            aria-label="User actions"
+                            className="h-9 px-2 inline-flex items-center justify-center hover:bg-[#008754] transition-colors cursor-pointer"
+                          >
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                         <button
                           onClick={(e: any) => {
                             if (activeDropdown === u.id) {

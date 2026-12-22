@@ -258,13 +258,7 @@ export default function SuperAdminSystemHealthPage() {
   return (
     <div className="space-y-6 w-full max-w-full pb-12 font-sans">
       {/* Top Action Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[20px] font-semibold text-[#0F172A]">Platform Health</h1>
-          <p className="text-[14px] text-[#64748B] font-normal mt-0.5">
-            Live diagnostics, server capacity forecast, and automated 5-minute module alerts.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-end gap-3">
         <div className="flex items-center gap-3">
           <div className="inline-flex items-center gap-2 rounded-xl border border-[#E1EFE5] bg-white px-4 py-2.5 text-[13px] font-medium text-[#64748B]">
             <Clock className="w-4 h-4 text-[#009A60]" />

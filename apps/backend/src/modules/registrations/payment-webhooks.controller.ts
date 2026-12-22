@@ -16,6 +16,7 @@ import {
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SkipClubGuard } from '../../common/guards/club.guard';
 import { CoachingService } from '../coaching/coaching.service';
+import { SpotlightAdsService } from '../spotlight-ads/spotlight-ads.service';
 import { RegistrationsService } from './registrations.service';
 
 const STRIPE_TOLERANCE_SECONDS = 300; // 5-minute replay-attack window
@@ -36,6 +37,7 @@ export class PaymentWebhooksController {
   constructor(
     private readonly registrationsService: RegistrationsService,
     @Optional() private readonly coachingService?: CoachingService,
+    @Optional() private readonly spotlightAdsService?: SpotlightAdsService,
   ) {}
 
   @Post('paystack')
@@ -80,6 +82,28 @@ export class PaymentWebhooksController {
     const coachingBookingId = String(
       data.metadata?.bookingId || data.metadata?.booking_id || '',
     ).trim();
+
+    // Route Pro Coaching Plans (OC_PROPLAN_...) to CoachingService
+    if (
+      this.coachingService &&
+      (metadataType === 'PRO_COACHING_PLAN' || reference.startsWith('OC_PROPLAN_'))
+    ) {
+      return this.coachingService.confirmProPlanFromWebhook({
+        reference,
+        amountKobo: Number(data.amount ?? 0),
+      });
+    }
+
+    // Route Organizer Spotlight Sponsorships (OC_SPOT_...) to SpotlightAdsService
+    if (
+      this.spotlightAdsService &&
+      (metadataType === 'SPOTLIGHT_SPONSORSHIP' || reference.startsWith('OC_SPOT_'))
+    ) {
+      return this.spotlightAdsService.confirmSponsorshipFromWebhook({
+        reference,
+        amountKobo: Number(data.amount ?? 0),
+      });
+    }
 
     // Route Pro Coaching bookings to CoachingService (idempotent confirmation even if client closed tab)
     if (

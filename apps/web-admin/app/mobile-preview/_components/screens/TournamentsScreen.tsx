@@ -880,7 +880,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                                 ? heroElig.buttonLabel === "Register Now"
                                                   ? "Register Now"
                                                   : heroElig.buttonLabel
-                                                : heroElig.buttonLabel;
+                                                : "View Details";
                                         return (
                                           <div className="flex items-center gap-2">
                                             <button
@@ -894,10 +894,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                                 }
                                                 openTournamentDetails(tournament);
                                               }}
-                                              className={`flex-[7] h-[38px] rounded-xl font-semibold text-[12.5px] flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer active:scale-[0.98] ${tournament.status === "Live" || heroIsReg || heroElig.eligible
-                                                  ? "bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white"
-                                                  : "bg-amber-100/95 hover:bg-amber-200/90 text-amber-950"
-                                                }`}
+                                              className="flex-[7] h-[38px] rounded-xl font-semibold text-[12.5px] flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer active:scale-[0.98] bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white"
                                             >
                                               {heroIsReg && <Check className="w-3.5 h-3.5 text-[#c9f26b] stroke-[2.5] shrink-0" />}
                                               <span className="truncate">{heroLabel}</span>
@@ -1333,10 +1330,10 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                       <button
                                         type="button"
                                         onClick={() => openTournamentDetails(tournament)}
-                                        className="w-full h-12 rounded-full bg-amber-50 hover:bg-amber-100/80 border border-amber-200 active:scale-[0.99] text-amber-900 font-semibold text-[13.5px] flex items-center justify-center gap-2 transition-all cursor-pointer"
+                                        className="w-full h-12 rounded-full bg-[#0f3d2e]/10 hover:bg-[#0f3d2e]/15 active:scale-[0.99] text-[#0f3d2e] font-semibold text-[14px] flex items-center justify-center gap-2 transition-all cursor-pointer"
                                       >
-                                        <Lock className="w-4 h-4 text-amber-700 shrink-0" />
-                                        <span className="truncate">{eligibility.buttonLabel}</span>
+                                        <span>View Details</span>
+                                        <ArrowRight className="w-4 h-4 text-[#1f6b4f] stroke-[2.4]" />
                                       </button>
                                     ) : (
                                       <button

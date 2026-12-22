@@ -25,6 +25,7 @@ import {
   Settings,
   ShieldCheck,
   ShieldOff,
+  Star,
   Upload,
   Wallet,
   X,
@@ -114,12 +115,31 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
   } | null>(null);
   const [payoutActionLoading, setPayoutActionLoading] = useState(false);
 
-  // Commission config modal (Super Admin)
+  // Pro Pricing & Plans config modal (Super Admin)
   const [showSettingsModal, setShowSettingsModal] = useState(false);
-  const [feePercent, setFeePercent] = useState("10");
-  const [minRescheduleHours, setMinRescheduleHours] = useState("24");
-  const [maxReschedules, setMaxReschedules] = useState("2");
+  const [monthlyPlanPrice, setMonthlyPlanPrice] = useState("1000");
+  const [yearlyPlanPrice, setYearlyPlanPrice] = useState("10000");
+  const [flatBookingFee, setFlatBookingFee] = useState("0");
   const [savingConfig, setSavingConfig] = useState(false);
+  const [featuringProId, setFeaturingProId] = useState<string | null>(null);
+
+  const handleToggleFeaturedPro = async (pro: any) => {
+    const nextFeatured = !Boolean(pro?.isFeaturedPro);
+    setFeaturingProId(pro.id);
+    try {
+      await coachingApi.toggleFeaturedPro(pro.id, nextFeatured, 30);
+      toast.success(
+        nextFeatured
+          ? `${pro.firstName || "Pro"} pinned as Featured Pro on the booking screen (30 days).`
+          : `${pro.firstName || "Pro"} unpinned from Featured Pros.`,
+      );
+      await loadData();
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to update Featured Pro status");
+    } finally {
+      setFeaturingProId(null);
+    }
+  };
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -135,9 +155,9 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
         setApplicationsData(appsRes);
       }
       if (overviewRes?.config) {
-        setFeePercent(String(overviewRes.config.platformFeePercent ?? 10));
-        setMinRescheduleHours(String(overviewRes.config.rescheduleCutoffHours ?? 24));
-        setMaxReschedules(String(overviewRes.config.maxReschedules ?? 2));
+        setMonthlyPlanPrice(String(overviewRes.config.monthlyPlanPrice ?? 1000));
+        setYearlyPlanPrice(String(overviewRes.config.yearlyPlanPrice ?? 10000));
+        setFlatBookingFee(String(overviewRes.config.flatBookingFee ?? 0));
       }
     } catch (e: any) {
       toast.error(e?.message || "Failed to load Pro Coaching data");
@@ -441,11 +461,12 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
     setSavingConfig(true);
     try {
       await coachingApi.updatePlatformConfig({
-        platformFeePercent: Number(feePercent),
-        rescheduleCutoffHours: Number(minRescheduleHours),
-        maxReschedules: Number(maxReschedules),
+        platformFeePercent: 0,
+        monthlyPlanPrice: Number(monthlyPlanPrice),
+        yearlyPlanPrice: Number(yearlyPlanPrice),
+        flatBookingFee: Number(flatBookingFee),
       });
-      toast.success("Coaching platform policy updated");
+      toast.success("Pro coaching pricing & plans updated");
       setShowSettingsModal(false);
       await loadData();
     } catch (e: any) {
@@ -620,7 +641,7 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
 
             <div className="p-5 flex flex-col">
               <div className="flex items-center gap-2">
-                <span className="text-[13px] font-medium text-[#64748B]">Platform Commission</span>
+                <span className="text-[13px] font-medium text-[#64748B]">Pro Plan Revenue</span>
                 {(payoutData?.stats?.pendingPayoutsCount ?? 0) > 0 && (
                   <span className="px-1.5 py-0.5 bg-amber-50 text-amber-700 rounded-md text-[11px] font-semibold whitespace-nowrap">
                     {payoutData.stats.pendingPayoutsCount} pending payout
@@ -631,7 +652,7 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                 {formatCurrency(stats.platformCommission, "NGN")}
               </div>
               <div className="text-[12px] font-normal text-[#94A3B8] mt-1">
-                {data?.config?.platformFeePercent ?? 10}% service fee
+                0% lesson commission · Pro plans &amp; flat fees
               </div>
             </div>
           </div>
@@ -729,7 +750,7 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                 className="h-10 px-5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium shadow-lg shadow-[#009A60]/25 transition-colors flex items-center gap-2 cursor-pointer active:scale-95"
               >
                 <Settings className="w-4 h-4" />
-                <span>Commission &amp; Policy ({data?.config?.platformFeePercent ?? 10}%)</span>
+                <span>Pro Pricing &amp; Plans</span>
               </button>
             )}
           </div>
@@ -1089,6 +1110,32 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                               >
                                 <span>Docs</span>
                               </a>
+                            )}
+                            {isSuperAdmin && p.isVerifiedPro && (
+                              <button
+                                type="button"
+                                disabled={featuringProId === p.id}
+                                onClick={() => void handleToggleFeaturedPro(p)}
+                                title={
+                                  p.isFeaturedPro
+                                    ? "Unpin from top of Booking screen"
+                                    : "Pin as Featured Pro at top of Booking screen (30 days)"
+                                }
+                                className={cn(
+                                  "h-8 px-2.5 rounded-xl text-[12.5px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50",
+                                  p.isFeaturedPro
+                                    ? "bg-amber-50 border border-amber-200 text-amber-700 hover:bg-amber-100"
+                                    : "border border-[#E1EFE5] bg-white text-[#475569] hover:bg-[#E8F5ED] hover:text-[#009A60]",
+                                )}
+                              >
+                                <Star
+                                  className={cn(
+                                    "w-3.5 h-3.5",
+                                    p.isFeaturedPro ? "fill-amber-500 text-amber-500" : "",
+                                  )}
+                                />
+                                <span>{p.isFeaturedPro ? "Featured" : "Feature"}</span>
+                              </button>
                             )}
                             <button
                               type="button"
@@ -1918,7 +1965,7 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
         isActionLoading={payoutActionLoading}
       />
 
-      {/* Super Admin Commission & Policy Settings Modal */}
+      {/* Super Admin Pro Pricing & Plans Modal */}
       {showSettingsModal && (
         <div
           className="fixed inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-sm flex items-center justify-center p-4"
@@ -1931,9 +1978,11 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
             <div className="px-6 py-4 border-b border-[#E1EFE5] flex items-center justify-between">
               <div>
                 <h2 className="text-[18px] font-semibold text-[#0F172A]">
-                  Coaching Commission &amp; Policy
+                  Pro Pricing &amp; Plans
                 </h2>
-                <p className="text-[12px] text-[#94A3B8]">Platform-wide Pro Booking rules</p>
+                <p className="text-[12px] text-[#94A3B8]">
+                  0% lesson commission · Pros keep 100% of every lesson
+                </p>
               </div>
               <button
                 type="button"
@@ -1944,50 +1993,51 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
               </button>
             </div>
             <div className="p-6 space-y-4">
-              <div>
-                <label className="block text-[12px] font-medium uppercase tracking-[0.12em] text-[#64748B] mb-1.5">
-                  Platform Service Fee (%)
-                </label>
-                <Input
-                  type="number"
-                  min={0}
-                  max={50}
-                  step="0.5"
-                  value={feePercent}
-                  onChange={(e) => setFeePercent(e.target.value)}
-                  className="h-11 rounded-xl border-[#E1EFE5]"
-                />
-                <p className="text-[12px] text-[#94A3B8] mt-1">
-                  Added at checkout on top of the Pro&apos;s lesson fee (default 10%).
-                </p>
-              </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[12px] font-medium uppercase tracking-[0.12em] text-[#64748B] mb-1.5">
-                    Min Reschedule Notice (hrs)
-                  </label>
-                  <Input
-                    type="number"
-                    min={1}
-                    max={168}
-                    value={minRescheduleHours}
-                    onChange={(e) => setMinRescheduleHours(e.target.value)}
-                    className="h-11 rounded-xl border-[#E1EFE5]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[12px] font-medium uppercase tracking-[0.12em] text-[#64748B] mb-1.5">
-                    Max Free Reschedules
+                    Monthly Plan (₦)
                   </label>
                   <Input
                     type="number"
                     min={0}
-                    max={10}
-                    value={maxReschedules}
-                    onChange={(e) => setMaxReschedules(e.target.value)}
+                    step="100"
+                    value={monthlyPlanPrice}
+                    onChange={(e) => setMonthlyPlanPrice(e.target.value)}
                     className="h-11 rounded-xl border-[#E1EFE5]"
                   />
+                  <p className="text-[11px] text-[#94A3B8] mt-1">Default ₦1,000 / 30 days</p>
                 </div>
+                <div>
+                  <label className="block text-[12px] font-medium uppercase tracking-[0.12em] text-[#64748B] mb-1.5">
+                    Yearly Plan (₦)
+                  </label>
+                  <Input
+                    type="number"
+                    min={0}
+                    step="500"
+                    value={yearlyPlanPrice}
+                    onChange={(e) => setYearlyPlanPrice(e.target.value)}
+                    className="h-11 rounded-xl border-[#E1EFE5]"
+                  />
+                  <p className="text-[11px] text-[#94A3B8] mt-1">Default ₦10,000 / 365 days</p>
+                </div>
+              </div>
+              <div>
+                <label className="block text-[12px] font-medium uppercase tracking-[0.12em] text-[#64748B] mb-1.5">
+                  Optional Flat Player Booking Fee (₦)
+                </label>
+                <Input
+                  type="number"
+                  min={0}
+                  step="100"
+                  value={flatBookingFee}
+                  onChange={(e) => setFlatBookingFee(e.target.value)}
+                  className="h-11 rounded-xl border-[#E1EFE5]"
+                />
+                <p className="text-[12px] text-[#94A3B8] mt-1">
+                  Set to ₦0 for free player checkout, or a small flat slot-lock fee (e.g. ₦500–₦1,000) for Advance &amp; Onsite bookings.
+                </p>
               </div>
             </div>
             <div className="px-6 py-4 border-t border-[#E1EFE5] bg-[#FAFCFB] grid grid-cols-2 gap-3">
