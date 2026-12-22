@@ -29,7 +29,7 @@
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.8",
     "jsqr": "^1.4.0",
-    "lucide-react": "^1.14.0",
+    "lucide-react": "^1.94.0",
     "next": "16.2.9",
     "papaparse": "^5.5.3",
     "qrcode": "^1.5.4",
