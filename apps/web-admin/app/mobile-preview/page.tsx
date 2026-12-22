@@ -177,7 +177,7 @@ const DynamicScreenFallback = () => (
 
 import { setCachedHandicapProfile } from "./_lib/mobile-swr-cache";
 import { coachingApi } from "@/lib/api/coaching";
-import { SmartImage } from "@/components/ui/smart-image";
+import { SmartImage, resolveMediaUrl } from "@/components/ui/smart-image";
 import {
   ScheduleClashModal,
   findScheduleClashForTournament,
@@ -11490,7 +11490,7 @@ export default function MobilePreviewPage() {
                       <div className="w-16 h-16 rounded-[22px] bg-[#c9f26b] border border-[#0f3d2e]/15 flex items-center justify-center mx-auto mb-5 shadow-xs relative">
                         {resolvedFriendAvatar ? (
                           <img
-                            src={resolvedFriendAvatar}
+                            src={resolveMediaUrl(resolvedFriendAvatar)}
                             alt={friendActionUser.name}
                             className="w-11 h-11 rounded-full object-cover border border-[#1f6b4f]/20"
                             onError={(e) => {
@@ -11988,7 +11988,7 @@ export default function MobilePreviewPage() {
                           <div className="w-12 h-12 rounded-full border-2 border-[#1f6b4f] p-0.5 mb-1.5 shrink-0">
                             {(authenticatedPlayer?.profilePhoto || authenticatedPlayer?.avatar || (authenticatedPlayer as any)?.photo) && !qrPhotoError ? (
                               <img
-                                src={authenticatedPlayer?.profilePhoto || authenticatedPlayer?.avatar || (authenticatedPlayer as any)?.photo}
+                                src={resolveMediaUrl(authenticatedPlayer?.profilePhoto || authenticatedPlayer?.avatar || (authenticatedPlayer as any)?.photo)}
                                 alt={authenticatedPlayer?.name || "Player"}
                                 onError={() => setQrPhotoError(true)}
                                 className="w-full h-full rounded-full object-cover"
@@ -12242,7 +12242,7 @@ export default function MobilePreviewPage() {
                                 ],
                                 shareText: `Hey! Add me as a golf friend on Openclub Golf (${activeCode}).`,
                                 shareUrl,
-                                fileNameBase: `OpenClubOS-QR-${activeCode}`,
+                                fileNameBase: `OpenclubGolf-QR-${activeCode}`,
                               });
                             }}
                             className="h-12 px-3 rounded-2xl bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[14px] font-semibold shadow-xs cursor-pointer active:scale-98 transition-all flex items-center justify-center gap-1.5"
@@ -12411,7 +12411,7 @@ export default function MobilePreviewPage() {
                             <div className="flex items-center gap-2.5 min-w-0">
                               {b.proAvatar ? (
                                 <img
-                                  src={b.proAvatar}
+                                  src={resolveMediaUrl(b.proAvatar)}
                                   alt={b.proName}
                                   className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
                                 />
@@ -12779,7 +12779,7 @@ export default function MobilePreviewPage() {
                               <div className="relative shrink-0 mt-0.5">
                                 {req.senderAvatar ? (
                                   <img
-                                    src={req.senderAvatar}
+                                    src={resolveMediaUrl(req.senderAvatar)}
                                     alt={req.senderName}
                                     className="w-9 h-9 rounded-full object-cover border border-slate-200"
                                     onError={(e) => {
@@ -12853,7 +12853,7 @@ export default function MobilePreviewPage() {
                                 <div className="relative shrink-0">
                                   {avatar ? (
                                     <img
-                                      src={avatar}
+                                      src={resolveMediaUrl(avatar)}
                                       alt={name}
                                       className="w-8 h-8 rounded-full object-cover border border-slate-200"
                                       onError={(e) => {

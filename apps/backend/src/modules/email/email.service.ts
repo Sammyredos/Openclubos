@@ -136,7 +136,7 @@ export class EmailService {
                       <a href="${frontendUrl}" style="color: #64748B; text-decoration: none;">Unsubscribe</a>
                     </p>
                     <p style="margin: 0 0 4px 0; font-size: 12px; color: #94A3B8; font-weight: 500;">Openclub Golf &middot; Lagos, Nigeria</p>
-                    <p style="margin: 0; font-size: 11.5px; line-height: 1.5; color: #94A3B8;">This email was sent automatically from OpenClubOS. Please do not reply directly to this address.</p>
+                    <p style="margin: 0; font-size: 11.5px; line-height: 1.5; color: #94A3B8;">This email was sent automatically from Openclub Golf. Please do not reply directly to this address.</p>
                   </td>
                 </tr>
               </table>
@@ -338,7 +338,7 @@ export class EmailService {
       'Verify Your Email',
       `
       ${this.p(`Dear <strong>${recipientName}</strong>,`)}
-      ${this.p('Thank you for registering with OpenClubOS. To complete your account setup and ensure the security of your profile, we require you to verify your email address.')}
+      ${this.p('Thank you for registering with Openclub Golf. To complete your account setup and ensure the security of your profile, we require you to verify your email address.')}
       ${this.button('Verify Email Address', verifyUrl)}
       ${this.p('If the button above does not work, please copy and paste the following URL securely into your web browser:')}
       ${this.p(`<a href="${verifyUrl}" style="color: #059669; text-decoration: underline; word-break: break-all; font-size: 14px;">${verifyUrl}</a>`)}
@@ -365,7 +365,7 @@ export class EmailService {
       'Verify Your Email',
       `
       ${this.p(`Dear <strong>${recipientName}</strong>,`)}
-      ${this.p('Thank you for registering with OpenClubOS. To complete your account setup and activate your competitor profile, please enter the following 6-digit security code in your mobile app:')}
+      ${this.p('Thank you for registering with Openclub Golf. To complete your account setup and activate your competitor profile, please enter the following 6-digit security code in your mobile app:')}
       <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin: 28px 0;">
         <tr>
           <td align="center">
@@ -448,7 +448,7 @@ export class EmailService {
       'Confirm Profile Change',
       `
       ${this.p(`Hello <strong>${recipientName}</strong>,`)}
-      ${this.p('You requested an update to your protected profile identity details on OpenClubOS. For your account security, these changes will <strong>not</strong> take effect until you confirm them below:')}
+      ${this.p('You requested an update to your protected profile identity details on Openclub Golf. For your account security, these changes will <strong>not</strong> take effect until you confirm them below:')}
       <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin: 20px 0; border: 1px solid #e1efe5; border-radius: 12px; overflow: hidden;">
         <thead>
           <tr style="background-color: #fafcfb;">
@@ -1126,7 +1126,7 @@ export class EmailService {
       'Welcome to Openclub Golf as a Marker',
       `
       ${this.p(`Dear <strong>${recipientName}</strong>,`)}
-      ${this.p('You have been added as a Marker for a tournament on OpenClubOS.')}
+      ${this.p('You have been added as a Marker for a tournament on Openclub Golf.')}
       ${verifyUrl ? this.button('Set up your account', verifyUrl) : ''}
     `,
     );
@@ -1355,7 +1355,7 @@ export class EmailService {
       `You're Invited!`,
       `
       ${this.p(`Hi <strong>${firstName}</strong>,`)}
-      ${this.p(`You have been invited to join <strong>${clubName}</strong> as a Manager on OpenClubOS.`)}
+      ${this.p(`You have been invited to join <strong>${clubName}</strong> as a Manager on Openclub Golf.`)}
       
       ${this.infoBox("As a manager, you will have access to the club's admin dashboard to help manage operations. Click the button below to set up your password and activate your account.")}
       
@@ -1660,7 +1660,7 @@ export class EmailService {
          </div>`;
 
     const bodyText = isVerified
-      ? `Congratulations, <strong>Pro ${recipient}</strong>! Your professional coaching profile at <strong>${clubName}</strong> has been verified on OpenClubOS.`
+      ? `Congratulations, <strong>Pro ${recipient}</strong>! Your professional coaching profile at <strong>${clubName}</strong> has been verified on Openclub Golf.`
       : `Hello <strong>${recipient}</strong>, your Verified Club Pro coaching status at <strong>${clubName}</strong> has been revoked/paused by an administrator.`;
 
     const detailsText = isVerified

@@ -19,7 +19,7 @@ export function LandingFooter() {
             Ready to Run Your Best Tournament Ever?
           </h2>
           <p className="text-[#F5FAF6] text-xl font-medium mb-12 opacity-90 max-w-2xl mx-auto">
-            Join hundreds of premier golf clubs who manage their events, players, and leaderboards with OpenclubOS.
+            Join hundreds of premier golf clubs who manage their events, players, and leaderboards with Openclub Golf.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
             <Link

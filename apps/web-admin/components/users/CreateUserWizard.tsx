@@ -626,7 +626,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
           heading: "User does not meet minimum age",
           description: (
             <>
-              Users must be at least <strong className="font-semibold text-[#0F172A]">13 years old</strong> to register on OpenClubOS. The selected date of birth corresponds to an age of{" "}
+              Users must be at least <strong className="font-semibold text-[#0F172A]">13 years old</strong> to register on Openclub Golf. The selected date of birth corresponds to an age of{" "}
               <strong className="font-semibold text-[#0F172A]">{Math.max(0, age)} {age === 1 ? "year" : "years"}</strong>.
             </>
           ),

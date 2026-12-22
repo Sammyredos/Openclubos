@@ -619,7 +619,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                       <div className="w-[54px] h-[54px] rounded-2xl border-2 border-[#c9f26b] overflow-hidden shadow-xl bg-gradient-to-br from-[#009A60] to-[#0A5536] flex items-center justify-center select-none">
                         {authenticatedPlayer?.avatar && (authenticatedPlayer.avatar.startsWith('/') || authenticatedPlayer.avatar.startsWith('http') || authenticatedPlayer.avatar.startsWith('data:')) ? (
                           <img
-                            src={authenticatedPlayer.avatar}
+                            src={resolveMediaUrl(authenticatedPlayer.avatar)}
                             alt={currentDisplayName}
                             className="w-full h-full object-cover"
                             onError={(e) => {
@@ -951,7 +951,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                           <div className="relative shrink-0">
                             <div className={`w-9 h-9 rounded-xl border border-[#0f3d2e]/10 overflow-hidden ${friend.bg || "bg-[#0f3d2e] text-white"} flex items-center justify-center font-bold text-[12px]`}>
                               {(friend as any).avatar ? (
-                                <img src={(friend as any).avatar} alt={friend.name} loading="lazy" decoding="async" className="w-full h-full object-cover" />
+                                <img src={resolveMediaUrl((friend as any).avatar)} alt={friend.name} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                               ) : (
                                 <span>
                                   {friend.initials || (friend.name ? friend.name.split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase() : "")}

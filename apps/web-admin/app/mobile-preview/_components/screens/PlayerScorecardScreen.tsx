@@ -447,7 +447,7 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
   }
 
   const handleShare = async () => {
-    const shareText = `${displayName} is ${toParDisplay} (Gross ${displayGross}, Thru ${thruCount}/${totalHolesCount}) at ${courseSubtitle} on OpenClubOS.`;
+    const shareText = `${displayName} is ${toParDisplay} (Gross ${displayGross}, Thru ${thruCount}/${totalHolesCount}) at ${courseSubtitle} on Openclub Golf.`;
     if (typeof ctx?.openRichShare === "function") {
       ctx.openRichShare({
         eyebrow: "LIVE SCORECARD",
@@ -460,7 +460,7 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
           { label: "Score", value: `Gross ${displayGross} (${toParDisplay})` },
         ],
         shareText,
-        fileNameBase: "OpenClubOS-Scorecard",
+        fileNameBase: "OpenclubGolf-Scorecard",
       });
       return;
     }

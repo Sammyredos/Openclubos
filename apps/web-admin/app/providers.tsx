@@ -14,7 +14,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
   }));
 
   useEffect(() => {
-    const base = 'Openclub Admin';
+    const base = 'Openclub Golf';
     const titleFor = (path: string) => {
       if (path === '/' || path === '/super-admin/dashboard') return 'Overview';
       if (path === '/login') return 'Login';

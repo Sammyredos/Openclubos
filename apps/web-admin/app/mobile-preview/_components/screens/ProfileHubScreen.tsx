@@ -309,7 +309,7 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
         ],
         shareText: `Connect with ${displayName} (${homeClub} · HCP ${hcpText}) on Openclub Golf!`,
         shareUrl,
-        fileNameBase: `OpenClubOS-Profile-${code}`,
+        fileNameBase: `OpenclubGolf-Profile-${code}`,
       });
       return;
     }

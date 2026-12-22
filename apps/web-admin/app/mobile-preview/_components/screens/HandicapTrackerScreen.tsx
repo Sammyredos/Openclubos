@@ -224,7 +224,7 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
           { label: "Best Score", value: String(bestMetric) },
         ],
         shareText,
-        fileNameBase: "OpenClubOS-Handicap-Index",
+        fileNameBase: "OpenclubGolf-Handicap-Index",
       });
       return;
     }

@@ -555,7 +555,7 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
         ],
         shareText: `${displayName} (${homeClub}) · HCP ${hcpDisplay} on Openclub Golf`,
         shareUrl,
-        fileNameBase: `OpenClubOS-${code}`,
+        fileNameBase: `OpenclubGolf-${code}`,
       });
       return;
     }

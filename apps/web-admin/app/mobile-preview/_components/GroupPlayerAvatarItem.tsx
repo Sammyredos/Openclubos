@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { getTwoInitials } from "../_lib/helpers";
+import { resolveMediaUrl } from "@/components/ui/smart-image";
 import type { GroupPlayer } from "../_lib/types";
 
 export function GroupPlayerAvatarItem({ player }: { player: GroupPlayer }) {
@@ -15,8 +16,10 @@ export function GroupPlayerAvatarItem({ player }: { player: GroupPlayer }) {
     >
       {player.avatar && !imgFailed ? (
         <img
-          src={player.avatar}
+          src={resolveMediaUrl(player.avatar)}
           alt={player.name}
+          loading="lazy"
+          decoding="async"
           className="w-full h-full object-cover"
           onError={() => setImgFailed(true)}
         />

@@ -1093,7 +1093,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
           : await buildReceiptPngBlob(receiptData);
       const ext = format === "pdf" ? "pdf" : "png";
       const mime = format === "pdf" ? "application/pdf" : "image/png";
-      const fileName = `OpenClubOS-Coaching-${confirmedBooking.bookingCode || "Receipt"}.${ext}`;
+      const fileName = `OpenclubGolf-Coaching-${confirmedBooking.bookingCode || "Receipt"}.${ext}`;
       const file = new File([blob], fileName, { type: mime });
       const isNative = Boolean((window as any)?.Capacitor?.isNativePlatform?.());
       const canWebShareFile =

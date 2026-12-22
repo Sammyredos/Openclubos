@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { formatHandicap, formatPlayerName, formatRegistrationCode, isAmateurOnlyTournament, normalizeTournamentDivisions } from "@/lib/utils";
 import { uploadMediaFileToStorage } from "@/lib/api/uploads";
+import { resolveMediaUrl } from "@/components/ui/smart-image";
 import {
   Smartphone,
   CheckCircle2,
@@ -360,7 +361,7 @@ export function ChatScreen({ ctx }: { ctx: any }) {
                         <div className="w-10 h-10 rounded-full overflow-hidden bg-[#0f3d2e] border border-slate-200 shadow-2xs flex items-center justify-center">
                           {activeFriend.avatar ? (
                             <img
-                              src={activeFriend.avatar}
+                              src={resolveMediaUrl(activeFriend.avatar)}
                               alt={activeFriend.name}
                               className="w-full h-full object-cover"
                               onError={(e) => {
@@ -499,7 +500,7 @@ export function ChatScreen({ ctx }: { ctx: any }) {
                             <div className="w-7 h-7 rounded-full overflow-hidden bg-slate-200 shrink-0 mb-1 border border-slate-200/80 shadow-2xs">
                               {activeFriend.avatar ? (
                                 <img
-                                  src={activeFriend.avatar}
+                                  src={resolveMediaUrl(activeFriend.avatar)}
                                   alt={activeFriend.name}
                                   className="w-full h-full object-cover"
                                 />
@@ -526,7 +527,7 @@ export function ChatScreen({ ctx }: { ctx: any }) {
                                           className="mb-2 block w-full rounded-xl overflow-hidden border border-slate-200/90 shadow-2xs bg-slate-50 cursor-pointer"
                                         >
                                           <img
-                                            src={mediaUrl}
+                                            src={resolveMediaUrl(mediaUrl)}
                                             alt="Chat photo"
                                             loading="lazy"
                                             className="w-full max-h-60 object-cover"
@@ -572,7 +573,7 @@ export function ChatScreen({ ctx }: { ctx: any }) {
                                         className="mb-2 block w-full rounded-xl overflow-hidden border border-white/15 bg-black/20 cursor-pointer"
                                       >
                                         <img
-                                          src={mediaUrl}
+                                          src={resolveMediaUrl(mediaUrl)}
                                           alt="Sent photo"
                                           loading="lazy"
                                           className="w-full max-h-60 object-cover"
@@ -753,7 +754,7 @@ export function ChatScreen({ ctx }: { ctx: any }) {
                       <X className="w-5 h-5" />
                     </button>
                     <img
-                      src={lightboxImage}
+                      src={resolveMediaUrl(lightboxImage)}
                       alt="Full preview"
                       className="max-w-full max-h-[85%] rounded-2xl object-contain shadow-2xl"
                       onClick={(e) => e.stopPropagation()}

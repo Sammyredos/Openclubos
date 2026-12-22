@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect, useMemo, useCallback } from "react"
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { formatHandicap, formatPlayerName, formatRegistrationCode, isAmateurOnlyTournament, normalizeTournamentDivisions } from "@/lib/utils";
+import { resolveMediaUrl } from "@/components/ui/smart-image";
 import {
   Smartphone,
   CheckCircle2,
@@ -598,7 +599,7 @@ export function MyFriendsScreen({ ctx }: { ctx: any }) {
                                 <div className="w-12 h-12 rounded-2xl bg-[#0f3d2e] border border-[#0f3d2e]/15 overflow-hidden flex items-center justify-center">
                                   {friend.avatar || friend.profilePhoto ? (
                                     <img
-                                      src={friend.avatar || friend.profilePhoto}
+                                      src={resolveMediaUrl(friend.avatar || friend.profilePhoto)}
                                       alt={friend.name}
                                       className="w-full h-full object-cover"
                                       onError={(e) => {

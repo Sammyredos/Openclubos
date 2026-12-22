@@ -8,6 +8,7 @@ import { getRegistrations, registerForTournament, RegistrationListItem } from "@
 import { registerPlayerRequest, loginRequest, getAuthToken } from "@/lib/api/auth"
 import { useAuth } from "@/lib/auth/AuthContext"
 import { Button } from "@/components/ui/button"
+import { resolveMediaUrl } from "@/components/ui/smart-image"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Modal } from "@/components/ui/modal"
 import { Input } from "@/components/ui/input"
@@ -501,11 +502,14 @@ export default function TournamentDetailPage() {
         <div className="relative w-full h-[360px] sm:h-[400px] md:h-[440px] bg-[#EAF0E6] overflow-hidden rounded-none sm:rounded-[32px] shadow-sm select-none">
           {/* Course / Event Photo */}
           <img
-            src={tournament.bannerUrl || tournament.course?.coverImage || "/images/tournaments/ikoyi_sunrise_fairway.jpg"}
+            src={resolveMediaUrl(tournament.bannerUrl || tournament.course?.coverImage) || "/images/tournaments/ikoyi_sunrise_fairway.jpg"}
             alt={tournament.name}
             className="w-full h-full object-cover object-center"
             onError={(e) => {
-              e.currentTarget.src = "/images/tournaments/ikoyi_sunrise_fairway.jpg"
+              if (e.currentTarget.dataset.fallbackApplied !== "1") {
+                e.currentTarget.dataset.fallbackApplied = "1"
+                e.currentTarget.src = "/images/tournaments/ikoyi_sunrise_fairway.jpg"
+              }
             }}
           />
 
@@ -858,8 +862,10 @@ export default function TournamentDetailPage() {
                       <div className="relative shrink-0">
                         {(player as any).avatar ? (
                           <img
-                            src={(player as any).avatar}
+                            src={resolveMediaUrl((player as any).avatar)}
                             alt={player.name}
+                            loading="lazy"
+                            decoding="async"
                             className="w-11 h-11 rounded-full object-cover border border-slate-200"
                             onError={(e) => {
                               (e.currentTarget as HTMLElement).style.display = "none";

@@ -239,7 +239,7 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
 
   const activeTournament = selectedTournamentInfo || {
     id: "openclub-masters",
-    name: "Openclubos Masters Championship",
+    name: "Openclub Golf Masters Championship",
     club: "Ibadan Golf Club, Oyo State",
     dateFull: "Dec 1 – 4, 2026",
     formatType: "Stroke Play",
@@ -812,7 +812,7 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
       const blob =
         format === "pdf" ? await buildReceiptPdfBlob(data) : await buildReceiptPngBlob(data);
       const ext = format === "pdf" ? "pdf" : "png";
-      const fileName = `OpenClubOS-${data.isWaitlist ? "Waitlist" : "Receipt"}-${data.reference}.${ext}`;
+      const fileName = `OpenclubGolf-${data.isWaitlist ? "Waitlist" : "Receipt"}-${data.reference}.${ext}`;
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -843,7 +843,7 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
         format === "pdf" ? await buildReceiptPdfBlob(data) : await buildReceiptPngBlob(data);
       const ext = format === "pdf" ? "pdf" : "png";
       const mime = format === "pdf" ? "application/pdf" : "image/png";
-      const fileName = `OpenClubOS-${data.isWaitlist ? "Waitlist" : "Receipt"}-${data.reference}.${ext}`;
+      const fileName = `OpenclubGolf-${data.isWaitlist ? "Waitlist" : "Receipt"}-${data.reference}.${ext}`;
       const file = new File([blob], fileName, { type: mime });
       const shareTitle = `${data.tournamentName} — ${data.isWaitlist ? "Waitlist Slip" : "Entry Receipt"}`;
       const shareText = `${data.playerName} · ${data.tournamentName} (${data.reference}) · ${data.amountDisplay}`;

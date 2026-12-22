@@ -43,7 +43,7 @@ import { Country, State } from "country-state-city";
 import { getNigerianStates, getNigerianLGAs } from "@/lib/nigerian-states-lgas";
 import { formatHandicap } from "@/lib/utils";
 import { ConventionalCalendarModal } from "../ConventionalCalendarModal";
-import { SmartImage } from "@/components/ui/smart-image";
+import { SmartImage, resolveMediaUrl } from "@/components/ui/smart-image";
 import { getTwoInitials } from "../../_lib/helpers";
 import type { PlayerPreferences } from "./ProfileHubScreen";
 
@@ -950,7 +950,7 @@ export function ProfileSubPages({
                     },
                     identityChanged
                       ? "Profile saved. Check your email to confirm your Date of Birth / Gender update."
-                      : "Profile saved and synced across OpenClubOS.",
+                      : "Profile saved and synced across Openclub Golf.",
                   );
                   if (ok) onClose();
                 }}
@@ -2539,7 +2539,7 @@ export function ProfileSubPages({
                     <div className="rounded-[16px] bg-[#F4F2EC] border border-[#1B6B46]/30 p-3 flex items-center gap-3">
                       <div className="w-12 h-12 rounded-[12px] bg-white border border-[#E6E2D8] overflow-hidden flex items-center justify-center shrink-0">
                         {idDocUrl.startsWith("data:image/") ? (
-                          <img src={idDocUrl} alt="ID preview" className="w-full h-full object-cover" />
+                          <img src={resolveMediaUrl(idDocUrl)} alt="ID preview" className="w-full h-full object-cover" />
                         ) : (
                           <DocumentTextIcon className="w-6 h-6 text-[#0F3D27]" />
                         )}
@@ -2589,7 +2589,7 @@ export function ProfileSubPages({
                     <div className="rounded-[16px] bg-[#F4F2EC] border border-[#1B6B46]/30 p-3 flex items-center gap-3">
                       <div className="w-12 h-12 rounded-[12px] bg-white border border-[#E6E2D8] overflow-hidden flex items-center justify-center shrink-0">
                         {certDocUrl.startsWith("data:image/") ? (
-                          <img src={certDocUrl} alt="Certificate preview" className="w-full h-full object-cover" />
+                          <img src={resolveMediaUrl(certDocUrl)} alt="Certificate preview" className="w-full h-full object-cover" />
                         ) : (
                           <DocumentTextIcon className="w-6 h-6 text-[#0F3D27]" />
                         )}

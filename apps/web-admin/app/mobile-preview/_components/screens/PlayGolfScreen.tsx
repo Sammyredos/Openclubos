@@ -35,7 +35,7 @@ import {
   TrophyIcon as SolidTrophyIcon,
 } from "@heroicons/react/24/solid";
 import QRCode from "qrcode";
-import { SmartImage } from "@/components/ui/smart-image";
+import { SmartImage, resolveMediaUrl } from "@/components/ui/smart-image";
 import { loadPlayerPreferences } from "./ProfileHubScreen";
 import {
   playGolfApi,
@@ -1423,7 +1423,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                         { label: "Total Putts", value: String(putts) },
                       ],
                       shareText: summary,
-                      fileNameBase: "OpenClubOS-Round-Summary",
+                      fileNameBase: "OpenclubGolf-Round-Summary",
                     });
                     return;
                   }
@@ -1905,7 +1905,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                             : `${s.gross} (${formatToPar(s.toPar)})`,
                       })),
                       shareText: txt,
-                      fileNameBase: `OpenClubOS-Mini-${activeMini.joinCode || "Results"}`,
+                      fileNameBase: `OpenclubGolf-Mini-${activeMini.joinCode || "Results"}`,
                     });
                     return;
                   }
@@ -2389,7 +2389,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
             <div className="rounded-[24px] bg-[#fffdf7] border border-[#0f3d2e]/12 overflow-hidden shadow-xs">
               <div className="relative h-28 bg-[#0f3d2e]">
                 <img
-                  src={getCourseBannerPhoto(lookupResult.course, 1)}
+                  src={resolveMediaUrl(getCourseBannerPhoto(lookupResult.course, 1))}
                   alt={lookupResult.course.name}
                   className="w-full h-full object-cover"
                 />
@@ -2867,7 +2867,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                             { label: "Format", value: activeMini.format === "STABLEFORD" ? "Stableford" : "Stroke Play" },
                           ],
                           shareText: inviteText,
-                          fileNameBase: `OpenClubOS-Invite-${activeMini.joinCode}`,
+                          fileNameBase: `OpenclubGolf-Invite-${activeMini.joinCode}`,
                         });
                       }}
                       className="w-full h-11 rounded-full bg-[#c9f26b] hover:brightness-95 text-[#0f3d2e] text-[13px] font-bold flex items-center justify-center gap-2 cursor-pointer transition-all"
@@ -3098,7 +3098,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
           {/* Live Photo Preview Banner */}
           <div className="relative h-32 rounded-[24px] overflow-hidden bg-[#0f3d2e]">
             <img
-              src={getCourseBannerPhoto(miniCourse, 0)}
+              src={resolveMediaUrl(getCourseBannerPhoto(miniCourse, 0))}
               alt={miniCourse?.name || "Golf Course"}
               className="w-full h-full object-cover"
             />
@@ -3545,7 +3545,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
           {/* Selected Course Banner with Real Photo + Club Logo */}
           <div className="relative h-36 rounded-[24px] overflow-hidden bg-[#0f3d2e]">
             <img
-              src={getCourseBannerPhoto(selectedCourse, 0)}
+              src={resolveMediaUrl(getCourseBannerPhoto(selectedCourse, 0))}
               alt={selectedCourse.name}
               className="w-full h-full object-cover"
             />

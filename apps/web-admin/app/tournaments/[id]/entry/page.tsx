@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { Country } from "country-state-city";
+import { resolveMediaUrl } from "@/components/ui/smart-image";
 import {
   Calendar,
   MapPin,
@@ -519,8 +520,14 @@ export default function ExternalTournamentEntryPage() {
         <section className="relative rounded-3xl overflow-hidden bg-[#0F172A] min-h-[300px] sm:min-h-[360px] flex flex-col justify-between p-5 sm:p-8 gap-6">
           {tournament.bannerUrl ? (
             <img
-              src={tournament.bannerUrl}
+              src={resolveMediaUrl(tournament.bannerUrl)}
               alt={tournament.name}
+              onError={(e) => {
+                if (e.currentTarget.dataset.fallbackApplied !== "1") {
+                  e.currentTarget.dataset.fallbackApplied = "1";
+                  e.currentTarget.src = "/images/tournaments/ikoyi_sunrise_fairway.jpg";
+                }
+              }}
               className="absolute inset-0 w-full h-full object-cover"
             />
           ) : (
@@ -553,7 +560,7 @@ export default function ExternalTournamentEntryPage() {
               <div className="w-14 h-14 sm:w-20 sm:h-20 shrink-0 rounded-2xl bg-white grid place-items-center overflow-hidden shadow-lg border border-white/20">
                 {clubLogo ? (
                   <img
-                    src={clubLogo}
+                    src={resolveMediaUrl(clubLogo)}
                     alt={tournament.course?.name || tournament.club?.name || "Club"}
                     className="w-full h-full object-cover"
                   />
@@ -1115,8 +1122,10 @@ export default function ExternalTournamentEntryPage() {
                         >
                           {logoSrc ? (
                             <img
-                              src={logoSrc}
+                              src={resolveMediaUrl(logoSrc)}
                               alt={sp.name || "Sponsor"}
+                              loading="lazy"
+                              decoding="async"
                               className="w-full h-full object-contain p-1"
                             />
                           ) : (

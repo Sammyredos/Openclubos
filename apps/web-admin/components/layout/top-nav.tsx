@@ -647,7 +647,7 @@ export function TopNav() {
                 ) : searchingRemote ? (
                   <div className="py-8 text-center flex flex-col items-center gap-2 text-[#64748B]">
                     <Loader2 className="w-4 h-4 animate-spin text-[#009A60]" />
-                    <span className="text-[12.5px]">Searching OpenClubOS...</span>
+                    <span className="text-[12.5px]">Searching Openclub Golf...</span>
                   </div>
                 ) : (
                   <div className="py-8 text-center">

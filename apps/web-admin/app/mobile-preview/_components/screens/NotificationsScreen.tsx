@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect, useMemo, useCallback } from "react"
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { formatHandicap, formatPlayerName, formatRegistrationCode, isAmateurOnlyTournament, normalizeTournamentDivisions } from "@/lib/utils";
+import { resolveMediaUrl } from "@/components/ui/smart-image";
 import {
   Smartphone,
   CheckCircle2,
@@ -416,7 +417,7 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
                 <div className="relative z-10 shrink-0 mt-0.5">
                   {senderAvatar ? (
                     <img
-                      src={senderAvatar}
+                      src={resolveMediaUrl(senderAvatar)}
                       alt={senderName}
                       className="w-8.5 h-8.5 rounded-full object-cover border border-slate-200 shadow-2xs"
                     />

@@ -222,7 +222,7 @@ export function LiveLeaderboardsHub() {
               Follow every club tournament live — hole by hole.
             </h2>
             <p className="text-[15px] text-[#64748B] mt-3 leading-relaxed">
-              Browse active, upcoming, and completed official tournaments across OpenClubOS.
+              Browse active, upcoming, and completed official tournaments across Openclub Golf.
               Inspect real-time standings, switch to Clubhouse TV mode, or jump straight into the
               Player App.
             </p>

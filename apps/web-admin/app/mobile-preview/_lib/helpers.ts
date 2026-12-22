@@ -457,7 +457,7 @@ export async function nativeShare(options: NativeShareOptions): Promise<NativeSh
             reader.readAsDataURL(f);
           });
           const res = await fsPlugin.writeFile({
-            path: f.name || `OpenClubOS-Share-${Date.now()}`,
+            path: f.name || `OpenclubGolf-Share-${Date.now()}`,
             data: base64Data,
             directory: "CACHE",
           });

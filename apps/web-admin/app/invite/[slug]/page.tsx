@@ -173,7 +173,7 @@ export default function MemberInvitePage({ params }: InvitePageProps) {
           <span>SOC2 Type II Certified & WHS Compliant Golf Network</span>
         </p>
         <p className="text-[10px] text-emerald-300/40">
-          © {new Date().getFullYear()} OpenclubOS. All rights reserved.
+          © {new Date().getFullYear()} Openclub Golf. All rights reserved.
         </p>
       </footer>
     </main>

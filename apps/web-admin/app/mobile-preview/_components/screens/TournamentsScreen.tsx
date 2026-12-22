@@ -115,6 +115,7 @@ import {
 import { formatNumber, formatTitleCase, subscribeAdminEvents, broadcastAdminEvent, getCurrencySymbol, formatTournamentFee, formatWithOrdinal, formatShortDate, formatDateRange } from "@/lib/utils";
 import { getGroupings, type GroupingData } from "@/lib/api/tournaments";
 import { COURSE_BANNER_URLS, COURSE_BANNER_PERMUTATION, resolveTournamentBanner, formatFeaturedTournamentTitle } from "@/lib/tournament-banners";
+import { resolveMediaUrl } from "@/components/ui/smart-image";
 import { getNigerianStates, getNigerianLGAs, NIGERIAN_STATES_LGAS } from "@/lib/nigerian-states-lgas";
 import { Country, State, City } from "country-state-city";
 import { io } from "socket.io-client";
@@ -677,7 +678,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                     {/* Subtle photo texture from tournament banner */}
                                     <div
                                       className="absolute inset-0 bg-cover bg-center opacity-15 mix-blend-luminosity pointer-events-none transition-transform duration-500 group-hover:scale-105"
-                                      style={{ backgroundImage: `url('${tournament.bannerUrl || "/images/tournaments/ikoyi_sunrise_fairway.jpg"}')` }}
+                                      style={{ backgroundImage: `url('${resolveMediaUrl(tournament.bannerUrl) || "/images/tournaments/ikoyi_sunrise_fairway.jpg"}')` }}
                                     />
                                     <div className="absolute inset-0 bg-gradient-to-t from-[#052417]/90 via-transparent to-black/20 pointer-events-none" />
 
@@ -742,7 +743,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                                   ],
                                                   shareText,
                                                   shareUrl,
-                                                  fileNameBase: `OpenClubOS-${tournId || "Tournament"}`,
+                                                  fileNameBase: `OpenclubGolf-${tournId || "Tournament"}`,
                                                 });
                                                 return;
                                               }
@@ -1057,12 +1058,21 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                 {/* 1. Top Full-Bleed Scenic Cover Image */}
                                 <div className="relative w-full h-52 overflow-hidden bg-[#0f3d2e]">
                                   <img
-                                    src={
-                                      tournament.bannerUrl && !tournament.bannerUrl.startsWith("data:image")
+                                    src={resolveMediaUrl(
+                                      tournament.bannerUrl
                                         ? tournament.bannerUrl
-                                        : resolveTournamentBanner(tIdx, null)
-                                    }
+                                        : resolveTournamentBanner(tIdx, null),
+                                    )}
                                     alt={tournament.name}
+                                    loading="lazy"
+                                    decoding="async"
+                                    onError={(e) => {
+                                      const fallback = resolveTournamentBanner(tIdx, null);
+                                      if (e.currentTarget.dataset.fallbackApplied !== "1") {
+                                        e.currentTarget.dataset.fallbackApplied = "1";
+                                        e.currentTarget.src = fallback;
+                                      }
+                                    }}
                                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                                   />
                                   <div className="absolute inset-0 bg-gradient-to-t from-[#0f3d2e]/90 via-[#0f3d2e]/25 to-transparent pointer-events-none" />
@@ -1170,7 +1180,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                             ],
                                             shareText,
                                             shareUrl,
-                                            fileNameBase: `OpenClubOS-${tournId || "Tournament"}`,
+                                            fileNameBase: `OpenclubGolf-${tournId || "Tournament"}`,
                                           });
                                           return;
                                         }
@@ -1235,8 +1245,10 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                       <div className="w-12 h-12 rounded-full bg-white border border-[#0f3d2e]/10 flex items-center justify-center shrink-0 overflow-hidden p-2">
                                         {clubLogo ? (
                                           <img
-                                            src={clubLogo}
+                                            src={resolveMediaUrl(clubLogo)}
                                             alt={venueText}
+                                            loading="lazy"
+                                            decoding="async"
                                             className="w-full h-full object-contain"
                                             onError={(e) => {
                                               e.currentTarget.style.display = "none";

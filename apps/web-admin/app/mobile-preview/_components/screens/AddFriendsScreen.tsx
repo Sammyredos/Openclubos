@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect, useMemo, useCallback } from "react"
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { formatHandicap, formatPlayerName, formatRegistrationCode, isAmateurOnlyTournament, normalizeTournamentDivisions } from "@/lib/utils";
+import { resolveMediaUrl } from "@/components/ui/smart-image";
 import {
   Smartphone,
   CheckCircle2,
@@ -803,7 +804,7 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                             <div className="relative shrink-0">
                               {player.avatar || player.profilePhoto ? (
                                 <img
-                                  src={player.avatar || player.profilePhoto}
+                                  src={resolveMediaUrl(player.avatar || player.profilePhoto)}
                                   alt={player.name}
                                   loading="lazy"
                                   decoding="async"
@@ -1123,7 +1124,7 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                             }
                             showToast(
                               phoneAddressBookContacts.length > 0
-                                ? `Refreshed! ${phoneAddressBookContacts.length} golfers available on OpenclubOS.`
+                                ? `Refreshed! ${phoneAddressBookContacts.length} golfers available on Openclub Golf.`
                                 : "Directory refreshed. No matching golfers found yet.",
                               "success",
                               "DIRECTORY UPDATED"
@@ -1232,7 +1233,7 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                                 <div className="relative shrink-0">
                                   {contact.avatar ? (
                                     <img
-                                      src={contact.avatar}
+                                      src={resolveMediaUrl(contact.avatar)}
                                       alt={contact.name}
                                       className="w-11 h-11 rounded-full object-cover border border-slate-200/80 shadow-2xs"
                                     />

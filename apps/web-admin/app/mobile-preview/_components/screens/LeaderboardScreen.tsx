@@ -25,7 +25,7 @@ import {
 import { fetchTournamentLeaderboardCached } from "../../_lib/mobile-swr-cache";
 import { getTwoInitials } from "../../_lib/helpers";
 import { CountryFlag, resolvePlayerCountryIso } from "../CountryFlag";
-import { SmartImage } from "@/components/ui/smart-image";
+import { SmartImage, resolveMediaUrl } from "@/components/ui/smart-image";
 import { useTournamentLiveSocket } from "@/hooks/use-tournament-live-socket";
 
 interface RawLeaderboardScore {
@@ -1524,7 +1524,7 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
                 className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/6 p-3 text-center flex flex-col items-center justify-center gap-1.5"
               >
                 {sp.logoUrl ? (
-                  <img src={sp.logoUrl} alt={sp.name} className="w-6 h-6 object-contain" />
+                  <img src={resolveMediaUrl(sp.logoUrl)} alt={sp.name} loading="lazy" decoding="async" className="w-6 h-6 object-contain" />
                 ) : (
                   <Sparkles className="w-4 h-4 text-[#1f6b4f]" />
                 )}
