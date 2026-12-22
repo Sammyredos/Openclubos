@@ -528,16 +528,18 @@ export class RegistrationsService {
             .map((d: string) => String(d).trim())
             .filter(Boolean)
           : [];
+        const seniorProRe = /^(senior\s*pro(fessional)?s?|senior\s*pro\s*tour)$/i;
+        const anyProRe =
+          /^(regular\s*pro(fessional)?s?|regular\s*pro\s*tour|senior\s*pro(fessional)?s?|senior\s*pro\s*tour|pro\s*tour|pro(fessional)?s?)$/i;
         const isAmateurOnlyTournament =
           tournamentDivisions.length > 0 &&
-          !tournamentDivisions.some((d: string) =>
-            /^(pro\s*tour|pro(fessional)?s?)$/i.test(d),
-          );
+          !tournamentDivisions.some((d: string) => anyProRe.test(d));
         const isProOnlyDivisions =
           tournamentDivisions.length > 0 &&
-          tournamentDivisions.every((d: string) =>
-            /^(pro\s*tour|pro(fessional)?s?)$/i.test(d),
-          );
+          tournamentDivisions.every((d: string) => anyProRe.test(d));
+        const isSeniorProOnlyTournament =
+          tournamentDivisions.length > 0 &&
+          tournamentDivisions.every((d: string) => seniorProRe.test(d));
         const isStrictProOnly = Boolean((tournament as any).strictProOnly);
         const isUserPro = Boolean(
           user.isPro || user.classification === 'PROFESSIONAL',
@@ -604,6 +606,37 @@ export class RegistrationsService {
           return age >= 0 && age < 120 ? age : null;
         };
         const userAge = computeUserAge((user as any).dob);
+        if (isSeniorProOnlyTournament) {
+          if (!isUserPro) {
+            throw new BadRequestException(
+              'This tournament is strictly for Verified Senior Professionals (age 50+) only.',
+            );
+          }
+          if (userAge === null) {
+            throw new BadRequestException(
+              'Please add your Date of Birth in Profile to verify eligibility for this Senior Professional (50+) tournament.',
+            );
+          }
+          if (userAge < 50) {
+            throw new BadRequestException(
+              `This tournament is for Senior Professionals aged 50 and above (your age: ${userAge}).`,
+            );
+          }
+        }
+        if (requestedDivision && seniorProRe.test(requestedDivision)) {
+          if (!isUserPro) {
+            throw new BadRequestException(
+              'Only verified Professionals aged 50+ can register in the Senior Professional division.',
+            );
+          }
+          if (userAge === null || userAge < 50) {
+            throw new BadRequestException(
+              userAge === null
+                ? 'Add your Date of Birth in Profile to register for the Senior Professional (50+) division.'
+                : `Senior Professional division requires age 50 or older (your age: ${userAge}). Please select Regular Professional instead.`,
+            );
+          }
+        }
         const isSeniorsOnlyTournament =
           tournamentDivisions.length > 0 &&
           tournamentDivisions.every((d: string) =>
@@ -1495,9 +1528,11 @@ export class RegistrationsService {
     }
 
     // Division & Pro Tour eligibility check (Option A: Pros & Cat. 1 Amateurs HCP <= 5.0 or Strict Pro-Only)
+    const pubAnyProRe =
+      /^(regular\s*pro(fessional)?s?|regular\s*pro\s*tour|senior\s*pro(fessional)?s?|senior\s*pro\s*tour|pro\s*tour|pro(fessional)?s?)$/i;
     const claimedPro =
       String(dto.classification || '').toUpperCase() === 'PROFESSIONAL' ||
-      String(dto.playerType || '').trim().toLowerCase() === 'professional';
+      pubAnyProRe.test(String(dto.playerType || '').trim());
     const isPro = existingPublicUser
       ? Boolean(
           existingPublicUser.isPro ||
@@ -1519,14 +1554,10 @@ export class RegistrationsService {
       : [];
     const isPubAmateurOnly =
       pubTournamentDivisions.length > 0 &&
-      !pubTournamentDivisions.some((d: string) =>
-        /^(pro\s*tour|pro(fessional)?s?)$/i.test(d),
-      );
+      !pubTournamentDivisions.some((d: string) => pubAnyProRe.test(d));
     const isPubProOnly =
       pubTournamentDivisions.length > 0 &&
-      pubTournamentDivisions.every((d: string) =>
-        /^(pro\s*tour|pro(fessional)?s?)$/i.test(d),
-      );
+      pubTournamentDivisions.every((d: string) => pubAnyProRe.test(d));
     const isPubStrictProOnly = Boolean((tournament as any).strictProOnly);
     if (isPubAmateurOnly && isPro) {
       throw new BadRequestException(

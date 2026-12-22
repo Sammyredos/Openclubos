@@ -109,6 +109,8 @@ interface FieldErrors {
 
 function renderDivisionIcon(div: string) {
   switch (div) {
+    case "Regular Professional":
+    case "Senior Professional":
     case "Professional":
       return <SolidTrophy className="w-3.5 h-3.5 shrink-0" />;
     case "Amateur":
@@ -194,7 +196,7 @@ export default function ExternalTournamentEntryPage() {
   const availableDivisions = useMemo(() => {
     const normalized = normalizeTournamentDivisions(tournament?.divisions || undefined);
     const knownOrder = GOLF_DIVISIONS as readonly string[];
-    const list = normalized.length > 0 ? [...normalized] : ["Amateur", "Professional"];
+    const list = normalized.length > 0 ? [...normalized] : ["Amateur", "Regular Professional"];
     list.sort((a, b) => {
       const ia = knownOrder.indexOf(a);
       const ib = knownOrder.indexOf(b);
@@ -262,7 +264,10 @@ export default function ExternalTournamentEntryPage() {
     return () => document.removeEventListener("mousedown", onDown);
   }, [phoneCountryOpen]);
 
-  const isProDivision = selectedDivision === "Professional";
+  const isProDivision =
+    selectedDivision === "Regular Professional" ||
+    selectedDivision === "Senior Professional" ||
+    selectedDivision === "Professional";
   const parsedHandicap = useMemo(() => {
     if (handicapInput.trim() === "") return null;
     const n = Number(handicapInput);
@@ -858,7 +863,11 @@ export default function ExternalTournamentEntryPage() {
                             onClick={() => {
                               setSelectedDivision(div);
                               clearError("division");
-                              if (div === "Professional") {
+                              if (
+                                div === "Regular Professional" ||
+                                div === "Senior Professional" ||
+                                div === "Professional"
+                              ) {
                                 setHandicapInput("0");
                                 clearError("handicap");
                               }

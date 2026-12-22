@@ -681,12 +681,15 @@ export class TournamentsService implements OnModuleInit {
       const divs: string[] = Array.isArray(item.divisions)
         ? item.divisions.map((d: any) => String(d || '').trim()).filter(Boolean)
         : [];
+      const seniorProRe = /^(senior\s*pro(fessional)?s?|senior\s*pro\s*tour)$/i;
+      const anyProRe =
+        /^(regular\s*pro(fessional)?s?|regular\s*pro\s*tour|senior\s*pro(fessional)?s?|senior\s*pro\s*tour|pro\s*tour|pro(fessional)?s?)$/i;
       const isAmateurOnly =
-        divs.length > 0 &&
-        !divs.some((d) => /^(pro\s*tour|pro(fessional)?s?)$/i.test(d));
+        divs.length > 0 && !divs.some((d) => anyProRe.test(d));
       const isProOnly =
-        divs.length > 0 &&
-        divs.every((d) => /^(pro\s*tour|pro(fessional)?s?)$/i.test(d));
+        divs.length > 0 && divs.every((d) => anyProRe.test(d));
+      const isSeniorProOnly =
+        divs.length > 0 && divs.every((d) => seniorProRe.test(d));
       const isStrictProOnly = Boolean(item.strictProOnly);
 
       if (isAmateurOnly && isUserPro) {
@@ -756,6 +759,31 @@ export class TournamentsService implements OnModuleInit {
         return age >= 0 && age < 120 ? age : null;
       };
       const viewerAge = computeViewerAge(viewer.dob);
+      if (isSeniorProOnly) {
+        if (!isUserPro) {
+          return {
+            eligible: false,
+            buttonLabel: 'Senior Pros (50+) Only',
+            reason:
+              'This tournament is strictly for Verified Senior Professionals (age 50+) only.',
+          };
+        }
+        if (viewerAge === null) {
+          return {
+            eligible: false,
+            buttonLabel: 'DOB Required',
+            reason:
+              'Please add your Date of Birth in Profile to verify eligibility for this Senior Professional (50+) tournament.',
+          };
+        }
+        if (viewerAge < 50) {
+          return {
+            eligible: false,
+            buttonLabel: 'Senior Pros (50+) Only',
+            reason: `This tournament is for Senior Professionals aged 50 and above (your age: ${viewerAge}).`,
+          };
+        }
+      }
       const isSeniorsOnly =
         divs.length > 0 && divs.every((d) => /^(seniors?|veterans?)$/i.test(d));
       const isJuniorsOnly =

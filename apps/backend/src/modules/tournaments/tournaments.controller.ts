@@ -260,6 +260,7 @@ export class TournamentsController {
   }
 
   @Get(':id/groupings')
+  @Header('Cache-Control', 'public, max-age=10, stale-while-revalidate=30')
   @SkipClubGuard()
   @UseGuards(OptionalJwtAuthGuard)
   async getGroupings(@Param('id') id: string, @Query('day') day?: string) {

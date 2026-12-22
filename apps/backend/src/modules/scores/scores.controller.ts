@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  Header,
   Post,
   Body,
   Patch,
@@ -66,11 +67,13 @@ export class ScoresController {
   }
 
   @Get('tournament/:tournamentId/leaderboard-data')
+  @Header('Cache-Control', 'public, max-age=10, stale-while-revalidate=30')
   getPublicLeaderboardData(@Param('tournamentId') tournamentId: string) {
     return this.scoresService.getPublicLeaderboardData(tournamentId);
   }
 
   @Get('tournament/:tournamentId/cached-leaderboard')
+  @Header('Cache-Control', 'public, max-age=10, stale-while-revalidate=30')
   getCachedTournamentLeaderboard(@Param('tournamentId') tournamentId: string) {
     return this.scoresService.getCachedTournamentLeaderboard(tournamentId);
   }

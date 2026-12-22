@@ -24,42 +24,9 @@ const loginSchema = z.object({
 
 type LoginFormValues = z.infer<typeof loginSchema>
 
-export default function LoginPage() {
-  return (
-    <React.Suspense fallback={null}>
-      <LoginPageInner />
-    </React.Suspense>
-  )
-}
-
-function LoginPageInner() {
-  const [isLoading, setIsLoading] = React.useState(false)
-  const [showPassword, setShowPassword] = React.useState(false)
-  const [rememberMe, setRememberMe] = React.useState(true)
-  const [unverifiedEmail, setUnverifiedEmail] = React.useState<string | null>(null)
-  const [isResending, setIsResending] = React.useState(false)
-  const [lockedAccounts, setLockedAccounts] = React.useState<Record<string, number>>({})
-  const [nowMs, setNowMs] = React.useState(() => Date.now())
-  const [otpChallenge, setOtpChallenge] = React.useState<{
-    otpChallengeId: string
-    maskedEmail: string
-  } | null>(null)
-  const [otpCode, setOtpCode] = React.useState("")
-  const [isVerifyingOtp, setIsVerifyingOtp] = React.useState(false)
-  const [otpResendCooldown, setOtpResendCooldown] = React.useState(0)
-  const [isResendingOtp, setIsResendingOtp] = React.useState(false)
-  const { login } = useAuth()
+function LoginQueryToastEffect() {
   const router = useRouter()
   const searchParams = useSearchParams()
-
-  React.useEffect(() => {
-    const hasActiveLocks = Object.values(lockedAccounts).some((exp) => exp > Date.now())
-    if (!hasActiveLocks) return
-    const timer = setInterval(() => {
-      setNowMs(Date.now())
-    }, 1000)
-    return () => clearInterval(timer)
-  }, [lockedAccounts])
 
   React.useEffect(() => {
     const url = new URL(window.location.href)
@@ -83,6 +50,47 @@ function LoginPageInner() {
     const next = url.pathname + (url.searchParams.toString() ? `?${url.searchParams.toString()}` : "")
     if (next !== window.location.pathname + window.location.search) router.replace(next)
   }, [router, searchParams])
+
+  return null
+}
+
+export default function LoginPage() {
+  return (
+    <>
+      <React.Suspense fallback={null}>
+        <LoginQueryToastEffect />
+      </React.Suspense>
+      <LoginPageInner />
+    </>
+  )
+}
+
+function LoginPageInner() {
+  const [isLoading, setIsLoading] = React.useState(false)
+  const [showPassword, setShowPassword] = React.useState(false)
+  const [rememberMe, setRememberMe] = React.useState(true)
+  const [unverifiedEmail, setUnverifiedEmail] = React.useState<string | null>(null)
+  const [isResending, setIsResending] = React.useState(false)
+  const [lockedAccounts, setLockedAccounts] = React.useState<Record<string, number>>({})
+  const [nowMs, setNowMs] = React.useState(() => Date.now())
+  const [otpChallenge, setOtpChallenge] = React.useState<{
+    otpChallengeId: string
+    maskedEmail: string
+  } | null>(null)
+  const [otpCode, setOtpCode] = React.useState("")
+  const [isVerifyingOtp, setIsVerifyingOtp] = React.useState(false)
+  const [otpResendCooldown, setOtpResendCooldown] = React.useState(0)
+  const [isResendingOtp, setIsResendingOtp] = React.useState(false)
+  const { login } = useAuth()
+
+  React.useEffect(() => {
+    const hasActiveLocks = Object.values(lockedAccounts).some((exp) => exp > Date.now())
+    if (!hasActiveLocks) return
+    const timer = setInterval(() => {
+      setNowMs(Date.now())
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [lockedAccounts])
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -421,8 +429,15 @@ function LoginPageInner() {
 
         {/* RIGHT COLUMN - Image */}
         <div className="hidden lg:flex w-1/2 p-4">
-          <div className="w-full h-full min-h-[600px] relative bg-cover bg-center rounded-[1.5rem] overflow-hidden flex items-end p-12"
-            style={{ backgroundImage: "url('/images/backgrounds/golf_ball_cup_login.png')" }}>
+          <div className="w-full h-full min-h-[600px] relative rounded-[1.5rem] overflow-hidden flex items-end p-12 bg-[#0F172A]">
+            <img
+              src="/images/backgrounds/golf_ball_cup_login.webp"
+              alt="Golf ball next to cup on green"
+              fetchPriority="high"
+              loading="eager"
+              decoding="async"
+              className="absolute inset-0 h-full w-full object-cover object-center"
+            />
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-black/20" />
 
             <div className="relative z-10 text-white">

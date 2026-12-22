@@ -1041,6 +1041,23 @@ export class MembersService {
     delete data.clubFacebook;
     delete data.clubInstagram;
     delete data.clubCountry;
+    delete data.homeClub;
+    delete data.roles;
+
+    if (data.dob !== undefined) {
+      if (data.dob === null || String(data.dob).trim() === '') {
+        data.dob = null;
+      } else if (!(data.dob instanceof Date)) {
+        const rawDob = String(data.dob).trim();
+        const parsedDob = new Date(
+          /^\d{4}-\d{2}-\d{2}$/.test(rawDob) ? `${rawDob}T00:00:00.000Z` : rawDob,
+        );
+        if (Number.isNaN(parsedDob.getTime())) {
+          throw new BadRequestException('Invalid date of birth format');
+        }
+        data.dob = parsedDob;
+      }
+    }
 
     if (
       updateMemberDto.handicap !== undefined ||
@@ -1135,8 +1152,25 @@ export class MembersService {
       }
 
       return this.sanitizeMember(updated);
-    } catch (error) {
-      throw new NotFoundException('Member not found');
+    } catch (error: any) {
+      if (error?.code === 'P2025') {
+        throw new NotFoundException('Member not found');
+      }
+      if (error?.code === 'P2002') {
+        const target = Array.isArray(error?.meta?.target)
+          ? error.meta.target.join(', ')
+          : String(error?.meta?.target || 'email or phone');
+        throw new ConflictException(
+          `A member with this ${target} already exists`,
+        );
+      }
+      if (error?.code === 'P2003') {
+        throw new BadRequestException('Invalid club or relation reference');
+      }
+      console.error(`[MembersService] Failed to update member ${id}:`, error?.message || error);
+      throw new BadRequestException(
+        error?.message || 'Unable to update member profile',
+      );
     }
   }
 

@@ -677,7 +677,7 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
           </div>
 
           {/* 4-Column Metric Strip */}
-          <div className="grid grid-cols-4 gap-2 mt-4 pt-3.5 border-t border-white/10">
+          <div className="grid grid-cols-[1fr_1fr_1.05fr_1.25fr] gap-2 mt-4 pt-3.5 border-t border-white/10">
             <div>
               <span className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[#fffdf7]/55 block">
                 GROSS
@@ -686,7 +686,7 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
                 {displayGross}
               </span>
             </div>
-            <div className="border-l border-white/10 pl-2.5">
+            <div className="border-l border-white/10 pl-2">
               <span className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[#fffdf7]/55 block">
                 NET
               </span>
@@ -694,19 +694,19 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
                 {computedNet}
               </span>
             </div>
-            <div className="border-l border-white/10 pl-2.5">
+            <div className="border-l border-white/10 pl-2">
               <span className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[#fffdf7]/55 block">
                 THRU
               </span>
-              <span className="text-[17px] font-bold text-[#fffdf7] font-serif tabular-nums block mt-1">
+              <span className="text-[17px] font-bold text-[#fffdf7] font-serif tabular-nums block mt-1 whitespace-nowrap">
                 {thruCount} / {totalHolesCount}
               </span>
             </div>
-            <div className="border-l border-white/10 pl-2.5">
+            <div className="border-l border-white/10 pl-2">
               <span className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[#fffdf7]/55 block">
                 FORMAT
               </span>
-              <span className="text-[12.5px] font-bold text-[#c9f26b] block mt-1 leading-tight truncate">
+              <span className="text-[12px] font-bold text-[#c9f26b] block mt-1.5 leading-tight whitespace-nowrap">
                 {formatDisplay}
               </span>
               {stablefordPts !== null && (

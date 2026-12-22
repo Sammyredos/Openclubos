@@ -261,12 +261,25 @@ export function formatPlayerName(
 }
 
 export const GOLF_DIVISIONS = [
-  "Professional",
+  "Regular Professional",
+  "Senior Professional",
   "Amateur",
   "Seniors",
   "Juniors",
   "Guest",
 ] as const;
+
+const SENIOR_PRO_DIV_REGEX = /^(senior\s*pro(fessional)?s?|senior\s*pro\s*tour)$/i;
+const REGULAR_PRO_DIV_REGEX = /^(regular\s*pro(fessional)?s?|regular\s*pro\s*tour|pro\s*tour|pro(fessional)?s?)$/i;
+
+export function isSeniorProDivision(division?: string | null): boolean {
+  return SENIOR_PRO_DIV_REGEX.test(String(division || "").trim());
+}
+
+export function isAnyProDivision(division?: string | null): boolean {
+  const s = String(division || "").trim();
+  return SENIOR_PRO_DIV_REGEX.test(s) || REGULAR_PRO_DIV_REGEX.test(s);
+}
 
 export function isProOnlyTournament(divisions?: string[] | string | null): boolean {
   const list = Array.isArray(divisions)
@@ -276,7 +289,18 @@ export function isProOnlyTournament(divisions?: string[] | string | null): boole
       : [];
   const cleaned = list.map((d) => String(d).trim()).filter(Boolean);
   if (cleaned.length === 0) return false;
-  return cleaned.every((d) => /^(pro\s*tour|pro(fessional)?s?)$/i.test(d));
+  return cleaned.every((d) => isAnyProDivision(d));
+}
+
+export function isSeniorProOnlyTournament(divisions?: string[] | string | null): boolean {
+  const list = Array.isArray(divisions)
+    ? divisions
+    : typeof divisions === "string"
+      ? divisions.split(/[&,]/).map((s) => s.trim()).filter(Boolean)
+      : [];
+  const cleaned = list.map((d) => String(d).trim()).filter(Boolean);
+  if (cleaned.length === 0) return false;
+  return cleaned.every((d) => isSeniorProDivision(d));
 }
 
 export function isAmateurOnlyTournament(divisions?: string[] | string | null): boolean {
@@ -291,7 +315,7 @@ export function isAmateurOnlyTournament(divisions?: string[] | string | null): b
   if (cleaned.length === 1 && /^(championship|grand final series)$/i.test(cleaned[0])) {
     return false;
   }
-  return !cleaned.some((d) => /^(pro\s*tour|pro(fessional)?s?)$/i.test(d));
+  return !cleaned.some((d) => isAnyProDivision(d));
 }
 
 export function getPlayerAge(dob?: string | Date | null): number | null {
@@ -313,8 +337,10 @@ export function normalizeTournamentDivisions(divisions?: string[] | null): strin
     const val = String(raw || "").trim();
     if (!val) continue;
     let normalized = val;
-    if (/^(pro\s*tour|pro(fessional)?s?)$/i.test(val)) {
-      normalized = "Professional";
+    if (SENIOR_PRO_DIV_REGEX.test(val)) {
+      normalized = "Senior Professional";
+    } else if (REGULAR_PRO_DIV_REGEX.test(val)) {
+      normalized = "Regular Professional";
     } else if (/^(amateurs?|category\s*\d+(\s*\/\s*\d+)?|open)$/i.test(val)) {
       normalized = "Amateur";
     } else if (/^(seniors?|veterans?)$/i.test(val)) {
@@ -369,8 +395,8 @@ export function matchesTournamentDivision(
     return hcp > 20;
   }
 
-  // If the registration has an explicit tournament division assigned (e.g., late-entry player placed in Guest / Seniors / etc.),
-  // match strictly against that assigned division so late-entry players don't mix into Day-1 championship divisions.
+  // If the registration has an explicit tournament division assigned (e.g., Regular Professional, Senior Professional, Guest, Seniors),
+  // match strictly against that assigned division so divisions stay completely separate on every leaderboard.
   const rawExplicitDiv = String(entry?.division || "").trim();
   const normalizedExplicit = rawExplicitDiv ? normalizeTournamentDivisions([rawExplicitDiv])[0] : "";
   const isExplicitGolfDivision = Boolean(
@@ -382,7 +408,12 @@ export function matchesTournamentDivision(
     return normalizedExplicit.toLowerCase() === normalizedFilter.toLowerCase();
   }
 
-  if (div === "pro tour" || div === "professional" || div === "professionals") {
+  if (SENIOR_PRO_DIV_REGEX.test(div)) {
+    if (!pro) return false;
+    const age = getPlayerAge(user?.dob);
+    return age !== null && age >= 50;
+  }
+  if (REGULAR_PRO_DIV_REGEX.test(div)) {
     return pro;
   }
   if (div === "amateur" || div === "amateurs") {

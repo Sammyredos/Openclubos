@@ -67,11 +67,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!user) return;
     let cancelled = false;
     let inFlight = false;
+    let lastPingAt = 0;
 
-    const ping = async () => {
+    const ping = async (force = false) => {
       if (cancelled) return;
       if (inFlight) return;
+      const now = Date.now();
+      if (!force && now - lastPingAt < 15000) return;
       inFlight = true;
+      lastPingAt = now;
       try {
         const res = await fetch(`${API_BASE}/auth/me`, {
           method: 'GET',
@@ -96,15 +100,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
-    ping();
+    ping(true);
     const id = window.setInterval(() => {
       if (document.hidden) return;
-      ping();
-    }, 4000);
+      ping(false);
+    }, 60000);
 
-    const onFocus = () => ping();
+    const onFocus = () => ping(false);
     const onVisibility = () => {
-      if (!document.hidden) ping();
+      if (!document.hidden) ping(false);
     };
 
     window.addEventListener('focus', onFocus);

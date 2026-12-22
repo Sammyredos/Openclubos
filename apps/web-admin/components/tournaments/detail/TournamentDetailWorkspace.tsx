@@ -4021,6 +4021,8 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
         const renderDivisionIcon = (div: string, isDay1Locked: boolean) => {
           if (isDay1Locked) return <SolidLock className="w-3.5 h-3.5 shrink-0" />;
           switch (div) {
+            case "Regular Professional":
+            case "Senior Professional":
             case "Professional":
               return <SolidTrophy className="w-3.5 h-3.5 shrink-0" />;
             case "Amateur":
@@ -4209,7 +4211,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                               isDay1Locked
                                 ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-65"
                                 : active
-                                  ? div === "Professional"
+                                  ? (div === "Regular Professional" || div === "Senior Professional")
                                     ? "bg-[#0F172A] text-white border-[#0F172A] font-semibold cursor-pointer"
                                     : "bg-[#009A60] text-white border-[#009A60] font-semibold cursor-pointer"
                                   : "bg-[#F5FAF6] text-[#475569] border-[#E1EFE5] hover:border-[#009A60]/50 cursor-pointer"

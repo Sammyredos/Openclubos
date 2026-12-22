@@ -9,6 +9,8 @@
     "prisma:migrate:dev": "prisma migrate dev",
     "prisma:migrate:deploy": "prisma migrate deploy",
     "seed": "ts-node prisma/seed.ts",
+    "db:export:courses": "node prisma/export-courses.mjs",
+    "db:seed:courses": "node prisma/seed-courses.mjs",
     "test": "prisma validate --schema prisma/schema.prisma"
   },
   "keywords": [],

@@ -41,66 +41,102 @@ export class EmailService {
   }
 
   // ────────────────────────────────────────────────────────────────
-  // Shared layout helpers
+  // Shared layout helpers (OpenClubOS Light Emerald Email Template · TikTok Sans)
   // ────────────────────────────────────────────────────────────────
 
   private wrap(
     title: string,
     body: string,
-    gradient = '#065f46, #047857',
+    _gradient = '#009A60, #008754',
+    categoryTag = 'OPENCLUBOS UPDATE',
   ): string {
     const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+    const fontStack =
+      "'TikTok Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
     return `
       <!DOCTYPE html>
-      <html>
+      <html lang="en">
       <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>${title}</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=TikTok+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
         <style>
-          @font-face {
-            font-family: 'ZxGamut';
-            src: url('${frontendUrl}/fonts/zxgamut/ZxGamut-Regular.woff2') format('woff2');
-            font-weight: 400;
-            font-style: normal;
-          }
-          @font-face {
-            font-family: 'ZxGamut';
-            src: url('${frontendUrl}/fonts/zxgamut/ZxGamut-Medium.woff2') format('woff2');
-            font-weight: 500;
-            font-style: normal;
-          }
-          @font-face {
-            font-family: 'ZxGamut';
-            src: url('${frontendUrl}/fonts/zxgamut/ZxGamut-Bold.woff2') format('woff2');
-            font-weight: 700;
-            font-style: normal;
+          body, table, td, p, a, h1, h2, h3, li {
+            font-family: ${fontStack};
+            -webkit-font-smoothing: antialiased;
           }
         </style>
       </head>
-      <body style="margin: 0; padding: 0; background-color: #f3f4f6; font-family: 'ZxGamut', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
-        <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background-color: #f3f4f6; padding: 40px 20px;">
+      <body style="margin: 0; padding: 0; background-color: #F4F7F5; color: #111827; font-family: ${fontStack};">
+        <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background-color: #F4F7F5; padding: 40px 16px;">
           <tr>
             <td align="center">
-              <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="max-width: 600px; background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);">
+              <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="max-width: 600px; background-color: #FFFFFF; border-radius: 20px; border: 1px solid #E1EFE5; overflow: hidden; box-shadow: 0 20px 50px -24px rgba(15, 23, 42, 0.18);">
                 <!-- Header -->
                 <tr>
-                  <td style="background: linear-gradient(135deg, ${gradient}); padding: 40px 32px; text-align: center;">
-                    <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">${title}</h1>
+                  <td style="padding: 20px 32px; border-bottom: 1px solid #E1EFE5; background-color: #FFFFFF;">
+                    <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
+                      <tr>
+                        <td align="left" valign="middle">
+                          <table cellpadding="0" cellspacing="0" role="presentation">
+                            <tr>
+                              <td width="36" height="36" align="center" valign="middle" style="width: 36px; height: 36px; border-radius: 10px; background-color: #0F172A; text-align: center; vertical-align: middle;">
+                                <span style="color: #009A60; font-size: 16px; line-height: 36px; font-weight: 800;">&#9873;</span>
+                              </td>
+                              <td style="padding-left: 10px; font-size: 17px; font-weight: 800; letter-spacing: -0.3px; color: #111827;">
+                                Openclub<span style="color: #009A60;">OS</span>
+                              </td>
+                            </tr>
+                          </table>
+                        </td>
+                        <td align="right" valign="middle">
+                          <a href="${frontendUrl}" style="font-size: 12.5px; font-weight: 600; color: #64748B; text-decoration: none;">View in browser</a>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+                <!-- Hero -->
+                <tr>
+                  <td style="padding: 36px 32px 8px 32px; background-color: #FFFFFF;">
+                    <span style="display: inline-block; background-color: #E8F5ED; color: #008754; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 6px 12px; border-radius: 9999px;">
+                      ${categoryTag}
+                    </span>
+                    <h1 style="margin: 18px 0 0 0; font-size: 26px; line-height: 1.22; font-weight: 800; letter-spacing: -0.4px; color: #111827;">
+                      ${title}
+                    </h1>
                   </td>
                 </tr>
                 <!-- Body -->
                 <tr>
-                  <td style="padding: 40px 32px; color: #374151;">
+                  <td style="padding: 18px 32px 0 32px; color: #64748B; font-size: 15px; line-height: 1.65;">
                     ${body}
+                  </td>
+                </tr>
+                <!-- Sign-off -->
+                <tr>
+                  <td style="padding: 28px 32px 32px 32px;">
+                    <div style="border-top: 1px solid #E1EFE5; padding-top: 24px; font-size: 15px; line-height: 1.6; color: #64748B;">
+                      <p style="margin: 0;">See you on the course,</p>
+                      <p style="margin: 4px 0 0 0; font-weight: 700; color: #111827;">The OpenClubOS team</p>
+                    </div>
                   </td>
                 </tr>
                 <!-- Footer -->
                 <tr>
-                  <td style="background-color: #f9fafb; padding: 32px; text-align: center; border-top: 1px solid #e5e7eb;">
-                    <p style="color: #6b7280; font-size: 13px; margin: 0 0 8px 0; font-weight: 500;">OpenClubOS</p>
-                    <p style="color: #9ca3af; font-size: 12px; margin: 0 0 16px 0;">Premium Golf Tournament Management Platform</p>
-                    <p style="color: #9ca3af; font-size: 11px; margin: 0;">This email was sent automatically. Please do not reply directly to this address.</p>
+                  <td style="background-color: #FAFCFB; border-top: 1px solid #E1EFE5; padding: 26px 32px; text-align: center;">
+                    <p style="margin: 0 0 14px 0; font-size: 13px; font-weight: 600; color: #64748B;">
+                      <a href="${frontendUrl}" style="color: #64748B; text-decoration: none;">Help centre</a>
+                      <span style="color: #94A3B8; padding: 0 8px;">&bull;</span>
+                      <a href="${frontendUrl}/mobile-preview" style="color: #64748B; text-decoration: none;">Notification settings</a>
+                      <span style="color: #94A3B8; padding: 0 8px;">&bull;</span>
+                      <a href="${frontendUrl}" style="color: #64748B; text-decoration: none;">Unsubscribe</a>
+                    </p>
+                    <p style="margin: 0 0 4px 0; font-size: 12px; color: #94A3B8; font-weight: 500;">OpenClubOS &middot; Lagos, Nigeria</p>
+                    <p style="margin: 0; font-size: 11.5px; line-height: 1.5; color: #94A3B8;">This email was sent automatically from OpenClubOS. Please do not reply directly to this address.</p>
                   </td>
                 </tr>
               </table>
@@ -113,40 +149,43 @@ export class EmailService {
   }
 
   private p(text: string): string {
-    return `<p style="font-size: 16px; line-height: 1.6; margin: 0 0 20px 0; color: #4b5563;">${text}</p>`;
+    return `<p style="font-size: 15px; line-height: 1.65; margin: 0 0 18px 0; color: #64748B;">${text}</p>`;
   }
 
   private h2(text: string): string {
-    return `<h2 style="font-size: 20px; font-weight: 600; color: #111827; margin: 32px 0 16px 0;">${text}</h2>`;
+    return `<h2 style="font-size: 18px; font-weight: 700; color: #111827; margin: 26px 0 12px 0; letter-spacing: -0.2px;">${text}</h2>`;
   }
 
   private list(items: string[]): string {
     const listItems = items
-      .map((item) => `<li style="margin-bottom: 8px;">${item}</li>`)
+      .map(
+        (item) =>
+          `<tr><td width="22" valign="top" style="padding: 3px 0 10px 0; color: #009A60; font-size: 14px; font-weight: 700;">&#10003;</td><td style="padding: 0 0 10px 0; font-size: 15px; line-height: 1.6; color: #64748B;">${item}</td></tr>`,
+      )
       .join('');
-    return `<ul style="font-size: 16px; line-height: 1.6; color: #4b5563; margin: 0 0 24px 0; padding-left: 24px;">${listItems}</ul>`;
+    return `<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin: 12px 0 22px 0;">${listItems}</table>`;
   }
 
   private infoBox(
     content: string,
-    bg = '#f0fdf4',
-    border = '#bbf7d0',
-    color = '#166534',
+    bg = '#F5FAF6',
+    border = '#E1EFE5',
+    color = '#111827',
   ): string {
     return `
-      <div style="background-color: ${bg}; border: 1px solid ${border}; border-radius: 8px; padding: 20px; margin: 24px 0;">
-        <p style="color: ${color}; font-size: 15px; line-height: 1.5; margin: 0;">${content}</p>
+      <div style="background-color: ${bg}; border: 1px solid ${border}; border-radius: 16px; padding: 20px 22px; margin: 22px 0;">
+        <p style="color: ${color}; font-size: 14.5px; line-height: 1.6; margin: 0;">${content}</p>
       </div>
     `;
   }
 
-  private button(text: string, url: string, color = '#059669'): string {
+  private button(text: string, url: string, color = '#009A60'): string {
     return `
-      <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin: 32px 0;">
+      <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin: 26px 0 18px 0;">
         <tr>
           <td align="center">
-            <a href="${url}" style="display: inline-block; background-color: ${color}; color: #ffffff; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-size: 16px; font-weight: 600; text-align: center;">
-              ${text}
+            <a href="${url}" style="display: block; width: 100%; box-sizing: border-box; background-color: ${color}; color: #FFFFFF; text-decoration: none; padding: 15px 24px; border-radius: 12px; font-size: 15px; font-weight: 700; text-align: center;">
+              ${text} &rarr;
             </a>
           </td>
         </tr>

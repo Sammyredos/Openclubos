@@ -177,40 +177,52 @@ try {
   }
 
   function appHasMounted() {
+    if (window.__OPENCLUB_APP_MOUNTED__ === true) return true;
     if (!document.body) return false;
     var root = document.querySelector('.mobile-preview-editorial');
-    if (root && root.innerText && root.innerText.trim().length > 20) return true;
+    if (root && root.children && root.children.length > 0) return true;
     var txt = (document.body.innerText || '').trim();
-    return txt.length > 40 && !document.getElementById('oc-boot-guard');
+    return txt.length > 20 && !document.getElementById('oc-boot-guard');
+  }
+
+  function dismissBootGuardIfMounted() {
+    if (!overlayShown) return;
+    if (appHasMounted()) {
+      var existing = document.getElementById('oc-boot-guard');
+      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+      overlayShown = false;
+    }
   }
 
   function showBootGuard(reason) {
     if (overlayShown || appHasMounted()) return;
-    overlayShown = true;
     var ver = getChromeVersion();
     var isOutdatedWebView = ver !== null && ver < 111;
+    // Never show a scary error screen on a healthy modern device unless an actual fatal error occurred
+    if (!isOutdatedWebView && bootErrors.length === 0) return;
+    overlayShown = true;
     var isAndroid = /Android/i.test(navigator.userAgent || '');
     var box = document.createElement('div');
     box.id = 'oc-boot-guard';
     box.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#f5f1e6;color:#0f3d2e;font-family:-apple-system,BlinkMacSystemFont,sans-serif;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;overflow:auto;';
     var heading = isOutdatedWebView
       ? 'WebView Update Required'
-      : 'OpenClubOS Could Not Start';
+      : 'Unable to Launch OpenClubOS';
     var msg = isOutdatedWebView
       ? 'Your phone is using an older Android WebView (v' + ver + '). Please update Google Chrome or Android System WebView to v111+ to run OpenClubOS smoothly.'
-      : 'The app encountered a startup issue on this device. Tap Retry below or share the technical details with support.';
-    var updateBtns = isAndroid
+      : 'Something interrupted startup on this device. Tap Retry below to reload.';
+    var updateBtns = (isAndroid && isOutdatedWebView)
       ? '<a href="https://play.google.com/store/apps/details?id=com.android.chrome" style="display:block;text-align:center;background:#0f3d2e;color:#fff;text-decoration:none;font-weight:600;font-size:14px;padding:13px 16px;border-radius:14px;margin-bottom:10px;">Update Google Chrome</a>' +
         '<a href="https://play.google.com/store/apps/details?id=com.google.android.webview" style="display:block;text-align:center;background:#fffdf7;color:#0f3d2e;border:1px solid rgba(15,61,46,0.2);text-decoration:none;font-weight:600;font-size:14px;padding:12px 16px;border-radius:14px;margin-bottom:10px;">Update Android System WebView</a>'
       : '';
-    var diagText = 'WebView/Chrome: ' + (ver || 'unknown') + '\\nReason: ' + (reason || 'Boot timeout') + '\\nErrors: ' + (bootErrors.length ? bootErrors.join(' | ') : 'None captured') + '\\nUA: ' + (navigator.userAgent || '');
+    var diagText = 'WebView/Chrome: ' + (ver || 'unknown') + '\\nReason: ' + (reason || 'Boot error') + '\\nErrors: ' + (bootErrors.length ? bootErrors.join(' | ') : 'None');
     box.innerHTML =
       '<div style="width:100%;max-width:360px;background:#fffdf7;border:1px solid rgba(15,61,46,0.12);border-radius:24px;padding:24px;box-shadow:0 10px 30px rgba(15,61,46,0.08);">' +
         '<div style="width:48px;height:48px;border-radius:16px;background:#c9f26b;color:#0f3d2e;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;margin-bottom:16px;">!</div>' +
         '<h1 style="margin:0 0 8px;font-size:20px;line-height:1.25;color:#0f3d2e;">' + heading + '</h1>' +
         '<p style="margin:0 0 18px;font-size:14px;line-height:1.5;color:#335447;">' + msg + '</p>' +
         updateBtns +
-        '<button type="button" onclick="window.location.reload()" style="width:100%;background:#c9f26b;color:#0f3d2e;border:none;font-weight:700;font-size:14px;padding:13px 16px;border-radius:14px;cursor:pointer;">Retry Launch</button>' +
+        '<button type="button" onclick="window.location.reload()" style="width:100%;background:#0f3d2e;color:#fff;border:none;font-weight:600;font-size:14px;padding:13px 16px;border-radius:14px;cursor:pointer;">Retry Launch</button>' +
         '<details style="margin-top:16px;font-size:11px;color:#527265;"><summary style="cursor:pointer;font-weight:600;">Technical Details</summary><pre style="white-space:pre-wrap;word-break:break-word;background:#f5f1e6;padding:10px;border-radius:10px;margin-top:8px;font-size:10px;">' + diagText.replace(/</g, '&lt;') + '</pre></details>' +
       '</div>';
     if (document.body) {
@@ -220,6 +232,13 @@ try {
         if (!appHasMounted()) document.body.appendChild(box);
       });
     }
+    var cleanupInterval = setInterval(function () {
+      if (appHasMounted()) {
+        dismissBootGuardIfMounted();
+        clearInterval(cleanupInterval);
+      }
+    }, 500);
+    setTimeout(function () { clearInterval(cleanupInterval); }, 30000);
   }
 
   window.addEventListener('error', function (ev) {
@@ -227,7 +246,7 @@ try {
     bootErrors.push(text);
     setTimeout(function () {
       if (!appHasMounted()) showBootGuard(text);
-    }, 1500);
+    }, 3000);
   });
 
   window.addEventListener('unhandledrejection', function (ev) {
@@ -236,8 +255,8 @@ try {
   });
 
   setTimeout(function () {
-    if (!appHasMounted()) showBootGuard('App did not render within 8 seconds');
-  }, 8000);
+    if (!appHasMounted()) showBootGuard('App did not render within 20 seconds');
+  }, 20000);
 })();
 </script>`;
     let html = fs.readFileSync(indexHtmlPath, 'utf8');

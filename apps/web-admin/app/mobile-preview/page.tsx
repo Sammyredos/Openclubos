@@ -120,10 +120,6 @@ import {
 } from "@/lib/api/play-golf";
 import { COURSE_BANNER_URLS, COURSE_BANNER_PERMUTATION, resolveTournamentBanner, formatFeaturedTournamentTitle } from "@/lib/tournament-banners";
 import { getNigerianStates, getNigerianLGAs, NIGERIAN_STATES_LGAS } from "@/lib/nigerian-states-lgas";
-import { Country, State, City } from "country-state-city";
-import { io } from "socket.io-client";
-import jsQR from "jsqr";
-import QRCode from "qrcode";
 import { toast } from "sonner";
 
 // Extracted modules (phase 1 split)
@@ -158,7 +154,6 @@ import {
   getMobileApiBase,
   getMobileSocketUrl,
 } from "./_lib/helpers";
-import { DART_CODE_MAP } from "./_lib/dart-snippets";
 import { GroupPlayerAvatarItem } from "./_components/GroupPlayerAvatarItem";
 import { LuxuryClubCrest } from "./_components/LuxuryClubCrest";
 import { SplashScreen } from "./_components/SplashScreen";
@@ -817,9 +812,23 @@ export default function MobilePreviewPage() {
     scrollToTopAll();
   }, [activeScreen]);
 
-  // Idle-time background prefetch of core lazy screen chunks so cold-cache tab switches are 0ms instant
+  // Idle-time background prefetch of core lazy screen chunks ONLY when past auth screens on fast networks
   useEffect(() => {
     if (typeof window === "undefined") return;
+    if (
+      activeScreen === "login" ||
+      activeScreen === "splash" ||
+      activeScreen === "register" ||
+      activeScreen === "forgot-password" ||
+      activeScreen === "reset-password" ||
+      activeScreen === "verify"
+    ) {
+      return;
+    }
+    const conn = (navigator as unknown as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (conn?.saveData || (conn?.effectiveType && ["slow-2g", "2g", "3g"].includes(conn.effectiveType))) {
+      return;
+    }
     const warmChunks = () => {
       void import("./_components/screens/ProCoachingScreen");
       void import("./_components/screens/NotificationsScreen");
@@ -840,7 +849,7 @@ export default function MobilePreviewPage() {
     }
     const timer = window.setTimeout(warmChunks, 1200);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [activeScreen]);
 
   const switchScreen = (screen: ScreenId, options?: { skipHistory?: boolean }) => {
     if (screen === "landing") {
@@ -905,7 +914,13 @@ export default function MobilePreviewPage() {
     const stack = screenHistoryRef.current;
     while (stack.length > 0) {
       const prev = stack.pop();
-      if (prev && prev !== activeScreen && prev !== "splash" && prev !== "landing") {
+      if (
+        prev &&
+        prev !== activeScreen &&
+        prev !== "splash" &&
+        prev !== "landing" &&
+        !(activeScreen === "tournament-details" && prev === "checkout-summary")
+      ) {
         switchScreen(prev, { skipHistory: true });
         return;
       }
@@ -1738,6 +1753,7 @@ export default function MobilePreviewPage() {
   // Instant local profile hydration on mobile launch so user name never flickers while /auth/me settles
   useEffect(() => {
     try {
+      (window as any).__OPENCLUB_APP_MOUNTED__ = true;
       const raw = localStorage.getItem("openclub_cached_player_v1");
       if (raw) {
         const parsed = JSON.parse(raw);
@@ -3090,23 +3106,29 @@ export default function MobilePreviewPage() {
     const userId = authenticatedPlayer.id;
 
     const socketUrl = getMobileSocketUrl();
-    const socket = io(socketUrl, {
-      query: { userId },
-      ...(token
-        ? {
-            auth: { token },
-            extraHeaders: { Authorization: `Bearer ${token}` },
-          }
-        : {}),
-      withCredentials: true,
-      transports: ["websocket", "polling"],
-      reconnection: true,
-      reconnectionAttempts: 10,
-      reconnectionDelay: 1000,
-      reconnectionDelayMax: 5000,
-    });
+    let cancelled = false;
+    let socket: any = null;
+    let unsubscribeAdminCleanup: (() => void) | null = null;
 
-    socket.on("connect", () => {
+    import("socket.io-client").then(({ io }) => {
+      if (cancelled) return;
+      socket = io(socketUrl, {
+        query: { userId },
+        ...(token
+          ? {
+              auth: { token },
+              extraHeaders: { Authorization: `Bearer ${token}` },
+            }
+          : {}),
+        withCredentials: true,
+        transports: ["websocket", "polling"],
+        reconnection: true,
+        reconnectionAttempts: 10,
+        reconnectionDelay: 1000,
+        reconnectionDelayMax: 5000,
+      });
+
+      socket.on("connect", () => {
       socket.emit("subscribe:user", { userId });
       if (authenticatedPlayer?.email) socket.emit("subscribe:user", { userId: authenticatedPlayer.email });
       socket.emit("presence:get_online", {}, (res: any) => {
@@ -3706,10 +3728,16 @@ export default function MobilePreviewPage() {
       }
     });
 
+      unsubscribeAdminCleanup = unsubscribeAdmin;
+    }).catch(() => {});
+
     return () => {
-      unsubscribeAdmin();
-      socket.emit("unsubscribe:user", { userId });
-      socket.disconnect();
+      cancelled = true;
+      unsubscribeAdminCleanup?.();
+      if (socket) {
+        socket.emit("unsubscribe:user", { userId });
+        socket.disconnect();
+      }
     };
   }, [authenticatedPlayer?.id, authenticatedPlayer?.email, authenticatedPlayer?.name]);
 
@@ -4304,6 +4332,8 @@ export default function MobilePreviewPage() {
 
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    let jsQrFn: ((data: Uint8ClampedArray, width: number, height: number, options?: any) => { data: string } | null) | null = null;
+    import("jsqr").then((m) => { jsQrFn = m.default; }).catch(() => {});
 
     const intervalId = setInterval(async () => {
       if (!qrVideoRef.current || qrVideoRef.current.readyState < 2) return;
@@ -4320,7 +4350,7 @@ export default function MobilePreviewPage() {
       }
 
       // Method 2: Universal jsQR canvas decode (Works on Firefox, Safari, Chrome without flags)
-      if (ctx && qrVideoRef.current.videoWidth > 0) {
+      if (ctx && jsQrFn && qrVideoRef.current.videoWidth > 0) {
         try {
           const vw = qrVideoRef.current.videoWidth;
           const vh = qrVideoRef.current.videoHeight;
@@ -4330,7 +4360,7 @@ export default function MobilePreviewPage() {
           }
           ctx.drawImage(qrVideoRef.current, 0, 0, vw, vh);
           const imgData = ctx.getImageData(0, 0, vw, vh);
-          const code = jsQR(imgData.data, vw, vh, { inversionAttempts: "dontInvert" });
+          const code = jsQrFn(imgData.data, vw, vh, { inversionAttempts: "dontInvert" });
           if (code?.data) {
             handleScannedQrPayload(code.data);
           }
@@ -4365,6 +4395,7 @@ export default function MobilePreviewPage() {
           }
 
           if (!scannedText) {
+            const { default: jsQR } = await import("jsqr");
             const scanCanvas = (c: HTMLCanvasElement): string | null => {
               const cCtx = c.getContext("2d", { willReadFrequently: true });
               if (!cCtx) return null;
@@ -5782,6 +5813,7 @@ export default function MobilePreviewPage() {
   }, [authenticatedPlayer?.id, authenticatedPlayer?.email, hasMoreCompetitors, mapMemberRowsToCompetitors]);
 
   useEffect(() => {
+    if (!authenticatedPlayer?.id) return;
     let isMounted = true;
     async function loadGolfCompetitors() {
       setIsLoadingCompetitors(true);
@@ -6662,12 +6694,19 @@ export default function MobilePreviewPage() {
     website?: string | null;
   }[]>([]);
 
-  // Fetch ACTIVE courses from Super Admin database and re-sync immediately on Super Admin updates
+  // Fetch ACTIVE courses from Super Admin database (gated until signed in or registering/choosing club)
+  const coursesLoadedRef = useRef(false);
   useEffect(() => {
+    const shouldFetchCourses =
+      Boolean(authenticatedPlayer?.id) ||
+      activeScreen === "register" ||
+      showClubModal;
+    if (!shouldFetchCourses) return;
+
     let isMounted = true;
     const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
     const loadCourses = () => {
-      fetch(`${backendBase}/courses/public`, { cache: "no-store" })
+      fetch(`${backendBase}/courses/public`)
         .then((res) => {
           if (!res.ok) return [];
           return res.json();
@@ -6675,13 +6714,16 @@ export default function MobilePreviewPage() {
         .then((data) => {
           const fetched = Array.isArray(data) ? data : data?.items || [];
           if (isMounted && Array.isArray(fetched)) {
+            coursesLoadedRef.current = true;
             setCoursesList(fetched);
           }
         })
         .catch(() => { });
     };
 
-    loadCourses();
+    if (!coursesLoadedRef.current) {
+      loadCourses();
+    }
     const unsubscribe = subscribeAdminEvents((ev) => {
       if (ev?.type === "courses:updated") {
         loadCourses();
@@ -6691,7 +6733,7 @@ export default function MobilePreviewPage() {
       isMounted = false;
       unsubscribe();
     };
-  }, []);
+  }, [authenticatedPlayer?.id, activeScreen, showClubModal]);
 
   // Close suggestions / modals on outside click
   useEffect(() => {
@@ -6725,22 +6767,40 @@ export default function MobilePreviewPage() {
     return String.fromCodePoint(...isoCode.toUpperCase().split("").map((c) => 127397 + c.charCodeAt(0)));
   };
 
-  const countryList = React.useMemo(() => {
-    return Country.getAllCountries().map((c) => ({
-      isoCode: c.isoCode,
-      name: c.name,
-      phonecode: c.phonecode.replace(/^\+/, ""),
-      flag: getFlagEmoji(c.isoCode),
-    }));
-  }, []);
+  const [countryList, setCountryList] = useState<
+    { isoCode: string; name: string; phonecode: string; flag: string }[]
+  >([{ isoCode: "NG", name: "Nigeria", phonecode: "234", flag: "🇳🇬" }]);
 
   // Step 3
   const [regAvatar, setRegAvatar] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const [regCountry, setRegCountry] = useState("NG");
   const [regPhoneCode, setRegPhoneCode] = useState("234");
-  const [regCountryFlag, setRegCountryFlag] = useState("ðŸ‡³ðŸ‡¬");
+  const [regCountryFlag, setRegCountryFlag] = useState("🇳🇬");
   const [showCountryModal, setShowCountryModal] = useState(false);
+
+  // Lazy-load country-state-city only when registering or opening the country picker
+  useEffect(() => {
+    if (activeScreen !== "register" && !showCountryModal) return;
+    if (countryList.length > 1) return;
+    let mounted = true;
+    import("country-state-city")
+      .then(({ Country }) => {
+        if (!mounted) return;
+        setCountryList(
+          Country.getAllCountries().map((c) => ({
+            isoCode: c.isoCode,
+            name: c.name,
+            phonecode: c.phonecode.replace(/^\+/, ""),
+            flag: getFlagEmoji(c.isoCode),
+          })),
+        );
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, [activeScreen, showCountryModal, countryList.length]);
   const [countrySearchQuery, setCountrySearchQuery] = useState("");
   const [regPhone, setRegPhone] = useState("");
   const [regState, setRegState] = useState("");
@@ -7324,6 +7384,16 @@ export default function MobilePreviewPage() {
   }, []);
 
   useEffect(() => {
+    const isAuthOnlyScreen =
+      !authenticatedPlayer?.id &&
+      (activeScreen === "login" ||
+        activeScreen === "splash" ||
+        activeScreen === "register" ||
+        activeScreen === "forgot-password" ||
+        activeScreen === "reset-password" ||
+        activeScreen === "verify");
+    if (isAuthOnlyScreen) return;
+
     fetchTournamentsFromDatabase(false);
     const unsub = subscribeAdminEvents((ev) => {
       if (ev.type === "tournaments-changed" || ev.type === "registrations-changed") {
@@ -7342,7 +7412,7 @@ export default function MobilePreviewPage() {
       window.removeEventListener("focus", onFocusOrVisible);
       document.removeEventListener("visibilitychange", onFocusOrVisible);
     };
-  }, [fetchTournamentsFromDatabase]);
+  }, [fetchTournamentsFromDatabase, authenticatedPlayer?.id, activeScreen]);
 
   const [isRegisteringTournament, setIsRegisteringTournament] = useState(false);
   const [registrationRefreshTick, setRegistrationRefreshTick] = useState(0);
@@ -7915,6 +7985,9 @@ export default function MobilePreviewPage() {
         : typeof rawDivisionsInput === "string"
           ? rawDivisionsInput.split(/[&,]/).map((s: string) => s.trim()).filter(Boolean)
           : [];
+      const isSeniorProOnly =
+        cleanedDivs.length > 0 &&
+        cleanedDivs.every((d) => /^(senior\s*pro(fessional)?s?|senior\s*pro\s*tour)$/i.test(d));
       const isSeniorsOnly =
         cleanedDivs.length > 0 && cleanedDivs.every((d) => /^(seniors?|veterans?)$/i.test(d));
       const isJuniorsOnly =
@@ -7928,6 +8001,21 @@ export default function MobilePreviewPage() {
         if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) age--;
         return age >= 0 && age < 120 ? age : null;
       })();
+
+      if (isSeniorProOnly) {
+        if (!playerIsPro) {
+          checks.push({ label: "Division", requirement: "Required: Senior Professional (50+)", userValue: "Amateur", passed: false });
+          failures.push({ reason: "This tournament is strictly for Verified Senior Professionals (age 50+) only.", buttonLabel: "Senior Pros (50+) Only" });
+        } else if (playerAge === null) {
+          checks.push({ label: "Age", requirement: "Required: Age 50+", userValue: "DOB not set", passed: false });
+          failures.push({ reason: "Please add your Date of Birth in Profile to verify eligibility for this Senior Professional (50+) tournament.", buttonLabel: "DOB Required" });
+        } else if (playerAge < 50) {
+          checks.push({ label: "Age", requirement: "Required: Age 50+", userValue: `${playerAge} years`, passed: false });
+          failures.push({ reason: `This tournament is for Senior Professionals aged 50 and above (your age: ${playerAge}).`, buttonLabel: "Senior Pros (50+) Only" });
+        } else {
+          checks.push({ label: "Age", requirement: "Required: Age 50+", userValue: `${playerAge} years`, passed: true });
+        }
+      }
 
       if (isSeniorsOnly) {
         if (playerIsPro) {
@@ -8387,7 +8475,7 @@ export default function MobilePreviewPage() {
   // Load real leaderboard and registered players from database for the active tournament
   useEffect(() => {
     const tournamentId = activeTournament?.id;
-    if (!tournamentId) {
+    if (!tournamentId || !authenticatedPlayer?.id) {
       setRegisteredPlayers([]);
       return;
     }
@@ -8491,7 +8579,7 @@ export default function MobilePreviewPage() {
   // Load real tournament groupings/flights from database for the active tournament
   useEffect(() => {
     const tournamentId = activeTournament?.id;
-    if (!tournamentId) {
+    if (!tournamentId || !authenticatedPlayer?.id) {
       setTournamentGroupings(null);
       return;
     }
@@ -8635,11 +8723,28 @@ export default function MobilePreviewPage() {
 
   // --- Scoring Screen Logic (extracted to ./_components/ScoringScreen.tsx) ---
 
-  // Dart code mapped to the current screen (see _lib/dart-snippets.ts)
-  const dartCodeMap = DART_CODE_MAP;
+  // Dart code mapped to the current screen (lazy-loaded only when Studio inspector opens)
+  const [dartCodeMap, setDartCodeMap] = useState<
+    Record<ScreenId, { path: string; summary: string; snippet: string }> | null
+  >(null);
+
+  useEffect(() => {
+    if (!showInspector || dartCodeMap) return;
+    let mounted = true;
+    import("./_lib/dart-snippets")
+      .then((m) => {
+        if (mounted) setDartCodeMap(m.DART_CODE_MAP);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, [showInspector, dartCodeMap]);
 
   const copyCode = () => {
-    navigator.clipboard.writeText(dartCodeMap[activeScreen].snippet);
+    const snippet = dartCodeMap?.[activeScreen]?.snippet;
+    if (!snippet) return;
+    navigator.clipboard.writeText(snippet);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -13891,7 +13996,7 @@ export default function MobilePreviewPage() {
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-400 font-mono mt-0.5 truncate max-w-[340px]">
-                  {dartCodeMap[activeScreen].path}
+                  {dartCodeMap?.[activeScreen]?.path || "Loading Dart source..."}
                 </p>
               </div>
               <div className="flex items-center gap-1">
@@ -13929,7 +14034,7 @@ export default function MobilePreviewPage() {
 
             {/* File Explanation */}
             <div className="px-4 py-3 bg-emerald-950/20 border-b border-emerald-900/30 text-[11px] text-emerald-300 shrink-0">
-              {dartCodeMap[activeScreen].summary}
+              {dartCodeMap?.[activeScreen]?.summary || "Loading Flutter implementation details..."}
             </div>
 
             {/* Code Body with Dedicated Horizontal & Vertical Scroller */}
@@ -13947,7 +14052,7 @@ export default function MobilePreviewPage() {
                   overflowWrap: "normal",
                 }}
               >
-                {dartCodeMap[activeScreen].snippet}
+                {dartCodeMap?.[activeScreen]?.snippet || "// Loading Dart snippet..."}
               </pre>
             </div>
 
@@ -13955,7 +14060,7 @@ export default function MobilePreviewPage() {
             <div className="px-4 py-2 border-t border-slate-800/80 bg-[#070B12] flex items-center justify-between text-[10.5px] text-slate-400 font-mono select-none shrink-0">
               <div className="flex items-center gap-2">
                 <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>{dartCodeMap[activeScreen].snippet.split("\n").length} lines</span>
+                <span>{(dartCodeMap?.[activeScreen]?.snippet || "").split("\n").length} lines</span>
               </div>
               <span className="text-slate-500 flex items-center gap-1.5">
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-slate-600"></span>

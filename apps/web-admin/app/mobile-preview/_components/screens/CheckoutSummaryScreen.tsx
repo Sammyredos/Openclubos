@@ -286,10 +286,15 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
     const normalized = normalizeTournamentDivisions(rawArr);
     const all = normalized.length > 0 ? normalized : ["Amateur"];
 
+    const seniorProRe = /^(senior\s*pro(fessional)?s?|senior\s*pro\s*tour)$/i;
+    const anyProRe =
+      /^(regular\s*pro(fessional)?s?|regular\s*pro\s*tour|senior\s*pro(fessional)?s?|senior\s*pro\s*tour|pro\s*tour|pro(fessional)?s?)$/i;
     const isProOnlyTour =
-      all.length > 0 && all.every((d) => /^(pro\s*tour|pro(fessional)?s?)$/i.test(d));
+      all.length > 0 && all.every((d) => anyProRe.test(d));
+    const isSeniorProOnlyTour =
+      all.length > 0 && all.every((d) => seniorProRe.test(d));
     const isAmateurOnlyTour =
-      all.length > 0 && !all.some((d) => /^(pro\s*tour|pro(fessional)?s?)$/i.test(d));
+      all.length > 0 && !all.some((d) => anyProRe.test(d));
     const isSeniorsOnlyTour =
       all.length > 0 && all.every((d) => /^(seniors?|veterans?)$/i.test(d));
     const isJuniorsOnlyTour =
@@ -307,6 +312,15 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
     let ineligibleReason: string | null = null;
     if (isAmateurOnlyTour && isPlayerPro) {
       ineligibleReason = "Professionals are not permitted to register for Amateur-only tournaments.";
+    } else if (isSeniorProOnlyTour) {
+      if (!isPlayerPro) {
+        ineligibleReason = "This tournament is strictly for Verified Senior Professionals (age 50+) only.";
+      } else if (playerAge === null) {
+        ineligibleReason =
+          "Add your Date of Birth in Profile to verify eligibility for this Senior Professional (50+) tournament.";
+      } else if (playerAge < 50) {
+        ineligibleReason = `This tournament is for Senior Professionals aged 50 and above (your age: ${playerAge}).`;
+      }
     } else if (isSeniorsOnlyTour) {
       if (isPlayerPro) {
         ineligibleReason = "This tournament is for Senior Amateurs (age 55+) only.";
@@ -346,7 +360,8 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
       recommended?: boolean;
     }> = all.map((div) => {
       const lower = div.toLowerCase();
-      const isProDiv = /\bpro\b|professional/.test(lower);
+      const isSeniorProDiv = seniorProRe.test(div);
+      const isProDiv = !isSeniorProDiv && /\bpro\b|professional/.test(lower);
       const isAmateurDiv = /\bamateur\b/.test(lower);
       const isSeniorsDiv = /^(seniors?|veterans?)$/.test(lower);
       const isJuniorsDiv = /^juniors?$/.test(lower);
@@ -354,6 +369,23 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
       const isLadiesDiv = /lad(y|ies)|women|female/.test(lower);
       const isMenDiv = /\bmen'?s?\b|\bmale\b/.test(lower);
 
+      if (isSeniorProDiv) {
+        if (!isPlayerPro) {
+          return { name: div, eligible: false, lockReason: "Verified Senior Professionals (50+) only" };
+        }
+        if (playerAge === null) {
+          return { name: div, eligible: false, lockReason: "Add your Date of Birth in Profile to qualify (50+)" };
+        }
+        if (playerAge < 50) {
+          return { name: div, eligible: false, lockReason: `Requires age 50 or older (Your age: ${playerAge})` };
+        }
+        return {
+          name: div,
+          eligible: true,
+          subtitle: "Age 50+ Senior Pro Tour · Championship tees",
+          recommended: true,
+        };
+      }
       if (isProDiv && !isPlayerPro) {
         return {
           name: div,
@@ -440,21 +472,21 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
         return {
           name: div,
           eligible: true,
-          subtitle: "Verified Professional · Championship tees",
+          subtitle: "Regular Pro Tour · Championship tees",
         };
       }
       return { name: div, eligible: true };
     });
 
     // If a Category 1 Amateur (HCP <= 5.0) is eligible for an Open Pro Tour, offer Amateur (Low Amateur honours)
-    if (isProOnlyTour && !isPlayerPro && !ineligibleReason) {
+    if (isProOnlyTour && !isSeniorProOnlyTour && !isPlayerPro && !ineligibleReason) {
       evaluated.unshift({
         name: "Amateur",
         eligible: true,
         subtitle: `Low Amateur honours (${amateurCategoryLabel})`,
       });
     } else if (!ineligibleReason && !evaluated.some((d) => d.eligible)) {
-      const fallbackName = isPlayerPro ? "Professional" : "Amateur";
+      const fallbackName = isPlayerPro ? "Regular Professional" : "Amateur";
       if (!evaluated.some((d) => d.name.toLowerCase() === fallbackName.toLowerCase())) {
         evaluated.unshift({ name: fallbackName, eligible: true });
       }
@@ -468,6 +500,17 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
   );
 
   const defaultDivision = useMemo(() => {
+    if (
+      isPlayerPro &&
+      playerAge !== null &&
+      playerAge >= 50 &&
+      availableDivisions.some((d) => /^(senior\s*pro(fessional)?s?|senior\s*pro\s*tour)$/i.test(d))
+    ) {
+      return (
+        availableDivisions.find((d) => /^(senior\s*pro(fessional)?s?|senior\s*pro\s*tour)$/i.test(d)) ||
+        availableDivisions[0]
+      );
+    }
     if (isPlayerPro && availableDivisions.some((d) => /\bpro\b|professional/i.test(d))) {
       return availableDivisions.find((d) => /\bpro\b|professional/i.test(d)) || availableDivisions[0];
     }
@@ -955,8 +998,10 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
                     setCheckoutStep("method");
                   } else if (checkoutStep === "method") {
                     setCheckoutStep("review");
+                  } else if (typeof goBack === "function") {
+                    goBack("tournament-details");
                   } else {
-                    switchScreen("tournament-details");
+                    switchScreen("tournament-details", { skipHistory: true });
                   }
                 }}
                 className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15 shadow-2xs hover:bg-white hover:border-[#0f3d2e]/30 active:scale-95 grid place-items-center text-[#0f3d2e] transition-all cursor-pointer"

@@ -1094,7 +1094,6 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
               dob: true,
               profilePhoto: true,
               country: true,
-              phone: true,
               club: { select: { name: true, country: true } },
             },
           },

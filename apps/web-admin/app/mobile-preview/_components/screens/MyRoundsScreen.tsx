@@ -9,6 +9,7 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   ClipboardDocumentIcon,
+  FlagIcon,
   PlusIcon,
   TrophyIcon,
   XMarkIcon,
@@ -1032,7 +1033,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                   : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
               }`}
             >
-              Upcoming ({upcomingRounds.length + upcomingMiniTournaments.length})
+              Upcoming ({upcomingRounds.length + upcomingMiniTournaments.length + inProgressNormalRounds.length})
             </button>
             <button
               type="button"
@@ -1052,8 +1053,88 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
 
         {/* 3. UPCOMING TAB */}
         {tab === "upcoming" ? (
-          featuredRound || upcomingMiniTournaments.length > 0 ? (
+          featuredRound || upcomingMiniTournaments.length > 0 || inProgressNormalRounds.length > 0 ? (
             <>
+              {/* Ongoing Normal Rounds */}
+              {inProgressNormalRounds.length > 0 && (
+                <section className="px-4 mt-5 space-y-2.5">
+                  <span className="text-[10.5px] font-bold tracking-[0.16em] text-[#1f6b4f] uppercase block px-1">
+                    ONGOING NORMAL ROUND ({inProgressNormalRounds.length})
+                  </span>
+                  {inProgressNormalRounds.map((round: any) => {
+                    const totalHoles = round.holesMode === "FULL_18" ? 18 : 9;
+                    const scored = Number(round.holesCompleted || 0);
+                    return (
+                      <div
+                        key={round.id}
+                        className="rounded-[22px] bg-[#fffdf7] border border-[#0f3d2e]/12 p-3.5 flex items-center justify-between gap-2.5 shadow-2xs"
+                      >
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <div className="w-11 h-11 rounded-full bg-white border border-[#0f3d2e]/12 p-1 overflow-hidden flex items-center justify-center shrink-0">
+                            <SmartImage
+                              src={round.course?.clubLogo || round.course?.coverImage || undefined}
+                              alt={round.course?.name || "Golf Course"}
+                              className="w-full h-full object-contain"
+                              fallback={
+                                <span className="text-[11px] font-bold text-[#0f3d2e]">
+                                  {getTwoInitials(round.course?.name || "GC")}
+                                </span>
+                              }
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="px-2 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[9px] font-bold uppercase tracking-wider">
+                                ONGOING
+                              </span>
+                              <span className="text-[10.5px] font-semibold text-[#1f6b4f]">
+                                {scored}/{totalHoles} holes
+                              </span>
+                            </div>
+                            <h3 className="text-[14.5px] font-bold text-[#0f3d2e] truncate mt-1 leading-snug">
+                              {round.course?.name || "Golf Course"}
+                            </h3>
+                            <p className="text-[11.5px] text-[#0f3d2e]/60 truncate mt-0.5">
+                              Normal Round · {round.holesMode === "FRONT_9" ? "Front 9" : round.holesMode === "BACK_9" ? "Back 9" : "Full 18"}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openPlayGolfSession?.({
+                                kind: "casual",
+                                id: round.id,
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 h-10 pl-2.5 pr-3.5 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-medium cursor-pointer active:scale-95 transition-all shrink-0 whitespace-nowrap"
+                          >
+                            <span className="w-[18px] h-[18px] rounded-full bg-[#c9f26b] grid place-items-center shrink-0">
+                              <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 text-[#0f3d2e]" fill="currentColor" aria-hidden="true">
+                                <path d="M9 3a1 1 0 0 1 1 1v.5l7.2 2.4a.75.75 0 0 1 0 1.42L10 10.72V18a3.5 1.3 0 1 1-2 0V4a1 1 0 0 1 1-1Zm6.5 13a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z" />
+                              </svg>
+                            </span>
+                            <span>Resume</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCancelPlayGolfTarget({ kind: "casual", item: round })
+                            }
+                            title="Cancel Round"
+                            aria-label="Cancel Round"
+                            className="w-9 h-9 rounded-full bg-[#f5f1e6] hover:bg-rose-50 text-[#0f3d2e]/70 hover:text-rose-600 border border-[#0f3d2e]/12 flex items-center justify-center cursor-pointer transition-colors"
+                          >
+                            <XMarkIcon className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </section>
+              )}
+
               {/* Ongoing & Upcoming Mini Tournaments */}
               {upcomingMiniTournaments.length > 0 && (
                 <section className="px-4 mt-5 space-y-2.5">
@@ -1102,7 +1183,13 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                           className="inline-flex items-center gap-1.5 h-10 pl-2.5 pr-3.5 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-medium cursor-pointer active:scale-95 transition-all shrink-0 whitespace-nowrap"
                         >
                           <span className="w-[18px] h-[18px] rounded-full bg-[#c9f26b] grid place-items-center shrink-0">
-                            <TrophyIcon className="w-3 h-3 text-[#0f3d2e]" />
+                            {isLive && !myFinished ? (
+                              <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 text-[#0f3d2e]" fill="currentColor" aria-hidden="true">
+                                <path d="M9 3a1 1 0 0 1 1 1v.5l7.2 2.4a.75.75 0 0 1 0 1.42L10 10.72V18a3.5 1.3 0 1 1-2 0V4a1 1 0 0 1 1-1Zm6.5 13a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z" />
+                              </svg>
+                            ) : (
+                              <TrophyIcon className="w-3 h-3 text-[#0f3d2e]" />
+                            )}
                           </span>
                           <span>{myFinished ? "Leaderboard" : isLive ? "Resume" : "Lobby"}</span>
                         </button>

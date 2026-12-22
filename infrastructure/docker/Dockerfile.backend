@@ -26,7 +26,8 @@ COPY --from=build /prod/backend/node_modules ./node_modules
 COPY --from=build /usr/src/app/apps/backend/dist ./dist
 # Prisma requires the schema at runtime in a monorepo setup
 COPY --from=build /usr/src/app/database/prisma/schema.prisma ./database/prisma/schema.prisma
-# gRPC protobuf definitions
-COPY --from=build /usr/src/app/packages/proto ./packages/proto
+# Bundled golf course catalog + idempotent production sync script
+COPY --from=build /usr/src/app/database/prisma/seed-courses.mjs ./database/prisma/seed-courses.mjs
+COPY --from=build /usr/src/app/database/prisma/data/courses-catalog.json ./database/prisma/data/courses-catalog.json
 EXPOSE 3001
-CMD ["node", "dist/main"]
+CMD ["sh", "-c", "node database/prisma/seed-courses.mjs || true; exec node dist/main"]

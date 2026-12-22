@@ -116,6 +116,8 @@ function FemaleIcon({ className }: { className?: string }) {
 
 function renderDivisionIcon(div: string) {
   switch (div) {
+    case "Regular Professional":
+    case "Senior Professional":
     case "Professional":
       return <SolidTrophy className="w-3.5 h-3.5 shrink-0" />;
     case "Amateur":
@@ -382,7 +384,10 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
     }
   }, [availableDivisions, selectedDivision]);
 
-  const isProDivision = selectedDivision === "Professional";
+  const isProDivision =
+    selectedDivision === "Regular Professional" ||
+    selectedDivision === "Senior Professional" ||
+    selectedDivision === "Professional";
 
   const parsedManualHandicap = useMemo(() => {
     if (handicapInput.trim() === "") return null;
@@ -446,7 +451,8 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
     const direct = availableDivisions.find((d) => d.toLowerCase() === lower);
     if (direct) return direct;
     let canonical: string | undefined;
-    if (/^(pro\s*tour|pro(fessional)?s?)$/i.test(trimmed)) canonical = "Professional";
+    if (/^(senior\s*pro(fessional)?s?|senior\s*pro\s*tour)$/i.test(trimmed)) canonical = "Senior Professional";
+    else if (/^(regular\s*pro(fessional)?s?|regular\s*pro\s*tour|pro\s*tour|pro(fessional)?s?)$/i.test(trimmed)) canonical = "Regular Professional";
     else if (/^amateurs?$/i.test(trimmed)) canonical = "Amateur";
     else if (/^seniors?$/i.test(trimmed)) canonical = "Seniors";
     else if (/^veterans?$/i.test(trimmed)) canonical = "Veteran";
@@ -492,7 +498,10 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
           const genRaw = pickColumn(rawRow, ["gender", "sex"]);
 
           const resolvedDiv = resolveCsvDivision(divRaw);
-          const isProRow = resolvedDiv === "Professional";
+          const isProRow =
+      resolvedDiv === "Regular Professional" ||
+      resolvedDiv === "Senior Professional" ||
+      resolvedDiv === "Professional";
           const hcpNum = isProRow
             ? 0
             : hcpStr !== "" && !Number.isNaN(Number(hcpStr))
@@ -1188,7 +1197,11 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
                       onClick={() => {
                         setSelectedDivision(div);
                         clearFieldError("division");
-                        if (div === "Professional") {
+                        if (
+                          div === "Regular Professional" ||
+                          div === "Senior Professional" ||
+                          div === "Professional"
+                        ) {
                           setHandicapInput("");
                           clearFieldError("handicap");
                         }

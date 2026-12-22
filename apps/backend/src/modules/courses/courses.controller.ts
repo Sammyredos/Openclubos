@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Param,
   Patch,
   Post,
@@ -34,6 +35,7 @@ export class CoursesController {
   }
 
   @Get('public')
+  @Header('Cache-Control', 'public, max-age=300, stale-while-revalidate=600')
   @SkipClubGuard()
   findAllPublic(@Query('skip') skip?: string, @Query('take') take?: string) {
     return this.coursesService.findAll({

@@ -329,6 +329,9 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
     }> = [];
 
     const resolveDivisionBadge = (matchEntry: any, isPro?: boolean, playerType?: string | null, handicap?: number, userObj?: any) => {
+      if (matchesTournamentDivision(matchEntry, "Senior Professional")) {
+        return "SNR PRO";
+      }
       if (isPro || String(userObj?.classification || "").toUpperCase() === "PRO" || String(playerType || "").toUpperCase() === "PRO") {
         return "PRO";
       }
