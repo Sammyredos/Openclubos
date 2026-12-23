@@ -52,6 +52,19 @@ export interface FriendPlayingPayload {
   isPlaying: boolean;
 }
 
+export interface FriendTeeOffPayload {
+  friendId: string;
+  name: string;
+  mode: 'casual' | 'mini' | 'tournament';
+  sessionId: string;
+  venueOrEventName: string;
+  roundDay?: number;
+  title: string;
+  body: string;
+  sound: string;
+  timestamp: string;
+}
+
 type AuthenticatedSocketUser = {
   id: string;
   email?: string | null;
@@ -594,6 +607,20 @@ export class FriendsGateway
       return;
     for (const id of recipientUserIds) {
       this.emitToUser(id, 'friend:playing_update', payload);
+    }
+  }
+
+  /**
+   * Real-time: Friend just teed off (plays custom tee-off sound in-app)
+   */
+  emitFriendTeedOff(
+    recipientUserIds: string[],
+    payload: FriendTeeOffPayload,
+  ) {
+    if (!this.server || !recipientUserIds || recipientUserIds.length === 0)
+      return;
+    for (const id of recipientUserIds) {
+      this.emitToUser(id, 'friend:teed_off', payload);
     }
   }
 

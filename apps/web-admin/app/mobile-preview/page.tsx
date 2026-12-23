@@ -1903,6 +1903,75 @@ export default function MobilePreviewPage() {
     }
   };
 
+  // Register native Capacitor Android custom-sound notification channel ('friend_tee_off') & sync device token
+  useEffect(() => {
+    if (!isNativeMobileApp || !authenticatedPlayer?.id || typeof window === "undefined") return;
+    const capPush = (window as any)?.Capacitor?.Plugins?.PushNotifications;
+    if (!capPush) return;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        if (typeof capPush.createChannel === "function") {
+          await capPush.createChannel({
+            id: "friend_tee_off",
+            name: "Friend Tee-Off Alerts",
+            description: "Custom golf strike sound when a friend tees off on the course",
+            sound: "tee_off",
+            importance: 5,
+            visibility: 1,
+            vibration: true,
+          });
+        }
+        const perm =
+          typeof capPush.checkPermissions === "function"
+            ? await capPush.checkPermissions()
+            : { receive: "prompt" };
+        if (perm?.receive === "prompt" && typeof capPush.requestPermissions === "function") {
+          const req = await capPush.requestPermissions();
+          if (req?.receive !== "granted") return;
+        } else if (perm?.receive !== "granted") {
+          return;
+        }
+
+        if (typeof capPush.addListener === "function") {
+          capPush.addListener("registration", async (tokenObj: { value?: string }) => {
+            if (cancelled || !tokenObj?.value) return;
+            try {
+              const apiBase = process.env.NEXT_PUBLIC_API_URL || "/api";
+              const authToken = getInMemoryMobileToken();
+              const platform = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "IOS" : "ANDROID";
+              await fetch(`${apiBase}/notifications/device-token`, {
+                method: "POST",
+                credentials: "include",
+                headers: {
+                  "Content-Type": "application/json",
+                  ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+                },
+                body: JSON.stringify({
+                  token: tokenObj.value,
+                  platform,
+                  deviceInfo: navigator.userAgent.slice(0, 120),
+                }),
+              });
+            } catch {
+              // Non-blocking device token sync
+            }
+          });
+        }
+        if (typeof capPush.register === "function") {
+          await capPush.register();
+        }
+      } catch {
+        // Ignore on unsupported native shells
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isNativeMobileApp, authenticatedPlayer?.id]);
+
   // Hydrate authenticated player from backend HttpOnly session cookie on mount (zero localStorage PII)
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -3515,6 +3584,27 @@ export default function MobilePreviewPage() {
         if (userId === payload.unblockerId) {
           setBlockedUserIds((prev) => prev.filter((id) => id !== payload.unblockedId));
         }
+      });
+
+      // 8b. Real-Time Friend Tee-Off Alert — play custom golf strike sound + celebratory toast
+      socket.on("friend:teed_off", (payload: any) => {
+        if (!payload || !payload.friendId) return;
+        // Respect user's Social Notifications preference
+        const socialAllowed =
+          (authenticatedPlayer as any)?.notifySocial !== false && userPrefFriendActivity !== false;
+        if (!socialAllowed) return;
+        try {
+          const audio = new Audio("/sounds/tee-off.mp3");
+          audio.volume = 0.9;
+          void audio.play().catch(() => {});
+        } catch {
+          // Ignore browser autoplay restrictions when user hasn't interacted yet
+        }
+        showToast(
+          payload.body || `${payload.name || "A friend"} just teed off ⛳`,
+          "info",
+          payload.title || "FRIEND TEED OFF ⛳",
+        );
       });
 
       // 8. Live Friend Playing Status Update — keep hole, score, completion, and scorecard atomically synchronized

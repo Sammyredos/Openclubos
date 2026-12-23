@@ -62,7 +62,7 @@ function AppRedirectContent() {
 
     const isMobileDevice = typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     const deepLink = `openclub://${action}?token=${encodeURIComponent(token)}`;
-    const fallbackSimulatorUrl = `/mobile-preview?screen=reset-password&token=${encodeURIComponent(token)}`;
+    const fallbackBrowserUrl = `/reset-password?token=${encodeURIComponent(token)}`;
 
     // If on mobile device, immediately launch deep link
     if (isMobileDevice) {
@@ -81,15 +81,15 @@ function AppRedirectContent() {
 
         if (res.isOrganizer) {
           // Organizer accounts must use the web admin portal
-          window.location.replace(`/reset-password?token=${encodeURIComponent(token)}`);
+          window.location.replace(fallbackBrowserUrl);
           return;
         }
 
-        // Player accounts: auto-redirect immediately to mobile app (or simulator if in desktop browser)
+        // Player accounts: launch mobile app on mobile devices, or clean browser reset page on desktop
         if (isMobileDevice) {
           window.location.replace(deepLink);
         } else {
-          window.location.replace(fallbackSimulatorUrl);
+          window.location.replace(fallbackBrowserUrl);
         }
       })
       .catch(() => {
@@ -97,7 +97,7 @@ function AppRedirectContent() {
         if (isMobileDevice) {
           window.location.replace(deepLink);
         } else {
-          window.location.replace(fallbackSimulatorUrl);
+          window.location.replace(fallbackBrowserUrl);
         }
       });
 

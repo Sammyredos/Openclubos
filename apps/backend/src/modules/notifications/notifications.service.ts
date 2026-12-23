@@ -1,6 +1,12 @@
-import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
-import { NotificationType, DevicePlatform, UserRole } from '@prisma/client';
+import { ForbiddenException, Injectable, Logger, Optional } from '@nestjs/common';
+import {
+  DevicePlatform,
+  FriendshipStatus,
+  NotificationType,
+  UserRole,
+} from '@prisma/client';
 import { PrismaService } from '../../common/prisma.service';
+import { PushNotificationService } from './push-notification.service';
 
 const PRIVILEGED_NOTIFICATION_TYPES = new Set<string>([
   'PAYMENT_RECEIVED',
@@ -15,7 +21,12 @@ const PRIVILEGED_NOTIFICATION_TYPES = new Set<string>([
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly teeOffNotifiedKeys = new Set<string>();
+
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly pushService?: PushNotificationService,
+  ) {}
 
   async getUserNotifications(
     userId?: string,
@@ -408,5 +419,153 @@ export class NotificationsService {
       },
     });
     return { success: true };
+  }
+
+  /**
+   * Notify accepted friends (respecting visibility & notifySocial) once per round/day
+   * when a golfer tees off in a Casual Round, Mini Tour, or Official Tournament.
+   * Sends both in-app notifications and custom-sound native push notifications (FCM/APNs).
+   */
+  async notifyFriendsTeeOff(params: {
+    playerId: string;
+    mode: 'casual' | 'mini' | 'tournament';
+    sessionId: string;
+    venueOrEventName: string;
+    roundDay?: number;
+    excludeUserIds?: string[];
+  }): Promise<{
+    recipientIds: string[];
+    playerName: string;
+    title: string;
+    body: string;
+  } | null> {
+    const dedupeKey = `${params.mode}:${params.sessionId}:d${params.roundDay ?? 1}:${params.playerId}`;
+    if (this.teeOffNotifiedKeys.has(dedupeKey)) {
+      return null;
+    }
+    this.teeOffNotifiedKeys.add(dedupeKey);
+    if (this.teeOffNotifiedKeys.size > 5000) {
+      const oldest = this.teeOffNotifiedKeys.values().next().value;
+      if (oldest) this.teeOffNotifiedKeys.delete(oldest);
+    }
+
+    try {
+      const [player, friendships] = await Promise.all([
+        this.prisma.user.findUnique({
+          where: { id: params.playerId },
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            clubId: true,
+            liveScorecardVisibility: true,
+          },
+        }),
+        this.prisma.friendship.findMany({
+          where: {
+            status: FriendshipStatus.ACCEPTED,
+            OR: [
+              { senderId: params.playerId },
+              { receiverId: params.playerId },
+            ],
+          },
+          select: { senderId: true, receiverId: true },
+        }),
+      ]);
+
+      if (!player || friendships.length === 0) return null;
+      const vis = String(player.liveScorecardVisibility || 'FRIENDS').toUpperCase();
+      if (vis === 'PRIVATE') return null;
+
+      const excluded = new Set<string>([
+        params.playerId,
+        ...(params.excludeUserIds || []),
+      ]);
+      const candidateFriendIds = Array.from(
+        new Set(
+          friendships
+            .map((f) => (f.senderId === params.playerId ? f.receiverId : f.senderId))
+            .filter((id) => id && !excluded.has(id)),
+        ),
+      );
+      if (candidateFriendIds.length === 0) return null;
+
+      const eligibleFriends = await this.prisma.user.findMany({
+        where: {
+          id: { in: candidateFriendIds },
+          notifySocial: { not: false },
+          ...(vis === 'CLUB' && player.clubId ? { clubId: player.clubId } : {}),
+        },
+        select: { id: true },
+      });
+      const recipientIds = eligibleFriends.map((u) => u.id);
+      if (recipientIds.length === 0) return null;
+
+      const playerName =
+        `${player.firstName || ''} ${player.lastName || ''}`.trim() || 'A friend';
+      const venue = params.venueOrEventName || 'the golf course';
+      const title = 'Friend Teed Off ⛳';
+      const body =
+        params.mode === 'tournament'
+          ? `${playerName} just teed off in ${venue}${params.roundDay && params.roundDay > 1 ? ` (Round ${params.roundDay})` : ''} ⛳`
+          : params.mode === 'mini'
+            ? `${playerName} just teed off in ${venue} ⛳`
+            : `${playerName} just teed off at ${venue} ⛳`;
+
+      await Promise.all(
+        recipientIds.map((friendId) =>
+          this.createNotification({
+            userId: friendId,
+            title,
+            body,
+            type: NotificationType.SYSTEM,
+            data: {
+              type: 'FRIEND_TEE_OFF',
+              mode: params.mode,
+              sessionId: params.sessionId,
+              playerId: params.playerId,
+              playerName,
+              venueOrEventName: venue,
+              roundDay: params.roundDay ?? 1,
+              sound: 'tee_off',
+            },
+          }).catch(() => null),
+        ),
+      );
+
+      if (this.pushService) {
+        const deviceTokens = await this.prisma.deviceToken.findMany({
+          where: {
+            userId: { in: recipientIds },
+            isActive: true,
+          },
+          select: { token: true },
+        });
+        const tokens = deviceTokens.map((d) => d.token).filter(Boolean);
+        if (tokens.length > 0) {
+          void this.pushService.sendPushNotification({
+            tokens,
+            title,
+            body,
+            sound: 'tee_off',
+            androidChannelId: 'friend_tee_off',
+            data: {
+              type: 'FRIEND_TEE_OFF',
+              mode: params.mode,
+              sessionId: params.sessionId,
+              playerId: params.playerId,
+              playerName,
+              venueOrEventName: venue,
+              sound: 'tee_off',
+            },
+          });
+        }
+      }
+
+      return { recipientIds, playerName, title, body };
+    } catch (err: any) {
+      this.logger.warn(`notifyFriendsTeeOff failed: ${err?.message || err}`);
+      return null;
+    }
   }
 }

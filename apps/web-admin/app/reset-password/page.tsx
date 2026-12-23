@@ -69,11 +69,8 @@ function ResetPasswordPageInner() {
 
         if (res.isPlayer) {
           setIsPlayerAccount(true)
-          const isMobileDevice = typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
-          const targetUrl = isMobileDevice
-            ? `openclub://reset-password?token=${encodeURIComponent(token)}`
-            : `/mobile-preview?screen=reset-password&token=${encodeURIComponent(token)}`
-          window.location.replace(targetUrl)
+          // Allow player accounts to reset cleanly right here in the browser (no internal simulator redirect)
+          setPageState("idle")
           return
         }
 
@@ -95,7 +92,7 @@ function ResetPasswordPageInner() {
     if (!token) return
     setPageState("loading")
     try {
-      await resetPasswordRequest(token, data.newPassword, "web")
+      await resetPasswordRequest(token, data.newPassword, isPlayerAccount ? "mobile" : "web")
       setPageState("success")
       toast.success("Password has been reset successfully.")
     } catch (err: unknown) {

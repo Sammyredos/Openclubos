@@ -566,7 +566,11 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                         }}
                         onChange={(e) => setRegConfirmPassword(e.target.value)}
                         placeholder="Re-enter your password"
-                        className="w-full h-12 bg-white border border-[#E5E1D8] hover:border-[#D2CCC0] focus:bg-white focus:border-[#0F3D2E] focus:ring-2 focus:ring-[#0F3D2E]/10 rounded-[14px] px-4 pr-11 text-[14px] leading-normal font-normal text-[#0F3D2E] placeholder:text-[#9B9A92] focus:outline-hidden transition-all"
+                        className={`w-full h-12 rounded-[14px] px-4 pr-11 text-[14px] leading-normal font-normal text-[#0F3D2E] placeholder:text-[#9B9A92] focus:outline-hidden transition-all ${
+                          regConfirmPassword && regConfirmPassword !== regPassword
+                            ? "bg-rose-50/50 border-2 border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
+                            : "bg-white border border-[#E5E1D8] hover:border-[#D2CCC0] focus:bg-white focus:border-[#0F3D2E] focus:ring-2 focus:ring-[#0F3D2E]/10"
+                        }`}
                       />
                       {regConfirmPassword && regConfirmPassword === regPassword ? (
                         <div className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#1F6B4F]">
@@ -582,6 +586,11 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                         </button>
                       )}
                     </div>
+                    {regConfirmPassword && regConfirmPassword !== regPassword && (
+                      <p className="text-[12.5px] text-rose-600 font-medium text-left mt-1.5 animate-in fade-in duration-150">
+                        Passwords do not match.
+                      </p>
+                    )}
                   </div>
 
                   {/* Sign In Link */}

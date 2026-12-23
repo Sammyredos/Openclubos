@@ -46,8 +46,8 @@ export function VerifyScreen({ ctx }: { ctx: any }) {
       subtitle={
         <div className="space-y-1.5">
           <p>
-            Enter the 6-digit code we sent to{" "}
-            <span className="font-semibold text-[#0F3D2E] break-all">
+            Enter the 6-digit code we sent to
+            <span className="block font-semibold text-[#0F3D2E] break-all mt-0.5">
               {verifyEmailTarget}
             </span>
           </p>

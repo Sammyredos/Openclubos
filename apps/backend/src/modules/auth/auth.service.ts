@@ -1456,10 +1456,10 @@ export class AuthService implements OnModuleInit {
     let bridgeUrl: string | undefined;
 
     if (isPlayerRole) {
-      // Mobile App Flow: App redirect bridge + native deep link + web simulator fallback
+      // Mobile App Flow: App redirect bridge + native deep link + clean browser reset fallback
       deepLink = `openclub://reset-password?token=${resetToken}`;
       bridgeUrl = `${frontendUrl}/app-redirect?action=reset-password&token=${resetToken}`;
-      resetUrl = `${frontendUrl}/mobile-preview?screen=reset-password&token=${resetToken}`;
+      resetUrl = `${frontendUrl}/reset-password?token=${resetToken}`;
     } else {
       // Web Admin Flow: Pure browser reset link on the web admin page
       resetUrl = `${frontendUrl}/reset-password?token=${resetToken}`;

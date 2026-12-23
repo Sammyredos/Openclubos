@@ -736,6 +736,31 @@ export class PlayGolfService {
       gross: 0,
     });
 
+    // Notify accepted friends once with the custom golf tee-off strike sound (in-app + push)
+    void this.notifications
+      .notifyFriendsTeeOff({
+        playerId: userId,
+        mode: 'casual',
+        sessionId: round.id,
+        venueOrEventName: courseInfo.name,
+      })
+      .then((res) => {
+        if (res && this.friendsGateway) {
+          this.friendsGateway.emitFriendTeedOff(res.recipientIds, {
+            friendId: userId,
+            name: res.playerName,
+            mode: 'casual',
+            sessionId: round.id,
+            venueOrEventName: courseInfo.name,
+            title: res.title,
+            body: res.body,
+            sound: 'tee_off',
+            timestamp: new Date().toISOString(),
+          });
+        }
+      })
+      .catch(() => {});
+
     return {
       ...round,
       course: courseInfo,
@@ -1592,6 +1617,7 @@ export class PlayGolfService {
     }
     const detail = await this.getMiniTournament(hostId, id);
     const activeUsers = (detail.standings || []).filter((s: any) => s.status !== 'WITHDRAWN');
+    const activeUserIds = activeUsers.map((s: any) => s.userId).filter(Boolean);
     for (const s of activeUsers) {
       void this.broadcastPlayingStatusToFriends(s.userId, {
         isPlaying: true,
@@ -1604,6 +1630,32 @@ export class PlayGolfService {
         toPar: s.toPar === 0 ? 'E' : s.toPar > 0 ? `+${s.toPar}` : `${s.toPar}`,
         gross: s.gross || 0,
       });
+
+      // Notify accepted friends outside this Mini Tour once with custom tee-off strike sound
+      void this.notifications
+        .notifyFriendsTeeOff({
+          playerId: s.userId,
+          mode: 'mini',
+          sessionId: detail.id,
+          venueOrEventName: detail.name,
+          excludeUserIds: activeUserIds,
+        })
+        .then((res) => {
+          if (res && this.friendsGateway) {
+            this.friendsGateway.emitFriendTeedOff(res.recipientIds, {
+              friendId: s.userId,
+              name: res.playerName,
+              mode: 'mini',
+              sessionId: detail.id,
+              venueOrEventName: detail.name,
+              title: res.title,
+              body: res.body,
+              sound: 'tee_off',
+              timestamp: new Date().toISOString(),
+            });
+          }
+        })
+        .catch(() => {});
     }
     return detail;
   }

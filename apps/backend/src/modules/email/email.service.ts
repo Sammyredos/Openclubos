@@ -546,7 +546,7 @@ export class EmailService {
         ${this.p('We received a request to reset the password associated with your <strong>Openclub Golf Mobile</strong> competitor account. Tap the button below on your mobile device to open the Openclub Golf app and establish your new password.')}
         ${this.button('Open in Openclub Golf App', actionUrl, '#009A60')}
         ${this.p('For security purposes, this link will expire in 5 minutes and can only be used once.')}
-        ${this.p(`<span style="color: #64748B; font-size: 13px;">Opening on a computer or browser? You can also reset via our web simulator: <a href="${resetUrl}" style="color: #009A60; text-decoration: underline; font-weight: 600;">Open Web Simulator</a></span>`)}
+        ${this.p(`<span style="color: #64748B; font-size: 13px;">Opening on a computer or browser? You can also <a href="${resetUrl}" style="color: #009A60; text-decoration: underline; font-weight: 600;">reset your password in your browser</a>.</span>`)}
         ${this.infoBox('<strong>Security Notice:</strong> If you did not request a password reset, you can safely ignore this email. Your golfer account remains secure.', '#fef2f2', '#fecaca', '#991b1b')}
       `,
         '#007A4D, #009A60',

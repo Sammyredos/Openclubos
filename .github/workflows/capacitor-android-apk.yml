@@ -53,6 +53,8 @@ jobs:
           npm install --no-audit --no-fund
           npx cap add android
           npx cap sync android
+          mkdir -p android/app/src/main/res/raw
+          cp ../web-admin/public/sounds/tee-off.mp3 android/app/src/main/res/raw/tee_off.mp3
 
       - name: Configure debug-signed release APK & permissions for preview sideloading
         working-directory: apps/mobile-capacitor/android

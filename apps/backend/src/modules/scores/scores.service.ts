@@ -21,6 +21,7 @@ import {
 import { createClient, RedisClientType } from 'redis';
 import { PrismaService } from '../../common/prisma.service';
 import { FriendsGateway } from '../friends/friends.gateway';
+import { NotificationsService } from '../notifications/notifications.service';
 import { JobsService } from '../jobs/jobs.service';
 import {
   calculateCourseHandicap,
@@ -60,6 +61,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
     private leaderboardGateway: LeaderboardGateway,
     private configService: ConfigService,
     @Optional() private friendsGateway?: FriendsGateway,
+    @Optional() private notificationsService?: NotificationsService,
   ) { }
 
   private resolveActorUserId(user?: ScoreActorUser | null): string | undefined {
@@ -493,15 +495,18 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
 
       // Scope scores to the current round/day so multi-day tournaments emit accurate per-round Thru/Gross
       let roundScores = scores;
+      let currentRoundDay = 1;
       if (!groupId && scores.length > 0) {
-        const latestDay = Math.max(...scores.map((s) => Number(s.group?.day ?? 1)));
+        currentRoundDay = Math.max(...scores.map((s) => Number(s.group?.day ?? 1)));
         const byHole = new Map<number, (typeof scores)[number]>();
         for (const s of scores) {
-          if (Number(s.group?.day ?? 1) === latestDay && !byHole.has(s.hole.number)) {
+          if (Number(s.group?.day ?? 1) === currentRoundDay && !byHole.has(s.hole.number)) {
             byHole.set(s.hole.number, s);
           }
         }
         roundScores = Array.from(byHole.values());
+      } else if (scores.length > 0) {
+        currentRoundDay = Number(scores[0]?.group?.day ?? 1);
       }
 
       const thru = roundScores.length;
@@ -524,6 +529,35 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
         gross,
         isPlaying: thru < totalHoles,
       });
+
+      // Fire custom tee-off sound alert strictly once per round day when the golfer logs their first hole
+      if (thru === 1 && this.notificationsService) {
+        void this.notificationsService
+          .notifyFriendsTeeOff({
+            playerId: player.id,
+            mode: 'tournament',
+            sessionId: tournament.id,
+            venueOrEventName: tournament.name,
+            roundDay: currentRoundDay,
+          })
+          .then((res) => {
+            if (res && this.friendsGateway) {
+              this.friendsGateway.emitFriendTeedOff(res.recipientIds, {
+                friendId: player.id,
+                name: res.playerName,
+                mode: 'tournament',
+                sessionId: tournament.id,
+                venueOrEventName: tournament.name,
+                roundDay: currentRoundDay,
+                title: res.title,
+                body: res.body,
+                sound: 'tee_off',
+                timestamp: new Date().toISOString(),
+              });
+            }
+          })
+          .catch(() => {});
+      }
     } catch {
       // Non-blocking presence broadcast
     }
