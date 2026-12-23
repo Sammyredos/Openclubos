@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { formatConvertedMoney } from "../../_lib/currency";
 import {
   AlertCircle,
   ArrowLeft,
@@ -313,7 +314,7 @@ const MONTH_FULL = [
 ];
 
 function formatMoney(amount: number, currency = "NGN") {
-  return `${getCurrencySymbol(currency)}${Math.round(amount).toLocaleString("en-US")}`;
+  return formatConvertedMoney(amount, currency).display;
 }
 
 function formatDurationHuman(raw: number | string): string {

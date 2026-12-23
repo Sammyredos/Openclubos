@@ -154,6 +154,8 @@ import {
   getMobileApiBase,
   getMobileSocketUrl,
 } from "./_lib/helpers";
+import { fetchLiveFxRates } from "./_lib/currency";
+import { setActiveLanguage, useMobileI18n } from "./_lib/i18n";
 import { GroupPlayerAvatarItem } from "./_components/GroupPlayerAvatarItem";
 import { LuxuryClubCrest } from "./_components/LuxuryClubCrest";
 import { SplashScreen } from "./_components/SplashScreen";
@@ -810,6 +812,12 @@ export default function MobilePreviewPage() {
       }
     };
   }, [isNativeMobileApp, activeScreen]);
+
+  const { t: tMobile, dir: mobileDir } = useMobileI18n();
+  // Warm live FX exchange rates once on mount (6h backend + localStorage cache)
+  useEffect(() => {
+    void fetchLiveFxRates();
+  }, []);
 
   // Always reset scroll to top on screen change
   useEffect(() => {
@@ -2052,6 +2060,9 @@ export default function MobilePreviewPage() {
           notifySocial: me.notifySocial,
           notifyMiniTours: me.notifyMiniTours,
         } as any);
+        if (me.preferredLanguage) {
+          setActiveLanguage(me.preferredLanguage);
+        }
         // Hydrate persisted tournament bookmarks from PostgreSQL
         fetch(`${apiBase}/tournaments/bookmarks/my`, {
           credentials: "include",
@@ -3596,7 +3607,7 @@ export default function MobilePreviewPage() {
         try {
           const audio = new Audio("/sounds/tee-off.mp3");
           audio.volume = 0.9;
-          void audio.play().catch(() => {});
+          void audio.play().catch(() => { });
         } catch {
           // Ignore browser autoplay restrictions when user hasn't interacted yet
         }
@@ -9649,7 +9660,7 @@ export default function MobilePreviewPage() {
               className={`text-[10px] font-bold uppercase tracking-widest leading-none transition-colors ${activeTab === "home" ? "text-[#1f6b4f]" : "text-[#717171] group-hover:text-[#0f3d2e]"
                 }`}
             >
-              Home
+              {tMobile("nav.home", "Home")}
             </span>
           </button>
 
@@ -9672,7 +9683,7 @@ export default function MobilePreviewPage() {
               className={`text-[10px] font-bold uppercase tracking-widest leading-none transition-colors ${activeTab === "tournaments" ? "text-[#1f6b4f]" : "text-[#717171] group-hover:text-[#0f3d2e]"
                 }`}
             >
-              Discover
+              {tMobile("nav.tournaments", "Discover")}
             </span>
           </button>
 
@@ -9730,7 +9741,7 @@ export default function MobilePreviewPage() {
               className={`text-[10px] font-bold uppercase tracking-widest leading-none transition-colors ${activeTab === "play-golf" ? "text-[#1f6b4f]" : "text-[#717171] group-hover:text-[#0f3d2e]"
                 }`}
             >
-              Play Golf
+              {tMobile("nav.play", "Play Golf")}
             </span>
           </button>
 
@@ -9753,7 +9764,7 @@ export default function MobilePreviewPage() {
               className={`text-[10px] font-bold uppercase tracking-widest leading-none transition-colors ${activeTab === "booking" ? "text-[#1f6b4f]" : "text-[#717171] group-hover:text-[#0f3d2e]"
                 }`}
             >
-              Booking
+              {tMobile("nav.coaching", "Booking")}
             </span>
           </button>
 
@@ -9776,7 +9787,7 @@ export default function MobilePreviewPage() {
               className={`text-[10px] font-bold uppercase tracking-widest leading-none transition-colors ${activeTab === "deals" ? "text-[#0f3d2e]" : "text-[#717171] group-hover:text-[#0f3d2e]"
                 }`}
             >
-              Profile
+              {tMobile("nav.profile", "Profile")}
             </span>
           </button>
         </div>
@@ -10489,6 +10500,7 @@ export default function MobilePreviewPage() {
 
     return (
       <div
+        dir={mobileDir}
         ref={(el) => {
           phoneScrollRefs.current[phoneIdx] = el;
           if (phoneIdx === 0) {
@@ -11392,8 +11404,8 @@ export default function MobilePreviewPage() {
                               type="button"
                               onClick={() => setAttachClubChoice(clubItem.name)}
                               className={`w-full px-3.5 py-2.5 rounded-2xl border text-left flex items-center justify-between gap-3 transition-all cursor-pointer ${selected
-                                  ? "bg-[#fffdf7] border-[#0f3d2e] ring-2 ring-[#0f3d2e]/12 text-[#0f3d2e]"
-                                  : "bg-[#fffdf7] border-[#0f3d2e]/10 text-[#0f3d2e]/85 hover:border-[#1f6b4f]/40"
+                                ? "bg-[#fffdf7] border-[#0f3d2e] ring-2 ring-[#0f3d2e]/12 text-[#0f3d2e]"
+                                : "bg-[#fffdf7] border-[#0f3d2e]/10 text-[#0f3d2e]/85 hover:border-[#1f6b4f]/40"
                                 }`}
                             >
                               <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -14139,7 +14151,7 @@ export default function MobilePreviewPage() {
               <div className="flex items-center justify-between text-[11px] text-slate-500 px-1">
                 <span>{DEVICE_MODELS[phoneSlots[0].model]?.name}</span>
                 <span className="font-mono text-slate-400">
-                  {`${DEVICE_MODELS[phoneSlots[0].model]?.width} Ã— ${DEVICE_MODELS[phoneSlots[0].model]?.height}`}
+                  {`${DEVICE_MODELS[phoneSlots[0].model]?.width} continue  ${DEVICE_MODELS[phoneSlots[0].model]?.height}`}
                 </span>
               </div>
             </div>

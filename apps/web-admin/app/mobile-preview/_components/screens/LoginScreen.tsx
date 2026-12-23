@@ -12,6 +12,7 @@ import {
   AUTH_PRIMARY_BTN_DISABLED,
   AUTH_GOOGLE_BTN_CLS,
 } from "../auth/MobileAuthShell";
+import { useMobileI18n } from "../../_lib/i18n";
 
 export function LoginScreen({ ctx }: { ctx: any }) {
   const {
@@ -34,6 +35,7 @@ export function LoginScreen({ ctx }: { ctx: any }) {
     handleLoginSubmit,
   } = ctx;
 
+  const { t } = useMobileI18n();
   if (targetScreen !== "login") return null;
 
   const canSubmit = Boolean(
@@ -43,12 +45,12 @@ export function LoginScreen({ ctx }: { ctx: any }) {
   return (
     <MobileAuthShell
       showBrandLockup
-      title="Welcome back"
-      subtitle="Sign in to see your tournaments and scores."
+      title={t("auth.welcomeBack", "Welcome back")}
+      subtitle={t("auth.signInSub", "Sign in to see your tournaments and scores.")}
       bottomNote={
         <div className="text-center pb-1">
           <span className="text-[13px] text-[#6E756F] font-normal">
-            New to Openclub Golf?{" "}
+            {t("auth.newHere", "New to Openclub Golf?")}{" "}
           </span>
           <button
             type="button"
@@ -58,7 +60,7 @@ export function LoginScreen({ ctx }: { ctx: any }) {
               isLoggingIn ? "opacity-50 pointer-events-none" : "cursor-pointer"
             }`}
           >
-            Create account
+            {t("auth.createAccount", "Create account")}
           </button>
         </div>
       }
@@ -76,7 +78,7 @@ export function LoginScreen({ ctx }: { ctx: any }) {
           }`}
         >
           <span className="text-[15px] font-bold text-[#111814] leading-none">G</span>
-          <span>Continue with Google</span>
+          <span>{t("auth.continueGoogle", "Continue with Google")}</span>
         </button>
 
         {/* OR Divider */}
@@ -158,7 +160,7 @@ export function LoginScreen({ ctx }: { ctx: any }) {
                 defaultChecked
                 className="w-4 h-4 rounded border-[#D5D0C5] accent-[#0F3D2E] cursor-pointer"
               />
-              <span>Remember me</span>
+              <span>{t("auth.rememberMe", "Remember me")}</span>
             </label>
             <button
               type="button"
@@ -168,7 +170,7 @@ export function LoginScreen({ ctx }: { ctx: any }) {
                 isLoggingIn ? "opacity-50 pointer-events-none" : "cursor-pointer"
               }`}
             >
-              Forgot password?
+              {t("auth.forgotPassword", "Forgot password?")}
             </button>
           </div>
         </div>
@@ -186,7 +188,7 @@ export function LoginScreen({ ctx }: { ctx: any }) {
             {isLoggingIn ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin text-white" />
-                <span>Signing in...</span>
+                <span>{t("auth.signingIn", "Signing in...")}</span>
               </>
             ) : isCurrentMobileEmailLocked ? (
               <>
@@ -197,7 +199,7 @@ export function LoginScreen({ ctx }: { ctx: any }) {
               </>
             ) : (
               <>
-                <span>Sign in</span>
+                <span>{t("auth.signIn", "Sign in")}</span>
                 <ArrowRightIcon className="w-4 h-4 text-[#c9f26b]" />
               </>
             )}

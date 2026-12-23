@@ -44,7 +44,7 @@ jobs:
 
       - name: Export static offline mobile-preview bundle
         env:
-          API_URL: ${{ github.event.inputs.api_url || secrets.MOBILE_API_URL || 'http://10.0.2.2:3001/api' }}
+          API_URL: ${{ github.event.inputs.api_url || 'http://10.0.2.2:3001/api' }}
         run: node apps/mobile-capacitor/scripts/build-web-bundle.mjs
 
       - name: Install Capacitor & generate Android project

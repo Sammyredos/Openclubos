@@ -10,6 +10,7 @@ import {
   FlagIcon,
   ArrowTrendingUpIcon,
   AdjustmentsHorizontalIcon,
+  GlobeAltIcon,
   UsersIcon,
   CalendarDaysIcon,
   BookmarkIcon,
@@ -31,6 +32,13 @@ import {
   nativeShare,
 } from "../../_lib/helpers";
 import { ProfileSubPages, type ProfileSubPageId } from "./ProfileSubPages";
+import {
+  SUPPORTED_CURRENCIES,
+  SUPPORTED_LANGUAGES,
+  normalizeLanguageCode,
+  setActiveLanguage,
+  useMobileI18n,
+} from "../../_lib/i18n";
 
 export const PLAYER_PREFS_STORAGE_KEY = "openclub_player_prefs_v1";
 
@@ -110,6 +118,7 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
     syncPlayerProfile,
   } = ctx;
 
+  const { t } = useMobileI18n();
   const [prefs, setPrefs] = useState<PlayerPreferences>(DEFAULT_PLAYER_PREFS);
   const [activeSubPage, setActiveSubPage] = useState<ProfileSubPageId>(null);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -174,8 +183,14 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
       };
       setPrefs(merged);
       savePlayerPreferences(merged);
+      if (merged.preferredLanguage) {
+        setActiveLanguage(merged.preferredLanguage);
+      }
     } else {
       setPrefs(local);
+      if (local.preferredLanguage) {
+        setActiveLanguage(local.preferredLanguage);
+      }
     }
   }, [targetScreen, authenticatedPlayer]);
 
@@ -261,6 +276,9 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
 
   const updatePrefs = async (patch: Partial<PlayerPreferences>, persistToDb = false) => {
     const prevSnapshot = prefs;
+    if (patch.preferredLanguage !== undefined) {
+      setActiveLanguage(patch.preferredLanguage);
+    }
     setPrefs((prev) => {
       const next = { ...prev, ...patch };
       savePlayerPreferences(next);
@@ -531,30 +549,66 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
             matchesQuery("Home Golf Club", homeClub, "course", "club", "golf identity") &&
               renderSettingRow({
                 icon: <FlagIcon className="w-[18px] h-[18px]" />,
-                title: "Home Golf Club",
+                title: t("profile.homeClub", "Home Golf Club"),
                 subtitle: homeClub,
                 onClick: () => openSubPageClean("home-club"),
               }),
             matchesQuery("Handicap & Rounds", "whs", "index", "scoring", "history", "trend", "golf identity") &&
               renderSettingRow({
                 icon: <ArrowTrendingUpIcon className="w-[18px] h-[18px]" />,
-                title: "Handicap & Rounds",
+                title: t("profile.handicapRounds", "Handicap & Rounds"),
                 subtitle: "Verified WHS index, scoring history & trend",
                 onClick: () => navigateScreenClean("handicap-tracker"),
               }),
-            matchesQuery("Playing Preferences", "tees", "format", "stableford", "stroke play", "yards", "metres", "holes", "golf identity") &&
+            matchesQuery("Playing Preferences", "tees", "format", "stableford", "stroke play", "holes", "golf identity") &&
               renderSettingRow({
                 icon: <AdjustmentsHorizontalIcon className="w-[18px] h-[18px]" />,
-                title: "Playing Preferences",
-                subtitle: `${prefs.preferredTees} tees · ${prefs.favouriteFormat} default`,
+                title: t("profile.playingPrefs", "Playing Preferences"),
+                subtitle: `${prefs.preferredTees} tees · ${prefs.favouriteFormat} · ${
+                  prefs.defaultHolesMode === "FRONT_9"
+                    ? "Front 9"
+                    : prefs.defaultHolesMode === "BACK_9"
+                      ? "Back 9"
+                      : "18 Holes"
+                }`,
                 onClick: () => openSubPageClean("playing-prefs"),
+              }),
+            matchesQuery(
+              "Language & Currency",
+              "language",
+              "currency",
+              "units",
+              "yards",
+              "metres",
+              "naira",
+              "usd",
+              "dollars",
+              "gbp",
+              "eur",
+              "region",
+              "golf identity",
+            ) &&
+              renderSettingRow({
+                icon: <GlobeAltIcon className="w-[18px] h-[18px]" />,
+                title: t("profile.languageCurrency", "Language & Currency"),
+                subtitle: (() => {
+                  const langObj =
+                    SUPPORTED_LANGUAGES.find(
+                      (l) => l.code === normalizeLanguageCode(prefs.preferredLanguage),
+                    ) || SUPPORTED_LANGUAGES[0];
+                  const curCode = (prefs.preferredCurrency || "NGN").toUpperCase();
+                  const curObj = SUPPORTED_CURRENCIES.find((c) => c.code === curCode);
+                  const unitLabel = prefs.distanceUnit === "METRES" ? "Metres" : "Yards";
+                  return `${langObj.nativeName} · ${curObj ? `${curObj.symbol} ${curObj.code}` : curCode} · ${unitLabel}`;
+                })(),
+                onClick: () => openSubPageClean("language-currency"),
               }),
           ].filter(Boolean);
           if (rows.length === 0) return null;
           return (
             <section className="space-y-2.5">
               <p className="font-sans text-[11px] font-bold uppercase tracking-[0.14em] text-[#12412A] px-1">
-                GOLF IDENTITY
+                {t("profile.golfIdentity", "GOLF IDENTITY")}
               </p>
               <div className="rounded-[22px] bg-white border border-[#E8E4DC] overflow-hidden divide-y divide-[#F0EDE6] shadow-[0_2px_10px_rgba(18,65,42,0.03)]">
                 {rows}
@@ -609,7 +663,7 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
           return (
             <section className="space-y-2.5">
               <p className="font-sans text-[11px] font-bold uppercase tracking-[0.14em] text-[#12412A] px-1">
-                SOCIAL &amp; ACTIVITY
+                {t("profile.socialActivity", "SOCIAL & ACTIVITY")}
               </p>
               <div className="rounded-[22px] bg-white border border-[#E8E4DC] overflow-hidden divide-y divide-[#F0EDE6] shadow-[0_2px_10px_rgba(18,65,42,0.03)]">
                 {rows}

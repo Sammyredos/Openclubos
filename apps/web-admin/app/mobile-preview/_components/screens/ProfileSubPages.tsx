@@ -46,6 +46,7 @@ import { ConventionalCalendarModal } from "../ConventionalCalendarModal";
 import { SmartImage, resolveMediaUrl } from "@/components/ui/smart-image";
 import { getTwoInitials } from "../../_lib/helpers";
 import { SUPPORTED_CURRENCIES, SUPPORTED_LANGUAGES, normalizeLanguageCode } from "../../_lib/i18n";
+import { formatConvertedMoney, fetchLiveFxRates } from "../../_lib/currency";
 import type { PlayerPreferences } from "./ProfileHubScreen";
 
 export type ProfileSubPageId =
@@ -53,6 +54,7 @@ export type ProfileSubPageId =
   | "edit-profile"
   | "home-club"
   | "playing-prefs"
+  | "language-currency"
   | "apply-coaching"
   | "password-security"
   | "privacy"
@@ -299,9 +301,11 @@ export function ProfileSubPages({
       setDraftTees(prefs.preferredTees || "Yellow");
       setDraftFormat(prefs.favouriteFormat || "Stroke Play");
       setDraftHoles(prefs.defaultHolesMode || "FULL_18");
+    } else if (activeSubPage === "language-currency") {
       setDraftUnit(prefs.distanceUnit || "YARDS");
       setDraftCurrency(prefs.preferredCurrency || "NGN");
       setDraftLanguage(normalizeLanguageCode(prefs.preferredLanguage));
+      void fetchLiveFxRates();
     } else if (activeSubPage === "password-security") {
       setCurrentPassword("");
       setNewPassword("");
@@ -1175,10 +1179,10 @@ export function ProfileSubPages({
             </div>
           </section>
 
-          {/* Card 3: ROUND & UNITS */}
+          {/* Card 3: DEFAULT ROUND */}
           <section className="rounded-[24px] bg-white border border-[#EAE6DF] p-5 space-y-4 shadow-[0_2px_10px_rgba(15,61,39,0.03)]">
             <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#1B6B46] block">
-              ROUND &amp; UNITS
+              DEFAULT ROUND
             </span>
 
             <div>
@@ -1206,69 +1210,9 @@ export function ProfileSubPages({
               </div>
             </div>
 
-            <div>
-              <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-2">
-                DISTANCE UNITS
-              </label>
-              <div className="p-1 rounded-full bg-[#F2EFE9] grid grid-cols-2 gap-1">
-                {(
-                  [
-                    { id: "YARDS", label: "Yards" },
-                    { id: "METRES", label: "Metres" },
-                  ] as const
-                ).map((u) => (
-                  <button
-                    key={u.id}
-                    type="button"
-                    onClick={() => setDraftUnit(u.id)}
-                    className={`py-2 rounded-full text-[12.5px] font-semibold cursor-pointer transition-all ${draftUnit === u.id ? "bg-[#0F3D27] text-white shadow-2xs" : "text-[#6E756F]"
-                      }`}
-                  >
-                    {u.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Preferred Currency */}
-            <div>
-              <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-2">
-                PREFERRED CURRENCY
-              </label>
-              <select
-                value={draftCurrency}
-                onChange={(e) => setDraftCurrency(e.target.value)}
-                className="w-full h-11 rounded-[14px] bg-[#F2EFE7] border border-transparent focus:bg-white focus:border-[#0F3D2E] px-3.5 text-[13.5px] font-medium text-[#0F3D2E] focus:outline-hidden"
-              >
-                {SUPPORTED_CURRENCIES.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.symbol} · {c.code} — {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* App Language */}
-            <div>
-              <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-2">
-                APP LANGUAGE
-              </label>
-              <select
-                value={draftLanguage}
-                onChange={(e) => setDraftLanguage(e.target.value)}
-                className="w-full h-11 rounded-[14px] bg-[#F2EFE7] border border-transparent focus:bg-white focus:border-[#0F3D2E] px-3.5 text-[13.5px] font-medium text-[#0F3D2E] focus:outline-hidden"
-              >
-                {SUPPORTED_LANGUAGES.map((l) => (
-                  <option key={l.code} value={l.code}>
-                    {l.nativeName} ({l.name})
-                  </option>
-                ))}
-              </select>
-            </div>
-
             <div className="flex items-start gap-2 pt-1 text-[12px] text-[#6E756F]">
               <InformationCircleIcon className="w-4 h-4 text-[#1B6B46] shrink-0 mt-0.5" />
-              <span>Synced to your account so your currency, language, and golf preferences stay intact across devices.</span>
+              <span>Synced to your account so your tees, format, and default holes stay intact across devices.</span>
             </div>
           </section>
         </div>
@@ -1283,18 +1227,134 @@ export function ProfileSubPages({
                   preferredTees: draftTees as any,
                   favouriteFormat: draftFormat,
                   defaultHolesMode: draftHoles,
+                },
+                true,
+              );
+              showToast?.("Playing preferences saved and synced.", "success", "SAVED");
+              onClose();
+            }}
+            className="w-full h-[52px] rounded-full bg-[#0F3D27] hover:bg-[#164830] text-white text-[15px] font-bold cursor-pointer active:scale-[0.98] transition-all disabled:opacity-60"
+          >
+            {savingProfile ? "Saving..." : "Save Preferences"}
+          </button>
+        </footer>
+      </div>
+    );
+  }
+
+  // ── SCREEN 3B: LANGUAGE, CURRENCY & UNITS ──
+  if (activeSubPage === "language-currency") {
+    const sampleConv = formatConvertedMoney(50000, "NGN", draftCurrency, {
+      showBillingNote: false,
+    });
+
+    return (
+      <div className="absolute inset-0 z-40 bg-[#f5f1e6] text-[#103725] flex flex-col overflow-hidden">
+        {renderHeader("GOLF IDENTITY", "Language & Currency")}
+
+        <div className="flex-1 overflow-y-auto px-5 pb-8 space-y-5 scrollbar-hide">
+          {/* Card 1: APP LANGUAGE */}
+          <section className="rounded-[24px] bg-white border border-[#EAE6DF] p-5 space-y-3.5 shadow-[0_2px_10px_rgba(15,61,39,0.03)]">
+            <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#1B6B46] block">
+              APP LANGUAGE
+            </span>
+            <p className="text-[12.5px] text-[#6E756F] leading-relaxed">
+              Choose the language you prefer across Openclub Golf. Saved to your account so it restores on any device.
+            </p>
+            <select
+              value={draftLanguage}
+              onChange={(e) => setDraftLanguage(e.target.value)}
+              className="w-full h-12 rounded-[14px] bg-white border border-[#0f3d2e]/15 focus:border-[#0F3D2E] focus:ring-2 focus:ring-[#c9f26b]/45 px-3.5 text-[14px] font-medium text-[#0F3D2E] focus:outline-hidden"
+            >
+              {SUPPORTED_LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.nativeName} ({l.name})
+                </option>
+              ))}
+            </select>
+          </section>
+
+          {/* Card 2: CURRENCY & AUTO-CONVERTER */}
+          <section className="rounded-[24px] bg-white border border-[#EAE6DF] p-5 space-y-3.5 shadow-[0_2px_10px_rgba(15,61,39,0.03)]">
+            <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#1B6B46] block">
+              PREFERRED CURRENCY
+            </span>
+            <p className="text-[12.5px] text-[#6E756F] leading-relaxed">
+              Tournament entry fees and pro coaching prices automatically display in your selected currency using live exchange rates.
+            </p>
+            <select
+              value={draftCurrency}
+              onChange={(e) => setDraftCurrency(e.target.value)}
+              className="w-full h-12 rounded-[14px] bg-white border border-[#0f3d2e]/15 focus:border-[#0F3D2E] focus:ring-2 focus:ring-[#c9f26b]/45 px-3.5 text-[14px] font-medium text-[#0F3D2E] focus:outline-hidden"
+            >
+              {SUPPORTED_CURRENCIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.symbol} · {c.code} — {c.name}
+                </option>
+              ))}
+            </select>
+
+            {sampleConv.converted && (
+              <div className="rounded-[14px] bg-[#c9f26b]/25 border border-[#0f3d2e]/12 px-3.5 py-2.5 flex items-center justify-between gap-2 text-[12px]">
+                <span className="text-[#0F3D2E] font-medium">Live conversion preview</span>
+                <span className="font-bold text-[#0F3D2E] tabular-nums">
+                  ₦50,000 → {sampleConv.display}
+                </span>
+              </div>
+            )}
+          </section>
+
+          {/* Card 3: DISTANCE UNITS */}
+          <section className="rounded-[24px] bg-white border border-[#EAE6DF] p-5 space-y-3.5 shadow-[0_2px_10px_rgba(15,61,39,0.03)]">
+            <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#1B6B46] block">
+              DISTANCE UNITS
+            </span>
+            <div className="p-1 rounded-full bg-[#F2EFE9] grid grid-cols-2 gap-1">
+              {(
+                [
+                  { id: "YARDS", label: "Yards" },
+                  { id: "METRES", label: "Metres" },
+                ] as const
+              ).map((u) => (
+                <button
+                  key={u.id}
+                  type="button"
+                  onClick={() => setDraftUnit(u.id)}
+                  className={`py-2.5 rounded-full text-[13px] font-semibold cursor-pointer transition-all ${
+                    draftUnit === u.id ? "bg-[#0F3D27] text-white shadow-2xs" : "text-[#6E756F]"
+                  }`}
+                >
+                  {u.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-start gap-2 pt-1 text-[12px] text-[#6E756F]">
+              <InformationCircleIcon className="w-4 h-4 text-[#1B6B46] shrink-0 mt-0.5" />
+              <span>Checkout always shows the exact organizer billing currency alongside your converted estimate.</span>
+            </div>
+          </section>
+        </div>
+
+        <footer className="px-5 py-3.5 bg-[#f5f1e6]/95 backdrop-blur-md border-t border-[#0f3d2e]/10 shrink-0">
+          <button
+            type="button"
+            disabled={savingProfile}
+            onClick={async () => {
+              await onUpdatePrefs(
+                {
                   distanceUnit: draftUnit,
                   preferredCurrency: draftCurrency,
                   preferredLanguage: draftLanguage,
                 },
                 true,
               );
-              showToast?.("Preferences saved and synced to your account.", "success", "SAVED");
+              showToast?.("Language, currency & units saved.", "success", "SAVED");
               onClose();
             }}
             className="w-full h-[52px] rounded-full bg-[#0F3D27] hover:bg-[#164830] text-white text-[15px] font-bold cursor-pointer active:scale-[0.98] transition-all disabled:opacity-60"
           >
-            {savingProfile ? "Saving..." : "Save Preferences"}
+            {savingProfile ? "Saving..." : "Save Language & Currency"}
           </button>
         </footer>
       </div>

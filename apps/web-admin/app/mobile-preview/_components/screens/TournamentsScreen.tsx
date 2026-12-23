@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
+import { formatConvertedMoney } from "../../_lib/currency";
 import { useSearchParams } from "next/navigation";
 import { formatHandicap, formatPlayerName, formatRegistrationCode, isAmateurOnlyTournament, normalizeTournamentDivisions } from "@/lib/utils";
 import {
@@ -245,7 +246,12 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
             city: t.organizerCity || "",
             clubLogo: t.clubLogo || null,
             category: t.status === "LIVE" ? "Ongoing" : t.status === "COMPLETED" ? "Completed" : "Upcoming",
-            fee: t.entryFee || "Free",
+            fee: (() => {
+              const rawAmt =
+                t.rawFee ?? (parseInt((t.entryFee || "0").replace(/[^0-9]/g, ""), 10) || 0);
+              if (!rawAmt || rawAmt <= 0) return t.entryFee || "Free";
+              return formatConvertedMoney(rawAmt, t.currency || "NGN").display;
+            })(),
             feeAmount: t.rawFee ?? (parseInt((t.entryFee || "0").replace(/[^0-9]/g, ""), 10) || 0),
             currency: t.currency || "NGN",
             date: formatDateRange(t.startDate || t.deadline || "Open Entry", t.endDate),

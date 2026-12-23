@@ -41,11 +41,12 @@ import {
 import { nativeShare } from "../../_lib/helpers";
 import { buildReceiptPdfBlob, buildReceiptPngBlob, ReceiptExportData } from "../receiptExport";
 
-function formatCurrencyAmount(amount: number, currency?: string) {
-  const code = String(currency || "NGN").toUpperCase();
-  const symbol =
-    code === "USD" ? "$" : code === "GBP" ? "£" : code === "EUR" ? "€" : code === "ZAR" ? "R" : "₦";
-  return `${symbol}${Math.round(amount).toLocaleString()}`;
+import { formatConvertedMoney } from "../../_lib/currency";
+
+function formatCurrencyAmount(amount: number, currency?: string, showBillingNote = false) {
+  return formatConvertedMoney(amount, currency || "NGN", undefined, {
+    showBillingNote,
+  }).display;
 }
 
 type PaymentMethodOption = {
