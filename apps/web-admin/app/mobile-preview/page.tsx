@@ -154,11 +154,12 @@ import {
   getMobileApiBase,
   getMobileSocketUrl,
 } from "./_lib/helpers";
-import { fetchLiveFxRates } from "./_lib/currency";
+import { fetchLiveFxRates, setActivePreferredCurrency } from "./_lib/currency";
 import { setActiveLanguage, useMobileI18n } from "./_lib/i18n";
 import { GroupPlayerAvatarItem } from "./_components/GroupPlayerAvatarItem";
 import { LuxuryClubCrest } from "./_components/LuxuryClubCrest";
 import { SplashScreen } from "./_components/SplashScreen";
+import { MobileAutoTranslator } from "./_components/MobileAutoTranslator";
 import {
   OnboardingScreen,
   ONBOARDING_SEEN_STORAGE_KEY,
@@ -2072,6 +2073,9 @@ export default function MobilePreviewPage() {
         } as any);
         if (me.preferredLanguage) {
           setActiveLanguage(me.preferredLanguage);
+        }
+        if (me.preferredCurrency) {
+          setActivePreferredCurrency(me.preferredCurrency);
         }
         // Hydrate persisted tournament bookmarks from PostgreSQL
         fetch(`${apiBase}/tournaments/bookmarks/my`, {
@@ -10982,7 +10986,9 @@ export default function MobilePreviewPage() {
             )}
 
             {/* SCREEN CONTENT VIEW */}
-            {renderScreenContent(effectiveScreen, index)}
+            <MobileAutoTranslator>
+              {renderScreenContent(effectiveScreen, index)}
+            </MobileAutoTranslator>
 
             {/* Bottom Navigation Handle (hidden in native Capacitor app) */}
             {!isNativeMobileApp && (

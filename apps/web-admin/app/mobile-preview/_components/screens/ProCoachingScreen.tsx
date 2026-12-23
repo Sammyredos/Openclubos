@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { formatConvertedMoney } from "../../_lib/currency";
+import { formatConvertedMoney, usePreferredCurrency } from "../../_lib/currency";
 import {
   AlertCircle,
   ArrowLeft,
@@ -367,6 +367,7 @@ function getNext30Dates() {
 }
 
 export function ProCoachingScreen({ ctx }: { ctx: any }) {
+  usePreferredCurrency();
   const {
     targetScreen,
     switchScreen,

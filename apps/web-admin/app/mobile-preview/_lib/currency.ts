@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import { SUPPORTED_CURRENCIES } from "./i18n";
 
 export interface FxRatesSnapshot {
@@ -29,6 +32,8 @@ const FX_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 let memorySnapshot: FxRatesSnapshot | null = null;
 let inflightFxPromise: Promise<FxRatesSnapshot> | null = null;
 const fxListeners = new Set<(snap: FxRatesSnapshot) => void>();
+let activeCurrencyCache: string | null = null;
+const currencyListeners = new Set<(code: string) => void>();
 
 export function getCurrencySymbol(code?: string | null): string {
   const upper = String(code || "NGN").trim().toUpperCase();
@@ -42,19 +47,88 @@ export function getCurrencySymbol(code?: string | null): string {
 }
 
 export function getActivePreferredCurrency(): string {
+  if (activeCurrencyCache) return activeCurrencyCache;
   if (typeof window === "undefined") return "NGN";
   try {
     const raw = localStorage.getItem("openclub_player_prefs_v1");
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed?.preferredCurrency) {
-        return String(parsed.preferredCurrency).trim().toUpperCase();
+        activeCurrencyCache = String(parsed.preferredCurrency).trim().toUpperCase();
+        return activeCurrencyCache;
       }
     }
   } catch {
     // ignore storage errors
   }
   return "NGN";
+}
+
+export function setActivePreferredCurrency(code?: string | null) {
+  const next = String(code || "NGN").trim().toUpperCase();
+  if (!next) return;
+  activeCurrencyCache = next;
+  currencyListeners.forEach((fn) => fn(next));
+}
+
+export function usePreferredCurrency() {
+  const [currency, setCurrency] = useState<string>(() => getActivePreferredCurrency());
+  const [fx, setFx] = useState<FxRatesSnapshot>(() => getCachedFxRates());
+
+  useEffect(() => {
+    setCurrency(getActivePreferredCurrency());
+    setFx(getCachedFxRates());
+    const onCur = (next: string) => setCurrency(next);
+    const onFx = (snap: FxRatesSnapshot) => setFx(snap);
+    currencyListeners.add(onCur);
+    fxListeners.add(onFx);
+    return () => {
+      currencyListeners.delete(onCur);
+      fxListeners.delete(onFx);
+    };
+  }, []);
+
+  const formatMoney = (
+    amount: number,
+    baseCurrency = "NGN",
+    options?: { showBillingNote?: boolean; prefixTilde?: boolean },
+  ) =>
+    formatConvertedMoney(amount, baseCurrency, currency, {
+      ...options,
+      ratesOverride: fx.rates,
+    }).display;
+
+  const formatFeeText = (
+    rawFee?: string | number | null,
+    baseCurrency = "NGN",
+    options?: { showBillingNote?: boolean; freeLabel?: string },
+  ) => {
+    if (rawFee === null || rawFee === undefined || rawFee === "") {
+      return options?.freeLabel ?? "Free";
+    }
+    if (typeof rawFee === "number") {
+      if (rawFee <= 0) return options?.freeLabel ?? "Free";
+      return formatMoney(rawFee, baseCurrency, options);
+    }
+    const trimmed = String(rawFee).trim();
+    if (!trimmed || /^free$/i.test(trimmed)) return options?.freeLabel ?? "Free";
+    // Detect embedded currency symbol if baseCurrency wasn't explicit
+    let detectedBase = baseCurrency || "NGN";
+    if (trimmed.includes("$") && !trimmed.includes("C$")) detectedBase = "USD";
+    else if (trimmed.includes("£")) detectedBase = "GBP";
+    else if (trimmed.includes("€")) detectedBase = "EUR";
+    else if (trimmed.includes("₦")) detectedBase = "NGN";
+
+    const numMatch = trimmed.match(/([\d,]+(?:\.\d+)?)\s*([kKmM])?/);
+    if (!numMatch) return trimmed;
+    let parsed = parseFloat(numMatch[1].replace(/,/g, ""));
+    if (!Number.isFinite(parsed) || parsed <= 0) return options?.freeLabel ?? "Free";
+    if (numMatch[2]?.toLowerCase() === "k") parsed *= 1000;
+    if (numMatch[2]?.toLowerCase() === "m") parsed *= 1_000_000;
+    return formatMoney(parsed, detectedBase, options);
+  };
+
+  return { currency, fx, formatMoney, formatFeeText };
 }
 
 export function getCachedFxRates(): FxRatesSnapshot {

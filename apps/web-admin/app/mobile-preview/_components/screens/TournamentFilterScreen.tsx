@@ -152,10 +152,12 @@ import { LuxuryClubCrest } from "../LuxuryClubCrest";
 import { SplashScreen } from "../SplashScreen";
 import { ScoringScreen } from "../ScoringScreen";
 import { SmartImage } from "@/components/ui/smart-image";
+import { usePreferredCurrency } from "../../_lib/currency";
 
 
 
 export function TournamentFilterScreen({ ctx }: { ctx: any }) {
+  const { formatMoney } = usePreferredCurrency();
   const {
     targetScreen,
     switchScreen,
@@ -527,7 +529,7 @@ export function TournamentFilterScreen({ ctx }: { ctx: any }) {
                         ENTRY FEE
                       </span>
                       <span className="text-xs font-bold text-[#1f6b4f]">
-                        ₦{filterFeeMin === 0 ? "0" : filterFeeMin >= 1000 ? `${(filterFeeMin / 1000).toFixed(0)}k` : filterFeeMin} – {filterFeeMax >= 250000 ? "₦250k+" : `₦${(filterFeeMax / 1000).toFixed(0)}k`}
+                        {filterFeeMin === 0 ? formatMoney(0, "NGN") : formatMoney(filterFeeMin, "NGN")} – {filterFeeMax >= 250000 ? `${formatMoney(250000, "NGN")}+` : formatMoney(filterFeeMax, "NGN")}
                       </span>
                     </div>
 

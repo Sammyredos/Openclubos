@@ -169,10 +169,12 @@ import {
   recordSpotlightImpression,
   type SpotlightAdItem,
 } from "@/lib/api/spotlight-ads";
+import { usePreferredCurrency } from "../../_lib/currency";
 
 
 
 export function HubScreen({ ctx }: { ctx: any }) {
+  usePreferredCurrency();
   const {
     targetScreen,
     showToast,

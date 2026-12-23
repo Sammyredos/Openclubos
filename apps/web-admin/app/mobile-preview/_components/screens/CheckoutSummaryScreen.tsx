@@ -41,7 +41,7 @@ import {
 import { nativeShare } from "../../_lib/helpers";
 import { buildReceiptPdfBlob, buildReceiptPngBlob, ReceiptExportData } from "../receiptExport";
 
-import { formatConvertedMoney } from "../../_lib/currency";
+import { formatConvertedMoney, usePreferredCurrency } from "../../_lib/currency";
 
 function formatCurrencyAmount(amount: number, currency?: string, showBillingNote = false) {
   return formatConvertedMoney(amount, currency || "NGN", undefined, {
@@ -124,6 +124,7 @@ const USSD_BANKS = [
 ];
 
 export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
+  usePreferredCurrency();
   const {
     targetScreen,
     selectedTournamentInfo,

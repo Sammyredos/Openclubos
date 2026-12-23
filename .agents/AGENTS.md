@@ -195,6 +195,19 @@ The native Android & iOS mobile app (`apps/mobile-capacitor/`) wraps `apps/web-a
 - **Responsive Narrow-Phone Layouts**: Every mobile card and form row MUST fit cleanly at `360px` width without horizontal overflow (`min-w-0`, `overflow-hidden`, stacked rows for dual time pickers).
 - **Keep Native Secrets Out of Git**: Keep `google-services.json`, `GoogleService-Info.plist`, `key.properties`, `*.jks`, `*.keystore`, and generated `apps/mobile-capacitor/{www,android,ios,node_modules}/` strictly ignored in `.gitignore`.
 
+## 12. Multi-Language (i18n) & Live Currency Conversion Standards (Now & Future)
+Whenever creating or editing ANY screen, card, modal, button, placeholder, or price inside `apps/web-admin/app/mobile-preview/`:
+- **5 Supported Languages (`en`, `fr`, `es`, `pt`, `ar`) + RTL**:
+  - Every new user-facing UI label, heading, subtitle, tab, button, filter chip, placeholder, status pill, empty state, and modal copy MUST be registered in `apps/web-admin/app/mobile-preview/_components/MobileAutoTranslator.tsx` (`RAW_PHRASES`) and/or `apps/web-admin/app/mobile-preview/_lib/i18n.ts` (`DICTIONARY`) across all 5 languages (`en`, `fr`, `es`, `pt`, `ar`).
+  - Never leave untranslated English-only UI copy in new mobile screens. Dynamic user data (player names, golf club names, tournament titles, chat messages) must remain untouched.
+  - Keep `<MobileAutoTranslator>` wrapped around `{renderScreenContent(...)}` in `apps/web-admin/app/mobile-preview/page.tsx` so switching language in **Profile → Language & Currency** updates all mounted screens instantaneously and flips `dir="rtl"` for Arabic (`ar`).
+  - Keep the 5 bottom navigation labels concise and exact: `Home` · `Discover` · `Play Golf` · `Booking` · `Profile` (and their short equivalents in `fr`, `es`, `pt`, `ar`).
+- **Reactive Multi-Currency Conversion**:
+  - Never hardcode `₦` or raw `entryFee` strings in mobile UI components. Always subscribe to `usePreferredCurrency()` from `apps/web-admin/app/mobile-preview/_lib/currency.ts` and format every entry fee, purse, lesson price, plan price, wallet balance, and filter range through `formatMoney(...)`, `formatFeeText(...)`, or `formatCompactFee(...)`.
+  - Checkout screens MUST always show the exact organizer billing currency alongside any converted estimate (e.g., `~\$32 (Billed as ₦50,000)`), and Paystack/Flutterwave charges MUST always submit the exact organizer base currency amount.
+  - Both `preferredLanguage` and `preferredCurrency` are persisted on `User` in PostgreSQL (`PATCH /members/me`, hydrated via `/auth/me`) so they survive device loss and restore automatically on sign-in.
+
+
 
 
 

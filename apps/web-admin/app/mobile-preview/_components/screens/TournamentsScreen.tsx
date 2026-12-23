@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
-import { formatConvertedMoney } from "../../_lib/currency";
+import { formatConvertedMoney, usePreferredCurrency } from "../../_lib/currency";
 import { useSearchParams } from "next/navigation";
 import { formatHandicap, formatPlayerName, formatRegistrationCode, isAmateurOnlyTournament, normalizeTournamentDivisions } from "@/lib/utils";
 import {
@@ -162,6 +162,7 @@ import { ScoringScreen } from "../ScoringScreen";
 
 
 export function TournamentsScreen({ ctx }: { ctx: any }) {
+  const { formatMoney } = usePreferredCurrency();
   const {
     targetScreen,
     phoneIdx,
@@ -1507,6 +1508,14 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                       <div className="grid grid-cols-2 gap-2">
                         {["All", "Free", "Under ₦100,000", "₦100,000+"].map((fee) => {
                           const active = tournamentFeeFilter === fee;
+                          const feeChipLabel =
+                            fee === "All"
+                              ? "All Fees"
+                              : fee === "Under ₦100,000"
+                                ? `Under ${formatMoney(100000, "NGN")}`
+                                : fee === "₦100,000+"
+                                  ? `${formatMoney(100000, "NGN")}+`
+                                  : fee;
                           return (
                             <button
                               key={fee}
@@ -1517,7 +1526,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                 : "bg-[#fffdf7] text-[#0f3d2e]/80 border-[#0f3d2e]/12 hover:bg-white hover:border-[#0f3d2e]/25"
                                 }`}
                             >
-                              {fee === "All" ? "All Fees" : fee}
+                              {feeChipLabel}
                             </button>
                           );
                         })}

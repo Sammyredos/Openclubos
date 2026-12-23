@@ -5,8 +5,10 @@ import { ArrowLeft, Calendar, MapPin, ChevronRight } from "lucide-react";
 import { BookmarkIcon as SolidBookmark, TrophyIcon as SolidTrophy } from "@heroicons/react/24/solid";
 import { SmartImage } from "@/components/ui/smart-image";
 import { formatCompactFee } from "../../_lib/helpers";
+import { usePreferredCurrency } from "../../_lib/currency";
 
 export function SavedTournamentsScreen({ ctx }: { ctx: any }) {
+  usePreferredCurrency();
   const {
     targetScreen,
     goBack,

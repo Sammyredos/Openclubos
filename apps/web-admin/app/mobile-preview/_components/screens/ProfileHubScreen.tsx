@@ -39,6 +39,7 @@ import {
   setActiveLanguage,
   useMobileI18n,
 } from "../../_lib/i18n";
+import { setActivePreferredCurrency } from "../../_lib/currency";
 
 export const PLAYER_PREFS_STORAGE_KEY = "openclub_player_prefs_v1";
 
@@ -186,10 +187,16 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
       if (merged.preferredLanguage) {
         setActiveLanguage(merged.preferredLanguage);
       }
+      if (merged.preferredCurrency) {
+        setActivePreferredCurrency(merged.preferredCurrency);
+      }
     } else {
       setPrefs(local);
       if (local.preferredLanguage) {
         setActiveLanguage(local.preferredLanguage);
+      }
+      if (local.preferredCurrency) {
+        setActivePreferredCurrency(local.preferredCurrency);
       }
     }
   }, [targetScreen, authenticatedPlayer]);
@@ -278,6 +285,9 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
     const prevSnapshot = prefs;
     if (patch.preferredLanguage !== undefined) {
       setActiveLanguage(patch.preferredLanguage);
+    }
+    if (patch.preferredCurrency !== undefined) {
+      setActivePreferredCurrency(patch.preferredCurrency);
     }
     setPrefs((prev) => {
       const next = { ...prev, ...patch };

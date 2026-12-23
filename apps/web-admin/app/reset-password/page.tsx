@@ -111,7 +111,7 @@ function ResetPasswordPageInner() {
     }
   }
 
-  if (isValidating || isPlayerAccount) {
+  if (isValidating) {
     return (
       <div className="min-h-screen w-full flex items-center justify-center bg-zinc-50 font-sans text-zinc-900">
         <div className="w-full max-w-[1440px] mx-auto flex justify-center relative">
@@ -163,14 +163,24 @@ function ResetPasswordPageInner() {
 
                 <h2 className="text-[24px] font-semibold text-[#0F172A] mb-3">Password Reset!</h2>
                 <p className="text-[#64748B] text-[15px] font-normal mb-8 leading-relaxed">
-                  Your password has been changed successfully. You can now log in with your new password.
+                  {isPlayerAccount
+                    ? "Your password has been changed successfully. You can now return to the Openclub Golf mobile app and sign in with your new password."
+                    : "Your password has been changed successfully. You can now log in with your new password."}
                 </p>
 
-                <Link href="/login" className="w-full no-underline">
-                  <button className="w-full h-12 bg-[#009A60] text-white rounded-xl px-6 flex items-center justify-center font-medium text-[14px] transition-all hover:bg-[#008754] active:scale-[0.98]">
-                    Continue to Sign In
-                  </button>
-                </Link>
+                {isPlayerAccount ? (
+                  <a href="openclub://login" className="w-full no-underline">
+                    <button className="w-full h-12 bg-[#009A60] text-white rounded-xl px-6 flex items-center justify-center font-medium text-[14px] transition-all hover:bg-[#008754] active:scale-[0.98] cursor-pointer">
+                      Open Openclub Golf App
+                    </button>
+                  </a>
+                ) : (
+                  <Link href="/login" className="w-full no-underline">
+                    <button className="w-full h-12 bg-[#009A60] text-white rounded-xl px-6 flex items-center justify-center font-medium text-[14px] transition-all hover:bg-[#008754] active:scale-[0.98] cursor-pointer">
+                      Continue to Sign In
+                    </button>
+                  </Link>
+                )}
               </div>
             ) : pageState === "error" ? (
               <div className="flex flex-col items-center text-center">

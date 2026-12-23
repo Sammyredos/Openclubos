@@ -294,23 +294,31 @@ export function getUserNameSlug(player?: Partial<AuthenticatedPlayer> | { id?: s
 /**
  * Compact fee formatter obeying lowercase k/m/b rules: "₦150k", "₦45.9k", "Free"
  */
+import { convertCurrencyAmount, getCurrencySymbol } from "./currency";
+
 export function formatCompactFee(amount?: number | string, currency: string = "NGN"): string {
   const num = typeof amount === "number" ? amount : parseInt(String(amount || "0").replace(/[^0-9]/g, ""), 10);
   if (!num || num === 0) return "Free";
-  const symbol = currency === "USD" ? "$" : currency === "GBP" ? "£" : currency === "EUR" ? "€" : "₦";
-  if (num >= 1_000_000_000) {
-    const val = (num / 1_000_000_000).toFixed(1).replace(/\.0$/, "");
-    return `${symbol}${val}b`;
+  const conv = convertCurrencyAmount(num, currency || "NGN");
+  const targetNum = conv.amount;
+  const symbol = getCurrencySymbol(conv.to);
+  const prefix = conv.converted ? "~" : "";
+  if (targetNum >= 1_000_000_000) {
+    const val = (targetNum / 1_000_000_000).toFixed(1).replace(/\.0$/, "");
+    return `${prefix}${symbol}${val}b`;
   }
-  if (num >= 1_000_000) {
-    const val = (num / 1_000_000).toFixed(1).replace(/\.0$/, "");
-    return `${symbol}${val}m`;
+  if (targetNum >= 1_000_000) {
+    const val = (targetNum / 1_000_000).toFixed(1).replace(/\.0$/, "");
+    return `${prefix}${symbol}${val}m`;
   }
-  if (num >= 1_000) {
-    const val = (num / 1_000).toFixed(num % 1000 === 0 ? 0 : 1).replace(/\.0$/, "");
-    return `${symbol}${val}k`;
+  if (targetNum >= 1_000) {
+    const val = (targetNum / 1_000).toFixed(targetNum % 1000 === 0 ? 0 : 1).replace(/\.0$/, "");
+    return `${prefix}${symbol}${val}k`;
   }
-  return `${symbol}${num.toLocaleString("en-US")}`;
+  if (conv.converted && conv.to !== "NGN" && conv.to !== "KES" && targetNum < 100) {
+    return `${prefix}${symbol}${targetNum.toFixed(2).replace(/\.00$/, "")}`;
+  }
+  return `${prefix}${symbol}${Math.round(targetNum).toLocaleString("en-US")}`;
 }
 
 /**

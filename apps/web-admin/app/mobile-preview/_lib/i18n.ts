@@ -76,9 +76,9 @@ const DICTIONARY: Record<SupportedLanguageCode, Record<string, string>> = {
   en: {
     // Bottom Nav
     "nav.home": "Home",
-    "nav.tournaments": "Tournaments",
+    "nav.tournaments": "Discover",
     "nav.play": "Play Golf",
-    "nav.coaching": "Book a Pro",
+    "nav.coaching": "Booking",
     "nav.profile": "Profile",
     // Auth
     "auth.welcomeBack": "Welcome back",
@@ -119,9 +119,9 @@ const DICTIONARY: Record<SupportedLanguageCode, Record<string, string>> = {
   },
   fr: {
     "nav.home": "Accueil",
-    "nav.tournaments": "Tournois",
+    "nav.tournaments": "Découvrir",
     "nav.play": "Jouer",
-    "nav.coaching": "Coaching",
+    "nav.coaching": "Réserver",
     "nav.profile": "Profil",
     "auth.welcomeBack": "Bon retour",
     "auth.signInSub": "Connectez-vous pour voir vos tournois et scores.",
@@ -159,9 +159,9 @@ const DICTIONARY: Record<SupportedLanguageCode, Record<string, string>> = {
   },
   es: {
     "nav.home": "Inicio",
-    "nav.tournaments": "Torneos",
+    "nav.tournaments": "Explorar",
     "nav.play": "Jugar",
-    "nav.coaching": "Clases Pro",
+    "nav.coaching": "Reservas",
     "nav.profile": "Perfil",
     "auth.welcomeBack": "Bienvenido de nuevo",
     "auth.signInSub": "Inicia sesión para ver tus torneos y tarjetas.",
@@ -199,9 +199,9 @@ const DICTIONARY: Record<SupportedLanguageCode, Record<string, string>> = {
   },
   pt: {
     "nav.home": "Início",
-    "nav.tournaments": "Torneios",
+    "nav.tournaments": "Explorar",
     "nav.play": "Jogar",
-    "nav.coaching": "Aulas Pro",
+    "nav.coaching": "Reservas",
     "nav.profile": "Perfil",
     "auth.welcomeBack": "Bem-vindo de volta",
     "auth.signInSub": "Entre para ver seus torneios e pontuações.",
@@ -239,9 +239,9 @@ const DICTIONARY: Record<SupportedLanguageCode, Record<string, string>> = {
   },
   ar: {
     "nav.home": "الرئيسية",
-    "nav.tournaments": "البطولات",
+    "nav.tournaments": "استكشف",
     "nav.play": "العب",
-    "nav.coaching": "التدريب",
+    "nav.coaching": "الحجوزات",
     "nav.profile": "الملف",
     "auth.welcomeBack": "مرحباً بعودتك",
     "auth.signInSub": "سجّل الدخول لعرض بطولاتك ونتائجك.",

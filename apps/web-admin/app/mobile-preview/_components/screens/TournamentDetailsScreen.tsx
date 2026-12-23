@@ -164,10 +164,12 @@ import { CountryFlag, resolvePlayerCountryIso } from "../CountryFlag";
 import { SmartImage } from "@/components/ui/smart-image";
 import { SplashScreen } from "../SplashScreen";
 import { ScoringScreen } from "../ScoringScreen";
+import { usePreferredCurrency } from "../../_lib/currency";
 
 
 
 export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
+  const { formatFeeText } = usePreferredCurrency();
   const {
     targetScreen,
     showToast,
@@ -1213,7 +1215,10 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                         <div className="flex items-center justify-between gap-3 border-t border-[#0f3d2e]/12 pt-3">
                           <span className="font-medium text-[#0f3d2e]/75">Entry Fee</span>
                           <span className="font-serif text-[19px] font-bold text-[#1f6b4f]">
-                            {paymentSheetTournament.entryFee}
+                            {formatFeeText(
+                              paymentSheetTournament.rawFee ?? paymentSheetTournament.entryFee,
+                              paymentSheetTournament.currency || "NGN",
+                            )}
                           </span>
                         </div>
                       </div>
@@ -1226,7 +1231,10 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                         <span>
                           {isRegisteringTournament
                             ? "Processing..."
-                            : `Proceed & Register (${paymentSheetTournament.entryFee})`}
+                            : `Proceed & Register (${formatFeeText(
+                                paymentSheetTournament.rawFee ?? paymentSheetTournament.entryFee,
+                                paymentSheetTournament.currency || "NGN",
+                              )})`}
                         </span>
                         {!isRegisteringTournament && <ArrowRight className="w-4 h-4 stroke-[2.5]" />}
                       </button>
