@@ -1912,8 +1912,18 @@ export default function MobilePreviewPage() {
   };
 
   // Register native Capacitor Android custom-sound notification channel ('friend_tee_off') & sync device token
+  // IMPORTANT: Strictly gated behind NEXT_PUBLIC_ENABLE_NATIVE_PUSH === "true" because calling
+  // PushNotifications.register() on Android without google-services.json throws an uncaught native
+  // IllegalStateException ("Default FirebaseApp is not initialized") and crash-loops the APK.
   useEffect(() => {
-    if (!isNativeMobileApp || !authenticatedPlayer?.id || typeof window === "undefined") return;
+    if (
+      process.env.NEXT_PUBLIC_ENABLE_NATIVE_PUSH !== "true" ||
+      !isNativeMobileApp ||
+      !authenticatedPlayer?.id ||
+      typeof window === "undefined"
+    ) {
+      return;
+    }
     const capPush = (window as any)?.Capacitor?.Plugins?.PushNotifications;
     if (!capPush) return;
 
