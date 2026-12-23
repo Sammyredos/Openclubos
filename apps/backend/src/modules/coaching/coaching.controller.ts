@@ -241,7 +241,7 @@ export class CoachingController {
   @Post('pro/plan')
   subscribeProPlan(
     @Req() req: any,
-    @Body() body: { planType: 'MONTHLY' | 'YEARLY' },
+    @Body() body: { planType: 'MONTHLY' | 'MID_YEARLY' | 'YEARLY' },
   ) {
     return this.coachingService.subscribeProPlan(req.user.id, body?.planType || 'MONTHLY');
   }
@@ -250,7 +250,7 @@ export class CoachingController {
   @Post('pro/plan/initialize')
   initializeProPlanPayment(
     @Req() req: any,
-    @Body() body: { planType: 'MONTHLY' | 'YEARLY' },
+    @Body() body: { planType: 'MONTHLY' | 'MID_YEARLY' | 'YEARLY' },
   ) {
     return this.coachingService.initializeProPlanPayment(req.user.id, body?.planType || 'MONTHLY');
   }
@@ -455,6 +455,7 @@ export class CoachingController {
     body: {
       platformFeePercent?: number;
       monthlyPlanPrice?: number;
+      midYearlyPlanPrice?: number;
       yearlyPlanPrice?: number;
       flatBookingFee?: number;
       rescheduleCutoffHours?: number;

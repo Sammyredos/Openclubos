@@ -45,6 +45,7 @@ import { formatHandicap } from "@/lib/utils";
 import { ConventionalCalendarModal } from "../ConventionalCalendarModal";
 import { SmartImage, resolveMediaUrl } from "@/components/ui/smart-image";
 import { getTwoInitials } from "../../_lib/helpers";
+import { SUPPORTED_CURRENCIES, SUPPORTED_LANGUAGES, normalizeLanguageCode } from "../../_lib/i18n";
 import type { PlayerPreferences } from "./ProfileHubScreen";
 
 export type ProfileSubPageId =
@@ -155,6 +156,8 @@ export function ProfileSubPages({
   const [draftFormat, setDraftFormat] = useState<"Stroke Play" | "Stableford">(prefs.favouriteFormat);
   const [draftHoles, setDraftHoles] = useState<"FULL_18" | "FRONT_9" | "BACK_9">(prefs.defaultHolesMode || "FULL_18");
   const [draftUnit, setDraftUnit] = useState<"YARDS" | "METRES">(prefs.distanceUnit || "YARDS");
+  const [draftCurrency, setDraftCurrency] = useState<string>(prefs.preferredCurrency || "NGN");
+  const [draftLanguage, setDraftLanguage] = useState<string>(normalizeLanguageCode(prefs.preferredLanguage));
 
   // Screen 4: Password & Security state
   const [currentPassword, setCurrentPassword] = useState("");
@@ -297,6 +300,8 @@ export function ProfileSubPages({
       setDraftFormat(prefs.favouriteFormat || "Stroke Play");
       setDraftHoles(prefs.defaultHolesMode || "FULL_18");
       setDraftUnit(prefs.distanceUnit || "YARDS");
+      setDraftCurrency(prefs.preferredCurrency || "NGN");
+      setDraftLanguage(normalizeLanguageCode(prefs.preferredLanguage));
     } else if (activeSubPage === "password-security") {
       setCurrentPassword("");
       setNewPassword("");
@@ -1225,9 +1230,45 @@ export function ProfileSubPages({
               </div>
             </div>
 
+            {/* Preferred Currency */}
+            <div>
+              <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-2">
+                PREFERRED CURRENCY
+              </label>
+              <select
+                value={draftCurrency}
+                onChange={(e) => setDraftCurrency(e.target.value)}
+                className="w-full h-11 rounded-[14px] bg-[#F2EFE7] border border-transparent focus:bg-white focus:border-[#0F3D2E] px-3.5 text-[13.5px] font-medium text-[#0F3D2E] focus:outline-hidden"
+              >
+                {SUPPORTED_CURRENCIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.symbol} · {c.code} — {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* App Language */}
+            <div>
+              <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-2">
+                APP LANGUAGE
+              </label>
+              <select
+                value={draftLanguage}
+                onChange={(e) => setDraftLanguage(e.target.value)}
+                className="w-full h-11 rounded-[14px] bg-[#F2EFE7] border border-transparent focus:bg-white focus:border-[#0F3D2E] px-3.5 text-[13.5px] font-medium text-[#0F3D2E] focus:outline-hidden"
+              >
+                {SUPPORTED_LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.nativeName} ({l.name})
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="flex items-start gap-2 pt-1 text-[12px] text-[#6E756F]">
               <InformationCircleIcon className="w-4 h-4 text-[#1B6B46] shrink-0 mt-0.5" />
-              <span>Used to pre-fill Play Golf rounds and displayed on your Public Player Profile.</span>
+              <span>Synced to your account so your currency, language, and golf preferences stay intact across devices.</span>
             </div>
           </section>
         </div>
@@ -1243,10 +1284,12 @@ export function ProfileSubPages({
                   favouriteFormat: draftFormat,
                   defaultHolesMode: draftHoles,
                   distanceUnit: draftUnit,
+                  preferredCurrency: draftCurrency,
+                  preferredLanguage: draftLanguage,
                 },
                 true,
               );
-              showToast?.("Playing preferences saved to your account.", "success", "SAVED");
+              showToast?.("Preferences saved and synced to your account.", "success", "SAVED");
               onClose();
             }}
             className="w-full h-[52px] rounded-full bg-[#0F3D27] hover:bg-[#164830] text-white text-[15px] font-bold cursor-pointer active:scale-[0.98] transition-all disabled:opacity-60"
@@ -2177,7 +2220,7 @@ export function ProfileSubPages({
           application: created,
         });
         showToast?.(
-          "Application & documents sent to Openclub Golf Super Admin for verification.",
+          "Application & documents submitted for Openclub Golf verification.",
           "success",
           "APPLICATION SENT",
         );
@@ -2236,7 +2279,7 @@ export function ProfileSubPages({
                   Coaching Mode Is Active
                 </h2>
                 <p className="text-[13px] text-white/75 mt-1.5 leading-relaxed">
-                  Your account has been approved by Openclub Golf Super Admin. Open Coaching Studio to manage lessons, availability, and payouts.
+                  Your Pro Coaching account has been verified and approved. Open Coaching Studio to manage lessons, availability, and payouts.
                 </p>
               </div>
               <button
@@ -2257,13 +2300,13 @@ export function ProfileSubPages({
               </div>
               <div>
                 <span className="font-sans text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1B6B46] block">
-                  SUPER ADMIN REVIEW
+                  UNDER VERIFICATION
                 </span>
                 <h2 className="font-serif text-[22px] font-bold text-[#0F3D27] leading-tight mt-1">
                   Application Under Review
                 </h2>
                 <p className="text-[13px] text-[#6E756F] mt-1.5 leading-relaxed">
-                  Your Pro Coaching application and verification documents have been submitted to the Openclub Golf Super Admin team. You&apos;ll receive a notification once verified.
+                  Your Pro Coaching application and verification documents are under review by the Openclub Golf verification team. You&apos;ll receive a notification once verified.
                 </p>
               </div>
               <div className="rounded-[16px] bg-[#F4F2EC] p-4 space-y-2 text-[13px]">
@@ -2293,7 +2336,7 @@ export function ProfileSubPages({
                   Become a Verified Club Pro
                 </h2>
                 <p className="text-[12.5px] text-white/75 leading-relaxed">
-                  Submit your club affiliation and official credentials for Openclub Golf Super Admin verification.
+                  Submit your club affiliation and official credentials for Openclub Golf verification.
                 </p>
                 {!isProAccount && (
                   <p className="text-[12px] text-[#C3F452] font-medium leading-relaxed pt-0.5">
@@ -2349,12 +2392,12 @@ export function ProfileSubPages({
                     className="w-full min-h-[48px] rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3 py-2 flex items-center justify-between gap-2.5 text-left cursor-pointer focus:outline-none focus:border-[#0F3D27]"
                   >
                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                      <div className="w-8 h-8 rounded-full bg-white border border-[#0F3D27]/12 overflow-hidden flex items-center justify-center shrink-0">
+                      <div className="w-8 h-8 rounded-full bg-white border border-[#0F3D27]/12 overflow-hidden flex items-center justify-center shrink-0 p-1">
                         {selectedClubObj?.logo ? (
                           <SmartImage
                             src={selectedClubObj.logo}
                             alt={selectedClubObj.name}
-                            className="w-full h-full object-cover"
+                            className="w-full h-full object-contain"
                             fallback={
                               <span className="text-[11px] font-bold text-[#0F3D27]">
                                 {getTwoInitials(selectedClubObj.name)}
@@ -2413,12 +2456,12 @@ export function ProfileSubPages({
                                 className={`w-full px-3.5 py-2.5 flex items-center gap-3 text-left cursor-pointer transition-colors ${selected ? "bg-[#E7F2D7]/60" : "hover:bg-[#F4F2EC]/60"
                                   }`}
                               >
-                                <div className="w-9 h-9 rounded-full bg-white border border-[#0F3D27]/12 overflow-hidden flex items-center justify-center shrink-0">
+                                <div className="w-9 h-9 rounded-full bg-white border border-[#0F3D27]/12 overflow-hidden flex items-center justify-center shrink-0 p-1">
                                   {club.logo ? (
                                     <SmartImage
                                       src={club.logo}
                                       alt={club.name}
-                                      className="w-full h-full object-cover"
+                                      className="w-full h-full object-contain"
                                       fallback={
                                         <span className="text-[11px] font-bold text-[#0F3D27]">
                                           {getTwoInitials(club.name)}
@@ -2511,7 +2554,7 @@ export function ProfileSubPages({
                     rows={3}
                     value={appBio}
                     onChange={(e) => setAppBio(e.target.value)}
-                    placeholder="Tell players and Super Admin about your coaching philosophy, tournament experience, and teaching focus..."
+                    placeholder="Tell players about your coaching philosophy, tournament experience, and teaching focus..."
                     className="w-full rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3.5 py-2.5 text-[14px] text-[#103725] focus:outline-none focus:border-[#0F3D27] resize-none"
                   />
                 </div>
@@ -2546,7 +2589,7 @@ export function ProfileSubPages({
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="text-[13px] font-bold text-[#0F3D27] truncate">{idDocName || "ID Uploaded"}</p>
-                        <p className="text-[11px] text-[#1B6B46] font-medium">Ready for Super Admin review</p>
+                        <p className="text-[11px] text-[#1B6B46] font-medium">Ready for verification</p>
                       </div>
                       <button
                         type="button"
@@ -2596,7 +2639,7 @@ export function ProfileSubPages({
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="text-[13px] font-bold text-[#0F3D27] truncate">{certDocName || "Certificate Uploaded"}</p>
-                        <p className="text-[11px] text-[#1B6B46] font-medium">Ready for Super Admin review</p>
+                        <p className="text-[11px] text-[#1B6B46] font-medium">Ready for verification</p>
                       </div>
                       <button
                         type="button"

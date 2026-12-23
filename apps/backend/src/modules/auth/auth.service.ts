@@ -1868,6 +1868,8 @@ export class AuthService implements OnModuleInit {
         favouriteFormat: true,
         defaultHolesMode: true,
         distanceUnit: true,
+        preferredCurrency: true,
+        preferredLanguage: true,
         liveScorecardVisibility: true,
         allowFriendRequests: true,
         showHandicapOnProfile: true,

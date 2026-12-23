@@ -1,3 +1,5 @@
+"use client";
+
 import React from "react";
 
 interface SplashScreenProps {
@@ -5,106 +7,67 @@ interface SplashScreenProps {
 }
 
 export const SplashScreen: React.FC<SplashScreenProps> = ({ splashProgress }) => {
+  const clampedProgress = Math.max(12, Math.min(100, splashProgress || 12));
+
   return (
-    <div className="flex-1 relative flex flex-col justify-between overflow-hidden select-none bg-gradient-to-b from-[#FFFFFF] via-[#F3FAF6] to-[#E2F4EA]">
-      {/* Ambient soft glowing aura and bokeh blooms over green gradient */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-[38%] left-1/2 -translate-x-1/2 -translate-y-1/2 w-[280px] h-[280px] rounded-full bg-[#0f3d2e]/[0.05] blur-3xl pointer-events-none" />
-        <div className="absolute top-[45%] -left-12 w-[220px] h-[220px] rounded-full bg-[#0f3d2e]/[0.035] blur-2xl pointer-events-none" />
-        <div className="absolute bottom-[20%] -right-12 w-[240px] h-[240px] rounded-full bg-[#0f3d2e]/[0.045] blur-2xl pointer-events-none" />
-      </div>
+    <div
+      className="flex-1 relative flex flex-col justify-between overflow-hidden select-none"
+      style={{
+        background: "linear-gradient(180deg, #17593A 0%, #0D3B26 52%, #082417 100%)",
+      }}
+    >
+      {/* Subtle radial lime glow behind lower fairway hill */}
+      <div
+        className="absolute inset-x-0 bottom-0 h-[42%] pointer-events-none"
+        style={{
+          background:
+            "radial-gradient(ellipse 75% 55% at 50% 82%, rgba(184, 240, 96, 0.14) 0%, rgba(184, 240, 96, 0) 72%)",
+        }}
+      />
+
+      {/* Curved fairway hill silhouette arc across lower ~20% */}
+      <svg
+        viewBox="0 0 375 180"
+        preserveAspectRatio="none"
+        className="absolute inset-x-0 bottom-0 w-full h-[22%] pointer-events-none"
+        aria-hidden="true"
+      >
+        <path
+          d="M0,78 Q187.5,-10 375,78 L375,180 L0,180 Z"
+          fill="rgba(255, 255, 255, 0.045)"
+        />
+      </svg>
 
       {/* Top Spacer */}
-      <div className="pt-16 shrink-0" />
+      <div className="pt-14 shrink-0" />
 
-      {/* Center Brand Identity Section */}
-      <div className="relative z-10 flex flex-col items-center justify-center px-6 text-center my-auto">
-        {/* Squircle Emblem with soft organic outer ring */}
-        <div className="relative mb-7">
-          {/* Soft organic outer contour ring */}
-          <div className="absolute -inset-3 rounded-[44px] border border-[#A7DEC0]/55 rotate-[5deg] pointer-events-none" />
+      {/* Center Brand Identity — Dead-Center Transparent Mobile App Logo */}
+      <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 text-center">
+        <img
+          src="/images/brand/openclub-golf-mobile-logo.png"
+          alt="Openclub Golf"
+          loading="eager"
+          decoding="async"
+          className="w-[184px] h-[184px] mx-auto object-contain bg-transparent drop-shadow-[0_12px_28px_rgba(8,36,23,0.45)]"
+        />
 
-          {/* Squircle Container */}
-          <div className="relative w-[124px] h-[124px] rounded-[34px] bg-[#0f3d2e] shadow-[0_16px_40px_rgba(0,154,96,0.22)] flex items-center justify-center">
-            {/* Stylized Golf Ball on Tee Vector Icon */}
-            <svg viewBox="0 0 100 100" className="w-[68px] h-[68px]" fill="none">
-              {/* Golf Ball (Pure White Circle) */}
-              <circle cx="50" cy="40" r="17" fill="white" />
-
-              {/* Dimple Accents (3 crescent curves on the right half) */}
-              <path
-                d="M54 33 C56.5 34.5 56.5 37.5 54 39"
-                stroke="#009A60"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-              <path
-                d="M58 39 C60.5 40.5 60.5 43.5 58 45"
-                stroke="#009A60"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-              <path
-                d="M52 44 C54.5 45.5 54.5 48 52 49"
-                stroke="#009A60"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-
-              {/* Golf Tee */}
-              <path
-                d="M43 57 C45 59 47.5 60 50 60 C52.5 60 55 59 57 57 Z"
-                fill="white"
-              />
-              <rect x="42" y="56" width="16" height="2.5" rx="1.2" fill="white" />
-              <path
-                d="M47.5 58.5 L47.5 66.5 H44.5 V68.5 H47.5 L48 76 C48.5 77 51.5 77 52 76 L52.5 68.5 H55.5 V66.5 H52.5 L52.5 58.5 Z"
-                fill="white"
-              />
-            </svg>
-          </div>
-        </div>
-
-        {/* Main Brand Title */}
-        <h1 className="text-[29px] font-bold tracking-tight text-[#0f3d2e] leading-none mb-3">
-          OPENCLUB<span className="text-[#1f6b4f]">OS</span>
-        </h1>
-
-        {/* Sub-tagline: — EVOLUTION OF GOLF — */}
-        <div className="flex items-center justify-center gap-3">
-          <div className="h-[1px] w-12 bg-[#A7DEC0]/80" />
-          <p className="text-[10.5px] font-bold tracking-[0.28em] text-[#52796F] uppercase">
-            EVOLUTION OF GOLF
-          </p>
-          <div className="h-[1px] w-12 bg-[#A7DEC0]/80" />
-        </div>
+        {/* Tagline */}
+        <p className="text-[13px] font-normal text-white/80 mt-4 tracking-[0.01em] text-center">
+          Your club. Your game. Live.
+        </p>
       </div>
 
-      {/* Lower Section: Centralized System Load Bar & Precision Tagline & 3 Loading Dots */}
-      <div className="relative z-10 flex flex-col items-center pb-8 shrink-0">
-        <p className="text-[10.5px] font-bold tracking-[0.2em] text-[#7E9892] uppercase mb-2.5">
-          SYSTEM LOAD
-        </p>
-
-        {/* Centralized 2-Second Smooth Progress Bar */}
-        <div className="w-[220px] h-[2.5px] bg-[#CCEBD8] rounded-full overflow-hidden mb-8 shadow-2xs">
+      {/* Bottom Progress Bar & Version */}
+      <div className="relative z-10 flex flex-col items-center pb-10 shrink-0">
+        <div className="w-[152px] h-[3px] rounded-full bg-white/18 overflow-hidden">
           <div
-            className="h-full bg-[#0f3d2e] rounded-full transition-all ease-linear"
-            style={{ width: `${splashProgress}%` }}
+            className="h-full rounded-full bg-[#B8F060] transition-all duration-75 ease-linear"
+            style={{ width: `${clampedProgress}%` }}
           />
         </div>
-
-        {/* Precision Management for the Modern Golfers */}
-        <p className="text-[9.5px] font-bold tracking-[0.22em] text-[#7E9892] uppercase mb-2.5 text-center px-4 max-w-[340px]">
-          PRECISION MANAGEMENT FOR THE MODERN GOLFERS
+        <p className="text-[11px] font-medium text-white/45 mt-3.5 tracking-wide">
+          v1.0
         </p>
-
-        {/* 3 Animated Loading State Dots */}
-        <div className="flex items-center justify-center gap-1.5 pb-2">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#0f3d2e] animate-bounce [animation-delay:-0.3s]" />
-          <span className="w-1.5 h-1.5 rounded-full bg-[#0f3d2e] animate-bounce [animation-delay:-0.15s]" />
-          <span className="w-1.5 h-1.5 rounded-full bg-[#0f3d2e] animate-bounce" />
-        </div>
       </div>
     </div>
   );

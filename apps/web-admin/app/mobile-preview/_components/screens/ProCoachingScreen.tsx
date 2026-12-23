@@ -508,10 +508,10 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
   const [svcSessionCount, setSvcSessionCount] = useState("1");
   const [svcPrice, setSvcPrice] = useState("45,000");
   const [svcPaymentMode, setSvcPaymentMode] = useState<"ADVANCE" | "ONSITE">("ADVANCE");
-  const [subscribingPlan, setSubscribingPlan] = useState<"MONTHLY" | "YEARLY" | null>(null);
-  const [selectedPlanChoice, setSelectedPlanChoice] = useState<"MONTHLY" | "YEARLY">("YEARLY");
+  const [subscribingPlan, setSubscribingPlan] = useState<"MONTHLY" | "MID_YEARLY" | "YEARLY" | null>(null);
+  const [selectedPlanChoice, setSelectedPlanChoice] = useState<"MONTHLY" | "MID_YEARLY" | "YEARLY">("YEARLY");
   const [planCheckout, setPlanCheckout] = useState<{
-    planType: "MONTHLY" | "YEARLY";
+    planType: "MONTHLY" | "MID_YEARLY" | "YEARLY";
     amount: number;
     paymentReference: string;
     paystackAuthorizationUrl: string | null;
@@ -1312,7 +1312,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         },
         token,
       );
-      showToast?.("Payout request submitted for Super Admin review", "success", "REQUEST SENT");
+      showToast?.("Payout request submitted for processing", "success", "REQUEST SENT");
       setShowPayoutModal(false);
       setPayoutAmount("");
       setPayoutIdempotencyKey("");
@@ -2652,11 +2652,11 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                   </h2>
                   {proProfile.club && (
                     <div className="flex items-center gap-1.5 mt-1 text-[12px] text-white/75">
-                      <span className="w-4 h-4 rounded-full bg-white text-[#0f3d2e] text-[8px] font-bold grid place-items-center overflow-hidden shrink-0">
+                      <span className="w-4 h-4 rounded-full bg-white text-[#0f3d2e] text-[8px] font-bold grid place-items-center overflow-hidden shrink-0 p-0.5">
                         <SmartImage
                           src={proProfile.club.logo || undefined}
                           alt={proProfile.club.name}
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-contain"
                           fallback={<span>{getTwoInitials(proProfile.club.name)}</span>}
                         />
                       </span>
@@ -3943,7 +3943,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
       ? proDashboard.bookings
       : [];
 
-    const activePlan = proDashboard?.pro?.proPlanType as "MONTHLY" | "YEARLY" | null;
+    const activePlan = proDashboard?.pro?.proPlanType as "MONTHLY" | "MID_YEARLY" | "YEARLY" | null;
     const hasActivePlan = Boolean(proDashboard?.pro?.hasActivePlan);
     const planExpiresLabel = proDashboard?.pro?.proPlanExpiresAt
       ? new Date(proDashboard.pro.proPlanExpiresAt).toLocaleDateString("en-US", {
@@ -3953,16 +3953,22 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         })
       : null;
     const monthlyAmt = Number(proDashboard?.pricing?.monthlyPlanPrice ?? 1000);
+    const midYearlyAmt = Number(proDashboard?.pricing?.midYearlyPlanPrice ?? 5500);
     const yearlyAmt = Number(proDashboard?.pricing?.yearlyPlanPrice ?? 10000);
+    const midYearlySavingsPct =
+      monthlyAmt > 0
+        ? Math.max(0, Math.round((1 - midYearlyAmt / (monthlyAmt * 6)) * 100))
+        : 0;
     const yearlySavingsPct =
       monthlyAmt > 0
         ? Math.max(0, Math.round((1 - yearlyAmt / (monthlyAmt * 12)) * 100))
         : 0;
 
-    const handleActivatePlan = async (planType: "MONTHLY" | "YEARLY") => {
+    const handleActivatePlan = async (planType: "MONTHLY" | "MID_YEARLY" | "YEARLY") => {
       setSubscribingPlan(planType);
       try {
-        const init = await coachingApi.initializeProPlanPayment(planType, token);
+        const freshToken = (typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null) || token;
+        const init = await coachingApi.initializeProPlanPayment(planType, freshToken);
         setPlanCheckout({
           planType: init.planType,
           amount: init.amount,
@@ -3982,11 +3988,14 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
       if (!planCheckout || verifyingPlanPayment) return;
       setVerifyingPlanPayment(true);
       try {
-        await coachingApi.verifyProPlanPayment(planCheckout.paymentReference, token);
+        const freshToken = (typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null) || token;
+        await coachingApi.verifyProPlanPayment(planCheckout.paymentReference, freshToken);
         showToast?.(
           planCheckout.planType === "YEARLY"
             ? "Yearly Pro Coaching Plan activated for 12 months!"
-            : "Monthly Pro Coaching Plan activated for 30 days!",
+            : planCheckout.planType === "MID_YEARLY"
+              ? "Mid-Yearly Pro Coaching Plan activated for 6 months!"
+              : "Monthly Pro Coaching Plan activated for 30 days!",
           "success",
           "STUDIO UNLOCKED",
         );
@@ -4024,7 +4033,11 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                   className="font-serif text-[20px] font-bold text-[#0F3D2E] mt-0.5"
                   style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                 >
-                  {planCheckout.planType === "YEARLY" ? "Yearly Coaching Plan" : "Monthly Coaching Plan"}
+                  {planCheckout.planType === "YEARLY"
+                    ? "Yearly Coaching Plan"
+                    : planCheckout.planType === "MID_YEARLY"
+                      ? "Mid-Yearly Coaching Plan"
+                      : "Monthly Coaching Plan"}
                 </h3>
               </div>
               <button
@@ -4052,7 +4065,11 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               </div>
               <div className="text-right">
                 <span className="text-[10px] uppercase tracking-wider text-white/60 block">
-                  {planCheckout.planType === "YEARLY" ? "365 Days" : "30 Days"}
+                  {planCheckout.planType === "YEARLY"
+                    ? "365 Days"
+                    : planCheckout.planType === "MID_YEARLY"
+                      ? "180 Days"
+                      : "30 Days"}
                 </span>
                 <span className="text-[11px] font-mono text-[#C9F26B] block mt-0.5">
                   {planCheckout.paymentReference.slice(-10)}
@@ -4137,9 +4154,10 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
       );
     };
 
-    // Paywall Gate: Exact UX Pilot Pro Coaching Plan UI (shown exclusively until Monthly or Yearly plan is active)
+    // Paywall Gate: Exact UX Pilot Pro Coaching Plan UI (shown exclusively until a Coaching Plan is active)
     if (!loadingProDash && proDashboard && !hasActivePlan) {
       const monthlyEquiv = Math.round(yearlyAmt / 12);
+      const midYearlyMonthlyEquiv = Math.round(midYearlyAmt / 6);
       return (
         <div className="flex-1 flex flex-col bg-[#F5F1E6] text-[#0F3D2E] h-full relative overflow-hidden">
           <div className="flex-1 overflow-y-auto scrollbar-hide flex flex-col">
@@ -4173,9 +4191,15 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             <main className="flex-1 space-y-3 px-5 pt-3 pb-6">
               {/* 3. Hero Card */}
               <div className="rounded-[26px] bg-[#0F3D2E] px-5 pt-7 pb-6 text-center text-white">
-                <div className="mx-auto flex h-[76px] w-[76px] items-center justify-center rounded-[24px] bg-[#C9F26B]/30">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-[18px] bg-[#C9F26B] text-[#0F3D2E]">
-                    <Award className="h-6 w-6 stroke-[2.2]" />
+                <div className="mx-auto flex h-[78px] w-[78px] items-center justify-center rounded-[24px] bg-[#C9F26B]/25">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-[18px] bg-[#C9F26B] text-[#0B3B2B]">
+                    <svg
+                      viewBox="0 0 384 512"
+                      className="h-6 w-6 fill-current"
+                      aria-hidden="true"
+                    >
+                      <path d="M173.8 5.5c11-7.3 25.4-7.3 36.4 0L228 17.2c6 3.9 13 5.8 20.1 5.4l21.3-1.3c13.2-.8 25.6 6.4 31.5 18.2l9.6 19.1c3.2 6.4 8.4 11.5 14.7 14.7L344.5 83c11.8 5.9 19 18.3 18.2 31.5l-1.3 21.3c-.4 7.1 1.5 14.2 5.4 20.1l11.8 17.8c7.3 11 7.3 25.4 0 36.4L366.8 228c-3.9 6-5.8 13-5.4 20.1l1.3 21.3c.8 13.2-6.4 25.6-18.2 31.5l-19.1 9.6c-6.4 3.2-11.5 8.4-14.7 14.7L301 344.5c-5.9 11.8-18.3 19-31.5 18.2l-21.3-1.3c-7.1-.4-14.2 1.5-20.1 5.4l-17.8 11.8c-11 7.3-25.4 7.3-36.4 0L156 366.8c-6-3.9-13-5.8-20.1-5.4l-21.3 1.3c-13.2 .8-25.6-6.4-31.5-18.2l-9.6-19.1c-3.2-6.4-8.4-11.5-14.7-14.7L39.5 301c-11.8-5.9-19-18.3-18.2-31.5l1.3-21.3c.4-7.1-1.5-14.2-5.4-20.1L5.5 210.2c-7.3-11-7.3-25.4 0-36.4L17.2 156c3.9-6 5.8-13 5.4-20.1l-1.3-21.3c-.8-13.2 6.4-25.6 18.2-31.5l19.1-9.6C65 70.2 70.2 65 73.4 58.6L83 39.5c5.9-11.8 18.3-19 31.5-18.2l21.3 1.3c7.1 .4 14.2-1.5 20.1-5.4L173.8 5.5zM192 272a80 80 0 1 0 0-160 80 80 0 1 0 0 160zm-88 128.4l15.9-1c13.3-.8 26.5 2.7 37.6 10.1l17.8 11.8c10.1 6.7 23.3 6.7 33.4 0l17.8-11.8c11.1-7.4 24.3-10.9 37.6-10.1l15.9 1V488c0 9.5-5.6 18.1-14.2 21.9s-18.8 2.3-25.8-4.1l-48-44-48 44c-7 6.4-17.2 7.9-25.8 4.1s-14.2-12.4-14.2-21.9V400.4z" />
+                    </svg>
                   </div>
                 </div>
                 <div className="mt-5">
@@ -4202,10 +4226,10 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                   role="radio"
                   aria-checked={selectedPlanChoice === "YEARLY"}
                   onClick={() => setSelectedPlanChoice("YEARLY")}
-                  className={`relative block w-full rounded-[22px] bg-[#FFFDF7] p-5 text-left transition-all cursor-pointer ${
+                  className={`relative block w-full rounded-[20px] bg-white p-5 text-left transition-all cursor-pointer ${
                     selectedPlanChoice === "YEARLY"
                       ? "border-2 border-[#0F3D2E] shadow-[0_10px_24px_-14px_rgba(15,61,46,0.35)]"
-                      : "border border-[#0F3D2E]/12"
+                      : "border border-[#E6E2D8]"
                   }`}
                 >
                   <span
@@ -4242,16 +4266,62 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                   </p>
                 </button>
 
+                {/* Mid-Yearly Plan Card (6 Months) */}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={selectedPlanChoice === "MID_YEARLY"}
+                  onClick={() => setSelectedPlanChoice("MID_YEARLY")}
+                  className={`relative block w-full rounded-[20px] bg-white p-5 text-left transition-all cursor-pointer ${
+                    selectedPlanChoice === "MID_YEARLY"
+                      ? "border-2 border-[#0F3D2E] shadow-[0_10px_24px_-14px_rgba(15,61,46,0.35)]"
+                      : "border border-[#E6E2D8]"
+                  }`}
+                >
+                  <span
+                    className={`absolute right-4 top-4 flex h-6 w-6 items-center justify-center rounded-full transition-colors ${
+                      selectedPlanChoice === "MID_YEARLY"
+                        ? "bg-[#0F3D2E] text-[#C9F26B]"
+                        : "border-2 border-[#0F3D2E]/25 bg-transparent"
+                    }`}
+                  >
+                    {selectedPlanChoice === "MID_YEARLY" && <Check className="h-3 w-3 stroke-[3]" />}
+                  </span>
+
+                  <div className="flex flex-wrap items-center gap-2 pr-8">
+                    <span className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1F6B4F]">
+                      Mid-yearly plan
+                    </span>
+                    <span className="rounded-full bg-[#E8F5ED] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#0F3D2E]">
+                      {midYearlySavingsPct > 0 ? `Save ${midYearlySavingsPct}% · 6 months` : "6 months"}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 flex items-baseline gap-1.5">
+                    <span
+                      className="font-serif text-[26px] font-bold leading-none text-[#0F3D2E]"
+                      style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                    >
+                      {formatMoney(midYearlyAmt, "NGN")}
+                    </span>
+                    <span className="text-[12px] text-[#0F3D2E]/60">/ 6 months</span>
+                  </div>
+
+                  <p className="mt-2 text-[12px] text-[#0F3D2E]/65">
+                    {formatMoney(midYearlyMonthlyEquiv, "NGN")}/mo billed semi-annually · Unlimited lessons &amp; calendar
+                  </p>
+                </button>
+
                 {/* Monthly Plan Card */}
                 <button
                   type="button"
                   role="radio"
                   aria-checked={selectedPlanChoice === "MONTHLY"}
                   onClick={() => setSelectedPlanChoice("MONTHLY")}
-                  className={`relative block w-full rounded-[22px] bg-[#FFFDF7] p-5 text-left transition-all cursor-pointer ${
+                  className={`relative block w-full rounded-[20px] bg-white p-5 text-left transition-all cursor-pointer ${
                     selectedPlanChoice === "MONTHLY"
                       ? "border-2 border-[#0F3D2E] shadow-[0_10px_24px_-14px_rgba(15,61,46,0.35)]"
-                      : "border border-[#0F3D2E]/12"
+                      : "border border-[#E6E2D8]"
                   }`}
                 >
                   <span
@@ -4285,7 +4355,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               </div>
 
               {/* 5. Included Benefits Card */}
-              <div className="rounded-[22px] border border-[#0F3D2E]/10 bg-[#FFFDF7] p-4">
+              <div className="rounded-[20px] border border-[#E6E2D8] bg-white p-5">
                 <p className="px-1 text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1F6B4F]">
                   Included in your studio
                 </p>
@@ -4321,7 +4391,9 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                   ? "Activating Plan..."
                   : selectedPlanChoice === "YEARLY"
                     ? `Subscribe yearly · ${formatMoney(yearlyAmt, "NGN")}`
-                    : `Subscribe monthly · ${formatMoney(monthlyAmt, "NGN")}`}
+                    : selectedPlanChoice === "MID_YEARLY"
+                      ? `Subscribe mid-yearly · ${formatMoney(midYearlyAmt, "NGN")}`
+                      : `Subscribe monthly · ${formatMoney(monthlyAmt, "NGN")}`}
               </span>
               <ArrowRight className="h-3.5 w-3.5 text-[#C9F26B]" />
             </button>
@@ -4437,13 +4509,17 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
           <div className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 px-4 py-3 flex items-center justify-between gap-3">
             <div className="min-w-0">
               <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] block">
-                {activePlan === "YEARLY" ? "YEARLY PLAN ACTIVE" : "MONTHLY PLAN ACTIVE"}
+                {activePlan === "YEARLY"
+                  ? "YEARLY PLAN ACTIVE"
+                  : activePlan === "MID_YEARLY"
+                    ? "MID-YEARLY PLAN ACTIVE"
+                    : "MONTHLY PLAN ACTIVE"}
               </span>
               <p className="text-[12px] text-[#0f3d2e]/70 truncate mt-0.5">
                 {planExpiresLabel ? `Valid through ${planExpiresLabel}` : "0% commission studio active"}
               </p>
             </div>
-            {activePlan === "MONTHLY" ? (
+            {activePlan !== "YEARLY" ? (
               <button
                 type="button"
                 disabled={subscribingPlan !== null}
@@ -5266,7 +5342,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                     setConfirmSheet({
                       tone: "primary",
                       title: "Submit Payout Request?",
-                      description: `Request a payout of ${formatMoney(parsedAmt, earnings.currency)} to ${payoutBankName.trim()} (${cleanAcct} · ${payoutAccountName.trim()})? This amount will be locked until Super Admin processes it.`,
+                      description: `Request a payout of ${formatMoney(parsedAmt, earnings.currency)} to ${payoutBankName.trim()} (${cleanAcct} · ${payoutAccountName.trim()})? This amount will be held securely until your payout is processed.`,
                       summary: `${formatMoney(parsedAmt, earnings.currency)} → ${payoutBankName.trim()}`,
                       confirmLabel: "Confirm & Submit",
                       onConfirm: handleRequestPayout,
@@ -6161,11 +6237,11 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               className="w-full rounded-[22px] bg-[#fffdf7] border-2 border-[#c9f26b] p-4 flex items-center justify-between gap-3 text-left shadow-2xs hover:bg-white transition-all cursor-pointer"
             >
               <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-12 h-12 rounded-full bg-white border border-[#0f3d2e]/12 overflow-hidden grid place-items-center font-serif font-bold text-[#0f3d2e] shrink-0">
+                <div className="w-12 h-12 rounded-full bg-white border border-[#0f3d2e]/12 overflow-hidden grid place-items-center font-serif font-bold text-[#0f3d2e] shrink-0 p-1">
                   <SmartImage
                     src={homeClub.logo || undefined}
                     alt={homeClub.name}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-contain"
                     fallback={<span>{getTwoInitials(homeClub.name)}</span>}
                   />
                 </div>

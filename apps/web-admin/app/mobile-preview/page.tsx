@@ -157,6 +157,10 @@ import {
 import { GroupPlayerAvatarItem } from "./_components/GroupPlayerAvatarItem";
 import { LuxuryClubCrest } from "./_components/LuxuryClubCrest";
 import { SplashScreen } from "./_components/SplashScreen";
+import {
+  OnboardingScreen,
+  ONBOARDING_SEEN_STORAGE_KEY,
+} from "./_components/screens/OnboardingScreen";
 import { HubScreen } from "./_components/screens/HubScreen";
 import { TournamentsScreen } from "./_components/screens/TournamentsScreen";
 import { LoginScreen } from "./_components/screens/LoginScreen";
@@ -855,7 +859,9 @@ export default function MobilePreviewPage() {
     if (screen === "landing") {
       const hasToken = typeof window !== "undefined" && (getInMemoryMobileToken());
       const isAuth = (authenticatedPlayer && (authenticatedPlayer.id || authenticatedPlayer.email)) || hasToken;
-      screen = isAuth ? "hub" : "login";
+      if (isAuth) {
+        screen = "hub";
+      }
     }
     const prevScreen = activeScreen;
     if (
@@ -1968,6 +1974,8 @@ export default function MobilePreviewPage() {
           favouriteFormat: me.favouriteFormat || undefined,
           defaultHolesMode: me.defaultHolesMode || undefined,
           distanceUnit: me.distanceUnit || undefined,
+          preferredCurrency: me.preferredCurrency || undefined,
+          preferredLanguage: me.preferredLanguage || undefined,
           liveScorecardVisibility: me.liveScorecardVisibility || undefined,
           allowFriendRequests: me.allowFriendRequests,
           showHandicapOnProfile: me.showHandicapOnProfile,
@@ -2251,13 +2259,27 @@ export default function MobilePreviewPage() {
       .catch(() => null);
   };
   // Transition from Splash screen after 3 seconds:
-  // - If user is logged in: simply login user to their dashboard (hub) without any UI
-  // - If user is logged out: make the default landing page the login page directly without any UI
+  // - If user is logged in: go straight to hub
+  // - If first-time logged-out user (onboarding not yet seen): show Onboarding slides
+  // - If returning logged-out user: go directly to login
   const advanceFromSplash = useCallback(() => {
     if (isUserLoggedIn) {
       switchScreen("hub");
     } else {
-      switchScreen("login");
+      let hasSeenOnboarding = false;
+      try {
+        hasSeenOnboarding =
+          typeof window !== "undefined" &&
+          localStorage.getItem(ONBOARDING_SEEN_STORAGE_KEY) === "1";
+      } catch {
+        hasSeenOnboarding = false;
+      }
+      if (!hasSeenOnboarding) {
+        setLandingSlide(0);
+        switchScreen("landing");
+      } else {
+        switchScreen("login");
+      }
     }
   }, [isUserLoggedIn]);
 
@@ -6814,18 +6836,59 @@ export default function MobilePreviewPage() {
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const MAX_SIZE_BYTES = 500 * 1024; // strictly 500KB limit
-    if (file.size > MAX_SIZE_BYTES) {
-      showToast(`Photo exceeds strict 500KB limit (${(file.size / 1024).toFixed(0)}KB). Please choose a file under 500KB.`);
+    if (!file.type.startsWith("image/")) {
+      showToast("Please select an image file (JPG, PNG, or WebP).", "error");
+      if (avatarInputRef.current) avatarInputRef.current.value = "";
+      return;
+    }
+    const MAX_RAW_BYTES = 25 * 1024 * 1024; // 25MB raw camera photo guard (auto-resized below)
+    if (file.size > MAX_RAW_BYTES) {
+      showToast("Image file is too large (max 25MB).", "error");
       if (avatarInputRef.current) avatarInputRef.current.value = "";
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setRegAvatar(reader.result);
-        showToast("Player headshot uploaded successfully!");
-      }
+      if (typeof reader.result !== "string") return;
+      const rawDataUrl = reader.result;
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxDim = 512;
+          let targetW = img.naturalWidth || img.width;
+          let targetH = img.naturalHeight || img.height;
+          if (targetW > maxDim || targetH > maxDim) {
+            if (targetW >= targetH) {
+              targetH = Math.max(1, Math.round((targetH * maxDim) / targetW));
+              targetW = maxDim;
+            } else {
+              targetW = Math.max(1, Math.round((targetW * maxDim) / targetH));
+              targetH = maxDim;
+            }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const ctx2d = canvas.getContext("2d");
+          if (ctx2d) {
+            ctx2d.drawImage(img, 0, 0, targetW, targetH);
+            const compressed =
+              canvas.toDataURL("image/webp", 0.84) ||
+              canvas.toDataURL("image/jpeg", 0.84);
+            setRegAvatar(compressed.startsWith("data:image/") ? compressed : rawDataUrl);
+          } else {
+            setRegAvatar(rawDataUrl);
+          }
+        } catch {
+          setRegAvatar(rawDataUrl);
+        }
+        showToast("Player photo added and optimized!");
+      };
+      img.onerror = () => {
+        setRegAvatar(rawDataUrl);
+        showToast("Player photo added!");
+      };
+      img.src = rawDataUrl;
     };
     reader.readAsDataURL(file);
   };
@@ -10360,9 +10423,34 @@ export default function MobilePreviewPage() {
           <SplashScreen splashProgress={splashProgress} />
         )}
 
-        {/* 0. DEFAULT LANDING (Immediately loads target destination with consistent Skeleton Loader) */}
+        {/* 0. FIRST-LAUNCH ONBOARDING CAROUSEL (Exact UX Pilot Match) */}
         {targetScreen === "landing" && (
-          isUserLoggedIn ? renderHubSkeleton() : renderLoginSkeleton()
+          isUserLoggedIn ? (
+            renderHubSkeleton()
+          ) : (
+            <OnboardingScreen
+              slide={landingSlide}
+              setSlide={setLandingSlide}
+              onSkip={() => {
+                try {
+                  localStorage.setItem(ONBOARDING_SEEN_STORAGE_KEY, "1");
+                } catch {}
+                switchScreen("login");
+              }}
+              onGetStarted={() => {
+                try {
+                  localStorage.setItem(ONBOARDING_SEEN_STORAGE_KEY, "1");
+                } catch {}
+                switchScreen("register");
+              }}
+              onSignIn={() => {
+                try {
+                  localStorage.setItem(ONBOARDING_SEEN_STORAGE_KEY, "1");
+                } catch {}
+                switchScreen("login");
+              }}
+            />
+          )
         )}
 
         {/* 1. SCORING SCREEN */}
@@ -13555,13 +13643,14 @@ export default function MobilePreviewPage() {
                 Screens
               </span>
               <span className="text-[10px] font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded-md">
-                27 Views
+                28 Views
               </span>
             </div>
 
             <div className="space-y-1">
               {[
                 { id: "splash", label: "Splash Screen", icon: Sparkles },
+                { id: "landing", label: "Onboarding (3 Slides)", icon: Compass },
                 { id: "login", label: "Login (Landing Page)", icon: LogOut, iconClass: "rotate-180" },
                 { id: "register", label: "Register", icon: UserPlus },
                 { id: "verify", label: "Verify Email (OTP)", icon: Mail },

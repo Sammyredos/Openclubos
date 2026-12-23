@@ -297,6 +297,11 @@ function LoginPageInner() {
               </div>
             ) : (
               <>
+            <img
+              src="/images/brand/openclub-golf-web-logo.png"
+              alt="Openclub Golf"
+              className="h-11 w-auto object-contain bg-transparent mb-6"
+            />
             <h2 className="text-[24px] font-semibold text-[#0F172A]">Welcome Back</h2>
             <p className="text-[14px] font-normal text-[#64748B] mt-2 mb-8">
               Enter your credentials to access your Organizer dashboard.

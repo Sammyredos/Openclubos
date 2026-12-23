@@ -688,8 +688,8 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                       <div className="flex items-start justify-between gap-2">
                                         <div className="flex flex-col min-w-0 flex-1 pr-1">
                                           {/* Badges: Divisions */}
-                                          <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
-                                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[9.5px] font-bold uppercase tracking-wider bg-[#0f3d2e]/35 text-emerald-300 border border-[#1f6b4f]/50 backdrop-blur-xs shadow-xs">
+                                          <div className="flex items-center gap-1.5 flex-nowrap overflow-hidden mb-1.5">
+                                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[9.5px] font-bold uppercase tracking-wider bg-[#0f3d2e]/35 text-emerald-300 border border-[#1f6b4f]/50 backdrop-blur-xs shadow-xs whitespace-nowrap truncate max-w-full">
                                               {tournament.divisions || "Championship"}
                                             </span>
                                           </div>

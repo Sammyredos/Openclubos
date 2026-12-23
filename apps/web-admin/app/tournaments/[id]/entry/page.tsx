@@ -562,7 +562,7 @@ export default function ExternalTournamentEntryPage() {
                   <img
                     src={resolveMediaUrl(clubLogo)}
                     alt={tournament.course?.name || tournament.club?.name || "Club"}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-contain bg-white p-1.5"
                   />
                 ) : (
                   <LuxuryClubCrest className="w-10 h-10 sm:w-12 sm:h-12" />

@@ -109,6 +109,18 @@ import {
   QrCodeIcon as SolidQrCode,
   ExclamationTriangleIcon as SolidExclamationTriangle,
   LockClosedIcon as SolidLockClosed,
+  ArrowLeftIcon as SolidArrowLeft,
+  ArrowRightIcon as SolidArrowRight,
+  EyeIcon as SolidEye,
+  EyeSlashIcon as SolidEyeSlash,
+  CheckCircleIcon as SolidCheckCircle,
+  CameraIcon as SolidCamera,
+  CalendarIcon as SolidCalendar,
+  MagnifyingGlassIcon as SolidSearch,
+  FlagIcon as SolidFlag,
+  TrophyIcon as SolidTrophy,
+  SparklesIcon as SolidSparkles,
+  MapPinIcon as SolidMapPin,
 } from "@heroicons/react/24/solid";
 import { formatNumber, formatTitleCase, subscribeAdminEvents, broadcastAdminEvent, getCurrencySymbol, formatTournamentFee, formatWithOrdinal, formatShortDate, formatDateRange } from "@/lib/utils";
 import { getGroupings, type GroupingData } from "@/lib/api/tournaments";
@@ -259,43 +271,70 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
     isTablet
   } = ctx;
 
+  const [regLiveScoreAlerts, setRegLiveScoreAlerts] = useState(true);
+
+  const step1Hint = !regFirstName.trim() || !regLastName.trim()
+    ? "Add your first and last name to continue."
+    : !regEmail.includes("@") || !regEmail.includes(".")
+      ? "Enter a valid email address to continue."
+      : regPassword.length < 8 || calcPasswordStrength(regPassword) < 4
+        ? "Create a strong password (8+ chars, uppercase, number & symbol)."
+        : regPassword !== regConfirmPassword
+          ? "Confirm your password to continue."
+          : "";
+
+  const step2Hint = !regClassification
+    ? "Choose how you'd describe your game to continue."
+    : !regHomeClub
+      ? "Select your home golf club to continue."
+      : !regGender
+        ? "Select your gender to continue."
+        : !regDob
+          ? "Select your date of birth to continue."
+          : "";
+
+  const step3Hint = !isRegStep3Valid
+    ? "Enter a valid mobile number and location to continue."
+    : "";
+
   return (
     <>
       {targetScreen === "register" && (
-        <div className="h-full bg-[#f5f1e6] text-[#0f3d2e] flex flex-col overflow-hidden relative">
-          {/* Top Header Navigation (Fixed pinned header) */}
-          <div className="px-6 pt-4 pb-3 border-b border-[#0f3d2e]/10 bg-[#f5f1e6] shrink-0 z-10">
-            <div className="w-full max-w-sm mx-auto">
-              <div className="h-10 flex items-center justify-between mb-3">
+        <div className="h-full bg-[#FAF9F5] text-[#0F3D2E] flex flex-col overflow-hidden relative">
+          {/* Top Header Navigation (UX Pilot 4-Step Auth Bar) */}
+          <div className="px-6 pt-4 pb-2 bg-[#FAF9F5] shrink-0 z-10">
+            <div className="w-full max-w-sm mx-auto space-y-3">
+              <div className="min-h-[38px] flex items-center justify-between">
                 <button
                   type="button"
                   onClick={handleRegPrev}
-                  className="h-10 w-10 rounded-full border border-slate-200 bg-white shadow-2xs flex items-center justify-center text-[#0f3d2e] hover:bg-slate-50 active:scale-95 transition-all cursor-pointer shrink-0"
+                  className="h-[38px] w-[38px] rounded-full border border-[#E5E1D8] bg-white flex items-center justify-center text-[#0F3D2E] hover:bg-[#F2EFE7] active:scale-95 transition-all cursor-pointer shrink-0"
                   title="Back"
                   aria-label="Back"
                 >
-                  <ArrowLeft className="h-5 w-5 text-[#0f3d2e] stroke-[2.2]" />
+                  <SolidArrowLeft className="h-4.5 w-4.5 text-[#0F3D2E]" />
                 </button>
 
                 <div className="flex items-center gap-2">
                   {incomingReferrer && (
-                    <span className="text-[10px] font-bold text-[#1f6b4f] bg-[#f5f1e6] border border-[#0f3d2e]/15 px-2.5 py-1 rounded-full truncate max-w-[150px] capitalize">
+                    <span className="text-[10px] font-bold text-[#1F6B4F] bg-[#E8F5ED] px-2.5 py-1 rounded-full truncate max-w-[140px] capitalize">
                       Invited by {incomingReferrer.split("-")[0]}
                     </span>
                   )}
-                  <span className="text-[10px] font-bold text-[#5B6B7F] bg-[#f5f1e6] border border-[#0f3d2e]/12 px-3 py-1 rounded-full tracking-wider uppercase">
-                    STEP {Math.min(regStep, 3)} OF 3
+                  <span className="inline-flex items-center rounded-full bg-[#EFECE3] px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#0F3D2E]">
+                    Step {Math.min(regStep, 3)} of 4
                   </span>
                 </div>
               </div>
 
-              {/* 3-Segment Progress Bar */}
-              <div className="grid grid-cols-3 gap-1.5">
-                {[1, 2, 3].map((step) => (
+              {/* 4-Segment Progress Bar (Step 4 = VerifyScreen) */}
+              <div className="grid grid-cols-4 gap-1.5">
+                {[1, 2, 3, 4].map((step) => (
                   <div
                     key={step}
-                    className={`h-[3.5px] rounded-full transition-all duration-300 ${step <= regStep ? "bg-[#0f3d2e]" : "bg-[#E5E7EB]"
-                      }`}
+                    className={`h-[3px] rounded-full transition-colors duration-300 ${
+                      step <= regStep ? "bg-[#0F3D2E]" : "bg-[#E5E1D8]"
+                    }`}
                   />
                 ))}
               </div>
@@ -305,19 +344,19 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
           {/* Step Content (Scrollable with regScrollRef) */}
           <div
             ref={regScrollRef}
-            className="flex-1 overflow-y-auto p-6 pt-3 space-y-3.5 scrollbar-hide no-scrollbar"
+            className="flex-1 overflow-y-auto px-6 pt-3 pb-6 space-y-4 scrollbar-hide no-scrollbar"
             style={{ scrollbarWidth: "none", msOverflowStyle: "none", paddingBottom: virtualKeyboard?.isOpen ? "320px" : "24px" }}
           >
-            <div className="w-full max-w-sm mx-auto space-y-3.5">
-              {/* --- STEP 1: CREATE PLAYER ACCOUNT --- */}
+            <div className="w-full max-w-sm mx-auto space-y-4">
+              {/* --- STEP 1: CREATE YOUR ACCOUNT --- */}
               {regStep === 1 && (
-                <div className="space-y-3.5">
-                  <div>
-                    <h1 className="font-serif text-[24px] font-semibold text-[#0f3d2e] tracking-tight mb-2 leading-tight" style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}>
-                      Create Player Account
+                <div className="space-y-4">
+                  <div className="space-y-1.5">
+                    <h1 className="text-[25px] font-bold tracking-[-0.02em] text-[#0F3D2E] leading-[1.15]">
+                      Create your account
                     </h1>
-                    <p className="text-[12px] text-[#64748B] mt-1 leading-relaxed font-medium">
-                      Enter your personal credentials to compete in verified club tournaments.
+                    <p className="text-[13.5px] text-[#6E756F] leading-[1.45] font-normal">
+                      Just a few details to start. You can complete your golf profile next.
                     </p>
                   </div>
 
@@ -325,43 +364,24 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                   <button
                     type="button"
                     onClick={() => showToast("Google Sign-In ready for Player accounts.")}
-                    className="w-full h-12 px-4 rounded-2xl border border-slate-200/90 hover:border-slate-300 bg-white hover:bg-slate-50 transition-all flex items-center justify-center gap-3 shadow-2xs group cursor-pointer"
+                    className="w-full h-12 px-4 rounded-[14px] border border-[#E5E1D8] hover:border-[#D2CCC0] bg-white hover:bg-[#FAF9F5] transition-all flex items-center justify-center gap-2.5 text-[14px] font-semibold text-[#111814] cursor-pointer"
                   >
-                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-                      <path
-                        fill="#4285F4"
-                        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                      />
-                      <path
-                        fill="#34A853"
-                        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                      />
-                      <path
-                        fill="#FBBC05"
-                        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-                      />
-                      <path
-                        fill="#EA4335"
-                        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-                      />
-                    </svg>
-                    <span className="text-[14px] font-medium text-[#374151] group-hover:text-[#0f3d2e]">
-                      Sign up with Google
-                    </span>
+                    <span className="text-[15px] font-bold text-[#111814] leading-none">G</span>
+                    <span>Continue with Google</span>
                   </button>
 
                   {/* Divider */}
-                  <div className="flex items-center gap-3 my-2 px-1">
-                    <div className="flex-1 h-px bg-slate-200/80" />
-                    <span className="text-[10.5px] font-bold tracking-[0.14em] text-[#8CA0BA] uppercase">
-                      OR REGISTER WITH EMAIL
+                  <div className="flex items-center gap-3">
+                    <div className="flex-1 h-px bg-[#E8E4DC]" />
+                    <span className="text-[10px] font-semibold tracking-[0.08em] text-[#8B918B] uppercase">
+                      OR WITH EMAIL
                     </span>
-                    <div className="flex-1 h-px bg-slate-200/80" />
+                    <div className="flex-1 h-px bg-[#E8E4DC]" />
                   </div>
 
                   {/* First Name */}
                   <div>
-                    <label className="text-[13px] font-normal text-[#0f3d2e]/75 block mb-1.5">First Name</label>
+                    <label className="text-[13px] font-semibold text-[#11221B] block mb-1.5">First Name</label>
                     <input
                       type="text"
                       value={regFirstName}
@@ -376,13 +396,13 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                       }}
                       onChange={(e) => setRegFirstName(e.target.value)}
                       placeholder="Alex"
-                      className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 text-[13.5px] leading-normal font-normal text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-normal focus:outline-hidden transition-all"
+                      className="w-full h-12 bg-white border border-[#E5E1D8] hover:border-[#D2CCC0] focus:bg-white focus:border-[#0F3D2E] focus:ring-2 focus:ring-[#0F3D2E]/10 rounded-[14px] px-3.5 text-[13.5px] leading-normal font-normal text-[#0f3d2e] placeholder:text-[#9B9A92] placeholder:font-normal focus:outline-hidden transition-all"
                     />
                   </div>
 
                   {/* Last Name */}
                   <div>
-                    <label className="text-[13px] font-normal text-[#0f3d2e]/75 block mb-1.5">Last Name</label>
+                    <label className="text-[13px] font-semibold text-[#11221B] block mb-1.5">Last Name</label>
                     <input
                       type="text"
                       value={regLastName}
@@ -397,14 +417,14 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                       }}
                       onChange={(e) => setRegLastName(e.target.value)}
                       placeholder="Wright"
-                      className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 text-[13.5px] leading-normal font-normal text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-normal focus:outline-hidden transition-all"
+                      className="w-full h-12 bg-white border border-[#E5E1D8] hover:border-[#D2CCC0] focus:bg-white focus:border-[#0F3D2E] focus:ring-2 focus:ring-[#0F3D2E]/10 rounded-[14px] px-3.5 text-[13.5px] leading-normal font-normal text-[#0f3d2e] placeholder:text-[#9B9A92] placeholder:font-normal focus:outline-hidden transition-all"
                     />
                   </div>
 
                   {/* Email Address */}
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="text-[13px] font-normal text-[#0f3d2e]/75 block">Email Address</label>
+                      <label className="text-[13px] font-semibold text-[#11221B] block">Email Address</label>
                       {isCheckingEmail && (
                         <span className="text-xs text-[#1f6b4f] flex items-center gap-1 font-medium">
                           <Loader2 className="h-3 w-3 animate-spin" /> Verifying...
@@ -435,7 +455,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                           }
                         }}
                         placeholder="player@domain.com"
-                        className={`w-full h-12 rounded-xl px-3.5 text-[13.5px] leading-normal font-normal text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-normal focus:outline-hidden transition-all ${regEmailError
+                        className={`w-full h-12 rounded-xl px-3.5 text-[13.5px] leading-normal font-normal text-[#0f3d2e] placeholder:text-[#9B9A92] placeholder:font-normal focus:outline-hidden transition-all ${regEmailError
                           ? "bg-rose-50/60 border-2 border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
                           : "bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20"
                           }`}
@@ -456,7 +476,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
 
                   {/* Password */}
                   <div>
-                    <label className="text-[13px] font-normal text-[#0f3d2e]/75 block mb-1.5">Password</label>
+                    <label className="text-[13px] font-semibold text-[#11221B] block mb-1.5">Password</label>
                     <div className="relative">
                       <input
                         type={regShowPassword ? "text" : "password"}
@@ -477,7 +497,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                         }}
                         onChange={(e) => setRegPassword(e.target.value)}
                         placeholder="••••••••••••"
-                        className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 pr-10 text-[13.5px] leading-normal font-normal text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-normal focus:outline-hidden transition-all"
+                        className="w-full h-12 bg-white border border-[#E5E1D8] hover:border-[#D2CCC0] focus:bg-white focus:border-[#0F3D2E] focus:ring-2 focus:ring-[#0F3D2E]/10 rounded-[14px] px-3.5 pr-10 text-[13.5px] leading-normal font-normal text-[#0f3d2e] placeholder:text-[#9B9A92] placeholder:font-normal focus:outline-hidden transition-all"
                       />
                       <button
                         type="button"
@@ -488,40 +508,44 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                       </button>
                     </div>
 
-                    {/* Password Strength Indicator */}
-                    <div className="space-y-1.5 mt-2">
-                      <div className="flex items-center gap-2">
-                        <div className="flex-1 grid grid-cols-4 gap-1">
-                          {[1, 2, 3, 4].map((bar) => {
-                            const strength = calcPasswordStrength(regPassword);
-                            return (
-                              <div
-                                key={bar}
-                                className={`h-[3.5px] rounded-full transition-all duration-300 ${bar <= strength ? "bg-[#0f3d2e]" : "bg-[#E2E8F0]"
-                                  }`}
-                              />
-                            );
-                          })}
-                        </div>
-                        <span className="text-[9px] font-medium text-[#5B6B7F] tracking-wider uppercase">
-                          {calcPasswordStrength(regPassword) === 4 ? "STRONG PASSWORD" : "MIN. 8 CHARACTERS"}
-                        </span>
+                    {/* Password Strength Indicator (UX Pilot 4-Segment Bar + 3 Sand Chips) */}
+                    <div className="space-y-2 mt-2.5">
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {[1, 2, 3, 4].map((bar) => {
+                          const strength = calcPasswordStrength(regPassword);
+                          return (
+                            <div
+                              key={bar}
+                              className={`h-[3px] rounded-full transition-colors duration-300 ${bar <= strength ? "bg-[#0F3D2E]" : "bg-[#E5E1D8]"
+                                }`}
+                            />
+                          );
+                        })}
                       </div>
-                      {regPassword.length > 0 && calcPasswordStrength(regPassword) < 4 && (
-                        <div className="mt-2 p-2.5 rounded-xl bg-amber-50/90 border border-amber-200/80 text-amber-800 flex items-start gap-2 animate-in fade-in duration-150 text-left">
-                          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
-                          <p className="text-[12px] font-medium leading-snug text-amber-800">
-                            Password meter is not full.<br />
-                            Add uppercase, number & symbol to proceed.
-                          </p>
-                        </div>
-                      )}
+                      <div className="flex flex-wrap gap-1.5">
+                        {[
+                          { label: "8+ characters", ok: regPassword.length >= 8 },
+                          { label: "A number", ok: /\d/.test(regPassword) },
+                          { label: "A symbol", ok: /[^A-Za-z0-9]/.test(regPassword) },
+                        ].map((chip) => (
+                          <span
+                            key={chip.label}
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ${
+                              chip.ok
+                                ? "bg-[#E8F5ED] text-[#0F3D2E]"
+                                : "bg-[#F0EDE4] text-[#5E6660]"
+                            }`}
+                          >
+                            {chip.label}
+                          </span>
+                        ))}
+                      </div>
                     </div>
                   </div>
 
                   {/* Confirm Password */}
                   <div>
-                    <label className="text-[13px] font-normal text-[#0f3d2e]/75 block mb-1.5">Confirm Password</label>
+                    <label className="text-[13px] font-semibold text-[#11221B] block mb-1.5">Confirm password</label>
                     <div className="relative">
                       <input
                         type={regShowConfirm ? "text" : "password"}
@@ -541,78 +565,36 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                           }, 100);
                         }}
                         onChange={(e) => setRegConfirmPassword(e.target.value)}
-                        placeholder="••••••••••••"
-                        className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 pr-10 text-[13.5px] leading-normal font-normal text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-normal focus:outline-hidden transition-all"
+                        placeholder="Re-enter your password"
+                        className="w-full h-12 bg-white border border-[#E5E1D8] hover:border-[#D2CCC0] focus:bg-white focus:border-[#0F3D2E] focus:ring-2 focus:ring-[#0F3D2E]/10 rounded-[14px] px-4 pr-11 text-[14px] leading-normal font-normal text-[#0F3D2E] placeholder:text-[#9B9A92] focus:outline-hidden transition-all"
                       />
                       {regConfirmPassword && regConfirmPassword === regPassword ? (
-                        <div className="absolute right-3 top-1/2 -translate-y-1/2 text-[#1f6b4f]">
-                          <CheckCircle2 className="h-4 w-4 fill-emerald-100 text-[#1f6b4f]" />
+                        <div className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#1F6B4F]">
+                          <SolidCheckCircle className="h-4.5 w-4.5" />
                         </div>
                       ) : (
                         <button
                           type="button"
                           onClick={() => setRegShowConfirm(!regShowConfirm)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8CA0BA] hover:text-[#5B6B7F] cursor-pointer"
+                          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#5E6660] hover:text-[#0F3D2E] cursor-pointer"
                         >
-                          {regShowConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          {regShowConfirm ? <SolidEyeSlash className="h-4 w-4" /> : <SolidEye className="h-4 w-4" />}
                         </button>
                       )}
                     </div>
                   </div>
 
-                  {/* CTA Button */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (isCheckingEmail) return;
-                      if (!regFirstName.trim() || !regLastName.trim()) {
-                        showToast("Please enter your full first and last name.", "error");
-                        return;
-                      }
-                      if (!regEmail.includes("@") || !regEmail.includes(".")) {
-                        showToast("Please enter a valid email address.", "error");
-                        return;
-                      }
-                      if (regPassword.length < 8) {
-                        showToast("Password must be at least 8 characters.", "error");
-                        return;
-                      }
-                      if (calcPasswordStrength(regPassword) < 4) {
-                        showToast("Password is too weak. Please make it stronger before moving to the next step.", "error");
-                        return;
-                      }
-                      if (regPassword !== regConfirmPassword) {
-                        showToast("Passwords do not match.", "error");
-                        return;
-                      }
-                      handleRegNext();
-                    }}
-                    className={`w-full mt-2 h-12 rounded-xl text-[15px] font-bold transition-all flex items-center justify-center gap-2 ${isRegStep1Valid && !isCheckingEmail
-                      ? "bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white shadow-md shadow-emerald-700/20 cursor-pointer"
-                      : "bg-[#0f3d2e]/40 hover:bg-[#0f3d2e]/55 text-white/90 cursor-pointer shadow-none"
-                      }`}
-                  >
-                    {isCheckingEmail ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin text-white" />
-                        <span>Verifying Email...</span>
-                      </>
-                    ) : (
-                      <span>Continue to Golf Profile →</span>
-                    )}
-                  </button>
-
                   {/* Sign In Link */}
-                  <div className="text-center pt-2 pb-1">
-                    <span className="text-[13px] text-[#64748B] font-normal">
-                      Already registered?{" "}
+                  <div className="text-center pt-1 pb-2">
+                    <span className="text-[13px] text-[#6E756F] font-normal">
+                      Already a member?{" "}
                     </span>
                     <button
                       type="button"
                       onClick={() => switchScreen("login")}
-                      className="text-[13px] font-bold text-[#1f6b4f] underline underline-offset-2 hover:text-[#008754] cursor-pointer"
+                      className="text-[13px] font-semibold text-[#0F3D2E] underline underline-offset-2 hover:text-[#1F6B4F] cursor-pointer"
                     >
-                      Sign In
+                      Sign in
                     </button>
                   </div>
                 </div>
@@ -620,54 +602,114 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
 
               {/* --- STEP 2: YOUR GOLF PROFILE --- */}
               {regStep === 2 && (
-                <div className="space-y-3.5">
-                  <div>
-                    <h1 className="font-serif text-[24px] font-semibold text-[#0f3d2e] tracking-tight mb-2 leading-tight" style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}>
-                      Your Golf Profile
+                <div className="space-y-4">
+                  <div className="space-y-1.5">
+                    <h1 className="text-[25px] font-bold tracking-[-0.02em] text-[#0F3D2E] leading-[1.15]">
+                      Your golf profile
                     </h1>
-                    <p className="text-[12px] text-[#64748B] mt-1 leading-relaxed font-medium">
-                      Used by tournament committees to calculate course handicaps and flight brackets.
+                    <p className="text-[13.5px] text-[#6E756F] leading-[1.45] font-normal">
+                      Committees use this to set your flight and course handicap.
                     </p>
                   </div>
 
-                  {/* Player Classification */}
+                  {/* Player Level Stacked Radio Cards (UX Pilot Step 2 — Exact Seedling, Golf Ball on Tee & Trophy Solid Icons) */}
                   <div>
-                    <label className="text-[13px] font-normal text-[#0f3d2e]/75 block mb-1.5">Player Classification</label>
-                    <div className="relative">
-                      <input
-                        type="text"
-                        readOnly
-                        value={
-                          regClassification === "BEGINNER"
-                            ? "Beginner"
-                            : regClassification === "AMATEUR"
-                              ? "Intermediate / Amateur"
-                              : regClassification === "PROFESSIONAL"
-                                ? "Professional"
-                                : ""
-                        }
-                        onClick={() => setShowClassificationModal(true)}
-                        placeholder="Select player classification..."
-                        className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 pr-10 text-[13.5px] leading-normal font-normal text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-normal focus:outline-hidden transition-all cursor-pointer select-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowClassificationModal(true)}
-                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#8CA0BA] hover:text-[#1f6b4f] transition-colors cursor-pointer"
-                      >
-                        <Sliders className="h-4 w-4" />
-                      </button>
+                    <label className="text-[13px] font-semibold text-[#11221B] block mb-2">
+                      How would you describe your game?
+                    </label>
+                    <div className="space-y-2.5" role="radiogroup" aria-label="Player level">
+                      {(
+                        [
+                          {
+                            value: "BEGINNER",
+                            title: "Beginner",
+                            subtitle: "New to golf · Starts at 54.0 WHS handicap",
+                            iconKind: "seedling",
+                          },
+                          {
+                            value: "AMATEUR",
+                            title: "Club golfer",
+                            subtitle: "Amateur golfer · Official handicap 0.0 – 54.0",
+                            iconKind: "golf-tee",
+                          },
+                          {
+                            value: "PROFESSIONAL",
+                            title: "Professional",
+                            subtitle: "Touring or Club Pro · Scratch (0.0)",
+                            iconKind: "trophy",
+                          },
+                        ] as const
+                      ).map((opt) => {
+                        const selected = regClassification === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            role="radio"
+                            aria-checked={selected}
+                            onClick={() => {
+                              setRegClassification(opt.value);
+                              if (opt.value === "BEGINNER") setRegHandicap("54.0");
+                              else if (opt.value === "PROFESSIONAL") setRegHandicap("0.0");
+                              else if (regHandicap === "54.0" || regHandicap === "0.0") setRegHandicap("");
+                            }}
+                            className={`w-full rounded-[16px] p-3.5 flex items-center justify-between gap-3 text-left transition-all cursor-pointer ${
+                              selected
+                                ? "bg-[#F0F7F3] border-[1.5px] border-[#0F3D2E]"
+                                : "bg-white border border-[#E5E1D8] hover:border-[#0F3D2E]/30"
+                            }`}
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div
+                                className={`w-9 h-9 rounded-[11px] flex items-center justify-center shrink-0 ${
+                                  selected
+                                    ? "bg-[#E0EFE6] text-[#0F3D2E]"
+                                    : "bg-[#F2EFE7] text-[#1F6B4F]"
+                                }`}
+                              >
+                                {opt.iconKind === "seedling" ? (
+                                  /* Solid Seedling / Sprout Icon (matches UX Pilot Step 2 Beginner) */
+                                  <svg viewBox="0 0 512 512" className="w-4.5 h-4.5 fill-current" aria-hidden="true">
+                                    <path d="M512 32c0 113.6-84.6 207.5-194.2 222c-7.1-53.4-30.6-101.6-65.3-139.3C290.8 46.3 364 0 448 0l32 0c17.7 0 32 14.3 32 32zM0 96C0 78.3 14.3 64 32 64l32 0c123.7 0 224 100.3 224 224l0 32 0 160c0 17.7-14.3 32-32 32s-32-14.3-32-32l0-160C100.3 320 0 219.7 0 96z" />
+                                  </svg>
+                                ) : opt.iconKind === "golf-tee" ? (
+                                  /* Solid Golf Ball on Tee Icon (matches UX Pilot Step 2 Club Golfer) */
+                                  <svg viewBox="0 0 384 512" className="w-4.5 h-4.5 fill-current" aria-hidden="true">
+                                    <path d="M192 320A160 160 0 1 0 192 0a160 160 0 1 0 0 320zm-80-176a16 16 0 1 1 32 0 16 16 0 1 1 -32 0zm48-48a16 16 0 1 1 32 0 16 16 0 1 1 -32 0zm48 48a16 16 0 1 1 32 0 16 16 0 1 1 -32 0zM97.4 334.6c-7.8-6.6-19.5-5.6-26.1 2.2s-5.6 19.5 2.2 26.1c33.2 28.2 74.1 45.2 118.5 48.2V480c0 17.7 14.3 32 32 32s32-14.3 32-32V411.1c44.4-3 85.3-20 118.5-48.2c7.8-6.6 8.8-18.3 2.2-26.1s-18.3-8.8-26.1-2.2C280.1 359.7 238.1 376 192 376s-88.1-16.3-94.6-41.4z" />
+                                  </svg>
+                                ) : (
+                                  <SolidTrophy className="w-4.5 h-4.5" />
+                                )}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-[14px] font-semibold text-[#0F3D2E] leading-tight">
+                                  {opt.title}
+                                </p>
+                                <p className="text-[12px] text-[#6E756F] mt-0.5 leading-snug">
+                                  {opt.subtitle}
+                                </p>
+                              </div>
+                            </div>
+                            <span
+                              className={`w-[22px] h-[22px] rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                                selected
+                                  ? "bg-[#0F3D2E] text-white"
+                                  : "border-[1.5px] border-[#D2CCC0] bg-transparent"
+                              }`}
+                            >
+                              {selected && <Check className="w-3 h-3 stroke-[3]" />}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
-                    <p className="text-[11px] text-[#8CA0BA] italic mt-1">
-                      Determines tournament flight bracket and scoring allowances.
-                    </p>
                   </div>
 
                   {/* Conditional Official Handicap Index (Only for Beginner or Intermediate / Amateur; display: none for Professional) */}
                   {(regClassification === "BEGINNER" || regClassification === "AMATEUR") && (
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
-                        <label className="text-[13px] font-normal text-[#0f3d2e]/75">
+                        <label className="text-[13px] font-semibold text-[#11221B]">
                           Official Handicap Index
                         </label>
                         {regClassification === "BEGINNER" && (
@@ -735,10 +777,10 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                             }
                             setRegHandicap(val);
                           }}
-                          placeholder={regClassification === "BEGINNER" ? "36" : "e.g. 12.4 (0 – 54)"}
-                          className={`w-full h-12 border rounded-xl px-3.5 pr-14 text-[13.5px] leading-normal font-medium transition-all ${regClassification === "BEGINNER"
-                            ? "bg-slate-100 border-[#0f3d2e]/12 text-[#64748B] cursor-not-allowed select-none"
-                            : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e] focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden"
+                          placeholder={regClassification === "BEGINNER" ? "54.0" : "e.g. 12.4 (0 – 54)"}
+                          className={`w-full h-12 rounded-[14px] px-4 pr-14 text-[14px] leading-normal font-medium transition-all ${regClassification === "BEGINNER"
+                            ? "bg-[#EFECE3] border border-transparent text-[#6E756F] cursor-not-allowed select-none"
+                            : "bg-white border border-[#E5E1D8] hover:border-[#D2CCC0] text-[#0F3D2E] focus:bg-white focus:border-[#0F3D2E] focus:ring-2 focus:ring-[#0F3D2E]/10 placeholder:text-[#9B9A92] focus:outline-hidden"
                             }`}
                         />
                         <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-[#1f6b4f] tracking-wider uppercase">
@@ -755,11 +797,11 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
 
                   {/* Home Golf Club */}
                   <div>
-                    <label className="text-[13px] font-normal text-[#0f3d2e]/75 block mb-1.5">
-                      Home Golf Club <span className="text-rose-500">*</span>
+                    <label className="text-[13px] font-semibold text-[#11221B] block mb-1.5">
+                      Home golf club <span className="text-rose-500">*</span>
                     </label>
                     <div className="relative">
-                      <MapPin className="h-4 w-4 text-[#5B6B7F] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <SolidSearch className="h-4 w-4 text-[#8B918B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="text"
                         readOnly
@@ -768,57 +810,44 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                           setClubSearchQuery(regHomeClub);
                           setShowClubModal(true);
                         }}
-                        placeholder="Select or search home golf club..."
-                        className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl pl-10 pr-10 text-[13.5px] leading-normal font-normal text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-normal focus:outline-hidden transition-all cursor-pointer select-none"
+                        placeholder="Search your club"
+                        className="w-full h-12 bg-white border border-[#E5E1D8] hover:border-[#D2CCC0] focus:bg-white focus:border-[#0F3D2E] focus:ring-2 focus:ring-[#0F3D2E]/10 rounded-[14px] pl-10 pr-4 text-[14px] leading-normal font-normal text-[#0F3D2E] placeholder:text-[#9B9A92] focus:outline-hidden transition-all cursor-pointer select-none"
                       />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setClubSearchQuery(regHomeClub);
-                          setShowClubModal(true);
-                        }}
-                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#8CA0BA] hover:text-[#1f6b4f] transition-colors cursor-pointer"
-                      >
-                        <Search className="h-4 w-4" />
-                      </button>
                     </div>
-                    <p className="text-[11px] text-[#8CA0BA] italic mt-1">
-                      Tap to search or select from registered golf courses.
-                    </p>
                   </div>
 
-                  {/* Gender Segmented Control */}
+                  {/* Gender Side-by-Side Pills (UX Pilot Step 2) */}
                   <div>
-                    <label className="text-[13px] font-normal text-[#0f3d2e]/75 block mb-1.5">Gender</label>
-                    <div className="h-12 bg-white border border-[#0f3d2e]/12 rounded-xl p-1 grid grid-cols-2 gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setRegGender("MALE")}
-                        className={`h-full rounded-lg text-[13.5px] font-medium transition-all cursor-pointer flex items-center justify-center gap-1.5 ${regGender === "MALE"
-                          ? "bg-[#0f3d2e] text-white shadow-xs"
-                          : "text-[#62758D] hover:text-slate-800 border border-transparent"
-                          }`}
-                      >
-                        <span>Male</span>
-                        <Mars className="h-4 w-4 shrink-0" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setRegGender("FEMALE")}
-                        className={`h-full rounded-lg text-[13.5px] font-medium transition-all cursor-pointer flex items-center justify-center gap-1.5 ${regGender === "FEMALE"
-                          ? "bg-[#0f3d2e] text-white shadow-xs"
-                          : "text-[#62758D] hover:text-slate-800 border border-transparent"
-                          }`}
-                      >
-                        <span>Female</span>
-                        <Venus className="h-4 w-4 shrink-0" />
-                      </button>
+                    <label className="text-[13px] font-semibold text-[#11221B] block mb-1.5">Gender</label>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {(
+                        [
+                          { value: "MALE", label: "Male" },
+                          { value: "FEMALE", label: "Female" },
+                        ] as const
+                      ).map((g) => {
+                        const active = regGender === g.value;
+                        return (
+                          <button
+                            key={g.value}
+                            type="button"
+                            onClick={() => setRegGender(g.value)}
+                            className={`h-12 rounded-[14px] text-[14px] font-semibold transition-all cursor-pointer flex items-center justify-center ${
+                              active
+                                ? "bg-[#F0F7F3] border-[1.5px] border-[#0F3D2E] text-[#0F3D2E]"
+                                : "bg-white border border-[#E5E1D8] text-[#11221B] hover:border-[#0F3D2E]/30"
+                            }`}
+                          >
+                            {g.label}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
                   {/* Date of Birth */}
                   <div>
-                    <label className="text-[13px] font-normal text-[#0f3d2e]/75 block mb-1.5">Date of Birth</label>
+                    <label className="text-[13px] font-semibold text-[#11221B] block mb-1.5">Date of birth</label>
                     <div className="relative">
                       <input
                         type="text"
@@ -832,8 +861,8 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                           }
                           setShowDobCalendar(true);
                         }}
-                        placeholder="MM / DD / YYYY"
-                        className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 pr-10 text-[13.5px] leading-normal font-normal text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-normal focus:outline-hidden transition-all cursor-pointer select-none"
+                        placeholder="dd/mm/yyyy"
+                        className="w-full h-12 bg-white border border-[#E5E1D8] hover:border-[#D2CCC0] focus:bg-white focus:border-[#0F3D2E] focus:ring-2 focus:ring-[#0F3D2E]/10 rounded-[14px] px-4 pr-10 text-[14px] leading-normal font-normal text-[#0F3D2E] placeholder:text-[#9B9A92] focus:outline-hidden transition-all cursor-pointer select-none"
                       />
                       <button
                         type="button"
@@ -845,55 +874,32 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                           }
                           setShowDobCalendar(true);
                         }}
-                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#8CA0BA] hover:text-[#1f6b4f] transition-colors cursor-pointer"
+                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#5E6660] hover:text-[#0F3D2E] transition-colors cursor-pointer"
                       >
-                        <Calendar className="h-4 w-4" />
+                        <SolidCalendar className="h-4 w-4" />
                       </button>
                     </div>
-                    <p className="text-[11px] text-[#8CA0BA] italic mt-1">
-                      For Junior / Senior bracket eligibility verification.
+                    <p className="text-[11.5px] text-[#8B918B] mt-1">
+                      Used only to confirm junior or senior flights.
                     </p>
-                  </div>
-
-                  {/* Bottom Buttons */}
-                  <div className="flex gap-2.5 pt-1.5">
-                    <button
-                      type="button"
-                      onClick={handleRegPrev}
-                      className="h-12 w-12 shrink-0 rounded-xl border border-[#E5E7EB] bg-white hover:bg-slate-50 text-[#0f3d2e] flex items-center justify-center transition-all cursor-pointer shadow-2xs"
-                      title="Back"
-                    >
-                      <ArrowLeft className="h-5 w-5" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!isRegStep2Valid}
-                      onClick={handleRegNext}
-                      className={`flex-1 h-12 rounded-xl text-sm font-medium transition-all flex items-center justify-center gap-2 ${isRegStep2Valid
-                        ? "bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white shadow-md shadow-emerald-700/20 cursor-pointer"
-                        : "bg-[#0f3d2e]/35 text-white/75 cursor-not-allowed shadow-none"
-                        }`}
-                    >
-                      Continue to Contact →
-                    </button>
                   </div>
                 </div>
               )}
 
-              {/* --- STEP 3: PLAYER CONTACT & AVATAR --- */}
+              {/* --- STEP 3: CONTACT & ALERTS --- */}
               {regStep === 3 && (
-                <div className="space-y-3.5">
-                  <div>
-                    <h1 className="font-serif text-[24px] font-semibold text-[#0f3d2e] tracking-tight mb-2 leading-tight" style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}>
-                      Player Contact & Avatar
+                <div className="space-y-4">
+                  <div className="space-y-1.5">
+                    <h1 className="text-[25px] font-bold tracking-[-0.02em] text-[#0F3D2E] leading-[1.15]">
+                      Contact and alerts
                     </h1>
-                    <p className="text-[12px] text-[#64748B] mt-1 leading-relaxed font-medium">
-                      Used for live on-course tee time notifications and official pairing scorecards.
+                    <p className="text-[13.5px] text-[#6E756F] leading-[1.45] font-normal">
+                      We use your number for tee times, pairings, and live course updates.
                     </p>
                   </div>
 
-                  {/* Avatar Photo Section */}
-                  <div className="flex flex-col items-center pt-2 pb-1">
+                  {/* Dashed Photo Upload Card (matching UX Pilot Step 3) */}
+                  <div>
                     <input
                       ref={avatarInputRef}
                       type="file"
@@ -901,62 +907,60 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                       className="hidden"
                       onChange={handleAvatarChange}
                     />
-                    <div
-                      onClick={() => avatarInputRef.current?.click()}
-                      className="w-[130px] h-[130px] rounded-full bg-[#eef7f4] border-2 border-dashed border-[#c6e8d6] flex flex-col items-center justify-center text-[#1f6b4f] shadow-2xs transition-transform hover:scale-[1.02] cursor-pointer overflow-hidden relative group"
-                    >
-                      {regAvatar ? (
-                        <>
-                          <img
-                            src={regAvatar}
-                            alt="Player Headshot"
-                            className="w-full h-full object-cover rounded-full"
-                          />
-                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white text-xs font-semibold">
-                            Change
-                          </div>
-                        </>
-                      ) : (
-                        <>
-                          <Camera className="h-9 w-9 text-[#1f6b4f] stroke-[1.8]" />
-                          <span className="text-xs font-bold text-[#1f6b4f] tracking-wider mt-1.5 uppercase">
-                            PHOTO
-                          </span>
-                        </>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 mt-4">
-                      <button
-                        type="button"
-                        onClick={() => avatarInputRef.current?.click()}
-                        className="h-10 px-5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-[#0f3d2e] text-sm font-semibold transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
-                      >
-                        <Upload className="h-4 w-4 text-[#1f6b4f]" />
-                        {regAvatar ? "Change Photo" : "Upload Player Photo"}
-                      </button>
-                      {regAvatar && (
+                    <div className="rounded-[16px] border border-dashed border-[#D8D3C8] bg-[#FAF9F5] p-3.5 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          onClick={() => avatarInputRef.current?.click()}
+                          className="w-12 h-12 rounded-full bg-[#F2EFE7] flex items-center justify-center text-[#5E6660] shrink-0 overflow-hidden cursor-pointer"
+                        >
+                          {regAvatar ? (
+                            <img
+                              src={regAvatar}
+                              alt="Player Headshot"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <SolidCamera className="h-5 w-5 text-[#0F3D2E]" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-[13px] font-semibold text-[#11221B] leading-tight">
+                            {regAvatar ? "Player photo added" : "Add a photo (optional)"}
+                          </p>
+                          <p className="text-[11.5px] text-[#8B918B] leading-snug">
+                            Shown on the leaderboard · Auto-resized
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
                         <button
                           type="button"
-                          onClick={() => {
-                            setRegAvatar(null);
-                            if (avatarInputRef.current) avatarInputRef.current.value = "";
-                          }}
-                          className="h-10 w-10 rounded-full border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center transition-all cursor-pointer text-xs font-bold"
-                          title="Remove Photo"
+                          onClick={() => avatarInputRef.current?.click()}
+                          className="h-9 px-3.5 rounded-full bg-[#F0EDE4] hover:bg-[#E5E1D8] text-[#0F3D2E] text-[12.5px] font-semibold transition-colors cursor-pointer"
                         >
-                          ✕
+                          {regAvatar ? "Change" : "Upload"}
                         </button>
-                      )}
+                        {regAvatar && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRegAvatar(null);
+                              if (avatarInputRef.current) avatarInputRef.current.value = "";
+                            }}
+                            className="h-9 w-9 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center transition-colors cursor-pointer text-xs font-bold"
+                            title="Remove Photo"
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    <p className="text-xs text-[#8CA0BA] mt-2 text-center max-w-[260px] leading-relaxed font-normal">
-                      High-contrast headshot used on the live clubhouse leaderboard (max 500KB strictly).
-                    </p>
                   </div>
 
                   {/* Mobile Phone Number */}
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="text-[13px] font-normal text-[#0f3d2e]/75 block">
+                      <label className="text-[13px] font-semibold text-[#11221B] block">
                         Mobile Phone Number
                       </label>
                       {isCheckingPhone && (
@@ -972,7 +976,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                           setCountrySearchQuery("");
                           setShowCountryModal(true);
                         }}
-                        className="h-12 px-3 bg-white border border-[#0f3d2e]/12 hover:border-[#1f6b4f] rounded-xl flex items-center justify-center gap-2 text-xs font-semibold text-[#0f3d2e] shrink-0 transition-all cursor-pointer"
+                        className="h-12 px-3 bg-white border border-[#E5E1D8] hover:border-[#D2CCC0] rounded-[14px] flex items-center justify-center gap-2 text-xs font-semibold text-[#0f3d2e] shrink-0 transition-all cursor-pointer"
                         title="Change country"
                       >
                         <CountryFlag iso={regCountry} className="w-5 h-[15px]" />
@@ -1015,9 +1019,9 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                           }
                         }}
                         placeholder={regCountry === "NG" ? "803 555 0192" : "Phone number"}
-                        className={`flex-1 h-12 rounded-xl px-3.5 text-[13.5px] leading-normal font-normal text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-normal focus:outline-hidden transition-all ${regPhoneError
+                        className={`flex-1 h-12 rounded-[14px] px-4 text-[14px] leading-normal font-normal text-[#0F3D2E] placeholder:text-[#9B9A92] focus:outline-hidden transition-all ${regPhoneError
                           ? "bg-rose-50/60 border-2 border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
-                          : "bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20"
+                          : "bg-white border border-[#E5E1D8] hover:border-[#D2CCC0] focus:bg-white focus:border-[#0F3D2E] focus:ring-2 focus:ring-[#0F3D2E]/10"
                           }`}
                       />
                     </div>
@@ -1035,7 +1039,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                   {/* State & City / LGA */}
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label className="text-[13px] font-normal text-[#0f3d2e]/75 block mb-1.5">
+                      <label className="text-[13px] font-semibold text-[#11221B] block mb-1.5">
                         State
                       </label>
                       <button
@@ -1044,14 +1048,14 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                           setStateSearchQuery("");
                           setShowStateModal(true);
                         }}
-                        className="w-full h-12 bg-white border border-[#0f3d2e]/12 hover:border-[#1f6b4f] rounded-xl px-3.5 flex items-center justify-between text-[13.5px] leading-normal font-medium text-[#0f3d2e] transition-all cursor-pointer text-left"
+                        className="w-full h-12 bg-white border border-[#E5E1D8] hover:border-[#D2CCC0] rounded-[14px] px-3.5 flex items-center justify-between text-[13.5px] leading-normal font-medium text-[#0f3d2e] transition-all cursor-pointer text-left"
                       >
                         <span className="truncate">{regState || "Select State"}</span>
                         <span className="text-[#8CA0BA] text-[10px] ml-1 shrink-0">▼</span>
                       </button>
                     </div>
                     <div>
-                      <label className="text-[13px] font-normal text-[#0f3d2e]/75 block mb-1.5">
+                      <label className="text-[13px] font-semibold text-[#11221B] block mb-1.5">
                         City / LGA
                       </label>
                       <button
@@ -1060,7 +1064,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                           setCitySearchQuery("");
                           setShowCityModal(true);
                         }}
-                        className="w-full h-12 bg-white border border-[#0f3d2e]/12 hover:border-[#1f6b4f] rounded-xl px-3.5 flex items-center justify-between text-[13.5px] leading-normal font-medium text-[#0f3d2e] transition-all cursor-pointer text-left"
+                        className="w-full h-12 bg-white border border-[#E5E1D8] hover:border-[#D2CCC0] rounded-[14px] px-3.5 flex items-center justify-between text-[13.5px] leading-normal font-medium text-[#0f3d2e] transition-all cursor-pointer text-left"
                       >
                         <span className="truncate">{regCity || "Select LGA"}</span>
                         <span className="text-[#8CA0BA] text-[10px] ml-1 shrink-0">▼</span>
@@ -1068,99 +1072,189 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                     </div>
                   </div>
 
-                  {/* Push Notifications Card */}
-                  <div className="mt-4 mb-2 bg-[#EBF7EE] border border-[#BDE3CA] rounded-2xl p-3.5 shadow-2xs transition-all">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-start gap-2.5 min-w-0">
-                        <div
-                          className={`w-8.5 h-8.5 rounded-xl flex items-center justify-center shrink-0 transition-all ${regPushNotifications
-                            ? "bg-[#0f3d2e] text-white shadow-xs shadow-emerald-700/20"
-                            : "bg-slate-100 border border-slate-200 text-slate-400"
-                            }`}
-                        >
-                          <Bell className={`h-4.5 w-4.5 ${regPushNotifications ? "fill-white text-white" : ""}`} />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <h4 className="text-[13px] font-semibold text-[#0f3d2e] tracking-tight leading-none">
-                              Push Notifications
-                            </h4>
-                            <span
-                              className={`text-[10px] font-medium px-2 py-0.5 rounded-full transition-all ${regPushNotifications
-                                ? "bg-white text-[#1f6b4f] border border-[#BDE3CA]"
-                                : "bg-white/70 text-slate-500 border border-slate-200"
-                                }`}
-                            >
-                              {regPushNotifications ? "Enabled" : "Off"}
-                            </span>
-                          </div>
-                          <p className="text-[11.5px] text-[#335C49] mt-1 leading-snug">
-                            Instant Tee Time & Marker Pairing Alerts
-                          </p>
-                        </div>
+                  {/* Grouped Warm Sand Alerts Card (UX Pilot Step 3) */}
+                  <div className="rounded-[16px] bg-white border border-[#E5E1D8] px-4 py-1 divide-y divide-[#E5E1D8]">
+                    {/* Toggle 1: Tee times and pairings */}
+                    <div className="py-3.5 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-[13.5px] font-semibold text-[#0F3D2E] leading-tight">
+                          Tee times and pairings
+                        </p>
+                        <p className="text-[12px] text-[#6E756F] mt-0.5 leading-snug">
+                          Get a reminder before you play
+                        </p>
                       </div>
-
                       <button
                         type="button"
                         onClick={() => setRegPushNotifications(!regPushNotifications)}
-                        className={`w-11 h-6.5 rounded-full p-1 transition-colors duration-200 ease-in-out cursor-pointer shrink-0 mt-0.5 ${regPushNotifications ? "bg-[#0f3d2e]" : "bg-slate-200"
-                          }`}
-                        aria-label="Toggle Push Notifications"
+                        className={`w-11 h-6 rounded-full p-0.5 transition-colors duration-200 cursor-pointer shrink-0 ${
+                          regPushNotifications ? "bg-[#0F3D2E]" : "bg-[#D5D2C8]"
+                        }`}
+                        aria-label="Toggle tee times and pairings alerts"
                       >
                         <div
-                          className={`w-4.5 h-4.5 rounded-full bg-white transition-transform duration-200 ease-in-out shadow-xs ${regPushNotifications ? "translate-x-4.5" : "translate-x-0"
-                            }`}
+                          className={`w-5 h-5 rounded-full bg-white transition-transform duration-200 shadow-2xs ${
+                            regPushNotifications ? "translate-x-5" : "translate-x-0"
+                          }`}
                         />
                       </button>
                     </div>
 
-                    {/* Notification feature badges row with uniform height, icons & left alignment */}
-                    <div className="flex flex-wrap items-center justify-start gap-x-2 gap-y-2 pt-3.5 mt-3.5 border-t border-[#D3ECD9]">
-                      <span className="h-6.5 px-2.5 rounded-lg bg-white border border-[#BDE3CA] text-[#008754] text-[10.5px] font-medium whitespace-nowrap inline-flex items-center justify-center gap-1.5 shadow-2xs">
-                        <Users className="h-3 w-3 shrink-0 text-[#008754]" />
-                        <span>Pairings</span>
-                      </span>
-                      <span className="h-6.5 px-2.5 rounded-lg bg-white border border-[#BDE3CA] text-[#008754] text-[10.5px] font-medium whitespace-nowrap inline-flex items-center justify-center gap-1.5 shadow-2xs">
-                        <Clock className="h-3 w-3 shrink-0 text-[#008754]" />
-                        <span>Tee Times</span>
-                      </span>
-                      <span className="h-6.5 px-2.5 rounded-lg bg-white border border-[#BDE3CA] text-[#008754] text-[10.5px] font-medium whitespace-nowrap inline-flex items-center justify-center gap-1.5 shadow-2xs">
-                        <Activity className="h-3 w-3 shrink-0 text-[#008754]" />
-                        <span>Live Scores</span>
-                      </span>
+                    {/* Toggle 2: Live scores */}
+                    <div className="py-3.5 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-[13.5px] font-semibold text-[#0F3D2E] leading-tight">
+                          Live scores
+                        </p>
+                        <p className="text-[12px] text-[#6E756F] mt-0.5 leading-snug">
+                          Follow friends and the leaderboard
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setRegLiveScoreAlerts((v) => !v)}
+                        className={`w-11 h-6 rounded-full p-0.5 transition-colors duration-200 cursor-pointer shrink-0 ${
+                          regLiveScoreAlerts ? "bg-[#0F3D2E]" : "bg-[#D5D2C8]"
+                        }`}
+                        aria-label="Toggle live scores alerts"
+                      >
+                        <div
+                          className={`w-5 h-5 rounded-full bg-white transition-transform duration-200 shadow-2xs ${
+                            regLiveScoreAlerts ? "translate-x-5" : "translate-x-0"
+                          }`}
+                        />
+                      </button>
                     </div>
                   </div>
+                </div>
+              )}
+            </div>
+          </div>
 
-                  {/* Bottom Buttons */}
-                  <div className="flex gap-2.5 pt-1.5">
+          {/* Sticky Pinned Footer (UX Pilot Steps 1–3) */}
+          <div className="shrink-0 border-t border-[#ECE8DF] bg-[#FAF9F5] px-6 pt-3.5 pb-6 z-10">
+            <div className="w-full max-w-sm mx-auto space-y-2.5">
+              {regStep === 1 && (
+                <>
+                  {step1Hint && (
+                    <p className="text-center text-[11.5px] text-[#8B918B]">{step1Hint}</p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isCheckingEmail) return;
+                      if (!regFirstName.trim() || !regLastName.trim()) {
+                        showToast("Please enter your full first and last name.", "error");
+                        return;
+                      }
+                      if (!regEmail.includes("@") || !regEmail.includes(".")) {
+                        showToast("Please enter a valid email address.", "error");
+                        return;
+                      }
+                      if (regPassword.length < 8) {
+                        showToast("Password must be at least 8 characters.", "error");
+                        return;
+                      }
+                      if (calcPasswordStrength(regPassword) < 4) {
+                        showToast("Password is too weak. Please make it stronger before moving to the next step.", "error");
+                        return;
+                      }
+                      if (regPassword !== regConfirmPassword) {
+                        showToast("Passwords do not match.", "error");
+                        return;
+                      }
+                      handleRegNext();
+                    }}
+                    className={`w-full h-[50px] rounded-[14px] text-[15px] font-semibold transition-all flex items-center justify-center gap-2 ${
+                      isRegStep1Valid && !isCheckingEmail
+                        ? "bg-[#0F3D2E] hover:bg-[#1F6B4F] text-white cursor-pointer"
+                        : "bg-[#C1CBC5] text-white/95 cursor-pointer"
+                    }`}
+                  >
+                    {isCheckingEmail ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin text-white" />
+                        <span>Verifying email...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Continue</span>
+                        <SolidArrowRight className="h-4 w-4" />
+                      </>
+                    )}
+                  </button>
+                </>
+              )}
+
+              {regStep === 2 && (
+                <>
+                  {step2Hint && (
+                    <p className="text-center text-[11.5px] text-[#8B918B]">{step2Hint}</p>
+                  )}
+                  <div className="flex gap-2.5">
                     <button
                       type="button"
                       onClick={handleRegPrev}
-                      className="h-12 w-12 shrink-0 rounded-xl border border-[#E5E7EB] bg-white hover:bg-slate-50 text-[#0f3d2e] flex items-center justify-center transition-all cursor-pointer shadow-2xs"
+                      className="h-[50px] w-[50px] shrink-0 rounded-[14px] border border-[#E5E1D8] bg-white hover:bg-[#F2EFE7] text-[#0F3D2E] flex items-center justify-center transition-all cursor-pointer"
                       title="Back"
                     >
-                      <ArrowLeft className="h-5 w-5" />
+                      <SolidArrowLeft className="h-4.5 w-4.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!isRegStep2Valid}
+                      onClick={handleRegNext}
+                      className={`flex-1 h-[50px] rounded-[14px] text-[15px] font-semibold transition-all flex items-center justify-center gap-2 ${
+                        isRegStep2Valid
+                          ? "bg-[#0F3D2E] hover:bg-[#1F6B4F] text-white cursor-pointer"
+                          : "bg-[#C1CBC5] text-white/95 cursor-not-allowed"
+                      }`}
+                    >
+                      <span>Continue</span>
+                      <SolidArrowRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {regStep === 3 && (
+                <>
+                  {step3Hint && (
+                    <p className="text-center text-[11.5px] text-[#8B918B]">{step3Hint}</p>
+                  )}
+                  <div className="flex gap-2.5">
+                    <button
+                      type="button"
+                      onClick={handleRegPrev}
+                      className="h-[50px] w-[50px] shrink-0 rounded-[14px] border border-[#E5E1D8] bg-white hover:bg-[#F2EFE7] text-[#0F3D2E] flex items-center justify-center transition-all cursor-pointer"
+                      title="Back"
+                    >
+                      <SolidArrowLeft className="h-4.5 w-4.5" />
                     </button>
                     <button
                       type="button"
                       disabled={!isRegStep3Valid || isCheckingPhone || isRegistering}
                       onClick={handleRegNext}
-                      className={`flex-1 h-12 rounded-xl text-sm font-medium transition-all flex items-center justify-center gap-2 ${isRegStep3Valid && !isCheckingPhone && !isRegistering
-                        ? "bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white shadow-md shadow-emerald-700/20 cursor-pointer"
-                        : "bg-[#0f3d2e]/35 text-white/75 cursor-not-allowed shadow-none"
-                        }`}
+                      className={`flex-1 h-[50px] rounded-[14px] text-[15px] font-semibold transition-all flex items-center justify-center gap-2 ${
+                        isRegStep3Valid && !isCheckingPhone && !isRegistering
+                          ? "bg-[#0F3D2E] hover:bg-[#1F6B4F] text-white cursor-pointer"
+                          : "bg-[#C1CBC5] text-white/95 cursor-not-allowed"
+                      }`}
                     >
                       {isCheckingPhone || isRegistering ? (
                         <>
                           <Loader2 className="h-4 w-4 animate-spin text-white" />
-                          <span>{isRegistering ? "Creating Account..." : "Verifying Phone..."}</span>
+                          <span>{isRegistering ? "Creating account..." : "Verifying phone..."}</span>
                         </>
                       ) : (
-                        <span>Create Account →</span>
+                        <>
+                          <span>Continue</span>
+                          <SolidArrowRight className="h-4 w-4" />
+                        </>
                       )}
                     </button>
                   </div>
-                </div>
+                </>
               )}
             </div>
           </div>
@@ -1179,7 +1273,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
 
               {/* Bottom Sheet Card */}
               <div
-                className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 flex flex-col w-full max-w-[560px] mx-auto transition-all`}
+                className={`relative z-10 bg-[#FAF9F5] rounded-t-[28px] border-t border-[#E5E1D8] shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 flex flex-col w-full max-w-[560px] mx-auto transition-all`}
                 style={{
                   marginBottom: virtualKeyboard?.isOpen ? "270px" : "0px",
                   maxHeight: virtualKeyboard?.isOpen ? "calc(100% - 280px)" : "88%",
@@ -1189,7 +1283,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                 <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-3 shrink-0" />
 
                 {/* Header */}
-                <div className="flex items-center justify-between pb-3 border-b border-[#f1f5f9] mb-3 shrink-0">
+                <div className="flex items-center justify-between pb-3 border-b border-[#ECE8DF] mb-3 shrink-0">
                   <div>
                     <h3 className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug">
                       Select Home Golf Club
@@ -1204,7 +1298,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                       setShowClubModal(false);
                       setVirtualKeyboard(null);
                     }}
-                    className="h-8 w-8 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/12 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
+                    className="h-8 w-8 rounded-full bg-[#F2EFE7] border border-[#E5E1D8] flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
                   >
                     <span className="text-sm font-semibold">✕</span>
                   </button>
@@ -1244,7 +1338,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                       setVirtualKeyboard((k: any) => k ? { ...k, queryValue: val } : null);
                     }}
                     placeholder="Search golf club or location..."
-                    className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl pl-10 pr-10 text-[13.5px] font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all"
+                    className="w-full h-12 bg-white border border-[#E5E1D8] focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl pl-10 pr-10 text-[13.5px] font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all"
                   />
                   {clubSearchQuery ? (
                     <button
@@ -1271,9 +1365,9 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                         setRegHomeClub("No Club");
                         setShowClubModal(false);
                       }}
-                      className={`w-full text-left py-3 px-3 rounded-xl flex items-center gap-3 transition-colors cursor-pointer ${regHomeClub === "No Club" ? "bg-[#f5f1e6] border border-[#bce3cb]" : "hover:bg-[#f5f1e6]"}`}
+                      className={`w-full text-left py-3 px-3 rounded-xl flex items-center gap-3 transition-colors cursor-pointer ${regHomeClub === "No Club" ? "bg-[#F0F7F3] border border-[#0F3D2E]" : "bg-white border border-[#E5E1D8] hover:bg-[#FAF9F5]"}`}
                     >
-                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${regHomeClub === "No Club" ? "bg-[#0f3d2e] text-white" : "bg-[#c9f26b] border border-[#0f3d2e]/12 text-[#64748B]"}`}>
+                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${regHomeClub === "No Club" ? "bg-[#0f3d2e] text-white" : "bg-[#c9f26b] border border-[#E5E1D8] text-[#64748B]"}`}>
                         <MapPinOff className="h-4 w-4" />
                       </div>
                       <div className="min-w-0 flex-1">
@@ -1301,7 +1395,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                             setRegHomeClub(c.name);
                             setShowClubModal(false);
                           }}
-                          className={`w-full text-left py-3 px-3 rounded-xl flex items-center gap-3 transition-colors cursor-pointer ${isSelected ? "bg-[#f5f1e6] border border-[#bce3cb]" : "hover:bg-[#f5f1e6]"
+                          className={`w-full text-left py-3 px-3 rounded-xl flex items-center gap-3 transition-colors cursor-pointer ${isSelected ? "bg-[#F0F7F3] border border-[#0F3D2E]" : "bg-white border border-[#E5E1D8] hover:bg-[#FAF9F5]"
                             }`}
                         >
                           {clubLogo ? (
@@ -1318,7 +1412,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                               />
                             </div>
                           ) : (
-                            <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${isSelected ? "bg-[#0f3d2e] text-white" : "bg-[#c9f26b] border border-[#0f3d2e]/12 text-[#0f3d2e]"
+                            <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${isSelected ? "bg-[#0f3d2e] text-white" : "bg-[#c9f26b] border border-[#E5E1D8] text-[#0f3d2e]"
                               }`}>
                               <MapPin className="h-4 w-4" />
                             </div>
@@ -1339,7 +1433,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                     })
                   ) : (
                     <div className="py-8 text-center px-4">
-                      <div className="w-12 h-12 mx-auto rounded-full bg-[#c9f26b] border border-[#0f3d2e]/12 flex items-center justify-center text-[#5B6B7F] mb-2.5">
+                      <div className="w-12 h-12 mx-auto rounded-full bg-[#c9f26b] border border-[#E5E1D8] flex items-center justify-center text-[#5B6B7F] mb-2.5">
                         <MapPinOff className="h-5 w-5 text-[#8CA0BA]" />
                       </div>
                       <p className="text-xs font-semibold text-[#0f3d2e]">
@@ -1366,7 +1460,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
 
                 {/* Footer / Clear selection if selected */}
                 {regHomeClub && (
-                  <div className="pt-3 border-t border-[#f1f5f9] mt-2 flex items-center justify-between shrink-0">
+                  <div className="pt-3 border-t border-[#ECE8DF] mt-2 flex items-center justify-between shrink-0">
                     <button
                       type="button"
                       onClick={() => {
@@ -1399,12 +1493,12 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                 onClick={() => setShowClassificationModal(false)}
               />
               {/* Bottom Sheet Card */}
-              <div className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[85%] flex flex-col w-full max-w-[560px] mx-auto`}>
+              <div className={`relative z-10 bg-[#FAF9F5] rounded-t-[28px] border-t border-[#E5E1D8] shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[85%] flex flex-col w-full max-w-[560px] mx-auto`}>
                 {/* Drag Pill Handle */}
                 <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-3 shrink-0" />
 
                 {/* Header */}
-                <div className="flex items-center justify-between pb-3 border-b border-[#f1f5f9] mb-3.5 shrink-0">
+                <div className="flex items-center justify-between pb-3 border-b border-[#ECE8DF] mb-3.5 shrink-0">
                   <div>
                     <h3 className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug">Player Classification</h3>
                     <p className="text-xs text-[#5B6B7F]">Select your tournament flight level</p>
@@ -1412,7 +1506,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                   <button
                     type="button"
                     onClick={() => setShowClassificationModal(false)}
-                    className="h-8 w-8 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/12 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
+                    className="h-8 w-8 rounded-full bg-[#F2EFE7] border border-[#E5E1D8] flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
                   >
                     <span className="text-sm font-semibold">✕</span>
                   </button>
@@ -1458,8 +1552,8 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                           }
                         }}
                         className={`w-full text-left p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${isSelected
-                          ? "bg-[#f5f1e6] border-[#1f6b4f] shadow-xs"
-                          : "bg-[#f5f1e6] border border-[#0f3d2e]/12 hover:bg-[#f5f1e6]/50"
+                          ? "bg-[#F0F7F3] border-[#0F3D2E] shadow-xs"
+                          : "bg-white border border-[#E5E1D8] hover:bg-[#FAF9F5]"
                           }`}
                       >
                         <div className="min-w-0 pr-2">
@@ -1491,7 +1585,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                 </div>
 
                 {/* Footer with Confirm Selection button matching screenshot */}
-                <div className="pt-3 border-t border-[#f1f5f9] mt-3.5 flex justify-end">
+                <div className="pt-3 border-t border-[#ECE8DF] mt-3.5 flex justify-end">
                   <button
                     type="button"
                     onClick={() => {
@@ -1541,12 +1635,12 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                 />
 
                 {/* Bottom Sheet Card */}
-                <div className="relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[92%] overflow-y-auto scrollbar-hide no-scrollbar" style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}>
+                <div className="relative z-10 bg-[#FAF9F5] rounded-t-[28px] border-t border-[#E5E1D8] shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[92%] overflow-y-auto scrollbar-hide no-scrollbar" style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}>
                   {/* Drag Pill Handle */}
                   <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-3" />
 
                   {/* Header */}
-                  <div className="flex items-center justify-between pb-3 border-b border-[#f1f5f9] mb-3">
+                  <div className="flex items-center justify-between pb-3 border-b border-[#ECE8DF] mb-3">
                     <div>
                       <h3 className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug">
                         Select Date of Birth
@@ -1558,18 +1652,18 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                     <button
                       type="button"
                       onClick={() => setShowDobCalendar(false)}
-                      className="h-8 w-8 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/12 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
+                      className="h-8 w-8 rounded-full bg-[#F2EFE7] border border-[#E5E1D8] flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
                     >
                       <span className="text-sm font-semibold">✕</span>
                     </button>
                   </div>
 
                   {/* Month & Year Selectors with Large, Comfortable Touch Targets */}
-                  <div className="flex items-center justify-between gap-2 p-2 bg-[#f5f1e6] border border-[#0f3d2e]/12 rounded-2xl mb-3.5">
+                  <div className="flex items-center justify-between gap-2 p-2 bg-[#F2EFE7] border border-[#E5E1D8] rounded-2xl mb-3.5">
                     <button
                       type="button"
                       onClick={() => setDobCalendarMonth(new Date(y, m - 1, 1))}
-                      className="h-10 w-10 rounded-xl bg-white border border-[#0f3d2e]/12 flex items-center justify-center text-slate-700 hover:text-[#1f6b4f] hover:border-[#1f6b4f] shadow-2xs transition-all cursor-pointer shrink-0"
+                      className="h-10 w-10 rounded-xl bg-white border border-[#E5E1D8] flex items-center justify-center text-slate-700 hover:text-[#1f6b4f] hover:border-[#1f6b4f] shadow-2xs transition-all cursor-pointer shrink-0"
                       title="Previous Month"
                     >
                       <ChevronLeft className="h-5 w-5 stroke-[2.5]" />
@@ -1581,7 +1675,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                         <select
                           value={m}
                           onChange={(e) => setDobCalendarMonth(new Date(y, parseInt(e.target.value, 10), 1))}
-                          className="w-full h-10 bg-white border border-[#0f3d2e]/12 rounded-xl text-[13.5px] font-medium text-[#0f3d2e] px-3 pr-7 focus:outline-hidden focus:border-[#1f6b4f] shadow-2xs cursor-pointer appearance-none truncate"
+                          className="w-full h-10 bg-white border border-[#E5E1D8] rounded-xl text-[13px] font-medium text-[#0f3d2e] px-2.5 pr-6 focus:outline-hidden focus:border-[#1f6b4f] shadow-2xs cursor-pointer appearance-none"
                         >
                           {[
                             "January", "February", "March", "April", "May", "June",
@@ -1592,17 +1686,17 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                             </option>
                           ))}
                         </select>
-                        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-xs">
+                        <span className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-[10px]">
                           ▼
                         </span>
                       </div>
 
                       {/* Year Selector */}
-                      <div className="relative w-28 shrink-0">
+                      <div className="relative w-[84px] shrink-0">
                         <select
                           value={y}
                           onChange={(e) => setDobCalendarMonth(new Date(parseInt(e.target.value, 10), m, 1))}
-                          className="w-full h-10 bg-white border border-[#0f3d2e]/12 rounded-xl text-[13.5px] font-medium text-[#0f3d2e] px-3 pr-7 focus:outline-hidden focus:border-[#1f6b4f] shadow-2xs cursor-pointer appearance-none"
+                          className="w-full h-10 bg-white border border-[#E5E1D8] rounded-xl text-[13px] font-medium text-[#0f3d2e] px-2.5 pr-6 focus:outline-hidden focus:border-[#1f6b4f] shadow-2xs cursor-pointer appearance-none"
                         >
                           {Array.from({ length: 100 }, (_, i) => today.getFullYear() - i).map((yr) => (
                             <option key={yr} value={yr}>
@@ -1620,7 +1714,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                       type="button"
                       disabled={y >= today.getFullYear() && m >= today.getMonth()}
                       onClick={() => setDobCalendarMonth(new Date(y, m + 1, 1))}
-                      className={`h-10 w-10 rounded-xl bg-white border border-[#0f3d2e]/12 flex items-center justify-center shadow-2xs transition-all shrink-0 ${y >= today.getFullYear() && m >= today.getMonth()
+                      className={`h-10 w-10 rounded-xl bg-white border border-[#E5E1D8] flex items-center justify-center shadow-2xs transition-all shrink-0 ${y >= today.getFullYear() && m >= today.getMonth()
                         ? "opacity-30 cursor-not-allowed text-slate-300"
                         : "text-slate-700 hover:text-[#1f6b4f] hover:border-[#1f6b4f] cursor-pointer"
                         }`}
@@ -1674,7 +1768,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                               ? "bg-[#0f3d2e] text-white shadow-sm font-semibold"
                               : isToday
                                 ? "text-[#1f6b4f] ring-1.5 ring-[#009A60] bg-emerald-50 hover:bg-emerald-100"
-                                : "text-[#1E293B] hover:bg-[#f5f1e6]"
+                                : "text-[#1E293B] hover:bg-[#F2EFE7]"
                             }`}
                         >
                           {day}
@@ -1687,7 +1781,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                   </div>
 
                   {/* Footer Details & Confirm Action */}
-                  <div className="pt-3.5 mt-3.5 border-t border-[#f1f5f9] flex items-center justify-between gap-3">
+                  <div className="pt-3.5 mt-3.5 border-t border-[#ECE8DF] flex items-center justify-between gap-3">
                     <div className="text-xs text-[#64748B] font-medium">
                       {selectedDate ? (
                         <span>
@@ -1721,14 +1815,14 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                 }}
               />
               <div
-                className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 flex flex-col w-full max-w-[560px] mx-auto transition-all`}
+                className={`relative z-10 bg-[#FAF9F5] rounded-t-[28px] border-t border-[#E5E1D8] shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 flex flex-col w-full max-w-[560px] mx-auto transition-all`}
                 style={{
                   marginBottom: virtualKeyboard?.isOpen ? "270px" : "0px",
                   maxHeight: virtualKeyboard?.isOpen ? "calc(100% - 280px)" : "85%",
                 }}
               >
                 <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-3 shrink-0" />
-                <div className="flex items-center justify-between pb-3 border-b border-[#f1f5f9] mb-3.5 shrink-0">
+                <div className="flex items-center justify-between pb-3 border-b border-[#ECE8DF] mb-3.5 shrink-0">
                   <div>
                     <h3 className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug">Select Country</h3>
                     <p className="text-xs text-[#5B6B7F]">International & Regional Dial Codes</p>
@@ -1739,7 +1833,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                       setShowCountryModal(false);
                       setVirtualKeyboard(null);
                     }}
-                    className="h-8 w-8 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/12 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
+                    className="h-8 w-8 rounded-full bg-[#F2EFE7] border border-[#E5E1D8] flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
                   >
                     <span className="text-sm font-semibold">✕</span>
                   </button>
@@ -1779,7 +1873,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                       setVirtualKeyboard((k: any) => k ? { ...k, queryValue: val } : null);
                     }}
                     placeholder="Search country name or dial code..."
-                    className="w-full h-10 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] rounded-xl pl-9 pr-3.5 text-xs font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden"
+                    className="w-full h-10 bg-white border border-[#E5E1D8] focus:border-[#1f6b4f] rounded-xl pl-9 pr-3.5 text-xs font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden"
                   />
                 </div>
 
@@ -1819,8 +1913,8 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                             setShowCountryModal(false);
                           }}
                           className={`w-full p-3 rounded-xl border text-left flex items-center justify-between transition-all cursor-pointer ${isSelected
-                            ? "bg-[#f5f1e6] border-[#1f6b4f] shadow-xs"
-                            : "bg-[#f5f1e6] border border-[#0f3d2e]/12 hover:bg-[#f5f1e6]/50"
+                            ? "bg-[#F0F7F3] border-[#0F3D2E] shadow-xs"
+                            : "bg-white border border-[#E5E1D8] hover:bg-[#FAF9F5]"
                             }`}
                         >
                           <div className="flex items-center gap-3">
@@ -1856,14 +1950,14 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                 }}
               />
               <div
-                className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 flex flex-col w-full max-w-[560px] mx-auto transition-all`}
+                className={`relative z-10 bg-[#FAF9F5] rounded-t-[28px] border-t border-[#E5E1D8] shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 flex flex-col w-full max-w-[560px] mx-auto transition-all`}
                 style={{
                   marginBottom: virtualKeyboard?.isOpen ? "270px" : "0px",
                   maxHeight: virtualKeyboard?.isOpen ? "calc(100% - 280px)" : "85%",
                 }}
               >
                 <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-3 shrink-0" />
-                <div className="flex items-center justify-between pb-3 border-b border-[#f1f5f9] mb-3.5 shrink-0">
+                <div className="flex items-center justify-between pb-3 border-b border-[#ECE8DF] mb-3.5 shrink-0">
                   <div>
                     <h3 className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug">Select State</h3>
                     <p className="text-xs text-[#5B6B7F]">
@@ -1878,7 +1972,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                       setShowStateModal(false);
                       setVirtualKeyboard(null);
                     }}
-                    className="h-8 w-8 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/12 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
+                    className="h-8 w-8 rounded-full bg-[#F2EFE7] border border-[#E5E1D8] flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
                   >
                     <span className="text-sm font-semibold">✕</span>
                   </button>
@@ -1918,7 +2012,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                       setVirtualKeyboard((k: any) => k ? { ...k, queryValue: val } : null);
                     }}
                     placeholder="Search states..."
-                    className="w-full h-10 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] rounded-xl pl-9 pr-3.5 text-xs font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden"
+                    className="w-full h-10 bg-white border border-[#E5E1D8] focus:border-[#1f6b4f] rounded-xl pl-9 pr-3.5 text-xs font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden"
                   />
                 </div>
 
@@ -1953,8 +2047,8 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                             setShowStateModal(false);
                           }}
                           className={`w-full p-3 rounded-xl border text-left flex items-center justify-between transition-all cursor-pointer ${isSelected
-                            ? "bg-[#f5f1e6] border-[#1f6b4f] shadow-xs"
-                            : "bg-[#f5f1e6] border border-[#0f3d2e]/12 hover:bg-[#f5f1e6]/50"
+                            ? "bg-[#F0F7F3] border-[#0F3D2E] shadow-xs"
+                            : "bg-white border border-[#E5E1D8] hover:bg-[#FAF9F5]"
                             }`}
                         >
                           <p className={`text-sm font-semibold ${isSelected ? "text-[#1f6b4f]" : "text-[#0f3d2e]"}`}>
@@ -1984,14 +2078,14 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                 }}
               />
               <div
-                className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 flex flex-col w-full max-w-[560px] mx-auto transition-all`}
+                className={`relative z-10 bg-[#FAF9F5] rounded-t-[28px] border-t border-[#E5E1D8] shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 flex flex-col w-full max-w-[560px] mx-auto transition-all`}
                 style={{
                   marginBottom: virtualKeyboard?.isOpen ? "270px" : "0px",
                   maxHeight: virtualKeyboard?.isOpen ? "calc(100% - 280px)" : "85%",
                 }}
               >
                 <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-3 shrink-0" />
-                <div className="flex items-center justify-between pb-3 border-b border-[#f1f5f9] mb-3.5 shrink-0">
+                <div className="flex items-center justify-between pb-3 border-b border-[#ECE8DF] mb-3.5 shrink-0">
                   <div>
                     <h3 className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug">Select City / LGA</h3>
                     <p className="text-xs text-[#5B6B7F]">
@@ -2006,7 +2100,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                       setShowCityModal(false);
                       setVirtualKeyboard(null);
                     }}
-                    className="h-8 w-8 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/12 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
+                    className="h-8 w-8 rounded-full bg-[#F2EFE7] border border-[#E5E1D8] flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
                   >
                     <span className="text-sm font-semibold">✕</span>
                   </button>
@@ -2046,7 +2140,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                       setVirtualKeyboard((k: any) => k ? { ...k, queryValue: val } : null);
                     }}
                     placeholder={`Search in ${regState}...`}
-                    className="w-full h-10 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] rounded-xl pl-9 pr-3.5 text-xs font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden"
+                    className="w-full h-10 bg-white border border-[#E5E1D8] focus:border-[#1f6b4f] rounded-xl pl-9 pr-3.5 text-xs font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden"
                   />
                 </div>
 
@@ -2077,8 +2171,8 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                             setShowCityModal(false);
                           }}
                           className={`w-full p-3 rounded-xl border text-left flex items-center justify-between transition-all cursor-pointer ${isSelected
-                            ? "bg-[#f5f1e6] border-[#1f6b4f] shadow-xs"
-                            : "bg-[#f5f1e6] border border-[#0f3d2e]/12 hover:bg-[#f5f1e6]/50"
+                            ? "bg-[#F0F7F3] border-[#0F3D2E] shadow-xs"
+                            : "bg-white border border-[#E5E1D8] hover:bg-[#FAF9F5]"
                             }`}
                         >
                           <div>

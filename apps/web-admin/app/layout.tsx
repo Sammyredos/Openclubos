@@ -21,6 +21,11 @@ export const metadata: Metadata = {
     default: "Openclub Golf",
   },
   description: "Openclub Golf Tournament Administration",
+  icons: {
+    icon: "/icon.png",
+    shortcut: "/icon.png",
+    apple: "/apple-icon.png",
+  },
 };
 
 export default function RootLayout({

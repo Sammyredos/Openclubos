@@ -169,7 +169,7 @@ export function SystemStateScreen({
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full relative overflow-hidden">
+    <div className="flex-1 flex flex-col bg-[#FAF9F5] text-[#0F3D2E] h-full relative overflow-hidden">
       <div className="flex-1 overflow-y-auto scrollbar-hide px-5 py-8 flex flex-col items-center justify-center text-center">
         {/* Double-Halo Editorial Lime Icon Badge with Solid Filled Icon */}
         <div className="w-[100px] h-[100px] rounded-[32px] bg-[#c9f26b]/35 grid place-items-center mb-6">
@@ -204,7 +204,7 @@ export function SystemStateScreen({
           <button
             type="button"
             onClick={handlePrimary}
-            className="w-full h-14 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.99] text-white font-semibold text-[15px] shadow-xl shadow-[#0f3d2e]/20 flex items-center justify-center gap-2.5 cursor-pointer transition-all"
+            className="w-full h-[50px] rounded-[14px] bg-[#0F3D2E] hover:bg-[#1F6B4F] active:scale-[0.99] text-white font-semibold text-[15px] flex items-center justify-center gap-2.5 cursor-pointer transition-all"
           >
             {variant === "offline" || variant === "error-state" || variant === "maintenance" ? (
               <ArrowPathIcon className="w-4 h-4 text-[#c9f26b]" />
@@ -224,7 +224,7 @@ export function SystemStateScreen({
                 if (onSecondary) onSecondary();
                 else if (cfg.secondaryScreen) switchScreen(cfg.secondaryScreen);
               }}
-              className="w-full h-12 rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/15 text-[14px] font-semibold text-[#0f3d2e] flex items-center justify-center gap-2 cursor-pointer transition-colors"
+              className="w-full h-12 rounded-[14px] bg-white hover:bg-[#F2EFE7] border border-[#E5E1D8] text-[14px] font-semibold text-[#0F3D2E] flex items-center justify-center gap-2 cursor-pointer transition-colors"
             >
               <span>{effectiveSecondaryLabel}</span>
             </button>

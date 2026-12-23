@@ -379,18 +379,15 @@ function SidebarInner() {
               </div>
             </div>
           ) : (
-            <div className="flex items-center gap-3.5">
-              <div className="h-10 w-10 rounded-xl bg-[#009A60] flex items-center justify-center text-white shadow-lg shadow-[#009A60]/25 shrink-0">
-                <Icons.logo className="h-5 w-5 text-white" />
-              </div>
-              <div className="flex flex-col">
-                <span className="text-[16px] font-semibold text-[#0F172A] leading-none">
-                  Openclub 
-                </span>
-                <span className="text-[10px] font-semibold tracking-[0.14em] text-[#94A3B8] uppercase mt-1.5 leading-none">
-                  ADMIN CONSOLE
-                </span>
-              </div>
+            <div className="flex flex-col items-start min-w-0">
+              <img
+                src="/images/brand/openclub-golf-web-logo.png"
+                alt="Openclub Golf"
+                className="h-9 w-auto object-contain bg-transparent"
+              />
+              <span className="text-[9.5px] font-semibold tracking-[0.14em] text-[#94A3B8] uppercase mt-1 leading-none">
+                ADMIN CONSOLE
+              </span>
             </div>
           )}
         </div>

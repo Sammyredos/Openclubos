@@ -1371,9 +1371,9 @@ export default function TournamentsPage() {
                     <td className="pl-6 pr-4 py-4">
                       <div className="flex items-center gap-3.5 min-w-[220px]">
                         {t.courseCoverImage ? (
-                          <img src={t.courseCoverImage} alt={t.name} className="w-10 h-10 rounded-full object-cover bg-white shrink-0 border border-[#E1EFE5] shadow-xs group-hover:scale-105 transition-transform" />
+                          <img src={t.courseCoverImage} alt={t.name} className="w-10 h-10 rounded-full object-contain p-1 bg-white shrink-0 border border-[#E1EFE5] shadow-xs group-hover:scale-105 transition-transform" />
                         ) : t.clubLogo ? (
-                          <img src={t.clubLogo} alt={t.name} className="w-10 h-10 rounded-full object-cover bg-white shrink-0 border border-[#E1EFE5] shadow-xs group-hover:scale-105 transition-transform" />
+                          <img src={t.clubLogo} alt={t.name} className="w-10 h-10 rounded-full object-contain p-1 bg-white shrink-0 border border-[#E1EFE5] shadow-xs group-hover:scale-105 transition-transform" />
                         ) : (
                           <div className="w-10 h-10 rounded-full bg-[#E8F5ED] text-[#009A60] flex items-center justify-center shrink-0 border border-[#E1EFE5] font-semibold text-[12px] shadow-xs group-hover:scale-105 transition-transform">
                             {t.courseName?.split(" ").map(n => n[0]).join("").substring(0, 2).toUpperCase() || "OG"}
@@ -1394,7 +1394,7 @@ export default function TournamentsPage() {
                     <td className="px-4 py-4">
                       <div className="flex items-center gap-3">
                         {t.clubLogo ? (
-                          <img src={t.clubLogo} alt={t.clubName} className="w-9 h-9 rounded-full object-cover shrink-0 border border-[#E1EFE5]" />
+                          <img src={t.clubLogo} alt={t.clubName} className="w-9 h-9 rounded-full object-contain p-1 bg-white shrink-0 border border-[#E1EFE5]" />
                         ) : (
                           <div className="w-9 h-9 rounded-full bg-[#E8F5ED] text-[#009A60] flex items-center justify-center text-[11px] font-semibold border border-[#E1EFE5] shrink-0 uppercase">
                             {t.clubName.split(' ').map((n: string) => n[0]).join('').substring(0, 2).toUpperCase()}

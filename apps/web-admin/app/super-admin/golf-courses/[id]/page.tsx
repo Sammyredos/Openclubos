@@ -364,7 +364,7 @@ export default function GolfCourseDetailPage() {
                   {/* Cover Image */}
                   <div className="relative w-full h-[320px] rounded-xl overflow-hidden border border-[#efefef] bg-white">
                     {course.coverImage ? (
-                      <img src={course.coverImage} alt={course.name} className="w-full h-full object-cover bg-white" />
+                      <img src={course.coverImage} alt={course.name} className="w-full h-full object-contain p-1 bg-white" />
                     ) : (
                       <div className="w-full h-full bg-slate-200" />
                     )}

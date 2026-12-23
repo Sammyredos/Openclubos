@@ -155,6 +155,7 @@ export class CoachingService {
         id: 'default',
         platformFeePercent: 0.0,
         monthlyPlanPrice: 1000.0,
+        midYearlyPlanPrice: 5500.0,
         yearlyPlanPrice: 10000.0,
         flatBookingFee: 0.0,
         rescheduleCutoffHours: 0,
@@ -168,6 +169,7 @@ export class CoachingService {
     dto: {
       platformFeePercent?: number;
       monthlyPlanPrice?: number;
+      midYearlyPlanPrice?: number;
       yearlyPlanPrice?: number;
       flatBookingFee?: number;
       rescheduleCutoffHours?: number;
@@ -182,6 +184,10 @@ export class CoachingService {
     const monthly =
       dto.monthlyPlanPrice !== undefined
         ? Math.max(0, Math.round(Number(dto.monthlyPlanPrice)))
+        : undefined;
+    const midYearly =
+      dto.midYearlyPlanPrice !== undefined
+        ? Math.max(0, Math.round(Number(dto.midYearlyPlanPrice)))
         : undefined;
     const yearly =
       dto.yearlyPlanPrice !== undefined
@@ -208,6 +214,7 @@ export class CoachingService {
       data: {
         platformFeePercent: 0,
         ...(monthly !== undefined ? { monthlyPlanPrice: monthly } : {}),
+        ...(midYearly !== undefined ? { midYearlyPlanPrice: midYearly } : {}),
         ...(yearly !== undefined ? { yearlyPlanPrice: yearly } : {}),
         ...(flatFee !== undefined ? { flatBookingFee: flatFee } : {}),
         ...(cutoff !== undefined ? { rescheduleCutoffHours: cutoff } : {}),
@@ -216,14 +223,18 @@ export class CoachingService {
     });
   }
 
-  async initializeProPlanPayment(proId: string, planType: 'MONTHLY' | 'YEARLY') {
+  async initializeProPlanPayment(proId: string, planType: 'MONTHLY' | 'MID_YEARLY' | 'YEARLY') {
     const pro = await this.assertVerifiedPro(proId);
     const config = await this.getPlatformConfig();
-    const normalized = String(planType || '').toUpperCase() === 'YEARLY' ? 'YEARLY' : 'MONTHLY';
+    const upper = String(planType || '').toUpperCase();
+    const normalized: 'MONTHLY' | 'MID_YEARLY' | 'YEARLY' =
+      upper === 'YEARLY' ? 'YEARLY' : upper === 'MID_YEARLY' ? 'MID_YEARLY' : 'MONTHLY';
     const amount =
       normalized === 'YEARLY'
         ? Number((config as any).yearlyPlanPrice ?? 10000)
-        : Number((config as any).monthlyPlanPrice ?? 1000);
+        : normalized === 'MID_YEARLY'
+          ? Number((config as any).midYearlyPlanPrice ?? 5500)
+          : Number((config as any).monthlyPlanPrice ?? 1000);
     const paymentReference = `OC_PROPLAN_${Date.now()}_${Math.floor(1000 + Math.random() * 9000)}`;
 
     const payment = await this.prisma.proPlanPayment.create({
@@ -261,7 +272,16 @@ export class CoachingService {
               planType: normalized,
               custom_fields: [
                 { display_name: 'Payment Category', variable_name: 'payment_category', value: 'Pro Coaching Plan' },
-                { display_name: 'Plan Tier', variable_name: 'plan_tier', value: normalized === 'YEARLY' ? 'Yearly (365 Days)' : 'Monthly (30 Days)' },
+                {
+                  display_name: 'Plan Tier',
+                  variable_name: 'plan_tier',
+                  value:
+                    normalized === 'YEARLY'
+                      ? 'Yearly (365 Days)'
+                      : normalized === 'MID_YEARLY'
+                        ? 'Mid-Yearly (180 Days)'
+                        : 'Monthly (30 Days)',
+                },
                 { display_name: 'Pro Email', variable_name: 'pro_email', value: pro.email },
               ],
             },
@@ -333,14 +353,15 @@ export class CoachingService {
 
     const existingUser = await this.prisma.user.findUnique({
       where: { id: proId },
-      select: { proPlanExpiresAt: true },
+      select: { proPlanExpiresAt: true, updatedAt: true },
     });
     const now = new Date();
     const baseStart =
       existingUser?.proPlanExpiresAt && existingUser.proPlanExpiresAt.getTime() > now.getTime()
         ? existingUser.proPlanExpiresAt
         : now;
-    const durationDays = payment.planType === 'YEARLY' ? 365 : 30;
+    const durationDays =
+      payment.planType === 'YEARLY' ? 365 : payment.planType === 'MID_YEARLY' ? 180 : 30;
     const periodEnd = new Date(baseStart.getTime() + durationDays * 24 * 60 * 60 * 1000);
 
     const [updatedPayment, updatedUser] = await this.prisma.$transaction([
@@ -360,6 +381,7 @@ export class CoachingService {
           proPlanPaidAt: now,
           proPlanExpiresAt: periodEnd,
           proPlanAmount: payment.amount,
+          ...(existingUser?.updatedAt ? { updatedAt: existingUser.updatedAt } : {}),
         },
         select: {
           id: true,
@@ -399,14 +421,15 @@ export class CoachingService {
     }
     const existingUser = await this.prisma.user.findUnique({
       where: { id: payment.proId },
-      select: { proPlanExpiresAt: true },
+      select: { proPlanExpiresAt: true, updatedAt: true },
     });
     const now = new Date();
     const baseStart =
       existingUser?.proPlanExpiresAt && existingUser.proPlanExpiresAt.getTime() > now.getTime()
         ? existingUser.proPlanExpiresAt
         : now;
-    const durationDays = payment.planType === 'YEARLY' ? 365 : 30;
+    const durationDays =
+      payment.planType === 'YEARLY' ? 365 : payment.planType === 'MID_YEARLY' ? 180 : 30;
     const periodEnd = new Date(baseStart.getTime() + durationDays * 24 * 60 * 60 * 1000);
     await this.prisma.$transaction([
       this.prisma.proPlanPayment.update({
@@ -425,6 +448,7 @@ export class CoachingService {
           proPlanPaidAt: now,
           proPlanExpiresAt: periodEnd,
           proPlanAmount: payment.amount,
+          ...(existingUser?.updatedAt ? { updatedAt: existingUser.updatedAt } : {}),
         },
       }),
     ]);
@@ -444,7 +468,7 @@ export class CoachingService {
     }
     const existing = await this.prisma.user.findUnique({
       where: { id: proId },
-      select: { id: true, isVerifiedPro: true },
+      select: { id: true, isVerifiedPro: true, updatedAt: true },
     });
     if (!existing) throw new NotFoundException('Club Pro not found.');
 
@@ -458,6 +482,7 @@ export class CoachingService {
       data: {
         isFeaturedPro: Boolean(featured),
         featuredProUntil,
+        updatedAt: existing.updatedAt,
       },
       select: {
         id: true,
@@ -470,7 +495,7 @@ export class CoachingService {
     return updated;
   }
 
-  async subscribeProPlan(proId: string, planType: 'MONTHLY' | 'YEARLY') {
+  async subscribeProPlan(proId: string, planType: 'MONTHLY' | 'MID_YEARLY' | 'YEARLY') {
     const init = await this.initializeProPlanPayment(proId, planType);
     if (init.paystackAuthorizationUrl) {
       return init;
@@ -2167,7 +2192,9 @@ export class CoachingService {
       },
     });
     const planTypeNormalized =
-      proPlanRow?.proPlanType === 'MONTHLY' || proPlanRow?.proPlanType === 'YEARLY'
+      proPlanRow?.proPlanType === 'MONTHLY' ||
+      proPlanRow?.proPlanType === 'MID_YEARLY' ||
+      proPlanRow?.proPlanType === 'YEARLY'
         ? proPlanRow.proPlanType
         : null;
     const hasActivePlan = Boolean(
@@ -2189,6 +2216,7 @@ export class CoachingService {
       },
       pricing: {
         monthlyPlanPrice: Number((config as any).monthlyPlanPrice ?? 1000),
+        midYearlyPlanPrice: Number((config as any).midYearlyPlanPrice ?? 5500),
         yearlyPlanPrice: Number((config as any).yearlyPlanPrice ?? 10000),
         flatBookingFee: Number((config as any).flatBookingFee ?? 0),
         platformFeePercent: 0,
@@ -2950,7 +2978,7 @@ export class CoachingService {
 
     const member = await this.prisma.user.findUnique({
       where: { id: memberId },
-      select: { id: true, clubId: true, classification: true, isPro: true, deletedAt: true },
+      select: { id: true, clubId: true, classification: true, isPro: true, deletedAt: true, updatedAt: true },
     });
     if (!member || member.deletedAt) {
       throw new NotFoundException('Member not found.');
@@ -2965,6 +2993,7 @@ export class CoachingService {
       where: { id: memberId },
       data: {
         isVerifiedPro: nextVerified,
+        updatedAt: member.updatedAt,
         ...(nextVerified
           ? {
               classification: PlayerClassification.PROFESSIONAL,
@@ -3338,7 +3367,7 @@ export class CoachingService {
         await this.notifications.createNotification({
           userId: pro.id,
           title: 'Payout Request Submitted',
-          body: `Your payout request of ₦${Math.round(amount).toLocaleString()} (${ref}) to ${bankName} is pending Super Admin review.`,
+          body: `Your payout request of ₦${Math.round(amount).toLocaleString()} (${ref}) to ${bankName} has been received and is being processed.`,
           type: 'WITHDRAWAL_REQUESTED' as any,
           data: { type: 'COACHING_PAYOUT', payoutId: payout.id, reference: ref },
         });
@@ -3684,7 +3713,7 @@ export class CoachingService {
     });
     if (existingPending) {
       throw new BadRequestException(
-        'You already have a pending Pro Coaching application under Super Admin review.',
+        'You already have a pending Pro Coaching application currently under review.',
       );
     }
 

@@ -1116,7 +1116,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                                   alt={ad.headline}
                                   loading="lazy"
                                   decoding="async"
-                                  className="w-full h-full object-contain"
+                                  className="w-full h-full object-cover rounded-[9px]"
                                 />
                               </div>
                             ) : (
@@ -1132,27 +1132,6 @@ export function HubScreen({ ctx }: { ctx: any }) {
                     );
                   })}
                   </div>
-                  {spotlightAds.length > 1 && (
-                    <div className="flex items-center justify-center gap-1.5 mt-2">
-                      {spotlightAds.map((ad, i) => (
-                        <button
-                          key={ad.id}
-                          type="button"
-                          aria-label={`View spotlight ${i + 1}`}
-                          onClick={() => {
-                            setSpotlightIdx(i);
-                            const el = spotlightCarouselRef.current;
-                            if (el && el.clientWidth > 0) {
-                              el.scrollTo({ left: i * el.clientWidth, behavior: "smooth" });
-                            }
-                          }}
-                          className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                            i === spotlightIdx ? "w-5 bg-[#0f3d2e]" : "w-1.5 bg-[#0f3d2e]/25"
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  )}
                 </>
               ) : (
                 <div className="w-full bg-[#fffdf7] rounded-[24px] border border-[#0f3d2e]/10 shadow-[0_6px_20px_rgba(15,61,46,0.06)] p-5 flex items-center justify-between gap-4 select-none">
@@ -1536,21 +1515,21 @@ export function HubScreen({ ctx }: { ctx: any }) {
                                   : []);
                               const divs = normalizeTournamentDivisions(rawDivs);
                               if (divs.length === 0) return null;
-                              const visible = divs.slice(0, 2);
+                              const visible = divs.slice(0, 1);
                               const extra = divs.length - visible.length;
                               return (
-                                <div className="flex items-center gap-2 mt-2 flex-wrap">
+                                <div className="flex items-center gap-1.5 mt-2 flex-nowrap overflow-hidden">
                                   {visible.map((div) => (
                                     <span
                                       key={div}
-                                      className={`inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold leading-tight border ${getDivisionSolidClass(div)}`}
+                                      className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10.5px] font-semibold leading-tight border whitespace-nowrap truncate ${getDivisionSolidClass(div)}`}
                                     >
                                       {div === "PRO Tour" ? "Professional" : div}
                                     </span>
                                   ))}
                                   {extra > 0 && (
-                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold leading-tight bg-[#334155] text-white border border-[#334155]">
-                                      +{extra}
+                                    <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10.5px] font-semibold leading-tight bg-[#E8F5ED] text-[#0F3D2E] border border-[#0F3D2E]/15 whitespace-nowrap shrink-0">
+                                      +{extra} more
                                     </span>
                                   )}
                                 </div>

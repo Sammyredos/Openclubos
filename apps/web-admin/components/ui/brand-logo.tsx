@@ -11,34 +11,24 @@ interface BrandLogoProps extends React.HTMLAttributes<HTMLDivElement> {
 
 const sizeConfig = {
   xs: {
-    container: "w-6 h-6 rounded-[7px]",
-    svg: 24,
-    textSize: "text-sm",
-    gap: "gap-2",
+    iconBox: "w-6 h-6 rounded-[7px]",
+    fullHeight: "h-6",
   },
   sm: {
-    container: "w-8 h-8 rounded-[10px]",
-    svg: 32,
-    textSize: "text-base",
-    gap: "gap-2.5",
+    iconBox: "w-8 h-8 rounded-[10px]",
+    fullHeight: "h-8",
   },
   md: {
-    container: "w-10 h-10 rounded-[12px]",
-    svg: 40,
-    textSize: "text-lg",
-    gap: "gap-3",
+    iconBox: "w-10 h-10 rounded-[12px]",
+    fullHeight: "h-10",
   },
   lg: {
-    container: "w-12 h-12 rounded-[15px]",
-    svg: 48,
-    textSize: "text-xl",
-    gap: "gap-3.5",
+    iconBox: "w-12 h-12 rounded-[15px]",
+    fullHeight: "h-12",
   },
   xl: {
-    container: "w-16 h-16 rounded-[20px]",
-    svg: 64,
-    textSize: "text-2xl",
-    gap: "gap-4",
+    iconBox: "w-16 h-16 rounded-[20px]",
+    fullHeight: "h-16",
   },
 };
 
@@ -50,22 +40,13 @@ export function BrandLogoIcon({
   size?: number;
 }) {
   return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 64 64"
+    <img
+      src="/images/brand/favicon.png"
+      alt="Openclub Golf"
       width={size}
       height={size}
-      fill="none"
-      className={className}
-      aria-label="Openclub Golf Logo"
-    >
-      <rect width="64" height="64" rx="18" fill="#009A60" />
-      <g stroke="#FFFFFF" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M38.5 33.5c.7-1.7 2.1-3 3.5-4.4 1.5-1.4 2.5-3.3 2.5-5.6a12.5 12.5 0 1 0-25 0c0 2.3 1 4.2 2.5 5.6 1.4 1.4 2.8 2.7 3.5 4.4" />
-        <path d="M25.5 38.5h13" />
-        <path d="M28 43.5h8" />
-      </g>
-    </svg>
+      className={cn("object-cover rounded-[10px] shrink-0", className)}
+    />
   );
 }
 
@@ -80,41 +61,39 @@ export function BrandLogo({
 }: BrandLogoProps) {
   const config = sizeConfig[size] || sizeConfig.md;
 
-  return (
-    <div className={cn("inline-flex items-center select-none", config.gap, className)} {...props}>
-      <div
-        className={cn(
-          "bg-[#009A60] flex items-center justify-center shrink-0 shadow-sm transition-transform",
-          config.container,
-          badgeClassName
-        )}
-      >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 64 64"
-          className="w-[62%] h-[62%]"
-          fill="none"
-        >
-          <g stroke="#FFFFFF" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M38.5 33.5c.7-1.7 2.1-3 3.5-4.4 1.5-1.4 2.5-3.3 2.5-5.6a12.5 12.5 0 1 0-25 0c0 2.3 1 4.2 2.5 5.6 1.4 1.4 2.8 2.7 3.5 4.4" />
-            <path d="M25.5 38.5h13" />
-            <path d="M28 43.5h8" />
-          </g>
-        </svg>
-      </div>
-
-      {variant === "full" && (
-        <span
+  if (variant === "icon") {
+    return (
+      <div className={cn("inline-flex items-center select-none", className)} {...props}>
+        <img
+          src="/images/brand/favicon.png"
+          alt="Openclub Golf"
           className={cn(
-            "font-bold tracking-tight leading-none",
-            theme === "dark" ? "text-white" : "text-[#0F172A]",
-            config.textSize,
-            textClassName
+            "object-cover shrink-0 shadow-xs transition-transform",
+            config.iconBox,
+            badgeClassName
           )}
-        >
-          Openclub <span className="text-[#009A60]">Golf</span>
-        </span>
-      )}
+        />
+      </div>
+    );
+  }
+
+  // Transparent background-free web app logo (dark ink on light backgrounds, light stacked on dark)
+  const logoSrc =
+    theme === "dark"
+      ? "/images/brand/openclub-golf-mobile-logo.png"
+      : "/images/brand/openclub-golf-web-logo.png";
+
+  return (
+    <div className={cn("inline-flex items-center select-none bg-transparent", className)} {...props}>
+      <img
+        src={logoSrc}
+        alt="Openclub Golf"
+        className={cn(
+          "w-auto object-contain shrink-0 bg-transparent transition-transform",
+          config.fullHeight,
+          textClassName
+        )}
+      />
     </div>
   );
 }

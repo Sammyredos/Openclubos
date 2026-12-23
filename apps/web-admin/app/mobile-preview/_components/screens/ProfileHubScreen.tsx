@@ -39,6 +39,8 @@ export interface PlayerPreferences {
   favouriteFormat: "Stroke Play" | "Stableford";
   defaultHolesMode?: "FULL_18" | "FRONT_9" | "BACK_9";
   distanceUnit?: "YARDS" | "METRES";
+  preferredCurrency?: string;
+  preferredLanguage?: string;
   liveScorecardVisibility?: "FRIENDS" | "CLUB" | "PRIVATE";
   notificationsEnabled: boolean;
   shareLiveScorecard: boolean;
@@ -54,6 +56,8 @@ export const DEFAULT_PLAYER_PREFS: PlayerPreferences = {
   favouriteFormat: "Stroke Play",
   defaultHolesMode: "FULL_18",
   distanceUnit: "YARDS",
+  preferredCurrency: "NGN",
+  preferredLanguage: "en",
   liveScorecardVisibility: "FRIENDS",
   notificationsEnabled: true,
   shareLiveScorecard: true,
@@ -143,6 +147,8 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
         favouriteFormat: dbFormat,
         defaultHolesMode: (ap.defaultHolesMode as any) || local.defaultHolesMode,
         distanceUnit: (ap.distanceUnit as any) || local.distanceUnit,
+        preferredCurrency: ap.preferredCurrency || local.preferredCurrency || "NGN",
+        preferredLanguage: ap.preferredLanguage || local.preferredLanguage || "en",
         liveScorecardVisibility:
           (ap.liveScorecardVisibility as any) || local.liveScorecardVisibility,
         allowFriendRequests:
@@ -269,6 +275,8 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
       }
       if (patch.defaultHolesMode !== undefined) dbPayload.defaultHolesMode = patch.defaultHolesMode;
       if (patch.distanceUnit !== undefined) dbPayload.distanceUnit = patch.distanceUnit;
+      if (patch.preferredCurrency !== undefined) dbPayload.preferredCurrency = patch.preferredCurrency;
+      if (patch.preferredLanguage !== undefined) dbPayload.preferredLanguage = patch.preferredLanguage;
       if (patch.liveScorecardVisibility !== undefined) {
         dbPayload.liveScorecardVisibility = patch.liveScorecardVisibility;
       }

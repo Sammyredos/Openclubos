@@ -313,12 +313,12 @@ export const coachingApi = {
     ),
 
   subscribeProPlan: (
-    planType: "MONTHLY" | "YEARLY",
+    planType: "MONTHLY" | "MID_YEARLY" | "YEARLY",
     token?: string | null,
   ) =>
     coachingFetch<{
       id: string;
-      proPlanType: "MONTHLY" | "YEARLY";
+      proPlanType: "MONTHLY" | "MID_YEARLY" | "YEARLY";
       proPlanPaidAt: string;
       proPlanExpiresAt: string | null;
       proPlanAmount: number;
@@ -331,7 +331,7 @@ export const coachingApi = {
     ),
 
   initializeProPlanPayment: (
-    planType: "MONTHLY" | "YEARLY",
+    planType: "MONTHLY" | "MID_YEARLY" | "YEARLY",
     token?: string | null,
   ) =>
     coachingFetch<{
@@ -340,7 +340,7 @@ export const coachingApi = {
       paystackAuthorizationUrl: string | null;
       mode: "PAYSTACK" | "SANDBOX";
       amount: number;
-      planType: "MONTHLY" | "YEARLY";
+      planType: "MONTHLY" | "MID_YEARLY" | "YEARLY";
       currency: string;
     }>(
       `/coaching/pro/plan/initialize`,
@@ -492,6 +492,7 @@ export const coachingApi = {
   updatePlatformConfig: (payload: {
     platformFeePercent?: number;
     monthlyPlanPrice?: number;
+    midYearlyPlanPrice?: number;
     yearlyPlanPrice?: number;
     flatBookingFee?: number;
     rescheduleCutoffHours?: number;

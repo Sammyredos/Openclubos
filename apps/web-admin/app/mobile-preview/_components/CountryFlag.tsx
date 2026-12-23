@@ -145,7 +145,13 @@ export function CountryFlag({
   iso?: string | null;
   className?: string;
 }) {
+  const [cdnFailed, setCdnFailed] = React.useState(false);
   const code = normalizeCountryIso(iso);
+
+  React.useEffect(() => {
+    setCdnFailed(false);
+  }, [code]);
+
   if (!code) return null;
 
   const wrapClass = `${className} rounded-[2.5px] overflow-hidden shrink-0 inline-block shadow-[0_0_0_0.5px_rgba(15,61,46,0.2)]`;
@@ -455,6 +461,18 @@ export function CountryFlag({
         </svg>
       );
     default:
+      if (!cdnFailed) {
+        return (
+          <img
+            src={`https://flagcdn.com/${code.toLowerCase()}.svg`}
+            alt={code}
+            loading="lazy"
+            decoding="async"
+            onError={() => setCdnFailed(true)}
+            className={`${wrapClass} object-cover`}
+          />
+        );
+      }
       return (
         <span
           className="inline-flex items-center justify-center px-1.5 h-[15px] rounded-[3px] bg-[#0f3d2e]/10 text-[#0f3d2e] text-[9px] font-bold tracking-tight shrink-0"

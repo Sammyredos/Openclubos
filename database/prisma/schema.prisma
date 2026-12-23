@@ -30,7 +30,7 @@ model User {
   proBio             String?
   proSpecialties     String[]             @default([])
   proExperienceYears Int?
-  proPlanType        String?              // "MONTHLY" | "YEARLY"
+  proPlanType        String?              // "MONTHLY" | "MID_YEARLY" | "YEARLY"
   proPlanExpiresAt   DateTime?
   proPlanPaidAt      DateTime?
   proPlanAmount      Float?
@@ -48,6 +48,8 @@ model User {
   favouriteFormat         String  @default("STROKE_PLAY")
   defaultHolesMode        String  @default("FULL_18")
   distanceUnit            String  @default("YARDS")
+  preferredCurrency       String  @default("NGN")
+  preferredLanguage       String  @default("en")
   liveScorecardVisibility String  @default("FRIENDS")
   allowFriendRequests     Boolean @default(true)
   showHandicapOnProfile   Boolean @default(true)
@@ -1013,6 +1015,7 @@ model CoachingPlatformConfig {
   id                    String   @id @default("default")
   platformFeePercent    Float    @default(0.0)
   monthlyPlanPrice      Float    @default(1000.0)
+  midYearlyPlanPrice    Float    @default(5500.0)
   yearlyPlanPrice       Float    @default(10000.0)
   flatBookingFee        Float    @default(0.0)
   rescheduleCutoffHours Int      @default(0)
@@ -1023,7 +1026,7 @@ model CoachingPlatformConfig {
 model ProPlanPayment {
   id               String                @id @default(uuid(7))
   proId            String
-  planType         String                // "MONTHLY" | "YEARLY"
+  planType         String                // "MONTHLY" | "MID_YEARLY" | "YEARLY"
   amount           Float
   currency         String                @default("NGN")
   paymentStatus    CoachingPaymentStatus @default(PENDING)

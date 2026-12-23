@@ -335,9 +335,11 @@ export default function SignupOrganisationPage() {
 
             {isSuccess ? (
               <div className="text-center">
-                <div className="w-20 h-20 bg-emerald-50 rounded-2xl flex items-center justify-center mb-8 mx-auto border border-emerald-100">
-                  <Icons.logo className="h-10 w-10 text-[#009A60]" />
-                </div>
+                <img
+                  src="/images/brand/openclub-golf-web-logo.png"
+                  alt="Openclub Golf"
+                  className="h-12 w-auto object-contain bg-transparent mb-8 mx-auto"
+                />
                 <h2 className="text-[24px] font-semibold mb-4 text-[#0F172A]">Check Your Email</h2>
                 <p className="text-[#64748B] text-[15px] font-normal leading-relaxed mb-8">
                   We've sent a verification link to <span className="text-[#0F172A] font-semibold">{form.getValues("adminEmail")}</span>.<br />Please verify your account.

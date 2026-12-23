@@ -1435,6 +1435,8 @@ export class MembersService {
       favouriteFormat?: string;
       defaultHolesMode?: string;
       distanceUnit?: string;
+      preferredCurrency?: string;
+      preferredLanguage?: string;
       liveScorecardVisibility?: string;
       allowFriendRequests?: boolean;
       showHandicapOnProfile?: boolean;
@@ -1550,6 +1552,12 @@ export class MembersService {
     }
     if (body.distanceUnit !== undefined && String(body.distanceUnit).trim()) {
       data.distanceUnit = String(body.distanceUnit).trim();
+    }
+    if (body.preferredCurrency !== undefined && String(body.preferredCurrency).trim()) {
+      data.preferredCurrency = String(body.preferredCurrency).trim().toUpperCase().slice(0, 8);
+    }
+    if (body.preferredLanguage !== undefined && String(body.preferredLanguage).trim()) {
+      data.preferredLanguage = String(body.preferredLanguage).trim().toLowerCase().slice(0, 8);
     }
     if (body.liveScorecardVisibility !== undefined && String(body.liveScorecardVisibility).trim()) {
       data.liveScorecardVisibility = String(body.liveScorecardVisibility).trim();

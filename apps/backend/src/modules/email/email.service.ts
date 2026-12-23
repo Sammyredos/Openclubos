@@ -1466,14 +1466,14 @@ export class EmailService {
         <tr>
           <td style="padding: 14px 20px; color: #64748b; font-size: 13px; font-weight: 500;">Current Status</td>
           <td style="padding: 14px 20px; text-align: right;">
-            <span style="background-color: #fef9c3; color: #854d0e; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 9999px;">⏳ Pending Admin Review</span>
+            <span style="background-color: #fef9c3; color: #854d0e; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 9999px;">⏳ Pending Review</span>
           </td>
         </tr>
       </table>
 
       <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #15803d; border-radius: 8px; padding: 14px 18px; margin: 20px 0;">
         <p style="margin: 0; font-size: 13px; color: #475569; line-height: 1.5;">
-          <strong>Next Steps:</strong> Your payout request has been queued for verification. Requested funds are locked atomically and will be disbursed to your bank account upon Super Admin approval.
+          <strong>Next Steps:</strong> Your payout request has been queued for verification. Requested funds are held securely and will be disbursed to your bank account once verified and approved.
         </p>
       </div>
 
