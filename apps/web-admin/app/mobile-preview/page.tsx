@@ -1999,7 +1999,7 @@ export default function MobilePreviewPage() {
               setBookmarkedTournaments(map);
             }
           })
-          .catch(() => {});
+          .catch(() => { });
       })
       .catch(() => { })
       .finally(() => {
@@ -2242,12 +2242,12 @@ export default function MobilePreviewPage() {
                 next[k] = next[k].map((m) =>
                   m.id === tempId
                     ? {
-                        ...m,
-                        id: data.id,
-                        createdAt: data.createdAt || m.createdAt,
-                        ...(data.imageUrl ? { attachmentImage: data.imageUrl } : {}),
-                        status: "sent",
-                      }
+                      ...m,
+                      id: data.id,
+                      createdAt: data.createdAt || m.createdAt,
+                      ...(data.imageUrl ? { attachmentImage: data.imageUrl } : {}),
+                      status: "sent",
+                    }
                     : m
                 );
               }
@@ -3138,9 +3138,9 @@ export default function MobilePreviewPage() {
         query: { userId },
         ...(token
           ? {
-              auth: { token },
-              extraHeaders: { Authorization: `Bearer ${token}` },
-            }
+            auth: { token },
+            extraHeaders: { Authorization: `Bearer ${token}` },
+          }
           : {}),
         withCredentials: true,
         transports: ["websocket", "polling"],
@@ -3151,390 +3151,390 @@ export default function MobilePreviewPage() {
       });
 
       socket.on("connect", () => {
-      socket.emit("subscribe:user", { userId });
-      if (authenticatedPlayer?.email) socket.emit("subscribe:user", { userId: authenticatedPlayer.email });
-      socket.emit("presence:get_online", {}, (res: any) => {
-        if (Array.isArray(res?.onlineUserIds)) {
-          const next = new Set<string>(res.onlineUserIds.map((id: string) => String(id).toLowerCase().trim()));
-          next.add(String(userId).toLowerCase().trim());
-          setOnlinePlayerIds(next);
-        }
-      });
-    });
-
-    // Live Groupings / Tee-Time Push (zero polling)
-    socket.on("groupings:updated", () => {
-      setRegistrationRefreshTick((t) => t + 1);
-    });
-
-    // Live Golf Courses / Logos Push from Super Admin (cross-device via Socket.io)
-    socket.on("courses:updated", (payload: any) => {
-      broadcastAdminEvent("courses:updated", payload || { source: "socket" });
-    });
-
-    // 1. Live Friend Request Received
-    socket.on("friend:request_received", (payload: any) => {
-      if (!payload) return;
-      const senderId = payload.senderId || payload.id;
-      if (!senderId) return;
-
-      // Don't show if user has blocked sender
-      const blockedKey = getBlockedUsersKey(userId);
-      const savedBlocked = localStorage.getItem(blockedKey);
-      const parsedBlocked = savedBlocked ? JSON.parse(savedBlocked) : [];
-      if (Array.isArray(parsedBlocked) && parsedBlocked.some((b: string) => String(b).toLowerCase().trim() === String(senderId).toLowerCase().trim())) {
-        return;
-      }
-
-      const incomingItem = {
-        id: payload.id || payload.requestId || `freq_${Date.now()}`,
-        requestId: payload.requestId || payload.id,
-        senderId: payload.senderId,
-        senderName: payload.senderName || "A golfer",
-        senderEmail: payload.senderEmail || "",
-        senderClub: payload.senderClub || "",
-        senderHcp: payload.senderHcp != null ? String(payload.senderHcp) : "0.0",
-        senderAvatar: payload.senderAvatar || payload.profilePhoto,
-        profilePhoto: payload.profilePhoto || payload.senderAvatar,
-        createdAt: payload.createdAt || new Date().toISOString(),
-      };
-
-      setIncomingFriendRequests((prev) => {
-        if (prev.some((r) => r.senderId === incomingItem.senderId || r.id === incomingItem.id)) {
-          return prev;
-        }
-        const updated = [incomingItem, ...prev];
-        try {
-          const incKey = getIncomingRequestsKey(userId);
-          localStorage.setItem(incKey, JSON.stringify(updated));
-        } catch { }
-        return updated;
-      });
-
-      const notifItem = {
-        id: `notif_freq_${Date.now()}`,
-        title: "Friend Request",
-        body: `${incomingItem.senderName} sent you a friend request.`,
-        data: {
-          type: "FRIEND_REQUEST",
-          senderId: incomingItem.senderId,
-          senderName: incomingItem.senderName,
-          requestId: incomingItem.id,
-        },
-        isRead: false,
-        unread: true,
-        createdAt: new Date().toISOString(),
-      };
-
-      setNotificationsMarkedRead(false);
-      setMobileNotifications((prev) => {
-        const updated = [notifItem, ...prev.filter((n) => !(n.data?.type === "FRIEND_REQUEST" && n.data?.senderId === incomingItem.senderId))];
-        try {
-          const notifKey = getUserNotificationsKey(userId);
-          localStorage.setItem(notifKey, JSON.stringify(updated));
-        } catch { }
-        return updated;
-      });
-
-      showToast(`${incomingItem.senderName} sent you a friend request.`, "alert", "NEW FRIEND REQUEST");
-    });
-
-    // 2. Live Friend Request Cancelled
-    socket.on("friend:request_cancelled", (payload: any) => {
-      if (!payload) return;
-      const senderId = payload.senderId;
-      const targetId = payload.targetId;
-      const reqId = payload.requestId;
-
-      setIncomingFriendRequests((prev) => {
-        const filtered = prev.filter((r) => {
-          if (reqId && (r.id === reqId || r.requestId === reqId)) return false;
-          if (senderId && (r.senderId === senderId || r.id === senderId)) return false;
-          return true;
+        socket.emit("subscribe:user", { userId });
+        if (authenticatedPlayer?.email) socket.emit("subscribe:user", { userId: authenticatedPlayer.email });
+        socket.emit("presence:get_online", {}, (res: any) => {
+          if (Array.isArray(res?.onlineUserIds)) {
+            const next = new Set<string>(res.onlineUserIds.map((id: string) => String(id).toLowerCase().trim()));
+            next.add(String(userId).toLowerCase().trim());
+            setOnlinePlayerIds(next);
+          }
         });
-        try {
-          const incKey = getIncomingRequestsKey(userId);
-          localStorage.setItem(incKey, JSON.stringify(filtered));
-        } catch { }
-        return filtered;
       });
 
-      setMobileNotifications((prev) => {
-        const filtered = prev.filter((n) => {
-          if (reqId && (n.id === reqId || n.data?.requestId === reqId)) return false;
-          if (senderId && (n.data?.senderId === senderId || n.id === senderId)) return false;
-          return true;
-        });
-        try {
-          const notifKey = getUserNotificationsKey(userId);
-          localStorage.setItem(notifKey, JSON.stringify(filtered));
-        } catch { }
-        return filtered;
+      // Live Groupings / Tee-Time Push (zero polling)
+      socket.on("groupings:updated", () => {
+        setRegistrationRefreshTick((t) => t + 1);
       });
 
-      if (senderId === userId || (authenticatedPlayer?.email && senderId === authenticatedPlayer.email)) {
-        setSentFriendRequests((prev) => {
-          const filtered = prev.filter((id) => id !== targetId);
+      // Live Golf Courses / Logos Push from Super Admin (cross-device via Socket.io)
+      socket.on("courses:updated", (payload: any) => {
+        broadcastAdminEvent("courses:updated", payload || { source: "socket" });
+      });
+
+      // 1. Live Friend Request Received
+      socket.on("friend:request_received", (payload: any) => {
+        if (!payload) return;
+        const senderId = payload.senderId || payload.id;
+        if (!senderId) return;
+
+        // Don't show if user has blocked sender
+        const blockedKey = getBlockedUsersKey(userId);
+        const savedBlocked = localStorage.getItem(blockedKey);
+        const parsedBlocked = savedBlocked ? JSON.parse(savedBlocked) : [];
+        if (Array.isArray(parsedBlocked) && parsedBlocked.some((b: string) => String(b).toLowerCase().trim() === String(senderId).toLowerCase().trim())) {
+          return;
+        }
+
+        const incomingItem = {
+          id: payload.id || payload.requestId || `freq_${Date.now()}`,
+          requestId: payload.requestId || payload.id,
+          senderId: payload.senderId,
+          senderName: payload.senderName || "A golfer",
+          senderEmail: payload.senderEmail || "",
+          senderClub: payload.senderClub || "",
+          senderHcp: payload.senderHcp != null ? String(payload.senderHcp) : "0.0",
+          senderAvatar: payload.senderAvatar || payload.profilePhoto,
+          profilePhoto: payload.profilePhoto || payload.senderAvatar,
+          createdAt: payload.createdAt || new Date().toISOString(),
+        };
+
+        setIncomingFriendRequests((prev) => {
+          if (prev.some((r) => r.senderId === incomingItem.senderId || r.id === incomingItem.id)) {
+            return prev;
+          }
+          const updated = [incomingItem, ...prev];
           try {
-            const sentKey = getSentRequestsKey(userId);
-            localStorage.setItem(sentKey, JSON.stringify(filtered));
+            const incKey = getIncomingRequestsKey(userId);
+            localStorage.setItem(incKey, JSON.stringify(updated));
+          } catch { }
+          return updated;
+        });
+
+        const notifItem = {
+          id: `notif_freq_${Date.now()}`,
+          title: "Friend Request",
+          body: `${incomingItem.senderName} sent you a friend request.`,
+          data: {
+            type: "FRIEND_REQUEST",
+            senderId: incomingItem.senderId,
+            senderName: incomingItem.senderName,
+            requestId: incomingItem.id,
+          },
+          isRead: false,
+          unread: true,
+          createdAt: new Date().toISOString(),
+        };
+
+        setNotificationsMarkedRead(false);
+        setMobileNotifications((prev) => {
+          const updated = [notifItem, ...prev.filter((n) => !(n.data?.type === "FRIEND_REQUEST" && n.data?.senderId === incomingItem.senderId))];
+          try {
+            const notifKey = getUserNotificationsKey(userId);
+            localStorage.setItem(notifKey, JSON.stringify(updated));
+          } catch { }
+          return updated;
+        });
+
+        showToast(`${incomingItem.senderName} sent you a friend request.`, "alert", "NEW FRIEND REQUEST");
+      });
+
+      // 2. Live Friend Request Cancelled
+      socket.on("friend:request_cancelled", (payload: any) => {
+        if (!payload) return;
+        const senderId = payload.senderId;
+        const targetId = payload.targetId;
+        const reqId = payload.requestId;
+
+        setIncomingFriendRequests((prev) => {
+          const filtered = prev.filter((r) => {
+            if (reqId && (r.id === reqId || r.requestId === reqId)) return false;
+            if (senderId && (r.senderId === senderId || r.id === senderId)) return false;
+            return true;
+          });
+          try {
+            const incKey = getIncomingRequestsKey(userId);
+            localStorage.setItem(incKey, JSON.stringify(filtered));
           } catch { }
           return filtered;
         });
-      }
-    });
 
-    // 3. Live Friend Request Accepted
-    socket.on("friend:request_accepted", (payload: any) => {
-      if (!payload) return;
-      const friendData = payload.friend;
-      const newFriendId = friendData?.friendId || payload.byUserId;
-      const newFriendName = friendData?.name || payload.byUserName || "A golfer";
-      if (!newFriendId) return;
+        setMobileNotifications((prev) => {
+          const filtered = prev.filter((n) => {
+            if (reqId && (n.id === reqId || n.data?.requestId === reqId)) return false;
+            if (senderId && (n.data?.senderId === senderId || n.id === senderId)) return false;
+            return true;
+          });
+          try {
+            const notifKey = getUserNotificationsKey(userId);
+            localStorage.setItem(notifKey, JSON.stringify(filtered));
+          } catch { }
+          return filtered;
+        });
 
-      const newFriendClub = friendData?.club || "";
-      const newFriendHcp =
-        friendData?.handicap !== undefined && friendData?.handicap !== null
-          ? (typeof friendData.handicap === "number" ? friendData.handicap.toFixed(1) : String(friendData.handicap))
-          : "0.0";
-      const newFriendAvatar = friendData?.profilePhoto || friendData?.avatar || "";
-      const newFriendEmail = friendData?.email || "";
-
-      const newFriendEntry = {
-        id: newFriendId,
-        name: newFriendName,
-        email: newFriendEmail,
-        club: newFriendClub,
-        handicap: newFriendHcp,
-        profilePhoto: newFriendAvatar,
-        avatar: newFriendAvatar,
-      };
-
-      setAcceptedFriendIds((prev) => {
-        if (prev.includes(newFriendId)) return prev;
-        const updated = [...prev, newFriendId];
-        try {
-          const accKey = getAcceptedFriendsKey(userId);
-          localStorage.setItem(accKey, JSON.stringify(updated));
-        } catch { }
-        return updated;
+        if (senderId === userId || (authenticatedPlayer?.email && senderId === authenticatedPlayer.email)) {
+          setSentFriendRequests((prev) => {
+            const filtered = prev.filter((id) => id !== targetId);
+            try {
+              const sentKey = getSentRequestsKey(userId);
+              localStorage.setItem(sentKey, JSON.stringify(filtered));
+            } catch { }
+            return filtered;
+          });
+        }
       });
 
-      setDbAcceptedFriends((prev) => {
-        const filtered = prev.filter((f) => f.id !== newFriendId);
-        const next = [...filtered, newFriendEntry];
-        try {
-          const dbKey = getDbFriendsKey(userId);
-          localStorage.setItem(dbKey, JSON.stringify(next));
-        } catch { }
-        return next;
-      });
+      // 3. Live Friend Request Accepted
+      socket.on("friend:request_accepted", (payload: any) => {
+        if (!payload) return;
+        const friendData = payload.friend;
+        const newFriendId = friendData?.friendId || payload.byUserId;
+        const newFriendName = friendData?.name || payload.byUserName || "A golfer";
+        if (!newFriendId) return;
 
-      setGolfCompetitors((prev) => {
-        const idx = prev.findIndex((c) => c.id === newFriendId);
-        const compEntry = {
+        const newFriendClub = friendData?.club || "";
+        const newFriendHcp =
+          friendData?.handicap !== undefined && friendData?.handicap !== null
+            ? (typeof friendData.handicap === "number" ? friendData.handicap.toFixed(1) : String(friendData.handicap))
+            : "0.0";
+        const newFriendAvatar = friendData?.profilePhoto || friendData?.avatar || "";
+        const newFriendEmail = friendData?.email || "";
+
+        const newFriendEntry = {
           id: newFriendId,
           name: newFriendName,
           email: newFriendEmail,
           club: newFriendClub,
-          hcp: newFriendHcp,
-          initial: getTwoInitials(newFriendName),
-          avatar: newFriendAvatar,
+          handicap: newFriendHcp,
           profilePhoto: newFriendAvatar,
-        };
-        if (idx >= 0) {
-          const next = [...prev];
-          next[idx] = { ...next[idx], ...compEntry };
-          return next;
-        }
-        return [...prev, compEntry];
-      });
-
-      setSentFriendRequests((prev) => {
-        const filtered = prev.filter((id) => id !== newFriendId);
-        try {
-          const sentKey = getSentRequestsKey(userId);
-          localStorage.setItem(sentKey, JSON.stringify(filtered));
-        } catch { }
-        return filtered;
-      });
-
-      setIncomingFriendRequests((prev) => {
-        const filtered = prev.filter((r) => r.senderId !== newFriendId && r.id !== newFriendId);
-        try {
-          const incKey = getIncomingRequestsKey(userId);
-          localStorage.setItem(incKey, JSON.stringify(filtered));
-        } catch { }
-        return filtered;
-      });
-
-      const acceptNotif = {
-        id: `notif_acc_${Date.now()}`,
-        title: "New Golf Friend Connected",
-        body: `You and ${newFriendName} are now connected as golf friends.`,
-        data: {
-          type: "FRIEND_ACCEPTED",
-          userId: newFriendId,
-          userName: newFriendName,
           avatar: newFriendAvatar,
-          club: newFriendClub,
-        },
-        isRead: false,
-        unread: true,
-        createdAt: new Date().toISOString(),
-      };
+        };
 
-      setNotificationsMarkedRead(false);
-      setMobileNotifications((prev) => {
-        const updated = [acceptNotif, ...prev.filter((n) => !(n.data?.type === "FRIEND_ACCEPTED" && n.data?.userId === newFriendId))];
-        try {
-          const notifKey = getUserNotificationsKey(userId);
-          localStorage.setItem(notifKey, JSON.stringify(updated));
-        } catch { }
-        return updated;
-      });
+        setAcceptedFriendIds((prev) => {
+          if (prev.includes(newFriendId)) return prev;
+          const updated = [...prev, newFriendId];
+          try {
+            const accKey = getAcceptedFriendsKey(userId);
+            localStorage.setItem(accKey, JSON.stringify(updated));
+          } catch { }
+          return updated;
+        });
 
-      setGroupingsRefreshKey((k) => k + 1);
-      showToast(`You and ${newFriendName} are now connected as golf friends!`, "success", "FRIEND CONNECTED");
-    });
+        setDbAcceptedFriends((prev) => {
+          const filtered = prev.filter((f) => f.id !== newFriendId);
+          const next = [...filtered, newFriendEntry];
+          try {
+            const dbKey = getDbFriendsKey(userId);
+            localStorage.setItem(dbKey, JSON.stringify(next));
+          } catch { }
+          return next;
+        });
 
-    // 4. Live Friend Request Declined
-    socket.on("friend:request_declined", (payload: any) => {
-      if (!payload) return;
-      const targetId = payload.targetId;
-      const senderId = payload.senderId;
+        setGolfCompetitors((prev) => {
+          const idx = prev.findIndex((c) => c.id === newFriendId);
+          const compEntry = {
+            id: newFriendId,
+            name: newFriendName,
+            email: newFriendEmail,
+            club: newFriendClub,
+            hcp: newFriendHcp,
+            initial: getTwoInitials(newFriendName),
+            avatar: newFriendAvatar,
+            profilePhoto: newFriendAvatar,
+          };
+          if (idx >= 0) {
+            const next = [...prev];
+            next[idx] = { ...next[idx], ...compEntry };
+            return next;
+          }
+          return [...prev, compEntry];
+        });
 
-      if (userId === senderId) {
         setSentFriendRequests((prev) => {
-          const filtered = prev.filter((id) => id !== targetId);
+          const filtered = prev.filter((id) => id !== newFriendId);
           try {
             const sentKey = getSentRequestsKey(userId);
             localStorage.setItem(sentKey, JSON.stringify(filtered));
           } catch { }
           return filtered;
         });
-      }
-    });
 
-    // 5. Live Friend Removed / Unfriended
-    const handleLiveFriendRemoved = (payload: any) => {
-      if (!payload) return;
-      const p1Id = String(payload.removedByUserId || payload.friendId || "").toLowerCase().trim();
-      const p1Name = String(payload.friendName || "").toLowerCase().trim();
-      const p2Id = String(payload.targetUserId || payload.targetId || "").toLowerCase().trim();
-      const p2Name = String(payload.targetName || "").toLowerCase().trim();
+        setIncomingFriendRequests((prev) => {
+          const filtered = prev.filter((r) => r.senderId !== newFriendId && r.id !== newFriendId);
+          try {
+            const incKey = getIncomingRequestsKey(userId);
+            localStorage.setItem(incKey, JSON.stringify(filtered));
+          } catch { }
+          return filtered;
+        });
 
-      const isMatch = (id?: string | null, name?: string | null) => {
-        const idLower = String(id || "").toLowerCase().trim();
-        const nameLower = String(name || "").toLowerCase().trim();
-        if (!idLower && !nameLower) return false;
-        return (
-          (p1Id && idLower === p1Id) ||
-          (p1Name && nameLower && nameLower === p1Name) ||
-          (p2Id && idLower === p2Id) ||
-          (p2Name && nameLower && nameLower === p2Name)
-        );
+        const acceptNotif = {
+          id: `notif_acc_${Date.now()}`,
+          title: "New Golf Friend Connected",
+          body: `You and ${newFriendName} are now connected as golf friends.`,
+          data: {
+            type: "FRIEND_ACCEPTED",
+            userId: newFriendId,
+            userName: newFriendName,
+            avatar: newFriendAvatar,
+            club: newFriendClub,
+          },
+          isRead: false,
+          unread: true,
+          createdAt: new Date().toISOString(),
+        };
+
+        setNotificationsMarkedRead(false);
+        setMobileNotifications((prev) => {
+          const updated = [acceptNotif, ...prev.filter((n) => !(n.data?.type === "FRIEND_ACCEPTED" && n.data?.userId === newFriendId))];
+          try {
+            const notifKey = getUserNotificationsKey(userId);
+            localStorage.setItem(notifKey, JSON.stringify(updated));
+          } catch { }
+          return updated;
+        });
+
+        setGroupingsRefreshKey((k) => k + 1);
+        showToast(`You and ${newFriendName} are now connected as golf friends!`, "success", "FRIEND CONNECTED");
+      });
+
+      // 4. Live Friend Request Declined
+      socket.on("friend:request_declined", (payload: any) => {
+        if (!payload) return;
+        const targetId = payload.targetId;
+        const senderId = payload.senderId;
+
+        if (userId === senderId) {
+          setSentFriendRequests((prev) => {
+            const filtered = prev.filter((id) => id !== targetId);
+            try {
+              const sentKey = getSentRequestsKey(userId);
+              localStorage.setItem(sentKey, JSON.stringify(filtered));
+            } catch { }
+            return filtered;
+          });
+        }
+      });
+
+      // 5. Live Friend Removed / Unfriended
+      const handleLiveFriendRemoved = (payload: any) => {
+        if (!payload) return;
+        const p1Id = String(payload.removedByUserId || payload.friendId || "").toLowerCase().trim();
+        const p1Name = String(payload.friendName || "").toLowerCase().trim();
+        const p2Id = String(payload.targetUserId || payload.targetId || "").toLowerCase().trim();
+        const p2Name = String(payload.targetName || "").toLowerCase().trim();
+
+        const isMatch = (id?: string | null, name?: string | null) => {
+          const idLower = String(id || "").toLowerCase().trim();
+          const nameLower = String(name || "").toLowerCase().trim();
+          if (!idLower && !nameLower) return false;
+          return (
+            (p1Id && idLower === p1Id) ||
+            (p1Name && nameLower && nameLower === p1Name) ||
+            (p2Id && idLower === p2Id) ||
+            (p2Name && nameLower && nameLower === p2Name)
+          );
+        };
+
+        const activeUserId = authenticatedPlayer?.id || userId;
+
+        setAcceptedFriendIds((prev) => {
+          const filtered = prev.filter((id) => !isMatch(id));
+          try {
+            if (activeUserId) localStorage.setItem(getAcceptedFriendsKey(activeUserId), JSON.stringify(filtered));
+            if (authenticatedPlayer?.email) localStorage.setItem(getAcceptedFriendsKey(authenticatedPlayer.email.toLowerCase().trim()), JSON.stringify(filtered));
+          } catch { }
+          return filtered;
+        });
+
+        setDbAcceptedFriends((prev) => {
+          const filtered = prev.filter((f) => !isMatch(f?.id, f?.name));
+          try {
+            if (activeUserId) localStorage.setItem(getDbFriendsKey(activeUserId), JSON.stringify(filtered));
+            if (authenticatedPlayer?.email) localStorage.setItem(getDbFriendsKey(authenticatedPlayer.email.toLowerCase().trim()), JSON.stringify(filtered));
+          } catch { }
+          return filtered;
+        });
+
+        setFriendsOnCourse((prev) => prev.filter((f) => !isMatch(f?.id, f?.name)));
+        setSimulatedActiveFriendIds((prev) => prev.filter((id) => !isMatch(id)));
+
+        setActiveChatFriend((prev) => {
+          if (!prev) return null;
+          if (isMatch(prev.id, prev.name)) return null;
+          return prev;
+        });
       };
 
-      const activeUserId = authenticatedPlayer?.id || userId;
+      socket.on("friend:removed", handleLiveFriendRemoved);
 
-      setAcceptedFriendIds((prev) => {
-        const filtered = prev.filter((id) => !isMatch(id));
-        try {
-          if (activeUserId) localStorage.setItem(getAcceptedFriendsKey(activeUserId), JSON.stringify(filtered));
-          if (authenticatedPlayer?.email) localStorage.setItem(getAcceptedFriendsKey(authenticatedPlayer.email.toLowerCase().trim()), JSON.stringify(filtered));
-        } catch { }
-        return filtered;
+      // 6. Live User Blocked
+      socket.on("friend:blocked", (payload: any) => {
+        if (!payload) return;
+        const blockerId = payload.blockerId;
+        const blockedId = payload.blockedId;
+
+        if (userId === blockerId) {
+          setBlockedUserIds((prev) => prev.includes(blockedId) ? prev : [...prev, blockedId]);
+        }
+
+        const otherPartyId = userId === blockerId ? blockedId : blockerId;
+        const otherPartyLower = String(otherPartyId || "").toLowerCase().trim();
+
+        setAcceptedFriendIds((prev) => {
+          const filtered = prev.filter((id) => String(id).toLowerCase().trim() !== otherPartyLower);
+          try {
+            const accKey = getAcceptedFriendsKey(userId);
+            localStorage.setItem(accKey, JSON.stringify(filtered));
+          } catch { }
+          return filtered;
+        });
+
+        setDbAcceptedFriends((prev) => {
+          const filtered = prev.filter((f) => String(f?.id || "").toLowerCase().trim() !== otherPartyLower);
+          try {
+            const dbKey = getDbFriendsKey(userId);
+            localStorage.setItem(dbKey, JSON.stringify(filtered));
+            if (authenticatedPlayer?.email) {
+              localStorage.setItem(getDbFriendsKey(authenticatedPlayer.email.toLowerCase().trim()), JSON.stringify(filtered));
+            }
+          } catch { }
+          return filtered;
+        });
+
+        setSentFriendRequests((prev) => prev.filter((id) => id !== otherPartyId));
+        setIncomingFriendRequests((prev) => prev.filter((r) => r.senderId !== otherPartyId && r.id !== otherPartyId));
+        setFriendsOnCourse((prev) => prev.filter((f) => f.id !== otherPartyId));
+        setSimulatedActiveFriendIds((prev) => prev.filter((id) => id !== otherPartyId));
+        setActiveChatFriend((prev) => (prev && String(prev.id).toLowerCase().trim() === otherPartyLower ? null : prev));
       });
 
-      setDbAcceptedFriends((prev) => {
-        const filtered = prev.filter((f) => !isMatch(f?.id, f?.name));
-        try {
-          if (activeUserId) localStorage.setItem(getDbFriendsKey(activeUserId), JSON.stringify(filtered));
-          if (authenticatedPlayer?.email) localStorage.setItem(getDbFriendsKey(authenticatedPlayer.email.toLowerCase().trim()), JSON.stringify(filtered));
-        } catch { }
-        return filtered;
+      // 7. Live User Unblocked
+      socket.on("friend:unblocked", (payload: any) => {
+        if (!payload) return;
+        if (userId === payload.unblockerId) {
+          setBlockedUserIds((prev) => prev.filter((id) => id !== payload.unblockedId));
+        }
       });
 
-      setFriendsOnCourse((prev) => prev.filter((f) => !isMatch(f?.id, f?.name)));
-      setSimulatedActiveFriendIds((prev) => prev.filter((id) => !isMatch(id)));
-
-      setActiveChatFriend((prev) => {
-        if (!prev) return null;
-        if (isMatch(prev.id, prev.name)) return null;
-        return prev;
-      });
-    };
-
-    socket.on("friend:removed", handleLiveFriendRemoved);
-
-    // 6. Live User Blocked
-    socket.on("friend:blocked", (payload: any) => {
-      if (!payload) return;
-      const blockerId = payload.blockerId;
-      const blockedId = payload.blockedId;
-
-      if (userId === blockerId) {
-        setBlockedUserIds((prev) => prev.includes(blockedId) ? prev : [...prev, blockedId]);
-      }
-
-      const otherPartyId = userId === blockerId ? blockedId : blockerId;
-      const otherPartyLower = String(otherPartyId || "").toLowerCase().trim();
-
-      setAcceptedFriendIds((prev) => {
-        const filtered = prev.filter((id) => String(id).toLowerCase().trim() !== otherPartyLower);
-        try {
-          const accKey = getAcceptedFriendsKey(userId);
-          localStorage.setItem(accKey, JSON.stringify(filtered));
-        } catch { }
-        return filtered;
-      });
-
-      setDbAcceptedFriends((prev) => {
-        const filtered = prev.filter((f) => String(f?.id || "").toLowerCase().trim() !== otherPartyLower);
-        try {
-          const dbKey = getDbFriendsKey(userId);
-          localStorage.setItem(dbKey, JSON.stringify(filtered));
-          if (authenticatedPlayer?.email) {
-            localStorage.setItem(getDbFriendsKey(authenticatedPlayer.email.toLowerCase().trim()), JSON.stringify(filtered));
-          }
-        } catch { }
-        return filtered;
-      });
-
-      setSentFriendRequests((prev) => prev.filter((id) => id !== otherPartyId));
-      setIncomingFriendRequests((prev) => prev.filter((r) => r.senderId !== otherPartyId && r.id !== otherPartyId));
-      setFriendsOnCourse((prev) => prev.filter((f) => f.id !== otherPartyId));
-      setSimulatedActiveFriendIds((prev) => prev.filter((id) => id !== otherPartyId));
-      setActiveChatFriend((prev) => (prev && String(prev.id).toLowerCase().trim() === otherPartyLower ? null : prev));
-    });
-
-    // 7. Live User Unblocked
-    socket.on("friend:unblocked", (payload: any) => {
-      if (!payload) return;
-      if (userId === payload.unblockerId) {
-        setBlockedUserIds((prev) => prev.filter((id) => id !== payload.unblockedId));
-      }
-    });
-
-    // 8. Live Friend Playing Status Update — keep hole, score, completion, and scorecard atomically synchronized
-    socket.on("friend:playing_update", (payload: any) => {
-      if (!payload || !payload.friendId) return;
-      setLastPlayGolfSocketEvent({ payload, receivedAt: Date.now() });
-      if (payload.isPlaying) {
-        const nextThru =
-          typeof payload.thru === "number"
-            ? payload.thru
-            : typeof payload.holeNumber === "number"
-              ? payload.holeNumber
-              : undefined;
-        const nextToPar = payload.toPar || payload.score;
-        setPlayGolfFriendsPlaying((prev) => {
-          const exists = prev.some((p) => p.id === payload.friendId);
-          if (!exists) return prev;
-          return prev.map((p) =>
-            p.id === payload.friendId
-              ? {
+      // 8. Live Friend Playing Status Update — keep hole, score, completion, and scorecard atomically synchronized
+      socket.on("friend:playing_update", (payload: any) => {
+        if (!payload || !payload.friendId) return;
+        setLastPlayGolfSocketEvent({ payload, receivedAt: Date.now() });
+        if (payload.isPlaying) {
+          const nextThru =
+            typeof payload.thru === "number"
+              ? payload.thru
+              : typeof payload.holeNumber === "number"
+                ? payload.holeNumber
+                : undefined;
+          const nextToPar = payload.toPar || payload.score;
+          setPlayGolfFriendsPlaying((prev) => {
+            const exists = prev.some((p) => p.id === payload.friendId);
+            if (!exists) return prev;
+            return prev.map((p) =>
+              p.id === payload.friendId
+                ? {
                   ...p,
                   sessionId: payload.sessionId || p.sessionId,
                   mode: payload.mode || p.mode,
@@ -3546,15 +3546,15 @@ export default function MobilePreviewPage() {
                   score: nextToPar ?? p.score,
                   ...(Array.isArray(payload.holes) ? { holes: payload.holes } : {}),
                 }
-              : p,
-          );
-        });
-        setFriendsOnCourse((prev) => {
-          const existing = prev.find((f) => f.id === payload.friendId);
-          if (existing) {
-            return prev.map((f) =>
-              f.id === payload.friendId
-                ? {
+                : p,
+            );
+          });
+          setFriendsOnCourse((prev) => {
+            const existing = prev.find((f) => f.id === payload.friendId);
+            if (existing) {
+              return prev.map((f) =>
+                f.id === payload.friendId
+                  ? {
                     ...f,
                     sessionId: payload.sessionId || (f as any).sessionId,
                     mode: payload.mode || (f as any).mode || "casual",
@@ -3564,194 +3564,194 @@ export default function MobilePreviewPage() {
                     courseName: payload.courseName || (f as any).courseName,
                     score: nextToPar || f.score,
                   }
-                : f,
-            );
-          }
-          const initials = payload.name
-            ? payload.name.split(" ").map((p: string) => p[0]).join("").slice(0, 2).toUpperCase()
-            : "OC";
-          return [
-            ...prev,
-            {
-              id: payload.friendId,
-              sessionId: payload.sessionId,
-              mode: payload.mode || "casual",
-              holesMode: payload.holesMode,
-              name: payload.name || "Friend",
-              initials,
-              score: nextToPar || "E",
-              thru: nextThru ?? 0,
-              courseName: payload.courseName || "Golf Course",
-              bg: "bg-emerald-600",
-            } as any,
-          ];
-        });
-        // Pull full hole-by-hole snapshot immediately so scorecard & card stay 100% locked
-        lastFriendsPlayingFetchRef.current = { userId: authenticatedPlayer?.id || "", at: Date.now() };
-        const freshToken = getInMemoryMobileToken();
-        void playGolfApi
-          .listFriendsPlayingNow(freshToken)
-          .then((list) => {
-            if (Array.isArray(list)) setPlayGolfFriendsPlaying(list);
-          })
-          .catch(() => {});
-      } else {
-        setPlayGolfFriendsPlaying((prev) => prev.filter((p) => p.id !== payload.friendId));
-        setFriendsOnCourse((prev) => prev.filter((f) => f.id !== payload.friendId));
-        setSimulatedActiveFriendIds((prev) => prev.filter((id) => id !== payload.friendId));
-      }
-    });
-
-    // 9. Live Direct Messages dropping in in real-time
-    socket.on("chat:message_received", (payload: any) => {
-      if (payload) handleIncomingChatMessageRef.current(payload);
-    });
-
-    socket.on("chat:message", (payload: any) => {
-      if (payload) handleIncomingChatMessageRef.current(payload);
-    });
-
-    // 10. Live User Presence Events
-    socket.on("user:online", (payload: any) => {
-      const uId = payload?.userId || payload?.id;
-      if (uId) {
-        setOnlinePlayerIds((prev) => {
-          const next = new Set(prev);
-          next.add(String(uId).toLowerCase().trim());
-          if (payload.rawUserId) next.add(String(payload.rawUserId).toLowerCase().trim());
-          return next;
-        });
-      }
-    });
-
-    socket.on("user:offline", (payload: any) => {
-      const uId = payload?.userId || payload?.id;
-      if (uId) {
-        setOnlinePlayerIds((prev) => {
-          const next = new Set(prev);
-          const clean = String(uId).toLowerCase().trim();
-          next.delete(clean);
-          if (payload.rawUserId) next.delete(String(payload.rawUserId).toLowerCase().trim());
-          return next;
-        });
-      }
-    });
-
-    socket.on("presence:sync", (payload: any) => {
-      if (Array.isArray(payload?.onlineUserIds)) {
-        setOnlinePlayerIds((prev) => {
-          const next = new Set<string>(payload.onlineUserIds.map((id: any) => String(id).toLowerCase().trim()));
-          if (authenticatedPlayer?.id) next.add(String(authenticatedPlayer.id).toLowerCase().trim());
-          return next;
-        });
-      }
-    });
-
-    // Multi-window / multi-tab live sync via BroadcastChannel
-    const unsubscribeAdmin = subscribeAdminEvents((evt) => {
-      if (evt.type === "chat:message_received" || evt.type === "CHAT_MESSAGE_RECEIVED") {
-        handleIncomingChatMessageRef.current(evt.payload);
-      } else if (evt.type === "friend:removed" || evt.type === "FRIEND:REMOVED") {
-        handleLiveFriendRemoved(evt.payload);
-      } else if (evt.type === "friend:connected" || evt.type === "FRIEND:CONNECTED") {
-        const payload = evt.payload as any;
-        const curId = String(authenticatedPlayer?.id || userId || "").toLowerCase().trim();
-        const curEmail = String(authenticatedPlayer?.email || "").toLowerCase().trim();
-        const pTargetId = String(payload?.targetId || "").toLowerCase().trim();
-        const pSenderId = String(payload?.senderId || "").toLowerCase().trim();
-        const pTargetEmail = String(payload?.targetEmail || "").toLowerCase().trim();
-        const pSenderEmail = String(payload?.senderEmail || "").toLowerCase().trim();
-
-        const isTarget = (curId && curId === pTargetId) || (curEmail && curEmail === pTargetEmail);
-        const isSender = (curId && curId === pSenderId) || (curEmail && curEmail === pSenderEmail);
-
-        if (isTarget || isSender) {
-          const friendToAdd = isTarget
-            ? {
-              id: payload.senderId,
-              name: payload.senderName || "A golfer",
-              email: payload.senderEmail || "",
-              club: payload.senderClub || "",
-              handicap: payload.senderHcp || "0.0",
-              avatar: payload.senderAvatar || "",
-              profilePhoto: payload.senderAvatar || "",
+                  : f,
+              );
             }
-            : {
-              id: payload.targetId,
-              name: payload.targetName || "A golfer",
-              email: payload.targetEmail || "",
-              club: payload.targetClub || "",
-              handicap: payload.targetHcp || "0.0",
-              avatar: payload.targetAvatar || "",
-              profilePhoto: payload.targetAvatar || "",
-            };
-
-          setAcceptedFriendIds((prev) => (prev.includes(friendToAdd.id) ? prev : [...prev, friendToAdd.id]));
-          setDbAcceptedFriends((prev) => {
-            const filtered = prev.filter((f) => f.id !== friendToAdd.id);
-            const next = [...filtered, friendToAdd];
-            try {
-              if (authenticatedPlayer?.id) {
-                localStorage.setItem(getDbFriendsKey(authenticatedPlayer.id), JSON.stringify(next));
-              }
-            } catch { }
-            return next;
+            const initials = payload.name
+              ? payload.name.split(" ").map((p: string) => p[0]).join("").slice(0, 2).toUpperCase()
+              : "OC";
+            return [
+              ...prev,
+              {
+                id: payload.friendId,
+                sessionId: payload.sessionId,
+                mode: payload.mode || "casual",
+                holesMode: payload.holesMode,
+                name: payload.name || "Friend",
+                initials,
+                score: nextToPar || "E",
+                thru: nextThru ?? 0,
+                courseName: payload.courseName || "Golf Course",
+                bg: "bg-emerald-600",
+              } as any,
+            ];
           });
-          setGolfCompetitors((prev) => {
-            const idx = prev.findIndex((c) => c.id === friendToAdd.id);
-            const comp = {
-              id: friendToAdd.id,
-              name: friendToAdd.name,
-              email: friendToAdd.email,
-              club: friendToAdd.club,
-              hcp: friendToAdd.handicap,
-              initial: getTwoInitials(friendToAdd.name),
-              avatar: friendToAdd.avatar,
-              profilePhoto: friendToAdd.avatar,
-            };
-            if (idx >= 0) {
-              const next = [...prev];
-              next[idx] = { ...next[idx], ...comp };
-              return next;
-            }
-            return [...prev, comp];
-          });
-
-          // Add reciprocal notification
-          const recNotif = {
-            id: `notif_qr_sync_${Date.now()}`,
-            title: "New Golf Friend Connected",
-            body: `You and ${friendToAdd.name} are now connected as golf friends.`,
-            data: {
-              type: "FRIEND_ACCEPTED",
-              userId: friendToAdd.id,
-              userName: friendToAdd.name,
-              avatar: friendToAdd.avatar,
-              club: friendToAdd.club,
-            },
-            isRead: false,
-            unread: true,
-            createdAt: new Date().toISOString(),
-          };
-          setNotificationsMarkedRead(false);
-          setMobileNotifications((prev) => {
-            const next = [recNotif, ...prev.filter((n) => !(n.data?.type === "FRIEND_ACCEPTED" && n.data?.userId === friendToAdd.id))];
-            try {
-              if (authenticatedPlayer?.id) {
-                localStorage.setItem(getUserNotificationsKey(authenticatedPlayer.id), JSON.stringify(next));
-              }
-            } catch { }
-            return next;
-          });
-
-          setGroupingsRefreshKey((k) => k + 1);
-          showToast(`You and ${friendToAdd.name} are now connected as golf friends!`, "success", "FRIEND CONNECTED");
+          // Pull full hole-by-hole snapshot immediately so scorecard & card stay 100% locked
+          lastFriendsPlayingFetchRef.current = { userId: authenticatedPlayer?.id || "", at: Date.now() };
+          const freshToken = getInMemoryMobileToken();
+          void playGolfApi
+            .listFriendsPlayingNow(freshToken)
+            .then((list) => {
+              if (Array.isArray(list)) setPlayGolfFriendsPlaying(list);
+            })
+            .catch(() => { });
+        } else {
+          setPlayGolfFriendsPlaying((prev) => prev.filter((p) => p.id !== payload.friendId));
+          setFriendsOnCourse((prev) => prev.filter((f) => f.id !== payload.friendId));
+          setSimulatedActiveFriendIds((prev) => prev.filter((id) => id !== payload.friendId));
         }
-      }
-    });
+      });
+
+      // 9. Live Direct Messages dropping in in real-time
+      socket.on("chat:message_received", (payload: any) => {
+        if (payload) handleIncomingChatMessageRef.current(payload);
+      });
+
+      socket.on("chat:message", (payload: any) => {
+        if (payload) handleIncomingChatMessageRef.current(payload);
+      });
+
+      // 10. Live User Presence Events
+      socket.on("user:online", (payload: any) => {
+        const uId = payload?.userId || payload?.id;
+        if (uId) {
+          setOnlinePlayerIds((prev) => {
+            const next = new Set(prev);
+            next.add(String(uId).toLowerCase().trim());
+            if (payload.rawUserId) next.add(String(payload.rawUserId).toLowerCase().trim());
+            return next;
+          });
+        }
+      });
+
+      socket.on("user:offline", (payload: any) => {
+        const uId = payload?.userId || payload?.id;
+        if (uId) {
+          setOnlinePlayerIds((prev) => {
+            const next = new Set(prev);
+            const clean = String(uId).toLowerCase().trim();
+            next.delete(clean);
+            if (payload.rawUserId) next.delete(String(payload.rawUserId).toLowerCase().trim());
+            return next;
+          });
+        }
+      });
+
+      socket.on("presence:sync", (payload: any) => {
+        if (Array.isArray(payload?.onlineUserIds)) {
+          setOnlinePlayerIds((prev) => {
+            const next = new Set<string>(payload.onlineUserIds.map((id: any) => String(id).toLowerCase().trim()));
+            if (authenticatedPlayer?.id) next.add(String(authenticatedPlayer.id).toLowerCase().trim());
+            return next;
+          });
+        }
+      });
+
+      // Multi-window / multi-tab live sync via BroadcastChannel
+      const unsubscribeAdmin = subscribeAdminEvents((evt) => {
+        if (evt.type === "chat:message_received" || evt.type === "CHAT_MESSAGE_RECEIVED") {
+          handleIncomingChatMessageRef.current(evt.payload);
+        } else if (evt.type === "friend:removed" || evt.type === "FRIEND:REMOVED") {
+          handleLiveFriendRemoved(evt.payload);
+        } else if (evt.type === "friend:connected" || evt.type === "FRIEND:CONNECTED") {
+          const payload = evt.payload as any;
+          const curId = String(authenticatedPlayer?.id || userId || "").toLowerCase().trim();
+          const curEmail = String(authenticatedPlayer?.email || "").toLowerCase().trim();
+          const pTargetId = String(payload?.targetId || "").toLowerCase().trim();
+          const pSenderId = String(payload?.senderId || "").toLowerCase().trim();
+          const pTargetEmail = String(payload?.targetEmail || "").toLowerCase().trim();
+          const pSenderEmail = String(payload?.senderEmail || "").toLowerCase().trim();
+
+          const isTarget = (curId && curId === pTargetId) || (curEmail && curEmail === pTargetEmail);
+          const isSender = (curId && curId === pSenderId) || (curEmail && curEmail === pSenderEmail);
+
+          if (isTarget || isSender) {
+            const friendToAdd = isTarget
+              ? {
+                id: payload.senderId,
+                name: payload.senderName || "A golfer",
+                email: payload.senderEmail || "",
+                club: payload.senderClub || "",
+                handicap: payload.senderHcp || "0.0",
+                avatar: payload.senderAvatar || "",
+                profilePhoto: payload.senderAvatar || "",
+              }
+              : {
+                id: payload.targetId,
+                name: payload.targetName || "A golfer",
+                email: payload.targetEmail || "",
+                club: payload.targetClub || "",
+                handicap: payload.targetHcp || "0.0",
+                avatar: payload.targetAvatar || "",
+                profilePhoto: payload.targetAvatar || "",
+              };
+
+            setAcceptedFriendIds((prev) => (prev.includes(friendToAdd.id) ? prev : [...prev, friendToAdd.id]));
+            setDbAcceptedFriends((prev) => {
+              const filtered = prev.filter((f) => f.id !== friendToAdd.id);
+              const next = [...filtered, friendToAdd];
+              try {
+                if (authenticatedPlayer?.id) {
+                  localStorage.setItem(getDbFriendsKey(authenticatedPlayer.id), JSON.stringify(next));
+                }
+              } catch { }
+              return next;
+            });
+            setGolfCompetitors((prev) => {
+              const idx = prev.findIndex((c) => c.id === friendToAdd.id);
+              const comp = {
+                id: friendToAdd.id,
+                name: friendToAdd.name,
+                email: friendToAdd.email,
+                club: friendToAdd.club,
+                hcp: friendToAdd.handicap,
+                initial: getTwoInitials(friendToAdd.name),
+                avatar: friendToAdd.avatar,
+                profilePhoto: friendToAdd.avatar,
+              };
+              if (idx >= 0) {
+                const next = [...prev];
+                next[idx] = { ...next[idx], ...comp };
+                return next;
+              }
+              return [...prev, comp];
+            });
+
+            // Add reciprocal notification
+            const recNotif = {
+              id: `notif_qr_sync_${Date.now()}`,
+              title: "New Golf Friend Connected",
+              body: `You and ${friendToAdd.name} are now connected as golf friends.`,
+              data: {
+                type: "FRIEND_ACCEPTED",
+                userId: friendToAdd.id,
+                userName: friendToAdd.name,
+                avatar: friendToAdd.avatar,
+                club: friendToAdd.club,
+              },
+              isRead: false,
+              unread: true,
+              createdAt: new Date().toISOString(),
+            };
+            setNotificationsMarkedRead(false);
+            setMobileNotifications((prev) => {
+              const next = [recNotif, ...prev.filter((n) => !(n.data?.type === "FRIEND_ACCEPTED" && n.data?.userId === friendToAdd.id))];
+              try {
+                if (authenticatedPlayer?.id) {
+                  localStorage.setItem(getUserNotificationsKey(authenticatedPlayer.id), JSON.stringify(next));
+                }
+              } catch { }
+              return next;
+            });
+
+            setGroupingsRefreshKey((k) => k + 1);
+            showToast(`You and ${friendToAdd.name} are now connected as golf friends!`, "success", "FRIEND CONNECTED");
+          }
+        }
+      });
 
       unsubscribeAdminCleanup = unsubscribeAdmin;
-    }).catch(() => {});
+    }).catch(() => { });
 
     return () => {
       cancelled = true;
@@ -4355,7 +4355,7 @@ export default function MobilePreviewPage() {
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     let jsQrFn: ((data: Uint8ClampedArray, width: number, height: number, options?: any) => { data: string } | null) | null = null;
-    import("jsqr").then((m) => { jsQrFn = m.default; }).catch(() => {});
+    import("jsqr").then((m) => { jsQrFn = m.default; }).catch(() => { });
 
     const intervalId = setInterval(async () => {
       if (!qrVideoRef.current || qrVideoRef.current.readyState < 2) return;
@@ -6818,7 +6818,7 @@ export default function MobilePreviewPage() {
           })),
         );
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       mounted = false;
     };
@@ -6882,7 +6882,7 @@ export default function MobilePreviewPage() {
         } catch {
           setRegAvatar(rawDataUrl);
         }
-        showToast("Player photo added and optimized!");
+        showToast("Player photo added!");
       };
       img.onerror = () => {
         setRegAvatar(rawDataUrl);
@@ -8798,7 +8798,7 @@ export default function MobilePreviewPage() {
       .then((m) => {
         if (mounted) setDartCodeMap(m.DART_CODE_MAP);
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       mounted = false;
     };
@@ -10434,19 +10434,19 @@ export default function MobilePreviewPage() {
               onSkip={() => {
                 try {
                   localStorage.setItem(ONBOARDING_SEEN_STORAGE_KEY, "1");
-                } catch {}
+                } catch { }
                 switchScreen("login");
               }}
               onGetStarted={() => {
                 try {
                   localStorage.setItem(ONBOARDING_SEEN_STORAGE_KEY, "1");
-                } catch {}
+                } catch { }
                 switchScreen("register");
               }}
               onSignIn={() => {
                 try {
                   localStorage.setItem(ONBOARDING_SEEN_STORAGE_KEY, "1");
-                } catch {}
+                } catch { }
                 switchScreen("login");
               }}
             />
@@ -10511,73 +10511,73 @@ export default function MobilePreviewPage() {
           targetScreen === "session-expired" ||
           targetScreen === "maintenance" ||
           targetScreen === "update-required") && (() => {
-          if (targetScreen !== "offline") {
+            if (targetScreen !== "offline") {
+              return (
+                <SystemStateScreen
+                  variant={targetScreen}
+                  switchScreen={switchScreen}
+                  showToast={showToast}
+                  onRetry={() => goBack("hub")}
+                />
+              );
+            }
+
+            // Smart context-aware offline recovery:
+            // Never drop the player onto Hole 1 of an unrelated official tournament!
+            const prevScreen = screenHistoryRef.current[screenHistoryRef.current.length - 1];
+            const cachedPg = getCachedPlayGolfSessions();
+            const ongoingPgMini = cachedPg?.minis.find(
+              (m: any) => String(m?.status || "").toUpperCase() === "IN_PROGRESS",
+            );
+            const ongoingPgCasual = cachedPg?.rounds.find(
+              (r: any) => String(r?.status || "").toUpperCase() === "IN_PROGRESS",
+            );
+            const regSet = new Set(Array.isArray(registeredTournamentIds) ? registeredTournamentIds : []);
+            const hasLiveOfficial = (Array.isArray(liveTournaments) ? liveTournaments : []).some(
+              (t: any) =>
+                t?.id &&
+                regSet.has(t.id) &&
+                (t.status === "LIVE" ||
+                  String(t.rawStatus || "").toUpperCase() === "ONGOING" ||
+                  String(t.rawStatus || "").toUpperCase() === "IN_PROGRESS"),
+            );
+
+            const hasOngoingPlayGolf = prevScreen === "play-golf" || Boolean(ongoingPgMini || ongoingPgCasual);
+            const canContinueScoring = hasOngoingPlayGolf || prevScreen === "scoring" || hasLiveOfficial;
+
+            const handleContinueOfflineScoring = () => {
+              if (prevScreen === "play-golf") {
+                goBack("play-golf");
+                return;
+              }
+              if (ongoingPgMini?.id) {
+                setPendingPlayGolfTarget({ kind: "mini", id: ongoingPgMini.id, preferLobby: false });
+                switchScreen("play-golf");
+                return;
+              }
+              if (ongoingPgCasual?.id) {
+                setPendingPlayGolfTarget({ kind: "casual", id: ongoingPgCasual.id });
+                switchScreen("play-golf");
+                return;
+              }
+              if (prevScreen === "scoring" || hasLiveOfficial) {
+                switchScreen("scoring");
+                return;
+              }
+              goBack("hub");
+            };
+
             return (
               <SystemStateScreen
-                variant={targetScreen}
+                variant="offline"
                 switchScreen={switchScreen}
                 showToast={showToast}
                 onRetry={() => goBack("hub")}
+                secondaryLabelOverride={canContinueScoring ? "Continue offline scoring" : "Go back"}
+                onSecondary={canContinueScoring ? handleContinueOfflineScoring : () => goBack("hub")}
               />
             );
-          }
-
-          // Smart context-aware offline recovery:
-          // Never drop the player onto Hole 1 of an unrelated official tournament!
-          const prevScreen = screenHistoryRef.current[screenHistoryRef.current.length - 1];
-          const cachedPg = getCachedPlayGolfSessions();
-          const ongoingPgMini = cachedPg?.minis.find(
-            (m: any) => String(m?.status || "").toUpperCase() === "IN_PROGRESS",
-          );
-          const ongoingPgCasual = cachedPg?.rounds.find(
-            (r: any) => String(r?.status || "").toUpperCase() === "IN_PROGRESS",
-          );
-          const regSet = new Set(Array.isArray(registeredTournamentIds) ? registeredTournamentIds : []);
-          const hasLiveOfficial = (Array.isArray(liveTournaments) ? liveTournaments : []).some(
-            (t: any) =>
-              t?.id &&
-              regSet.has(t.id) &&
-              (t.status === "LIVE" ||
-                String(t.rawStatus || "").toUpperCase() === "ONGOING" ||
-                String(t.rawStatus || "").toUpperCase() === "IN_PROGRESS"),
-          );
-
-          const hasOngoingPlayGolf = prevScreen === "play-golf" || Boolean(ongoingPgMini || ongoingPgCasual);
-          const canContinueScoring = hasOngoingPlayGolf || prevScreen === "scoring" || hasLiveOfficial;
-
-          const handleContinueOfflineScoring = () => {
-            if (prevScreen === "play-golf") {
-              goBack("play-golf");
-              return;
-            }
-            if (ongoingPgMini?.id) {
-              setPendingPlayGolfTarget({ kind: "mini", id: ongoingPgMini.id, preferLobby: false });
-              switchScreen("play-golf");
-              return;
-            }
-            if (ongoingPgCasual?.id) {
-              setPendingPlayGolfTarget({ kind: "casual", id: ongoingPgCasual.id });
-              switchScreen("play-golf");
-              return;
-            }
-            if (prevScreen === "scoring" || hasLiveOfficial) {
-              switchScreen("scoring");
-              return;
-            }
-            goBack("hub");
-          };
-
-          return (
-            <SystemStateScreen
-              variant="offline"
-              switchScreen={switchScreen}
-              showToast={showToast}
-              onRetry={() => goBack("hub")}
-              secondaryLabelOverride={canContinueScoring ? "Continue offline scoring" : "Go back"}
-              onSecondary={canContinueScoring ? handleContinueOfflineScoring : () => goBack("hub")}
-            />
-          );
-        })()}
+          })()}
         {isNetworkOffline && targetScreen !== "offline" && targetScreen !== "splash" && (() => {
           const isActivelyScoring =
             targetScreen === "scoring" ||
@@ -10636,99 +10636,99 @@ export default function MobilePreviewPage() {
       >
         {/* Hardware Control Card above phone (hidden in native Capacitor app) */}
         {!isNativeMobileApp && (
-        <div
-          style={{ width: `${modelSpec.width}px` }}
-          className="flex flex-col gap-2 mb-3 px-1 transition-all"
-        >
-          {/* Header Row: Slot Label + Model Selector + OS Badge */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 uppercase tracking-wider">
-                {viewMode === "single" ? "Primary Device" : `Phone ${index + 1}`}
+          <div
+            style={{ width: `${modelSpec.width}px` }}
+            className="flex flex-col gap-2 mb-3 px-1 transition-all"
+          >
+            {/* Header Row: Slot Label + Model Selector + OS Badge */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 uppercase tracking-wider">
+                  {viewMode === "single" ? "Primary Device" : `Phone ${index + 1}`}
+                </span>
+                <select
+                  value={slot.model}
+                  onChange={(e) => updatePhoneModel(index, e.target.value as DeviceModelId)}
+                  aria-label={`Select hardware model for ${viewMode === "single" ? "device" : `phone ${index + 1}`}`}
+                  className="bg-[#0D1522] text-xs font-semibold text-white border border-slate-700/80 rounded-lg px-2.5 py-1 focus:outline-none focus:border-emerald-500 transition-colors cursor-pointer"
+                >
+                  <optgroup label="ðŸ“± Smartphones">
+                    <option value="iphone-16-pro">iPhone 16 Pro (iOS 18)</option>
+                    <option value="galaxy-s24">Samsung Galaxy S24 Ultra</option>
+                    <option value="pixel-9">Google Pixel 9 Pro</option>
+                    <option value="iphone-notch">iPhone 14 / Classic Notch</option>
+                    <option value="iphone-16-max">iPhone 16 Pro Max</option>
+                  </optgroup>
+                  <optgroup label="ðŸ’» Tablets">
+                    <option value="ipad-pro-11">iPad Pro 11&quot; (M4)</option>
+                    <option value="ipad-mini">iPad Mini 7</option>
+                    <option value="galaxy-tab-s9">Samsung Galaxy Tab S9</option>
+                  </optgroup>
+                </select>
+              </div>
+
+              <span className="text-[10px] font-medium text-slate-400 font-mono bg-slate-900/90 px-2 py-0.5 rounded-md border border-slate-800">
+                {modelSpec.osVersion}
               </span>
-              <select
-                value={slot.model}
-                onChange={(e) => updatePhoneModel(index, e.target.value as DeviceModelId)}
-                aria-label={`Select hardware model for ${viewMode === "single" ? "device" : `phone ${index + 1}`}`}
-                className="bg-[#0D1522] text-xs font-semibold text-white border border-slate-700/80 rounded-lg px-2.5 py-1 focus:outline-none focus:border-emerald-500 transition-colors cursor-pointer"
-              >
-                <optgroup label="ðŸ“± Smartphones">
-                  <option value="iphone-16-pro">iPhone 16 Pro (iOS 18)</option>
-                  <option value="galaxy-s24">Samsung Galaxy S24 Ultra</option>
-                  <option value="pixel-9">Google Pixel 9 Pro</option>
-                  <option value="iphone-notch">iPhone 14 / Classic Notch</option>
-                  <option value="iphone-16-max">iPhone 16 Pro Max</option>
-                </optgroup>
-                <optgroup label="ðŸ’» Tablets">
-                  <option value="ipad-pro-11">iPad Pro 11&quot; (M4)</option>
-                  <option value="ipad-mini">iPad Mini 7</option>
-                  <option value="galaxy-tab-s9">Samsung Galaxy Tab S9</option>
-                </optgroup>
-              </select>
             </div>
 
-            <span className="text-[10px] font-medium text-slate-400 font-mono bg-slate-900/90 px-2 py-0.5 rounded-md border border-slate-800">
-              {modelSpec.osVersion}
-            </span>
-          </div>
+            {/* Sub Row: Finish Swatches & Independent Screen Selector */}
+            <div className="flex items-center justify-between gap-2 bg-[#090E17]/90 px-2.5 py-1.5 rounded-xl border border-slate-800/80 backdrop-blur-xs">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10.5px] text-slate-400 font-medium">Finish:</span>
+                {(Object.keys(CHASSIS_COLORS) as DeviceColorId[]).map((cId) => {
+                  const cSpec = CHASSIS_COLORS[cId];
+                  const isSelected = slot.color === cId;
+                  return (
+                    <button
+                      key={cId}
+                      type="button"
+                      title={cSpec.name}
+                      onClick={() => updatePhoneColor(index, cId)}
+                      className={`w-3.5 h-3.5 rounded-full transition-all cursor-pointer relative flex items-center justify-center ${isSelected
+                        ? "ring-2 ring-emerald-400 ring-offset-1 ring-offset-[#090E17] scale-110"
+                        : "opacity-70 hover:opacity-100 hover:scale-105"
+                        }`}
+                      style={{ backgroundColor: cSpec.swatch }}
+                    />
+                  );
+                })}
+              </div>
 
-          {/* Sub Row: Finish Swatches & Independent Screen Selector */}
-          <div className="flex items-center justify-between gap-2 bg-[#090E17]/90 px-2.5 py-1.5 rounded-xl border border-slate-800/80 backdrop-blur-xs">
-            <div className="flex items-center gap-1.5">
-              <span className="text-[10.5px] text-slate-400 font-medium">Finish:</span>
-              {(Object.keys(CHASSIS_COLORS) as DeviceColorId[]).map((cId) => {
-                const cSpec = CHASSIS_COLORS[cId];
-                const isSelected = slot.color === cId;
-                return (
-                  <button
-                    key={cId}
-                    type="button"
-                    title={cSpec.name}
-                    onClick={() => updatePhoneColor(index, cId)}
-                    className={`w-3.5 h-3.5 rounded-full transition-all cursor-pointer relative flex items-center justify-center ${isSelected
-                      ? "ring-2 ring-emerald-400 ring-offset-1 ring-offset-[#090E17] scale-110"
-                      : "opacity-70 hover:opacity-100 hover:scale-105"
-                      }`}
-                    style={{ backgroundColor: cSpec.swatch }}
-                  />
-                );
-              })}
+              {!syncScreens ? (
+                <select
+                  value={slot.screen || activeScreen}
+                  onChange={(e) => updatePhoneScreen(index, e.target.value as ScreenId)}
+                  aria-label={`Select screen for phone ${index + 1}`}
+                  className="bg-[#05080E] text-[11px] font-medium text-emerald-300 border border-emerald-500/40 rounded-lg px-2 py-0.5 focus:outline-none cursor-pointer"
+                >
+                  <option value="landing">Get Started</option>
+                  <option value="register">Register</option>
+                  <option value="verify">Verify (OTP)</option>
+                  <option value="login">Login</option>
+                  <option value="forgot-password">Forgot Pwd</option>
+                  <option value="reset-password">Set New Pwd</option>
+                  <option value="scoring">Scoring</option>
+                  <option value="attestation">Attestation</option>
+                  <option value="hub">Home</option>
+                  <option value="my-rounds">My Rounds</option>
+                  <option value="tournaments">Tournaments</option>
+                  <option value="tournament-filter">Tournament Filter</option>
+                  <option value="tournament-details">Tournament Details</option>
+                  <option value="my-friends">My Friends</option>
+                  <option value="add-friends">Add Golf Friends</option>
+                  <option value="sync-contacts">Sync Contacts</option>
+                  <option value="notifications">Notifications</option>
+                  <option value="leaderboard">Leaderboard</option>
+                  <option value="handicap-tracker">Handicap Tracker</option>
+                </select>
+              ) : (
+                <span className="text-[10px] text-slate-500 font-mono">
+                  {`${modelSpec.width} Ã— ${modelSpec.height} px`}
+                </span>
+              )}
             </div>
-
-            {!syncScreens ? (
-              <select
-                value={slot.screen || activeScreen}
-                onChange={(e) => updatePhoneScreen(index, e.target.value as ScreenId)}
-                aria-label={`Select screen for phone ${index + 1}`}
-                className="bg-[#05080E] text-[11px] font-medium text-emerald-300 border border-emerald-500/40 rounded-lg px-2 py-0.5 focus:outline-none cursor-pointer"
-              >
-                <option value="landing">Get Started</option>
-                <option value="register">Register</option>
-                <option value="verify">Verify (OTP)</option>
-                <option value="login">Login</option>
-                <option value="forgot-password">Forgot Pwd</option>
-                <option value="reset-password">Set New Pwd</option>
-                <option value="scoring">Scoring</option>
-                <option value="attestation">Attestation</option>
-                <option value="hub">Home</option>
-                <option value="my-rounds">My Rounds</option>
-                <option value="tournaments">Tournaments</option>
-                <option value="tournament-filter">Tournament Filter</option>
-                <option value="tournament-details">Tournament Details</option>
-                <option value="my-friends">My Friends</option>
-                <option value="add-friends">Add Golf Friends</option>
-                <option value="sync-contacts">Sync Contacts</option>
-                <option value="notifications">Notifications</option>
-                <option value="leaderboard">Leaderboard</option>
-                <option value="handicap-tracker">Handicap Tracker</option>
-              </select>
-            ) : (
-              <span className="text-[10px] text-slate-500 font-mono">
-                {`${modelSpec.width} Ã— ${modelSpec.height} px`}
-              </span>
-            )}
           </div>
-        </div>
         )}
 
         {/* Outer Phone Hardware Chassis (edge-to-edge full-screen in native Capacitor app) */}
@@ -10772,9 +10772,9 @@ export default function MobilePreviewPage() {
               textRendering: "optimizeLegibility",
               ...(isNativeMobileApp
                 ? {
-                    paddingTop: "env(safe-area-inset-top)",
-                    paddingBottom: "env(safe-area-inset-bottom)",
-                  }
+                  paddingTop: "env(safe-area-inset-top)",
+                  paddingBottom: "env(safe-area-inset-bottom)",
+                }
                 : {}),
             }}
             className={
@@ -10874,16 +10874,16 @@ export default function MobilePreviewPage() {
 
             {/* Bottom Navigation Handle (hidden in native Capacitor app) */}
             {!isNativeMobileApp && (
-            <div className="h-6 w-full flex items-center justify-center bg-transparent z-20 shrink-0">
-              <div
-                className={`${modelSpec.category === "tablet" ? "w-44 h-1.5 bg-slate-400/70" : modelSpec.os === "Android" ? "w-24 h-1 bg-slate-400/80" : "w-32 h-1"} rounded-full transition-colors ${modelSpec.os === "iOS"
-                  ? effectiveScreen === "scoring" || effectiveScreen === "attestation" || effectiveScreen === "hub" || effectiveScreen === "leaderboard" || effectiveScreen === "tournaments" || effectiveScreen === "tournament-filter" || effectiveScreen === "tournament-details" || effectiveScreen === "my-friends"
-                    ? "bg-slate-400/50"
-                    : "bg-slate-300"
-                  : ""
-                  }`}
-              />
-            </div>
+              <div className="h-6 w-full flex items-center justify-center bg-transparent z-20 shrink-0">
+                <div
+                  className={`${modelSpec.category === "tablet" ? "w-44 h-1.5 bg-slate-400/70" : modelSpec.os === "Android" ? "w-24 h-1 bg-slate-400/80" : "w-32 h-1"} rounded-full transition-colors ${modelSpec.os === "iOS"
+                    ? effectiveScreen === "scoring" || effectiveScreen === "attestation" || effectiveScreen === "hub" || effectiveScreen === "leaderboard" || effectiveScreen === "tournaments" || effectiveScreen === "tournament-filter" || effectiveScreen === "tournament-details" || effectiveScreen === "my-friends"
+                      ? "bg-slate-400/50"
+                      : "bg-slate-300"
+                    : ""
+                    }`}
+                />
+              </div>
             )}
 
             {/* --- SIMULATOR DUMMY VIRTUAL MOBILE KEYBOARD OVERLAY (SLIDES UP ON INPUT FOCUS) --- */}
@@ -11213,7 +11213,7 @@ export default function MobilePreviewPage() {
                 !q
                   ? true
                   : c.name.toLowerCase().includes(q) ||
-                    (c.location && c.location.toLowerCase().includes(q)),
+                  (c.location && c.location.toLowerCase().includes(q)),
               );
 
               const handleAttachHomeClub = async () => {
@@ -11239,10 +11239,10 @@ export default function MobilePreviewPage() {
                   setAuthenticatedPlayer((prev) =>
                     prev
                       ? {
-                          ...prev,
-                          club: updated?.club?.name || chosen,
-                          clubId: updated?.clubId || updated?.club?.id || prev.clubId,
-                        }
+                        ...prev,
+                        club: updated?.club?.name || chosen,
+                        clubId: updated?.clubId || updated?.club?.id || prev.clubId,
+                      }
                       : prev,
                   );
                   setAttachClubChoice("");
@@ -11301,11 +11301,10 @@ export default function MobilePreviewPage() {
                               key={clubItem.name}
                               type="button"
                               onClick={() => setAttachClubChoice(clubItem.name)}
-                              className={`w-full px-3.5 py-2.5 rounded-2xl border text-left flex items-center justify-between gap-3 transition-all cursor-pointer ${
-                                selected
+                              className={`w-full px-3.5 py-2.5 rounded-2xl border text-left flex items-center justify-between gap-3 transition-all cursor-pointer ${selected
                                   ? "bg-[#fffdf7] border-[#0f3d2e] ring-2 ring-[#0f3d2e]/12 text-[#0f3d2e]"
                                   : "bg-[#fffdf7] border-[#0f3d2e]/10 text-[#0f3d2e]/85 hover:border-[#1f6b4f]/40"
-                              }`}
+                                }`}
                             >
                               <div className="flex items-center gap-3 min-w-0 flex-1">
                                 <div className="w-9 h-9 rounded-xl bg-[#0f3d2e] border border-[#0f3d2e]/12 overflow-hidden flex items-center justify-center shrink-0 text-[#c9f26b] text-[11px] font-bold">
@@ -13503,112 +13502,112 @@ export default function MobilePreviewPage() {
     >
       {/* Studio Header Bar (hidden in native Capacitor app) */}
       {!isNativeMobileApp && (
-      <header className="border-b border-slate-800/80 bg-[#090E17]/95 backdrop-blur-md px-5 py-3 flex items-center justify-between shrink-0 z-30">
-        <div className="flex items-center gap-3">
-          <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center shadow-lg shadow-emerald-900/30">
-            <Smartphone className="h-5 w-5 text-white" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold tracking-wide text-white">
-                Flutter Mobile Studio
-              </span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                Dart 3.x • Riverpod
-              </span>
+        <header className="border-b border-slate-800/80 bg-[#090E17]/95 backdrop-blur-md px-5 py-3 flex items-center justify-between shrink-0 z-30">
+          <div className="flex items-center gap-3">
+            <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center shadow-lg shadow-emerald-900/30">
+              <Smartphone className="h-5 w-5 text-white" />
             </div>
-            <p className="text-xs text-slate-400 hidden sm:block">
-              Interactive preview across iOS and Android flagship hardware models
-            </p>
-          </div>
-        </div>
-
-        {/* Center & Right Controls: View Mode, Sync, Zoom, Back */}
-        <div className="flex items-center gap-2.5">
-          {/* View Mode Switcher */}
-          <div className="flex items-center bg-[#080D15] rounded-xl p-1 border border-slate-800 text-xs">
-            <button
-              type="button"
-              onClick={() => setViewMode("single")}
-              className={`px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer flex items-center gap-1.5 ${viewMode === "single"
-                ? "bg-emerald-600 text-white shadow-xs"
-                : "text-slate-400 hover:text-slate-200"
-                }`}
-            >
-              <Smartphone className="h-3.5 w-3.5" />
-              <span>Single</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setViewMode("dual");
-                if (deviceScale === 100) setDeviceScale(85);
-              }}
-              className={`px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer flex items-center gap-1.5 ${viewMode === "dual"
-                ? "bg-emerald-600 text-white shadow-xs"
-                : "text-slate-400 hover:text-slate-200"
-                }`}
-            >
-              <span>Dual (2x)</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setViewMode("trio");
-                if (deviceScale > 75) setDeviceScale(75);
-              }}
-              className={`px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer flex items-center gap-1.5 ${viewMode === "trio"
-                ? "bg-emerald-600 text-white shadow-xs"
-                : "text-slate-400 hover:text-slate-200"
-                }`}
-            >
-              <span>Trio (3x)</span>
-            </button>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold tracking-wide text-white">
+                  Flutter Mobile Studio
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                  Dart 3.x • Riverpod
+                </span>
+              </div>
+              <p className="text-xs text-slate-400 hidden sm:block">
+                Interactive preview across iOS and Android flagship hardware models
+              </p>
+            </div>
           </div>
 
-          {/* Screen Sync Toggle (when in multi-device mode) */}
-          {viewMode !== "single" && (
-            <button
-              type="button"
-              onClick={() => setSyncScreens(!syncScreens)}
-              className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-all cursor-pointer ${syncScreens
-                ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
-                : "bg-[#0D1522] border-slate-800 text-slate-400 hover:text-white"
-                }`}
-            >
-              <span className={`w-2 h-2 rounded-full ${syncScreens ? "bg-emerald-400 animate-pulse" : "bg-slate-600"}`} />
-              <span>{syncScreens ? "Sync Screens" : "Independent"}</span>
-            </button>
-          )}
-
-          {/* Zoom Segmented Control */}
-          <div className="hidden lg:flex items-center bg-[#080D15] rounded-xl p-1 border border-slate-800 text-xs">
-            <ZoomIn className="h-3 w-3 text-slate-500 ml-1.5 mr-1" />
-            {[50, 65, 75, 85, 100].map((scale) => (
+          {/* Center & Right Controls: View Mode, Sync, Zoom, Back */}
+          <div className="flex items-center gap-2.5">
+            {/* View Mode Switcher */}
+            <div className="flex items-center bg-[#080D15] rounded-xl p-1 border border-slate-800 text-xs">
               <button
-                key={scale}
                 type="button"
-                onClick={() => setDeviceScale(scale)}
-                className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer text-[11px] ${deviceScale === scale
-                  ? "bg-slate-800 text-white font-medium shadow-xs"
+                onClick={() => setViewMode("single")}
+                className={`px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer flex items-center gap-1.5 ${viewMode === "single"
+                  ? "bg-emerald-600 text-white shadow-xs"
                   : "text-slate-400 hover:text-slate-200"
                   }`}
               >
-                {scale}%
+                <Smartphone className="h-3.5 w-3.5" />
+                <span>Single</span>
               </button>
-            ))}
-          </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setViewMode("dual");
+                  if (deviceScale === 100) setDeviceScale(85);
+                }}
+                className={`px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer flex items-center gap-1.5 ${viewMode === "dual"
+                  ? "bg-emerald-600 text-white shadow-xs"
+                  : "text-slate-400 hover:text-slate-200"
+                  }`}
+              >
+                <span>Dual (2x)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setViewMode("trio");
+                  if (deviceScale > 75) setDeviceScale(75);
+                }}
+                className={`px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer flex items-center gap-1.5 ${viewMode === "trio"
+                  ? "bg-emerald-600 text-white shadow-xs"
+                  : "text-slate-400 hover:text-slate-200"
+                  }`}
+              >
+                <span>Trio (3x)</span>
+              </button>
+            </div>
 
-          <Link
-            href="/super-admin/dashboard"
-            prefetch={false}
-            className="no-underline px-3.5 py-1.5 rounded-xl text-xs font-medium bg-[#0D1522] border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700 hover:bg-slate-800/80 transition-all flex items-center gap-1.5 shadow-xs ml-1"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Back to Admin</span>
-          </Link>
-        </div>
-      </header>
+            {/* Screen Sync Toggle (when in multi-device mode) */}
+            {viewMode !== "single" && (
+              <button
+                type="button"
+                onClick={() => setSyncScreens(!syncScreens)}
+                className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-all cursor-pointer ${syncScreens
+                  ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
+                  : "bg-[#0D1522] border-slate-800 text-slate-400 hover:text-white"
+                  }`}
+              >
+                <span className={`w-2 h-2 rounded-full ${syncScreens ? "bg-emerald-400 animate-pulse" : "bg-slate-600"}`} />
+                <span>{syncScreens ? "Sync Screens" : "Independent"}</span>
+              </button>
+            )}
+
+            {/* Zoom Segmented Control */}
+            <div className="hidden lg:flex items-center bg-[#080D15] rounded-xl p-1 border border-slate-800 text-xs">
+              <ZoomIn className="h-3 w-3 text-slate-500 ml-1.5 mr-1" />
+              {[50, 65, 75, 85, 100].map((scale) => (
+                <button
+                  key={scale}
+                  type="button"
+                  onClick={() => setDeviceScale(scale)}
+                  className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer text-[11px] ${deviceScale === scale
+                    ? "bg-slate-800 text-white font-medium shadow-xs"
+                    : "text-slate-400 hover:text-slate-200"
+                    }`}
+                >
+                  {scale}%
+                </button>
+              ))}
+            </div>
+
+            <Link
+              href="/super-admin/dashboard"
+              prefetch={false}
+              className="no-underline px-3.5 py-1.5 rounded-xl text-xs font-medium bg-[#0D1522] border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700 hover:bg-slate-800/80 transition-all flex items-center gap-1.5 shadow-xs ml-1"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Back to Admin</span>
+            </Link>
+          </div>
+        </header>
       )}
 
       {/* Main Workspace: Native Full-Screen App vs. Desktop Studio Stage */}
@@ -13617,548 +13616,548 @@ export default function MobilePreviewPage() {
           {renderPhoneDevice(phoneSlots[0], 0)}
         </div>
       ) : (
-      <div className="flex-1 min-h-0 min-w-0 flex overflow-hidden">
-        {/* Left Studio Sidebar: Vertically Arranged Navigation & Controls */}
-        <aside className="hidden lg:flex w-72 border-r border-slate-800/80 bg-[#090E17]/95 flex-col shrink-0 overflow-y-auto z-20 select-none">
-          {/* Dynamic 3 Approaches Simulation Switcher */}
-          {/* Splash Re-run Action */}
-          <div className="p-3 border-b border-slate-800/70 bg-[#0C121D]/80">
-            <button
-              type="button"
-              onClick={() => {
-                switchScreen("splash");
-              }}
-              className="w-full py-2 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
-              title="Re-run 3-second splash screen with auto-login routing"
-            >
-              <Play className="w-3.5 h-3.5 fill-current text-emerald-400" />
-              <span>Run Splash Screen (3s)</span>
-            </button>
-          </div>
-
-          {/* Section 1: Mobile App Screens */}
-          <div className="p-3 border-b border-slate-800/60">
-            <div className="flex items-center justify-between px-1 pb-2">
-              <span className="text-[10.5px] uppercase tracking-wider font-semibold text-slate-400">
-                Screens
-              </span>
-              <span className="text-[10px] font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded-md">
-                28 Views
-              </span>
-            </div>
-
-            <div className="space-y-1">
-              {[
-                { id: "splash", label: "Splash Screen", icon: Sparkles },
-                { id: "landing", label: "Onboarding (3 Slides)", icon: Compass },
-                { id: "login", label: "Login (Landing Page)", icon: LogOut, iconClass: "rotate-180" },
-                { id: "register", label: "Register", icon: UserPlus },
-                { id: "verify", label: "Verify Email (OTP)", icon: Mail },
-                { id: "forgot-password", label: "Forgot Password", icon: KeyRound },
-                { id: "reset-password", label: "Set New Password", icon: Lock },
-                { id: "scoring", label: "Scoring", icon: Flag },
-                { id: "attestation", label: "Attestation", icon: UserCheck },
-                { id: "hub", label: "Home", icon: Home },
-                { id: "my-rounds", label: "My Rounds", icon: CalendarCheck },
-                { id: "pro-coaching", label: "Book a Pro", icon: GraduationCap },
-                { id: "tournaments", label: "Tournaments", icon: Trophy },
-                { id: "tournament-filter", label: "Tournament Filter", icon: SlidersHorizontal },
-                { id: "tournament-details", label: "Tournament Details", icon: Trophy },
-                { id: "my-friends", label: "My Friends", icon: Users },
-                { id: "chat", label: "Direct Message", icon: MessageSquare },
-                { id: "add-friends", label: "Add Golf Friends", icon: UserPlus },
-                { id: "sync-contacts", label: "Sync Your Contacts", icon: BookUser },
-                { id: "notifications", label: "Notifications", icon: Bell },
-                { id: "leaderboard", label: "Leaderboard", icon: Award },
-                { id: "handicap-tracker", label: "Handicap Tracker", icon: Activity },
-                { id: "offline", label: "Offline / No Network", icon: WifiOff },
-                { id: "not-found", label: "404 · Not Found", icon: Compass },
-                { id: "error-state", label: "Something Went Wrong", icon: AlertTriangle },
-                { id: "session-expired", label: "Session Expired", icon: Lock },
-                { id: "maintenance", label: "Maintenance (503)", icon: ShieldAlert },
-                { id: "update-required", label: "App Update Required", icon: Download },
-              ].map((item) => {
-                const Icon = item.icon;
-                const targetId = item.id as ScreenId;
-                const isActive = activeScreen === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => switchScreen(targetId)}
-                    className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer ${isActive
-                      ? "bg-emerald-600 text-white shadow-md shadow-emerald-950/50"
-                      : "text-slate-300 hover:text-white hover:bg-slate-800/60"
-                      }`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <Icon className={`h-4 w-4 shrink-0 transition-colors ${item.iconClass || ""} ${isActive ? "text-white" : "text-slate-400"}`} />
-                      <span className="truncate">{item.label}</span>
-                    </div>
-                    {isActive && (
-                      <span className="h-1.5 w-1.5 rounded-full bg-white shrink-0 shadow-xs" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Section 2: Tournament Context / Organizer Switcher */}
-          <div className="p-3 border-b border-slate-800/60">
-            <div className="flex items-center justify-between px-1 pb-2">
-              <span className="text-[10.5px] uppercase tracking-wider font-semibold text-slate-400">
-                Tournament Context
-              </span>
-              <span className="text-[10px] text-emerald-400 font-medium">Live</span>
-            </div>
-
-            <div className="bg-[#0D1522] p-2.5 rounded-xl border border-slate-800 flex flex-col gap-2">
-              <div className="flex items-center gap-1.5 text-xs text-slate-300">
-                <Building2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                <span className="text-[11px] text-slate-400 font-medium">Organizer & Event:</span>
-              </div>
-              <div className="relative">
-                <select
-                  value={selectedTournamentIndex}
-                  disabled={liveTournaments.length === 0}
-                  onChange={(e) => {
-                    const idx = Number(e.target.value);
-                    setSelectedTournamentIndex(idx);
-                    showToast(`Loaded ${liveTournaments[idx]?.organizerClub || "Tournament"}`);
-                  }}
-                  className="w-full bg-[#080D15] text-xs text-emerald-300 font-semibold py-2 px-2.5 pr-7 rounded-lg border border-slate-700/70 focus:outline-none focus:border-emerald-500 cursor-pointer truncate appearance-none disabled:opacity-50"
-                >
-                  {liveTournaments.length === 0 ? (
-                    <option value={0} disabled>
-                      {isLoadingTournaments ? "Loading tournaments..." : "No tournaments in database"}
-                    </option>
-                  ) : (
-                    liveTournaments.map((t, idx) => (
-                      <option key={t.id} value={idx} className="bg-[#090F16] text-white">
-                        {t.organizerClub} — {t.name}
-                      </option>
-                    ))
-                  )}
-                </select>
-                <ChevronDown className="h-3.5 w-3.5 text-slate-400 absolute right-2 top-2.5 pointer-events-none" />
-              </div>
-
-              {/* Friends on Course Simulator Control */}
-              <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between">
-                <span className="text-[11px] text-slate-400 font-medium">Friends on Course:</span>
-                <div className="flex items-center bg-[#080D15] rounded-lg p-0.5 border border-slate-800 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const acceptedKey = getAcceptedFriendsKey(authenticatedPlayer?.id);
-                      setAcceptedFriendIds([]);
-                      setSimulatedActiveFriendIds([]);
-                      setFriendsOnCourse([]);
-                      try {
-                        localStorage.removeItem(acceptedKey);
-                        localStorage.removeItem("openclub_accepted_friends");
-                      } catch { }
-                      showToast("Friends on course cleared. Empty state active.", "success", "COURSE EMPTY");
-                    }}
-                    className={`px-2 py-0.5 rounded-md text-[10px] transition-all cursor-pointer ${friendsOnCourse.length === 0
-                      ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
-                      : "text-slate-400 hover:text-slate-200"
-                      }`}
-                  >
-                    Empty (0)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (registeredPlayers.length > 0) {
-                        const acceptedKey = getAcceptedFriendsKey(authenticatedPlayer?.id);
-                        const otherPlayers = registeredPlayers.filter((p) => !isAccountUser(p));
-                        const sampleFriendIds = (otherPlayers.length > 0 ? otherPlayers : registeredPlayers).slice(0, 3).map((p) => p.id);
-                        setAcceptedFriendIds(sampleFriendIds);
-                        setSimulatedActiveFriendIds(sampleFriendIds);
-                        try {
-                          localStorage.setItem(acceptedKey, JSON.stringify(sampleFriendIds));
-                        } catch { }
-                        showToast("Friends connected and playing now on course.", "success", `${sampleFriendIds.length} FRIENDS ACTIVE`);
-                      } else {
-                        showToast("No competitors registered for active tournament.", "alert", "COURSE QUIET");
-                      }
-                    }}
-                    className={`px-2 py-0.5 rounded-md text-[10px] transition-all cursor-pointer ${friendsOnCourse.length > 0
-                      ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
-                      : "text-slate-400 hover:text-slate-200"
-                      }`}
-                  >
-                    Active ({friendsOnCourse.length > 0 ? friendsOnCourse.length : registeredPlayers.length > 0 ? Math.min(3, registeredPlayers.length) : 0})
-                  </button>
-                </div>
-              </div>
-
-              {/* Online Friends Simulator Control */}
-              <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between">
-                <span className="text-[11px] text-slate-400 font-medium">Online Presence:</span>
-                <div className="flex items-center bg-[#080D15] rounded-lg p-0.5 border border-slate-800 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOnlinePlayerIds(new Set());
-                      try {
-                        localStorage.removeItem("openclub_online_player_ids");
-                      } catch { }
-                      showToast("All other players set to offline.", "success", "ALL PLAYERS OFFLINE");
-                    }}
-                    className={`px-2 py-0.5 rounded-md text-[10px] transition-all cursor-pointer ${onlinePlayerIds.size === 0
-                      ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
-                      : "text-slate-400 hover:text-slate-200"
-                      }`}
-                  >
-                    All Offline
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const sampleFriend = acceptedFriendIds.length > 0
-                        ? acceptedFriendIds[0]
-                        : (registeredPlayers[0]?.id || dbAcceptedFriends[0]?.id || "");
-                      if (!sampleFriend) {
-                        showToast("No database players found", "alert", "PRESENCE");
-                        return;
-                      }
-                      const next = new Set([String(sampleFriend).toLowerCase().trim()]);
-                      setOnlinePlayerIds(next);
-                      try {
-                        localStorage.setItem("openclub_online_player_ids", JSON.stringify(Array.from(next)));
-                      } catch { }
-                      showToast("1 player set to online.", "success", "1 PLAYER ONLINE");
-                    }}
-                    className={`px-2 py-0.5 rounded-md text-[10px] transition-all cursor-pointer ${onlinePlayerIds.size === 1
-                      ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
-                      : "text-slate-400 hover:text-slate-200"
-                      }`}
-                  >
-                    1 Online
-                  </button>
-                </div>
-              </div>
-
-              {/* Handicap Tracker State Simulator Control */}
-              <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between">
-                <span className="text-[11px] text-slate-400 font-medium">Handicap Tracker:</span>
-                <div className="flex items-center bg-[#080D15] rounded-lg p-0.5 border border-slate-800 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setHcpTrackerStateMode("empty");
-                      switchScreen("handicap-tracker");
-                      showToast("Handicap Tracker Empty State (0/20 rounds) active.", "success", "EMPTY STATE (0/20)");
-                    }}
-                    className={`px-2 py-0.5 rounded-md text-[10px] transition-all cursor-pointer ${hcpTrackerStateMode === "empty"
-                      ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
-                      : "text-slate-400 hover:text-slate-200"
-                      }`}
-                  >
-                    Empty (0/20)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setHcpTrackerStateMode("populated");
-                      switchScreen("handicap-tracker");
-                      showToast("Handicap Tracker 20-Round Analytics State active.", "success", "20 ROUNDS ACTIVE");
-                    }}
-                    className={`px-2 py-0.5 rounded-md text-[10px] transition-all cursor-pointer ${hcpTrackerStateMode === "populated"
-                      ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
-                      : "text-slate-400 hover:text-slate-200"
-                      }`}
-                  >
-                    20 Rounds
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Section 3: Simulate Toasts */}
-          <div className="p-3 border-b border-slate-800/60">
-            <div className="flex items-center justify-between px-1 pb-2">
-              <span className="text-[10.5px] uppercase tracking-wider font-semibold text-slate-400">
-                Simulate Toasts
-              </span>
-              <span className="text-[10px] text-slate-500 font-mono">5s</span>
-            </div>
-
-            <div className="grid grid-cols-3 gap-1.5 bg-[#0D1522] p-1.5 rounded-xl border border-slate-800 text-xs">
+        <div className="flex-1 min-h-0 min-w-0 flex overflow-hidden">
+          {/* Left Studio Sidebar: Vertically Arranged Navigation & Controls */}
+          <aside className="hidden lg:flex w-72 border-r border-slate-800/80 bg-[#090E17]/95 flex-col shrink-0 overflow-y-auto z-20 select-none">
+            {/* Dynamic 3 Approaches Simulation Switcher */}
+            {/* Splash Re-run Action */}
+            <div className="p-3 border-b border-slate-800/70 bg-[#0C121D]/80">
               <button
                 type="button"
-                onClick={() => showToast("Your score has been verified successfully.", "success", "SUCCESS")}
-                className="py-1.5 px-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-400 text-[11px] font-medium transition-colors cursor-pointer flex items-center justify-center gap-1"
-                title="Preview Success Toast (5s)"
+                onClick={() => {
+                  switchScreen("splash");
+                }}
+                className="w-full py-2 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
+                title="Re-run 3-second splash screen with auto-login routing"
               >
-                <CheckCircle2 className="h-3 w-3 shrink-0" />
-                <span>Success</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => showToast("Unable to sync scorecard. Please try again.", "error", "ERROR")}
-                className="py-1.5 px-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 text-[11px] font-medium transition-colors cursor-pointer flex items-center justify-center gap-1"
-                title="Preview Error Toast (5s)"
-              >
-                <AlertTriangle className="h-3 w-3 shrink-0" />
-                <span>Error</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => showToast("Slow play reported on Hole 14. Keep pace.", "alert", "ALERT")}
-                className="py-1.5 px-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-400 text-[11px] font-medium transition-colors cursor-pointer flex items-center justify-center gap-1"
-                title="Preview Alert Toast (5s)"
-              >
-                <AlertTriangle className="h-3 w-3 shrink-0" />
-                <span>Alert</span>
+                <Play className="w-3.5 h-3.5 fill-current text-emerald-400" />
+                <span>Run Splash Screen (3s)</span>
               </button>
             </div>
-          </div>
 
-          {/* Section 4: Simulator Controls & Device Hardware */}
-          <div className="p-3 space-y-3">
-            <div className="flex items-center justify-between px-1 pb-1">
-              <span className="text-[10.5px] uppercase tracking-wider font-semibold text-slate-400">
-                Hardware & Display
-              </span>
-            </div>
-
-            {/* Primary Device Model Selector */}
-            <div className="bg-[#0D1522] p-2.5 rounded-xl border border-slate-800 space-y-1.5">
-              <label className="text-[11px] text-slate-400 block font-medium">Primary Device</label>
-              <select
-                value={phoneSlots[0].model}
-                onChange={(e) => updatePhoneModel(0, e.target.value as DeviceModelId)}
-                className="w-full bg-[#080D15] text-xs font-semibold text-white border border-slate-700/80 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-emerald-500 transition-colors cursor-pointer"
-              >
-                <optgroup label="ðŸ“± Smartphones">
-                  <option value="iphone-16-pro">iPhone 16 Pro (iOS 18)</option>
-                  <option value="galaxy-s24">Samsung Galaxy S24 Ultra</option>
-                  <option value="pixel-9">Google Pixel 9 Pro</option>
-                  <option value="iphone-notch">iPhone 14 / Classic Notch</option>
-                  <option value="iphone-16-max">iPhone 16 Pro Max</option>
-                </optgroup>
-                <optgroup label="ðŸ’» Tablets">
-                  <option value="ipad-pro-11">iPad Pro 11&quot; (M4)</option>
-                  <option value="ipad-mini">iPad Mini 7</option>
-                  <option value="galaxy-tab-s9">Samsung Galaxy Tab S9</option>
-                </optgroup>
-              </select>
-            </div>
-
-            {/* Chassis Finish Swatches for Primary Device */}
-            <div className="bg-[#0D1522] p-2.5 rounded-xl border border-slate-800 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] text-slate-400 font-medium">Chassis Finish</span>
-                <span className="text-[10px] text-slate-400 font-medium">
-                  {CHASSIS_COLORS[phoneSlots[0].color]?.name}
+            {/* Section 1: Mobile App Screens */}
+            <div className="p-3 border-b border-slate-800/60">
+              <div className="flex items-center justify-between px-1 pb-2">
+                <span className="text-[10.5px] uppercase tracking-wider font-semibold text-slate-400">
+                  Screens
+                </span>
+                <span className="text-[10px] font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded-md">
+                  28 Views
                 </span>
               </div>
-              <div className="flex items-center justify-between bg-[#080D15] p-2 rounded-lg border border-slate-800/80">
-                {(Object.keys(CHASSIS_COLORS) as DeviceColorId[]).map((cId) => {
-                  const cSpec = CHASSIS_COLORS[cId];
-                  const isSelected = phoneSlots[0].color === cId;
+
+              <div className="space-y-1">
+                {[
+                  { id: "splash", label: "Splash Screen", icon: Sparkles },
+                  { id: "landing", label: "Onboarding (3 Slides)", icon: Compass },
+                  { id: "login", label: "Login (Landing Page)", icon: LogOut, iconClass: "rotate-180" },
+                  { id: "register", label: "Register", icon: UserPlus },
+                  { id: "verify", label: "Verify Email (OTP)", icon: Mail },
+                  { id: "forgot-password", label: "Forgot Password", icon: KeyRound },
+                  { id: "reset-password", label: "Set New Password", icon: Lock },
+                  { id: "scoring", label: "Scoring", icon: Flag },
+                  { id: "attestation", label: "Attestation", icon: UserCheck },
+                  { id: "hub", label: "Home", icon: Home },
+                  { id: "my-rounds", label: "My Rounds", icon: CalendarCheck },
+                  { id: "pro-coaching", label: "Book a Pro", icon: GraduationCap },
+                  { id: "tournaments", label: "Tournaments", icon: Trophy },
+                  { id: "tournament-filter", label: "Tournament Filter", icon: SlidersHorizontal },
+                  { id: "tournament-details", label: "Tournament Details", icon: Trophy },
+                  { id: "my-friends", label: "My Friends", icon: Users },
+                  { id: "chat", label: "Direct Message", icon: MessageSquare },
+                  { id: "add-friends", label: "Add Golf Friends", icon: UserPlus },
+                  { id: "sync-contacts", label: "Sync Your Contacts", icon: BookUser },
+                  { id: "notifications", label: "Notifications", icon: Bell },
+                  { id: "leaderboard", label: "Leaderboard", icon: Award },
+                  { id: "handicap-tracker", label: "Handicap Tracker", icon: Activity },
+                  { id: "offline", label: "Offline / No Network", icon: WifiOff },
+                  { id: "not-found", label: "404 · Not Found", icon: Compass },
+                  { id: "error-state", label: "Something Went Wrong", icon: AlertTriangle },
+                  { id: "session-expired", label: "Session Expired", icon: Lock },
+                  { id: "maintenance", label: "Maintenance (503)", icon: ShieldAlert },
+                  { id: "update-required", label: "App Update Required", icon: Download },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  const targetId = item.id as ScreenId;
+                  const isActive = activeScreen === item.id;
                   return (
                     <button
-                      key={cId}
+                      key={item.id}
                       type="button"
-                      title={cSpec.name}
-                      onClick={() => updatePhoneColor(0, cId)}
-                      className={`w-5 h-5 rounded-full transition-all cursor-pointer relative flex items-center justify-center ${isSelected
-                        ? "ring-2 ring-emerald-400 ring-offset-2 ring-offset-[#080D15] scale-110"
-                        : "opacity-60 hover:opacity-100 hover:scale-105"
+                      onClick={() => switchScreen(targetId)}
+                      className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer ${isActive
+                        ? "bg-emerald-600 text-white shadow-md shadow-emerald-950/50"
+                        : "text-slate-300 hover:text-white hover:bg-slate-800/60"
                         }`}
-                      style={{ backgroundColor: cSpec.swatch }}
-                    />
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Icon className={`h-4 w-4 shrink-0 transition-colors ${item.iconClass || ""} ${isActive ? "text-white" : "text-slate-400"}`} />
+                        <span className="truncate">{item.label}</span>
+                      </div>
+                      {isActive && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-white shrink-0 shadow-xs" />
+                      )}
+                    </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Device Scale Segmented Control */}
-            <div className="bg-[#0D1522] p-2.5 rounded-xl border border-slate-800 flex items-center justify-between">
-              <span className="text-xs text-slate-400 flex items-center gap-1.5">
-                <ZoomIn className="h-3.5 w-3.5 text-slate-400" />
-                <span>Zoom</span>
-              </span>
-              <div className="flex items-center bg-[#080D15] rounded-lg p-0.5 border border-slate-800 text-xs">
-                {[50, 65, 75, 85, 100].map((scale) => (
-                  <button
-                    key={scale}
-                    type="button"
-                    onClick={() => setDeviceScale(scale)}
-                    className={`px-2 py-1 rounded-md transition-all cursor-pointer text-[10.5px] ${deviceScale === scale
-                      ? "bg-slate-800 text-white font-medium shadow-xs"
-                      : "text-slate-400 hover:text-slate-200"
-                      }`}
+            {/* Section 2: Tournament Context / Organizer Switcher */}
+            <div className="p-3 border-b border-slate-800/60">
+              <div className="flex items-center justify-between px-1 pb-2">
+                <span className="text-[10.5px] uppercase tracking-wider font-semibold text-slate-400">
+                  Tournament Context
+                </span>
+                <span className="text-[10px] text-emerald-400 font-medium">Live</span>
+              </div>
+
+              <div className="bg-[#0D1522] p-2.5 rounded-xl border border-slate-800 flex flex-col gap-2">
+                <div className="flex items-center gap-1.5 text-xs text-slate-300">
+                  <Building2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                  <span className="text-[11px] text-slate-400 font-medium">Organizer & Event:</span>
+                </div>
+                <div className="relative">
+                  <select
+                    value={selectedTournamentIndex}
+                    disabled={liveTournaments.length === 0}
+                    onChange={(e) => {
+                      const idx = Number(e.target.value);
+                      setSelectedTournamentIndex(idx);
+                      showToast(`Loaded ${liveTournaments[idx]?.organizerClub || "Tournament"}`);
+                    }}
+                    className="w-full bg-[#080D15] text-xs text-emerald-300 font-semibold py-2 px-2.5 pr-7 rounded-lg border border-slate-700/70 focus:outline-none focus:border-emerald-500 cursor-pointer truncate appearance-none disabled:opacity-50"
                   >
-                    {scale}%
-                  </button>
-                ))}
+                    {liveTournaments.length === 0 ? (
+                      <option value={0} disabled>
+                        {isLoadingTournaments ? "Loading tournaments..." : "No tournaments in database"}
+                      </option>
+                    ) : (
+                      liveTournaments.map((t, idx) => (
+                        <option key={t.id} value={idx} className="bg-[#090F16] text-white">
+                          {t.organizerClub} — {t.name}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                  <ChevronDown className="h-3.5 w-3.5 text-slate-400 absolute right-2 top-2.5 pointer-events-none" />
+                </div>
+
+                {/* Friends on Course Simulator Control */}
+                <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between">
+                  <span className="text-[11px] text-slate-400 font-medium">Friends on Course:</span>
+                  <div className="flex items-center bg-[#080D15] rounded-lg p-0.5 border border-slate-800 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const acceptedKey = getAcceptedFriendsKey(authenticatedPlayer?.id);
+                        setAcceptedFriendIds([]);
+                        setSimulatedActiveFriendIds([]);
+                        setFriendsOnCourse([]);
+                        try {
+                          localStorage.removeItem(acceptedKey);
+                          localStorage.removeItem("openclub_accepted_friends");
+                        } catch { }
+                        showToast("Friends on course cleared. Empty state active.", "success", "COURSE EMPTY");
+                      }}
+                      className={`px-2 py-0.5 rounded-md text-[10px] transition-all cursor-pointer ${friendsOnCourse.length === 0
+                        ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
+                        : "text-slate-400 hover:text-slate-200"
+                        }`}
+                    >
+                      Empty (0)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (registeredPlayers.length > 0) {
+                          const acceptedKey = getAcceptedFriendsKey(authenticatedPlayer?.id);
+                          const otherPlayers = registeredPlayers.filter((p) => !isAccountUser(p));
+                          const sampleFriendIds = (otherPlayers.length > 0 ? otherPlayers : registeredPlayers).slice(0, 3).map((p) => p.id);
+                          setAcceptedFriendIds(sampleFriendIds);
+                          setSimulatedActiveFriendIds(sampleFriendIds);
+                          try {
+                            localStorage.setItem(acceptedKey, JSON.stringify(sampleFriendIds));
+                          } catch { }
+                          showToast("Friends connected and playing now on course.", "success", `${sampleFriendIds.length} FRIENDS ACTIVE`);
+                        } else {
+                          showToast("No competitors registered for active tournament.", "alert", "COURSE QUIET");
+                        }
+                      }}
+                      className={`px-2 py-0.5 rounded-md text-[10px] transition-all cursor-pointer ${friendsOnCourse.length > 0
+                        ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
+                        : "text-slate-400 hover:text-slate-200"
+                        }`}
+                    >
+                      Active ({friendsOnCourse.length > 0 ? friendsOnCourse.length : registeredPlayers.length > 0 ? Math.min(3, registeredPlayers.length) : 0})
+                    </button>
+                  </div>
+                </div>
+
+                {/* Online Friends Simulator Control */}
+                <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between">
+                  <span className="text-[11px] text-slate-400 font-medium">Online Presence:</span>
+                  <div className="flex items-center bg-[#080D15] rounded-lg p-0.5 border border-slate-800 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOnlinePlayerIds(new Set());
+                        try {
+                          localStorage.removeItem("openclub_online_player_ids");
+                        } catch { }
+                        showToast("All other players set to offline.", "success", "ALL PLAYERS OFFLINE");
+                      }}
+                      className={`px-2 py-0.5 rounded-md text-[10px] transition-all cursor-pointer ${onlinePlayerIds.size === 0
+                        ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
+                        : "text-slate-400 hover:text-slate-200"
+                        }`}
+                    >
+                      All Offline
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const sampleFriend = acceptedFriendIds.length > 0
+                          ? acceptedFriendIds[0]
+                          : (registeredPlayers[0]?.id || dbAcceptedFriends[0]?.id || "");
+                        if (!sampleFriend) {
+                          showToast("No database players found", "alert", "PRESENCE");
+                          return;
+                        }
+                        const next = new Set([String(sampleFriend).toLowerCase().trim()]);
+                        setOnlinePlayerIds(next);
+                        try {
+                          localStorage.setItem("openclub_online_player_ids", JSON.stringify(Array.from(next)));
+                        } catch { }
+                        showToast("1 player set to online.", "success", "1 PLAYER ONLINE");
+                      }}
+                      className={`px-2 py-0.5 rounded-md text-[10px] transition-all cursor-pointer ${onlinePlayerIds.size === 1
+                        ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
+                        : "text-slate-400 hover:text-slate-200"
+                        }`}
+                    >
+                      1 Online
+                    </button>
+                  </div>
+                </div>
+
+                {/* Handicap Tracker State Simulator Control */}
+                <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between">
+                  <span className="text-[11px] text-slate-400 font-medium">Handicap Tracker:</span>
+                  <div className="flex items-center bg-[#080D15] rounded-lg p-0.5 border border-slate-800 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHcpTrackerStateMode("empty");
+                        switchScreen("handicap-tracker");
+                        showToast("Handicap Tracker Empty State (0/20 rounds) active.", "success", "EMPTY STATE (0/20)");
+                      }}
+                      className={`px-2 py-0.5 rounded-md text-[10px] transition-all cursor-pointer ${hcpTrackerStateMode === "empty"
+                        ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
+                        : "text-slate-400 hover:text-slate-200"
+                        }`}
+                    >
+                      Empty (0/20)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHcpTrackerStateMode("populated");
+                        switchScreen("handicap-tracker");
+                        showToast("Handicap Tracker 20-Round Analytics State active.", "success", "20 ROUNDS ACTIVE");
+                      }}
+                      className={`px-2 py-0.5 rounded-md text-[10px] transition-all cursor-pointer ${hcpTrackerStateMode === "populated"
+                        ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
+                        : "text-slate-400 hover:text-slate-200"
+                        }`}
+                    >
+                      20 Rounds
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
 
-            {/* Dart Code Inspector Toggle */}
-            <button
-              type="button"
-              onClick={() => setShowInspector(!showInspector)}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium border transition-all cursor-pointer ${showInspector
-                ? "bg-amber-500/15 border-amber-500/40 text-amber-300"
-                : "bg-[#0D1522] border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white"
-                }`}
-            >
-              <div className="flex items-center gap-2">
-                <FileCode2 className="h-4 w-4 text-amber-400" />
-                <span>Dart Source Code</span>
+            {/* Section 3: Simulate Toasts */}
+            <div className="p-3 border-b border-slate-800/60">
+              <div className="flex items-center justify-between px-1 pb-2">
+                <span className="text-[10.5px] uppercase tracking-wider font-semibold text-slate-400">
+                  Simulate Toasts
+                </span>
+                <span className="text-[10px] text-slate-500 font-mono">5s</span>
               </div>
-              <span className={`text-[10px] px-2 py-0.5 rounded-full border ${showInspector
-                ? "bg-amber-500/20 text-amber-300 border-amber-500/30"
-                : "bg-slate-800 text-slate-400 border-slate-700"
-                }`}>
-                {showInspector ? "Visible" : "Hidden"}
-              </span>
-            </button>
 
-            {/* Screen Skeleton Loader Preview Toggle */}
-            <button
-              type="button"
-              onClick={() => setForceSkeletonLoading(!forceSkeletonLoading)}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium border transition-all cursor-pointer ${forceSkeletonLoading
-                ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
-                : "bg-[#0D1522] border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white"
-                }`}
-            >
-              <div className="flex items-center gap-2">
-                <Layers className="h-4 w-4 text-emerald-400" />
-                <span>Skeleton Preview</span>
+              <div className="grid grid-cols-3 gap-1.5 bg-[#0D1522] p-1.5 rounded-xl border border-slate-800 text-xs">
+                <button
+                  type="button"
+                  onClick={() => showToast("Your score has been verified successfully.", "success", "SUCCESS")}
+                  className="py-1.5 px-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-400 text-[11px] font-medium transition-colors cursor-pointer flex items-center justify-center gap-1"
+                  title="Preview Success Toast (5s)"
+                >
+                  <CheckCircle2 className="h-3 w-3 shrink-0" />
+                  <span>Success</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => showToast("Unable to sync scorecard. Please try again.", "error", "ERROR")}
+                  className="py-1.5 px-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 text-[11px] font-medium transition-colors cursor-pointer flex items-center justify-center gap-1"
+                  title="Preview Error Toast (5s)"
+                >
+                  <AlertTriangle className="h-3 w-3 shrink-0" />
+                  <span>Error</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => showToast("Slow play reported on Hole 14. Keep pace.", "alert", "ALERT")}
+                  className="py-1.5 px-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-400 text-[11px] font-medium transition-colors cursor-pointer flex items-center justify-center gap-1"
+                  title="Preview Alert Toast (5s)"
+                >
+                  <AlertTriangle className="h-3 w-3 shrink-0" />
+                  <span>Alert</span>
+                </button>
               </div>
-              <span className={`text-[10px] px-2 py-0.5 rounded-full border ${forceSkeletonLoading
-                ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
-                : "bg-slate-800 text-slate-400 border-slate-700"
-                }`}>
-                {forceSkeletonLoading ? "Active" : "Standard"}
-              </span>
-            </button>
-          </div>
-
-          {/* Section 5: Sidebar Footer */}
-          <div className="mt-auto p-3 border-t border-slate-800/80 bg-[#070B12]">
-            <div className="flex items-center justify-between text-[11px] text-slate-500 px-1">
-              <span>{DEVICE_MODELS[phoneSlots[0].model]?.name}</span>
-              <span className="font-mono text-slate-400">
-                {`${DEVICE_MODELS[phoneSlots[0].model]?.width} Ã— ${DEVICE_MODELS[phoneSlots[0].model]?.height}`}
-              </span>
             </div>
-          </div>
-        </aside>
-        {/* Device Stage */}
-        <div className="flex-1 min-h-0 min-w-0 h-full overflow-x-auto overflow-y-auto overscroll-contain p-6 lg:p-8 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-[#0D1F1A] via-[#070D13] to-[#040609] flex flex-col items-center">
-          {/* Multi-Device Stage Container */}
-          <div
-            style={{
-              transform: `scale(${deviceScale / 100})`,
-              transformOrigin: "top center",
-              transition: "transform 0.2s ease-in-out",
-            }}
-            className="flex items-start justify-center gap-8 lg:gap-12 min-w-max pb-16 pt-2"
-          >
-            {getEffectiveSlots().map((slot, idx) => renderPhoneDevice(slot, idx))}
-          </div>
-        </div>
-        {/* Dart Code Inspector Drawer */}
-        {showInspector && (
-          <aside
-            className={`border-l border-slate-800 bg-[#0A0F18] flex flex-col z-20 shadow-2xl transition-all duration-200 shrink-0 h-full max-h-full min-h-0 overflow-hidden ${isInspectorExpanded ? "w-[760px] max-w-[85vw]" : "w-[480px] max-w-[90vw]"
-              }`}
-          >
-            {/* Inspector Header */}
-            <div className="p-4 border-b border-slate-800 flex items-center justify-between bg-[#0D1522] shrink-0">
-              <div>
-                <div className="flex items-center gap-2">
-                  <FileCode2 className="h-4 w-4 text-emerald-400" />
-                  <span className="text-xs font-bold text-white tracking-wide">
-                    Dart Source File
+
+            {/* Section 4: Simulator Controls & Device Hardware */}
+            <div className="p-3 space-y-3">
+              <div className="flex items-center justify-between px-1 pb-1">
+                <span className="text-[10.5px] uppercase tracking-wider font-semibold text-slate-400">
+                  Hardware & Display
+                </span>
+              </div>
+
+              {/* Primary Device Model Selector */}
+              <div className="bg-[#0D1522] p-2.5 rounded-xl border border-slate-800 space-y-1.5">
+                <label className="text-[11px] text-slate-400 block font-medium">Primary Device</label>
+                <select
+                  value={phoneSlots[0].model}
+                  onChange={(e) => updatePhoneModel(0, e.target.value as DeviceModelId)}
+                  className="w-full bg-[#080D15] text-xs font-semibold text-white border border-slate-700/80 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-emerald-500 transition-colors cursor-pointer"
+                >
+                  <optgroup label="ðŸ“± Smartphones">
+                    <option value="iphone-16-pro">iPhone 16 Pro (iOS 18)</option>
+                    <option value="galaxy-s24">Samsung Galaxy S24 Ultra</option>
+                    <option value="pixel-9">Google Pixel 9 Pro</option>
+                    <option value="iphone-notch">iPhone 14 / Classic Notch</option>
+                    <option value="iphone-16-max">iPhone 16 Pro Max</option>
+                  </optgroup>
+                  <optgroup label="ðŸ’» Tablets">
+                    <option value="ipad-pro-11">iPad Pro 11&quot; (M4)</option>
+                    <option value="ipad-mini">iPad Mini 7</option>
+                    <option value="galaxy-tab-s9">Samsung Galaxy Tab S9</option>
+                  </optgroup>
+                </select>
+              </div>
+
+              {/* Chassis Finish Swatches for Primary Device */}
+              <div className="bg-[#0D1522] p-2.5 rounded-xl border border-slate-800 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] text-slate-400 font-medium">Chassis Finish</span>
+                  <span className="text-[10px] text-slate-400 font-medium">
+                    {CHASSIS_COLORS[phoneSlots[0].color]?.name}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-400 font-mono mt-0.5 truncate max-w-[340px]">
-                  {dartCodeMap?.[activeScreen]?.path || "Loading Dart source..."}
-                </p>
+                <div className="flex items-center justify-between bg-[#080D15] p-2 rounded-lg border border-slate-800/80">
+                  {(Object.keys(CHASSIS_COLORS) as DeviceColorId[]).map((cId) => {
+                    const cSpec = CHASSIS_COLORS[cId];
+                    const isSelected = phoneSlots[0].color === cId;
+                    return (
+                      <button
+                        key={cId}
+                        type="button"
+                        title={cSpec.name}
+                        onClick={() => updatePhoneColor(0, cId)}
+                        className={`w-5 h-5 rounded-full transition-all cursor-pointer relative flex items-center justify-center ${isSelected
+                          ? "ring-2 ring-emerald-400 ring-offset-2 ring-offset-[#080D15] scale-110"
+                          : "opacity-60 hover:opacity-100 hover:scale-105"
+                          }`}
+                        style={{ backgroundColor: cSpec.swatch }}
+                      />
+                    );
+                  })}
+                </div>
               </div>
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={copyCode}
-                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
-                  title="Copy Dart Code"
-                >
-                  {copied ? (
-                    <Check className="h-4 w-4 text-emerald-400" />
-                  ) : (
-                    <Copy className="h-4 w-4" />
-                  )}
-                </button>
-                <button
-                  onClick={() => setIsInspectorExpanded(!isInspectorExpanded)}
-                  className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors"
-                  title={isInspectorExpanded ? "Collapse Width" : "Expand Width"}
-                >
-                  {isInspectorExpanded ? (
-                    <Minimize2 className="h-4 w-4" />
-                  ) : (
-                    <Maximize2 className="h-4 w-4" />
-                  )}
-                </button>
-                <button
-                  onClick={() => setShowInspector(false)}
-                  className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors"
-                  title="Close Inspector"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+
+              {/* Device Scale Segmented Control */}
+              <div className="bg-[#0D1522] p-2.5 rounded-xl border border-slate-800 flex items-center justify-between">
+                <span className="text-xs text-slate-400 flex items-center gap-1.5">
+                  <ZoomIn className="h-3.5 w-3.5 text-slate-400" />
+                  <span>Zoom</span>
+                </span>
+                <div className="flex items-center bg-[#080D15] rounded-lg p-0.5 border border-slate-800 text-xs">
+                  {[50, 65, 75, 85, 100].map((scale) => (
+                    <button
+                      key={scale}
+                      type="button"
+                      onClick={() => setDeviceScale(scale)}
+                      className={`px-2 py-1 rounded-md transition-all cursor-pointer text-[10.5px] ${deviceScale === scale
+                        ? "bg-slate-800 text-white font-medium shadow-xs"
+                        : "text-slate-400 hover:text-slate-200"
+                        }`}
+                    >
+                      {scale}%
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
 
-            {/* File Explanation */}
-            <div className="px-4 py-3 bg-emerald-950/20 border-b border-emerald-900/30 text-[11px] text-emerald-300 shrink-0">
-              {dartCodeMap?.[activeScreen]?.summary || "Loading Flutter implementation details..."}
-            </div>
-
-            {/* Code Body with Dedicated Horizontal & Vertical Scroller */}
-            <div
-              className="flex-1 min-h-0 min-w-0 h-full overflow-x-auto overflow-y-auto overscroll-contain dart-code-scroller font-mono text-[11.5px] leading-relaxed text-slate-300 bg-[#070B11] p-4 select-text"
-              style={{
-                overscrollBehavior: "contain",
-              }}
-            >
-              <pre
-                className="whitespace-pre w-max min-w-full font-mono pb-8 block"
-                style={{
-                  whiteSpace: "pre",
-                  wordBreak: "normal",
-                  overflowWrap: "normal",
-                }}
+              {/* Dart Code Inspector Toggle */}
+              <button
+                type="button"
+                onClick={() => setShowInspector(!showInspector)}
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium border transition-all cursor-pointer ${showInspector
+                  ? "bg-amber-500/15 border-amber-500/40 text-amber-300"
+                  : "bg-[#0D1522] border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white"
+                  }`}
               >
-                {dartCodeMap?.[activeScreen]?.snippet || "// Loading Dart snippet..."}
-              </pre>
+                <div className="flex items-center gap-2">
+                  <FileCode2 className="h-4 w-4 text-amber-400" />
+                  <span>Dart Source Code</span>
+                </div>
+                <span className={`text-[10px] px-2 py-0.5 rounded-full border ${showInspector
+                  ? "bg-amber-500/20 text-amber-300 border-amber-500/30"
+                  : "bg-slate-800 text-slate-400 border-slate-700"
+                  }`}>
+                  {showInspector ? "Visible" : "Hidden"}
+                </span>
+              </button>
+
+              {/* Screen Skeleton Loader Preview Toggle */}
+              <button
+                type="button"
+                onClick={() => setForceSkeletonLoading(!forceSkeletonLoading)}
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium border transition-all cursor-pointer ${forceSkeletonLoading
+                  ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
+                  : "bg-[#0D1522] border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white"
+                  }`}
+              >
+                <div className="flex items-center gap-2">
+                  <Layers className="h-4 w-4 text-emerald-400" />
+                  <span>Skeleton Preview</span>
+                </div>
+                <span className={`text-[10px] px-2 py-0.5 rounded-full border ${forceSkeletonLoading
+                  ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+                  : "bg-slate-800 text-slate-400 border-slate-700"
+                  }`}>
+                  {forceSkeletonLoading ? "Active" : "Standard"}
+                </span>
+              </button>
             </div>
 
-            {/* Code Inspector Footer / Status Bar */}
-            <div className="px-4 py-2 border-t border-slate-800/80 bg-[#070B12] flex items-center justify-between text-[10.5px] text-slate-400 font-mono select-none shrink-0">
-              <div className="flex items-center gap-2">
-                <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>{(dartCodeMap?.[activeScreen]?.snippet || "").split("\n").length} lines</span>
+            {/* Section 5: Sidebar Footer */}
+            <div className="mt-auto p-3 border-t border-slate-800/80 bg-[#070B12]">
+              <div className="flex items-center justify-between text-[11px] text-slate-500 px-1">
+                <span>{DEVICE_MODELS[phoneSlots[0].model]?.name}</span>
+                <span className="font-mono text-slate-400">
+                  {`${DEVICE_MODELS[phoneSlots[0].model]?.width} Ã— ${DEVICE_MODELS[phoneSlots[0].model]?.height}`}
+                </span>
               </div>
-              <span className="text-slate-500 flex items-center gap-1.5">
-                <span className="inline-block w-1.5 h-1.5 rounded-full bg-slate-600"></span>
-                <span>Independent 2D scrolling active â‡„ â‡…</span>
-              </span>
             </div>
           </aside>
-        )}
-      </div>
+          {/* Device Stage */}
+          <div className="flex-1 min-h-0 min-w-0 h-full overflow-x-auto overflow-y-auto overscroll-contain p-6 lg:p-8 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-[#0D1F1A] via-[#070D13] to-[#040609] flex flex-col items-center">
+            {/* Multi-Device Stage Container */}
+            <div
+              style={{
+                transform: `scale(${deviceScale / 100})`,
+                transformOrigin: "top center",
+                transition: "transform 0.2s ease-in-out",
+              }}
+              className="flex items-start justify-center gap-8 lg:gap-12 min-w-max pb-16 pt-2"
+            >
+              {getEffectiveSlots().map((slot, idx) => renderPhoneDevice(slot, idx))}
+            </div>
+          </div>
+          {/* Dart Code Inspector Drawer */}
+          {showInspector && (
+            <aside
+              className={`border-l border-slate-800 bg-[#0A0F18] flex flex-col z-20 shadow-2xl transition-all duration-200 shrink-0 h-full max-h-full min-h-0 overflow-hidden ${isInspectorExpanded ? "w-[760px] max-w-[85vw]" : "w-[480px] max-w-[90vw]"
+                }`}
+            >
+              {/* Inspector Header */}
+              <div className="p-4 border-b border-slate-800 flex items-center justify-between bg-[#0D1522] shrink-0">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <FileCode2 className="h-4 w-4 text-emerald-400" />
+                    <span className="text-xs font-bold text-white tracking-wide">
+                      Dart Source File
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400 font-mono mt-0.5 truncate max-w-[340px]">
+                    {dartCodeMap?.[activeScreen]?.path || "Loading Dart source..."}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={copyCode}
+                    className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
+                    title="Copy Dart Code"
+                  >
+                    {copied ? (
+                      <Check className="h-4 w-4 text-emerald-400" />
+                    ) : (
+                      <Copy className="h-4 w-4" />
+                    )}
+                  </button>
+                  <button
+                    onClick={() => setIsInspectorExpanded(!isInspectorExpanded)}
+                    className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors"
+                    title={isInspectorExpanded ? "Collapse Width" : "Expand Width"}
+                  >
+                    {isInspectorExpanded ? (
+                      <Minimize2 className="h-4 w-4" />
+                    ) : (
+                      <Maximize2 className="h-4 w-4" />
+                    )}
+                  </button>
+                  <button
+                    onClick={() => setShowInspector(false)}
+                    className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors"
+                    title="Close Inspector"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* File Explanation */}
+              <div className="px-4 py-3 bg-emerald-950/20 border-b border-emerald-900/30 text-[11px] text-emerald-300 shrink-0">
+                {dartCodeMap?.[activeScreen]?.summary || "Loading Flutter implementation details..."}
+              </div>
+
+              {/* Code Body with Dedicated Horizontal & Vertical Scroller */}
+              <div
+                className="flex-1 min-h-0 min-w-0 h-full overflow-x-auto overflow-y-auto overscroll-contain dart-code-scroller font-mono text-[11.5px] leading-relaxed text-slate-300 bg-[#070B11] p-4 select-text"
+                style={{
+                  overscrollBehavior: "contain",
+                }}
+              >
+                <pre
+                  className="whitespace-pre w-max min-w-full font-mono pb-8 block"
+                  style={{
+                    whiteSpace: "pre",
+                    wordBreak: "normal",
+                    overflowWrap: "normal",
+                  }}
+                >
+                  {dartCodeMap?.[activeScreen]?.snippet || "// Loading Dart snippet..."}
+                </pre>
+              </div>
+
+              {/* Code Inspector Footer / Status Bar */}
+              <div className="px-4 py-2 border-t border-slate-800/80 bg-[#070B12] flex items-center justify-between text-[10.5px] text-slate-400 font-mono select-none shrink-0">
+                <div className="flex items-center gap-2">
+                  <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                  <span>{(dartCodeMap?.[activeScreen]?.snippet || "").split("\n").length} lines</span>
+                </div>
+                <span className="text-slate-500 flex items-center gap-1.5">
+                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-slate-600"></span>
+                  <span>Independent 2D scrolling active â‡„ â‡…</span>
+                </span>
+              </div>
+            </aside>
+          )}
+        </div>
       )}
 
       {/* --- MODAL 1: 18-HOLE SCORECARD SUMMARY --- */}

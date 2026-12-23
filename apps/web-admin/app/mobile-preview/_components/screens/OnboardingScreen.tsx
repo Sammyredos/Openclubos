@@ -14,26 +14,6 @@ interface OnboardingScreenProps {
 
 export const ONBOARDING_SEEN_STORAGE_KEY = "openclub_onboarding_seen_v1";
 
-function GolfBallOnTeeSolidIcon({ className = "w-8 h-8" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 36 36" fill="none" className={className} aria-hidden="true">
-      {/* Golf ball */}
-      <circle cx="18" cy="13.5" r="8.5" fill="currentColor" />
-      {/* Subtle dimples */}
-      <circle cx="15" cy="11.2" r="1.05" fill="#C6F16B" />
-      <circle cx="18.2" cy="10.2" r="1.05" fill="#C6F16B" />
-      <circle cx="21" cy="12.2" r="1.05" fill="#C6F16B" />
-      <circle cx="16.8" cy="14.2" r="1.05" fill="#C6F16B" />
-      <circle cx="20.2" cy="15.2" r="1.05" fill="#C6F16B" />
-      {/* Tee cup */}
-      <path
-        d="M13 24.5C13 23.7 13.7 23 14.5 23H21.5C22.3 23 23 23.7 23 24.5C23 25.1 22.6 25.6 22 25.8L20 26.5V31.5C20 32.6 19.1 33.5 18 33.5C16.9 33.5 16 32.6 16 31.5V26.5L14 25.8C13.4 25.6 13 25.1 13 24.5Z"
-        fill="currentColor"
-      />
-    </svg>
-  );
-}
-
 export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   slide,
   setSlide,
@@ -76,7 +56,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
             aria-label={`Slide ${idx + 1} of 3`}
             aria-selected={isActive}
             className={`h-[6px] rounded-full transition-all duration-200 ${
-              isActive ? "w-6 bg-[#0D3B26]" : "w-[6px] bg-[#D8DDD6]"
+              isActive ? "w-6 bg-[#0f3d2e]" : "w-[6px] bg-[#0f3d2e]/20"
             }`}
           />
         );
@@ -86,7 +66,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
 
   return (
     <div
-      className="flex-1 flex flex-col justify-between bg-[#FAFAF7] px-5 pt-5 pb-7 select-none overflow-y-auto"
+      className="flex-1 flex flex-col justify-between bg-[#f5f1e6] px-5 pt-5 pb-7 select-none overflow-y-auto"
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
@@ -104,7 +84,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
           <button
             type="button"
             onClick={onSkip}
-            className="text-[13.5px] font-medium text-[#6B756E] hover:text-[#0D3B26] transition-colors px-1 py-1"
+            className="text-[13.5px] font-medium text-[#5E6B63] hover:text-[#0f3d2e] transition-colors px-1 py-1 cursor-pointer"
           >
             Skip
           </button>
@@ -115,62 +95,34 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
 
       {/* Main Slide Body */}
       <div className="flex-1 flex flex-col">
-        {/* HERO ILLUSTRATION CARD */}
+        {/* HERO PHOTOGRAPH CARD */}
         {currentSlide === 0 && (
-          <div
-            className="w-full h-[305px] rounded-[24px] overflow-hidden relative shrink-0"
-            style={{
-              background: "linear-gradient(160deg, #185C3C 0%, #0F3F29 100%)",
-            }}
-          >
-            {/* Bright Lime Sun/Moon */}
-            <div className="absolute top-6 right-7 w-[58px] h-[58px] rounded-full bg-[#B8F060]" />
-
-            {/* Rolling Fairway Hills + Flagstick SVG */}
-            <svg
-              viewBox="0 0 335 305"
-              preserveAspectRatio="none"
-              className="absolute inset-0 w-full h-full pointer-events-none"
-              aria-hidden="true"
-            >
-              {/* Back mid-green hill */}
-              <path
-                d="M-10,222 Q118,162 248,195 T345,212 L345,305 L-10,305 Z"
-                fill="#2A744E"
-              />
-              {/* Foreground darker green hill */}
-              <path
-                d="M-10,270 Q135,172 345,220 L345,305 L-10,305 Z"
-                fill="#144B31"
-              />
-              {/* Dark oval hole cup */}
-              <ellipse cx="238" cy="222" rx="13" ry="4" fill="#072215" />
-              {/* Vertical white flagstick */}
-              <line
-                x1="238"
-                y1="222"
-                x2="238"
-                y2="132"
-                stroke="#F5F6F2"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-              />
-              {/* Wavy lime pennant flag */}
-              <path
-                d="M238,133 C231,130 225,136 218,133 L218,150 C225,153 231,147 238,150 Z"
-                fill="#B8F060"
-              />
-            </svg>
+          <div className="w-full h-[305px] rounded-[24px] overflow-hidden relative shrink-0 bg-[#0f3d2e] shadow-[0_12px_28px_rgba(15,61,46,0.14)]">
+            <img
+              src="/images/onboarding/slide-1-tournaments.webp"
+              alt="Championship golf course green with tournament flagstick"
+              loading="eager"
+              decoding="async"
+              className="absolute inset-0 w-full h-full object-cover object-center"
+            />
+            {/* Soft dark forest bottom scrim for crisp floating badge contrast */}
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background:
+                  "linear-gradient(180deg, rgba(15,61,46,0.06) 0%, rgba(15,61,46,0.12) 55%, rgba(15,61,46,0.58) 100%)",
+              }}
+            />
 
             {/* Bottom-Left Floating Pill: LIVE LEADERBOARD / -4 · THRU 14 */}
-            <div className="absolute left-3.5 bottom-3.5 rounded-[16px] bg-[#F5F6F2] px-3.5 py-2.5 shadow-[0_10px_24px_rgba(7,34,21,0.28)] flex items-center gap-2.5">
-              <span className="w-2 h-2 rounded-full bg-[#166534] shrink-0" />
+            <div className="absolute left-3.5 bottom-3.5 rounded-[16px] bg-[#fffdf7]/95 backdrop-blur-xs px-3.5 py-2.5 shadow-[0_10px_24px_rgba(7,34,21,0.3)] border border-white/60 flex items-center gap-2.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#c9f26b] ring-2 ring-[#0f3d2e] shrink-0" />
               <div className="leading-tight">
-                <p className="text-[9.5px] font-semibold tracking-[0.08em] uppercase text-[#6B756E]">
+                <p className="text-[9.5px] font-semibold tracking-[0.08em] uppercase text-[#5E6B63]">
                   LIVE LEADERBOARD
                 </p>
                 <p className="text-[13.5px] mt-0.5">
-                  <span className="font-bold text-[#0D3B26]">-4</span>{" "}
+                  <span className="font-bold text-[#0f3d2e]">-4</span>{" "}
                   <span className="font-normal text-[#5E6B63]">· THRU 14</span>
                 </p>
               </div>
@@ -179,29 +131,27 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
         )}
 
         {currentSlide === 1 && (
-          <div
-            className="w-full h-[305px] rounded-[24px] overflow-hidden relative shrink-0 flex flex-col items-center justify-center"
-            style={{
-              background: "linear-gradient(160deg, #226B46 0%, #13462D 100%)",
-            }}
-          >
-            {/* Curved sage-green hill across bottom third */}
-            <svg
-              viewBox="0 0 335 130"
-              preserveAspectRatio="none"
-              className="absolute inset-x-0 bottom-0 w-full h-[42%] pointer-events-none"
-              aria-hidden="true"
-            >
-              <path
-                d="M-10,55 Q167.5,-22 345,55 L345,130 L-10,130 Z"
-                fill="#408A60"
-              />
-            </svg>
+          <div className="w-full h-[305px] rounded-[24px] overflow-hidden relative shrink-0 bg-[#0f3d2e] shadow-[0_12px_28px_rgba(15,61,46,0.14)] flex flex-col items-center justify-center">
+            <img
+              src="/images/onboarding/slide-2-scoring.webp"
+              alt="Golfers walking down a sunlit emerald fairway"
+              loading="eager"
+              decoding="async"
+              className="absolute inset-0 w-full h-full object-cover object-top"
+            />
+            {/* Subtle editorial scrim so the floating scorecard pops cleanly */}
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background:
+                  "linear-gradient(180deg, rgba(15,61,46,0.18) 0%, rgba(15,61,46,0.34) 55%, rgba(15,61,46,0.62) 100%)",
+              }}
+            />
 
             {/* Centered Floating White Mini-Scorecard */}
-            <div className="relative z-10 w-[232px] -mt-9 rounded-[18px] bg-white p-4 shadow-[0_14px_30px_rgba(8,38,24,0.28)]">
+            <div className="relative z-10 w-[232px] -mt-9 rounded-[18px] bg-[#fffdf7]/95 backdrop-blur-xs p-4 shadow-[0_14px_30px_rgba(8,38,24,0.32)] border border-white/60">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold tracking-[0.04em] text-[#0D3B26]">
+                <span className="text-[11px] font-bold tracking-[0.04em] text-[#0f3d2e]">
                   HOLE 12
                 </span>
                 <span className="text-[10.5px] font-medium text-[#6B756E]">
@@ -211,16 +161,16 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
 
               {/* 6 Score Cells */}
               <div className="grid grid-cols-6 gap-1.5 my-3.5">
-                <div className="h-9 rounded-[10px] bg-[#B8F060] text-[#0D3B26] text-[12.5px] font-bold flex items-center justify-center">
+                <div className="h-9 rounded-[10px] bg-[#c9f26b] text-[#0f3d2e] text-[12.5px] font-bold flex items-center justify-center">
                   3
                 </div>
-                <div className="h-9 rounded-[10px] bg-[#F3F4F0] text-[#0D3B26] text-[12.5px] font-semibold flex items-center justify-center">
+                <div className="h-9 rounded-[10px] bg-[#f5f1e6] text-[#0f3d2e] text-[12.5px] font-semibold flex items-center justify-center">
                   4
                 </div>
                 <div className="h-9 rounded-[10px] bg-[#FDE8C8] text-[#9A5B13] text-[12.5px] font-bold flex items-center justify-center">
                   5
                 </div>
-                <div className="h-9 rounded-[10px] bg-[#F3F4F0] text-[#0D3B26] text-[12.5px] font-semibold flex items-center justify-center">
+                <div className="h-9 rounded-[10px] bg-[#f5f1e6] text-[#0f3d2e] text-[12.5px] font-semibold flex items-center justify-center">
                   4
                 </div>
                 <div className="h-9 rounded-[10px] bg-white border border-dashed border-[#D8DDD6] text-[#9AA39C] text-[12.5px] font-medium flex items-center justify-center">
@@ -235,24 +185,24 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                 <span className="text-[10.5px] font-medium text-[#5E6B63]">
                   Attested by marker
                 </span>
-                <span className="w-5 h-5 rounded-full bg-[#0D3B26] flex items-center justify-center">
-                  <Check className="w-3 h-3 text-white stroke-[3]" />
+                <span className="w-5 h-5 rounded-full bg-[#0f3d2e] flex items-center justify-center">
+                  <Check className="w-3 h-3 text-[#c9f26b] stroke-[3]" />
                 </span>
               </div>
             </div>
 
             {/* Bottom-Left Floating Chip: WHS HANDICAP / 10.4 · Verified */}
-            <div className="absolute left-3.5 bottom-3.5 z-10 rounded-[16px] bg-[#F5F6F2] px-3 py-2 shadow-[0_10px_24px_rgba(7,34,21,0.24)] flex items-center gap-2.5">
-              <span className="w-7 h-7 rounded-full bg-[#0D3B26] flex items-center justify-center shrink-0">
-                <Check className="w-3.5 h-3.5 text-white stroke-[3]" />
+            <div className="absolute left-3.5 bottom-3.5 z-10 rounded-[16px] bg-[#fffdf7]/95 backdrop-blur-xs px-3 py-2 shadow-[0_10px_24px_rgba(7,34,21,0.28)] border border-white/60 flex items-center gap-2.5">
+              <span className="w-7 h-7 rounded-full bg-[#c9f26b] flex items-center justify-center shrink-0">
+                <Check className="w-3.5 h-3.5 text-[#0f3d2e] stroke-[3]" />
               </span>
               <div className="leading-tight">
-                <p className="text-[9.5px] font-semibold tracking-[0.08em] uppercase text-[#6B756E]">
+                <p className="text-[9.5px] font-semibold tracking-[0.08em] uppercase text-[#5E6B63]">
                   WHS HANDICAP
                 </p>
                 <p className="text-[13px] mt-0.5">
-                  <span className="font-bold text-[#0D3B26]">10.4</span>{" "}
-                  <span className="font-semibold text-[#1E6B45]">· Verified</span>
+                  <span className="font-bold text-[#0f3d2e]">10.4</span>{" "}
+                  <span className="font-semibold text-[#1f6b4f]">· Verified</span>
                 </p>
               </div>
             </div>
@@ -260,23 +210,31 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
         )}
 
         {currentSlide === 2 && (
-          <div
-            className="w-full h-[305px] rounded-[24px] overflow-hidden relative shrink-0 flex flex-col items-center justify-start pt-8"
-            style={{
-              background: "linear-gradient(180deg, #E6FAA8 0%, #C6F16B 100%)",
-            }}
-          >
-            {/* Bottom ~30% Turf-Green Band with Subtle Horizon Line */}
-            <div className="absolute inset-x-0 bottom-0 h-[31%] bg-[#95CC52] border-t border-[#7FB83E]/45 pointer-events-none" />
+          <div className="w-full h-[305px] rounded-[24px] overflow-hidden relative shrink-0 bg-[#0f3d2e] shadow-[0_12px_28px_rgba(15,61,46,0.14)] flex flex-col items-center justify-start pt-6">
+            <img
+              src="/images/onboarding/slide-3-coaching.webp"
+              alt="Golf friends and club pro on a sunlit golf course"
+              loading="eager"
+              decoding="async"
+              className="absolute inset-0 w-full h-full object-cover object-center"
+            />
+            {/* Soft forest scrim so the floating lesson card and dark chip stay razor-sharp */}
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background:
+                  "linear-gradient(180deg, rgba(15,61,46,0.22) 0%, rgba(15,61,46,0.28) 55%, rgba(15,61,46,0.68) 100%)",
+              }}
+            />
 
             {/* Centered Floating White Lesson Card */}
-            <div className="relative z-10 w-[232px] rounded-[18px] bg-white p-3.5 shadow-[0_14px_28px_rgba(13,59,38,0.14)]">
+            <div className="relative z-10 w-[232px] rounded-[18px] bg-[#fffdf7]/95 backdrop-blur-xs p-3.5 shadow-[0_14px_28px_rgba(13,59,38,0.28)] border border-white/60">
               <div className="flex items-center gap-2.5">
-                <div className="w-[38px] h-[38px] rounded-[12px] bg-[#0D3B26] flex items-center justify-center shrink-0">
-                  <UserIcon className="w-5 h-5 text-[#B8F060]" />
+                <div className="w-[38px] h-[38px] rounded-[12px] bg-[#c9f26b] flex items-center justify-center shrink-0">
+                  <UserIcon className="w-5 h-5 text-[#0f3d2e]" />
                 </div>
                 <div className="min-w-0 leading-tight">
-                  <p className="text-[13px] font-bold text-[#0D3B26] truncate">
+                  <p className="text-[13px] font-bold text-[#0f3d2e] truncate">
                     Full swing lesson
                   </p>
                   <p className="text-[11px] font-normal text-[#6B756E] mt-0.5 truncate">
@@ -285,26 +243,21 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                 </div>
               </div>
 
-              <div className="mt-3 rounded-[10px] bg-[#F2F0E8] px-2.5 py-2 flex items-center gap-2">
-                <CalendarDaysIcon className="w-3.5 h-3.5 text-[#0D3B26] shrink-0" />
-                <span className="text-[11px] font-medium text-[#0D3B26]">
+              <div className="mt-3 rounded-[10px] bg-[#f5f1e6] px-2.5 py-2 flex items-center gap-2">
+                <CalendarDaysIcon className="w-3.5 h-3.5 text-[#0f3d2e] shrink-0" />
+                <span className="text-[11px] font-medium text-[#0f3d2e]">
                   Thu, 3:00 PM · 60 min
                 </span>
               </div>
             </div>
 
-            {/* Centered Golf Ball on Tee Icon over the Horizon */}
-            <div className="relative z-10 mt-3 text-[#0D3B26]">
-              <GolfBallOnTeeSolidIcon className="w-9 h-9" />
-            </div>
-
             {/* Bottom-Left Dark Forest Floating Chip: VERIFIED CLUB PROS / Book lessons */}
-            <div className="absolute left-3.5 bottom-3.5 z-10 rounded-[16px] bg-[#0D3B26] px-3 py-2 shadow-[0_10px_24px_rgba(13,59,38,0.28)] flex items-center gap-2.5">
-              <span className="w-7 h-7 rounded-full bg-[#B8F060] flex items-center justify-center shrink-0">
-                <Award className="w-3.5 h-3.5 text-[#0D3B26] stroke-[2.5]" />
+            <div className="absolute left-3.5 bottom-3.5 z-10 rounded-[16px] bg-[#0f3d2e]/95 backdrop-blur-xs px-3 py-2 shadow-[0_10px_24px_rgba(13,59,38,0.35)] border border-[#c9f26b]/25 flex items-center gap-2.5">
+              <span className="w-7 h-7 rounded-full bg-[#c9f26b] flex items-center justify-center shrink-0">
+                <Award className="w-3.5 h-3.5 text-[#0f3d2e] stroke-[2.5]" />
               </span>
               <div className="leading-tight">
-                <p className="text-[9px] font-bold tracking-[0.08em] uppercase text-[#B8F060]">
+                <p className="text-[9px] font-bold tracking-[0.08em] uppercase text-[#c9f26b]">
                   VERIFIED CLUB PROS
                 </p>
                 <p className="text-[13px] font-bold text-white mt-0.5">
@@ -319,10 +272,10 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
         <div className="mt-6 text-left">
           {currentSlide === 0 && (
             <>
-              <span className="inline-block rounded-full bg-[#EFECE4] px-3 py-1.5 text-[10px] font-bold tracking-[0.08em] uppercase text-[#1E4D36]">
+              <span className="inline-block rounded-full bg-[#c9f26b] border border-[#0f3d2e]/10 px-3 py-1.5 text-[10px] font-bold tracking-[0.08em] uppercase text-[#0f3d2e]">
                 OFFICIAL TOURNAMENTS
               </span>
-              <h2 className="text-[26px] font-bold leading-[1.18] tracking-[-0.02em] text-[#0D3B26] mt-3.5">
+              <h2 className="text-[26px] font-bold leading-[1.18] tracking-[-0.02em] text-[#0f3d2e] mt-3.5">
                 Compete in club &amp; open tournaments
               </h2>
               <p className="text-[14px] leading-[1.52] text-[#5E6B63] mt-3">
@@ -333,10 +286,10 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
 
           {currentSlide === 1 && (
             <>
-              <span className="inline-block rounded-full bg-[#EFECE4] px-3 py-1.5 text-[10px] font-bold tracking-[0.08em] uppercase text-[#1E4D36]">
+              <span className="inline-block rounded-full bg-[#c9f26b] border border-[#0f3d2e]/10 px-3 py-1.5 text-[10px] font-bold tracking-[0.08em] uppercase text-[#0f3d2e]">
                 LIVE SCORING &amp; PLAY GOLF
               </span>
-              <h2 className="text-[26px] font-bold leading-[1.18] tracking-[-0.02em] text-[#0D3B26] mt-3.5">
+              <h2 className="text-[26px] font-bold leading-[1.18] tracking-[-0.02em] text-[#0f3d2e] mt-3.5">
                 Score every round &amp; track your handicap
               </h2>
               <p className="text-[14px] leading-[1.52] text-[#5E6B63] mt-3">
@@ -347,10 +300,10 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
 
           {currentSlide === 2 && (
             <>
-              <span className="inline-block rounded-full bg-[#EFECE4] px-3 py-1.5 text-[10px] font-bold tracking-[0.08em] uppercase text-[#1E4D36]">
+              <span className="inline-block rounded-full bg-[#c9f26b] border border-[#0f3d2e]/10 px-3 py-1.5 text-[10px] font-bold tracking-[0.08em] uppercase text-[#0f3d2e]">
                 COACHING &amp; FRIENDS
               </span>
-              <h2 className="text-[26px] font-bold leading-[1.18] tracking-[-0.02em] text-[#0D3B26] mt-3.5">
+              <h2 className="text-[26px] font-bold leading-[1.18] tracking-[-0.02em] text-[#0f3d2e] mt-3.5">
                 Book verified pros &amp; play with friends
               </h2>
               <p className="text-[14px] leading-[1.52] text-[#5E6B63] mt-3">
@@ -369,10 +322,10 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
             <button
               type="button"
               onClick={() => setSlide(1)}
-              className="rounded-[14px] bg-[#0D3B26] hover:bg-[#145335] text-white text-[14px] font-semibold px-6 py-3 inline-flex items-center gap-2 transition-colors shadow-[0_6px_16px_rgba(13,59,38,0.18)]"
+              className="rounded-[14px] bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[14px] font-semibold px-6 py-3 inline-flex items-center gap-2 transition-colors shadow-[0_6px_16px_rgba(15,61,46,0.18)] cursor-pointer"
             >
               <span>Next</span>
-              <ArrowRight className="w-4 h-4 text-[#B8F060]" />
+              <ArrowRight className="w-4 h-4 text-[#c9f26b]" />
             </button>
           </div>
         )}
@@ -385,17 +338,17 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                 type="button"
                 onClick={() => setSlide(0)}
                 aria-label="Back"
-                className="w-11 h-11 rounded-[14px] bg-white border border-[#E2E5DF] hover:border-[#0D3B26]/30 text-[#0D3B26] flex items-center justify-center transition-colors"
+                className="w-11 h-11 rounded-[14px] bg-white border border-[#0f3d2e]/12 hover:border-[#0f3d2e]/30 text-[#0f3d2e] flex items-center justify-center transition-colors cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4" />
               </button>
               <button
                 type="button"
                 onClick={() => setSlide(2)}
-                className="rounded-[14px] bg-[#0D3B26] hover:bg-[#145335] text-white text-[14px] font-semibold px-6 py-3 inline-flex items-center gap-2 transition-colors shadow-[0_6px_16px_rgba(13,59,38,0.18)]"
+                className="rounded-[14px] bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[14px] font-semibold px-6 py-3 inline-flex items-center gap-2 transition-colors shadow-[0_6px_16px_rgba(15,61,46,0.18)] cursor-pointer"
               >
                 <span>Next</span>
-                <ArrowRight className="w-4 h-4 text-[#B8F060]" />
+                <ArrowRight className="w-4 h-4 text-[#c9f26b]" />
               </button>
             </div>
           </div>
@@ -407,17 +360,17 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
             <button
               type="button"
               onClick={onGetStarted}
-              className="w-full h-[50px] mt-4 rounded-[14px] bg-[#0D3B26] hover:bg-[#145335] text-white text-[14.5px] font-semibold flex items-center justify-center gap-2 transition-colors shadow-[0_8px_20px_rgba(13,59,38,0.2)]"
+              className="w-full h-[50px] mt-4 rounded-[14px] bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[14.5px] font-semibold flex items-center justify-center gap-2 transition-colors shadow-[0_8px_20px_rgba(15,61,46,0.2)] cursor-pointer"
             >
               <span>Get started</span>
-              <ArrowRight className="w-4 h-4 text-[#B8F060]" />
+              <ArrowRight className="w-4 h-4 text-[#c9f26b]" />
             </button>
             <p className="mt-3.5 text-[13px] text-[#5E6B63]">
               Already have an account?{" "}
               <button
                 type="button"
                 onClick={onSignIn}
-                className="font-semibold text-[#0D3B26] underline underline-offset-2 hover:text-[#145335]"
+                className="font-semibold text-[#0f3d2e] underline underline-offset-2 hover:text-[#1f6b4f] cursor-pointer"
               >
                 Sign in
               </button>

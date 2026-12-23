@@ -94,7 +94,7 @@ export function ResetPasswordScreen({ ctx }: { ctx: any }) {
             ) : (
               <>
                 <span>Update password</span>
-                <ArrowRightIcon className="w-4 h-4" />
+                <ArrowRightIcon className="w-4 h-4 text-[#c9f26b]" />
               </>
             )}
           </button>
@@ -139,7 +139,11 @@ export function ResetPasswordScreen({ ctx }: { ctx: any }) {
                 <div
                   key={bar}
                   className={`h-[3px] rounded-full transition-colors duration-300 ${
-                    bar <= strength ? "bg-[#0F3D2E]" : "bg-[#E5E1D8]"
+                    bar <= strength
+                      ? strength === 4
+                        ? "bg-[#0F3D2E]"
+                        : "bg-[#1f6b4f]"
+                      : "bg-[#0f3d2e]/12"
                   }`}
                 />
               ))}
@@ -154,8 +158,8 @@ export function ResetPasswordScreen({ ctx }: { ctx: any }) {
                   key={chip.label}
                   className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ${
                     chip.ok
-                      ? "bg-[#E8F5ED] text-[#0F3D2E]"
-                      : "bg-[#F0EDE4] text-[#5E6660]"
+                      ? "bg-[#c9f26b]/55 border border-[#0f3d2e]/12 text-[#0F3D2E] font-semibold"
+                      : "bg-white border border-[#0f3d2e]/10 text-[#5E6660]"
                   }`}
                 >
                   {chip.label}

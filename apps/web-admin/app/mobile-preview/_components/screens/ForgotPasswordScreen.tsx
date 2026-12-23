@@ -60,7 +60,7 @@ export function ForgotPasswordScreen({ ctx }: { ctx: any }) {
             ) : (
               <>
                 <span>Send reset link</span>
-                <ArrowRightIcon className="w-4 h-4" />
+                <ArrowRightIcon className="w-4 h-4 text-[#c9f26b]" />
               </>
             )}
           </button>

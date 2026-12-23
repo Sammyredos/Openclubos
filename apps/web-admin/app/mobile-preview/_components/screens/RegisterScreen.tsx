@@ -300,9 +300,9 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
   return (
     <>
       {targetScreen === "register" && (
-        <div className="h-full bg-[#FAF9F5] text-[#0F3D2E] flex flex-col overflow-hidden relative">
+        <div className="h-full bg-[#f5f1e6] text-[#0F3D2E] flex flex-col overflow-hidden relative">
           {/* Top Header Navigation (UX Pilot 4-Step Auth Bar) */}
-          <div className="px-6 pt-4 pb-2 bg-[#FAF9F5] shrink-0 z-10">
+          <div className="px-6 pt-4 pb-2 bg-[#f5f1e6] shrink-0 z-10">
             <div className="w-full max-w-sm mx-auto space-y-3">
               <div className="min-h-[38px] flex items-center justify-between">
                 <button
@@ -321,7 +321,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                       Invited by {incomingReferrer.split("-")[0]}
                     </span>
                   )}
-                  <span className="inline-flex items-center rounded-full bg-[#EFECE3] px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#0F3D2E]">
+                  <span className="inline-flex items-center rounded-full bg-[#c9f26b] border border-[#0f3d2e]/10 px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#0F3D2E]">
                     Step {Math.min(regStep, 3)} of 4
                   </span>
                 </div>
@@ -364,7 +364,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                   <button
                     type="button"
                     onClick={() => showToast("Google Sign-In ready for Player accounts.")}
-                    className="w-full h-12 px-4 rounded-[14px] border border-[#E5E1D8] hover:border-[#D2CCC0] bg-white hover:bg-[#FAF9F5] transition-all flex items-center justify-center gap-2.5 text-[14px] font-semibold text-[#111814] cursor-pointer"
+                    className="w-full h-12 px-4 rounded-[14px] border border-[#E5E1D8] hover:border-[#D2CCC0] bg-white hover:bg-[#f5f1e6] transition-all flex items-center justify-center gap-2.5 text-[14px] font-semibold text-[#111814] cursor-pointer"
                   >
                     <span className="text-[15px] font-bold text-[#111814] leading-none">G</span>
                     <span>Continue with Google</span>
@@ -532,7 +532,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                             key={chip.label}
                             className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ${
                               chip.ok
-                                ? "bg-[#E8F5ED] text-[#0F3D2E]"
+                                ? "bg-[#c9f26b]/55 border border-[#0f3d2e]/12 text-[#0F3D2E] font-semibold"
                                 : "bg-[#F0EDE4] text-[#5E6660]"
                             }`}
                           >
@@ -655,7 +655,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                             }}
                             className={`w-full rounded-[16px] p-3.5 flex items-center justify-between gap-3 text-left transition-all cursor-pointer ${
                               selected
-                                ? "bg-[#F0F7F3] border-[1.5px] border-[#0F3D2E]"
+                                ? "bg-[#c9f26b]/20 border-[1.5px] border-[#0F3D2E]"
                                 : "bg-white border border-[#E5E1D8] hover:border-[#0F3D2E]/30"
                             }`}
                           >
@@ -664,7 +664,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                                 className={`w-9 h-9 rounded-[11px] flex items-center justify-center shrink-0 ${
                                   selected
                                     ? "bg-[#E0EFE6] text-[#0F3D2E]"
-                                    : "bg-[#F2EFE7] text-[#1F6B4F]"
+                                    : "bg-[#c9f26b] border border-[#0f3d2e]/10 text-[#0F3D2E]"
                                 }`}
                               >
                                 {opt.iconKind === "seedling" ? (
@@ -834,7 +834,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                             onClick={() => setRegGender(g.value)}
                             className={`h-12 rounded-[14px] text-[14px] font-semibold transition-all cursor-pointer flex items-center justify-center ${
                               active
-                                ? "bg-[#F0F7F3] border-[1.5px] border-[#0F3D2E] text-[#0F3D2E]"
+                                ? "bg-[#c9f26b]/20 border-[1.5px] border-[#0F3D2E] text-[#0F3D2E]"
                                 : "bg-white border border-[#E5E1D8] text-[#11221B] hover:border-[#0F3D2E]/30"
                             }`}
                           >
@@ -907,11 +907,11 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                       className="hidden"
                       onChange={handleAvatarChange}
                     />
-                    <div className="rounded-[16px] border border-dashed border-[#D8D3C8] bg-[#FAF9F5] p-3.5 flex items-center justify-between gap-3">
+                    <div className="rounded-[16px] border border-dashed border-[#D8D3C8] bg-[#f5f1e6] p-3.5 flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
                         <div
                           onClick={() => avatarInputRef.current?.click()}
-                          className="w-12 h-12 rounded-full bg-[#F2EFE7] flex items-center justify-center text-[#5E6660] shrink-0 overflow-hidden cursor-pointer"
+                          className="w-12 h-12 rounded-full bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0F3D2E] shrink-0 overflow-hidden cursor-pointer"
                         >
                           {regAvatar ? (
                             <img
@@ -936,7 +936,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                         <button
                           type="button"
                           onClick={() => avatarInputRef.current?.click()}
-                          className="h-9 px-3.5 rounded-full bg-[#F0EDE4] hover:bg-[#E5E1D8] text-[#0F3D2E] text-[12.5px] font-semibold transition-colors cursor-pointer"
+                          className="h-9 px-3.5 rounded-full bg-white border border-[#0f3d2e]/15 hover:border-[#0f3d2e]/30 hover:bg-[#fffdf7] text-[#0F3D2E] text-[12.5px] font-semibold transition-colors cursor-pointer"
                         >
                           {regAvatar ? "Change" : "Upload"}
                         </button>
@@ -947,7 +947,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                               setRegAvatar(null);
                               if (avatarInputRef.current) avatarInputRef.current.value = "";
                             }}
-                            className="h-9 w-9 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center transition-colors cursor-pointer text-xs font-bold"
+                            className="h-9 w-9 rounded-full bg-rose-50 border border-rose-200 hover:bg-rose-100 hover:border-rose-300 text-rose-600 flex items-center justify-center transition-colors cursor-pointer text-xs font-bold"
                             title="Remove Photo"
                           >
                             ✕
@@ -1132,7 +1132,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
           </div>
 
           {/* Sticky Pinned Footer (UX Pilot Steps 1–3) */}
-          <div className="shrink-0 border-t border-[#ECE8DF] bg-[#FAF9F5] px-6 pt-3.5 pb-6 z-10">
+          <div className="shrink-0 border-t border-[#ECE8DF] bg-[#f5f1e6] px-6 pt-3.5 pb-6 z-10">
             <div className="w-full max-w-sm mx-auto space-y-2.5">
               {regStep === 1 && (
                 <>
@@ -1179,7 +1179,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                     ) : (
                       <>
                         <span>Continue</span>
-                        <SolidArrowRight className="h-4 w-4" />
+                        <SolidArrowRight className="h-4 w-4 text-[#c9f26b]" />
                       </>
                     )}
                   </button>
@@ -1211,7 +1211,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                       }`}
                     >
                       <span>Continue</span>
-                      <SolidArrowRight className="h-4 w-4" />
+                      <SolidArrowRight className="h-4 w-4 text-[#c9f26b]" />
                     </button>
                   </div>
                 </>
@@ -1249,7 +1249,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                       ) : (
                         <>
                           <span>Continue</span>
-                          <SolidArrowRight className="h-4 w-4" />
+                          <SolidArrowRight className="h-4 w-4 text-[#c9f26b]" />
                         </>
                       )}
                     </button>
@@ -1273,7 +1273,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
 
               {/* Bottom Sheet Card */}
               <div
-                className={`relative z-10 bg-[#FAF9F5] rounded-t-[28px] border-t border-[#E5E1D8] shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 flex flex-col w-full max-w-[560px] mx-auto transition-all`}
+                className={`relative z-10 bg-[#f5f1e6] rounded-t-[28px] border-t border-[#E5E1D8] shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 flex flex-col w-full max-w-[560px] mx-auto transition-all`}
                 style={{
                   marginBottom: virtualKeyboard?.isOpen ? "270px" : "0px",
                   maxHeight: virtualKeyboard?.isOpen ? "calc(100% - 280px)" : "88%",
@@ -1365,7 +1365,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                         setRegHomeClub("No Club");
                         setShowClubModal(false);
                       }}
-                      className={`w-full text-left py-3 px-3 rounded-xl flex items-center gap-3 transition-colors cursor-pointer ${regHomeClub === "No Club" ? "bg-[#F0F7F3] border border-[#0F3D2E]" : "bg-white border border-[#E5E1D8] hover:bg-[#FAF9F5]"}`}
+                      className={`w-full text-left py-3 px-3 rounded-xl flex items-center gap-3 transition-colors cursor-pointer ${regHomeClub === "No Club" ? "bg-[#c9f26b]/20 border border-[#0F3D2E]" : "bg-white border border-[#E5E1D8] hover:bg-[#f5f1e6]"}`}
                     >
                       <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${regHomeClub === "No Club" ? "bg-[#0f3d2e] text-white" : "bg-[#c9f26b] border border-[#E5E1D8] text-[#64748B]"}`}>
                         <MapPinOff className="h-4 w-4" />
@@ -1395,7 +1395,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                             setRegHomeClub(c.name);
                             setShowClubModal(false);
                           }}
-                          className={`w-full text-left py-3 px-3 rounded-xl flex items-center gap-3 transition-colors cursor-pointer ${isSelected ? "bg-[#F0F7F3] border border-[#0F3D2E]" : "bg-white border border-[#E5E1D8] hover:bg-[#FAF9F5]"
+                          className={`w-full text-left py-3 px-3 rounded-xl flex items-center gap-3 transition-colors cursor-pointer ${isSelected ? "bg-[#c9f26b]/20 border border-[#0F3D2E]" : "bg-white border border-[#E5E1D8] hover:bg-[#f5f1e6]"
                             }`}
                         >
                           {clubLogo ? (
@@ -1493,7 +1493,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                 onClick={() => setShowClassificationModal(false)}
               />
               {/* Bottom Sheet Card */}
-              <div className={`relative z-10 bg-[#FAF9F5] rounded-t-[28px] border-t border-[#E5E1D8] shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[85%] flex flex-col w-full max-w-[560px] mx-auto`}>
+              <div className={`relative z-10 bg-[#f5f1e6] rounded-t-[28px] border-t border-[#E5E1D8] shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[85%] flex flex-col w-full max-w-[560px] mx-auto`}>
                 {/* Drag Pill Handle */}
                 <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-3 shrink-0" />
 
@@ -1552,8 +1552,8 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                           }
                         }}
                         className={`w-full text-left p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${isSelected
-                          ? "bg-[#F0F7F3] border-[#0F3D2E] shadow-xs"
-                          : "bg-white border border-[#E5E1D8] hover:bg-[#FAF9F5]"
+                          ? "bg-[#c9f26b]/20 border-[#0F3D2E] shadow-xs"
+                          : "bg-white border border-[#E5E1D8] hover:bg-[#f5f1e6]"
                           }`}
                       >
                         <div className="min-w-0 pr-2">
@@ -1635,7 +1635,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                 />
 
                 {/* Bottom Sheet Card */}
-                <div className="relative z-10 bg-[#FAF9F5] rounded-t-[28px] border-t border-[#E5E1D8] shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[92%] overflow-y-auto scrollbar-hide no-scrollbar" style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}>
+                <div className="relative z-10 bg-[#f5f1e6] rounded-t-[28px] border-t border-[#E5E1D8] shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[92%] overflow-y-auto scrollbar-hide no-scrollbar" style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}>
                   {/* Drag Pill Handle */}
                   <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-3" />
 
@@ -1815,7 +1815,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                 }}
               />
               <div
-                className={`relative z-10 bg-[#FAF9F5] rounded-t-[28px] border-t border-[#E5E1D8] shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 flex flex-col w-full max-w-[560px] mx-auto transition-all`}
+                className={`relative z-10 bg-[#f5f1e6] rounded-t-[28px] border-t border-[#E5E1D8] shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 flex flex-col w-full max-w-[560px] mx-auto transition-all`}
                 style={{
                   marginBottom: virtualKeyboard?.isOpen ? "270px" : "0px",
                   maxHeight: virtualKeyboard?.isOpen ? "calc(100% - 280px)" : "85%",
@@ -1913,8 +1913,8 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                             setShowCountryModal(false);
                           }}
                           className={`w-full p-3 rounded-xl border text-left flex items-center justify-between transition-all cursor-pointer ${isSelected
-                            ? "bg-[#F0F7F3] border-[#0F3D2E] shadow-xs"
-                            : "bg-white border border-[#E5E1D8] hover:bg-[#FAF9F5]"
+                            ? "bg-[#c9f26b]/20 border-[#0F3D2E] shadow-xs"
+                            : "bg-white border border-[#E5E1D8] hover:bg-[#f5f1e6]"
                             }`}
                         >
                           <div className="flex items-center gap-3">
@@ -1950,7 +1950,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                 }}
               />
               <div
-                className={`relative z-10 bg-[#FAF9F5] rounded-t-[28px] border-t border-[#E5E1D8] shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 flex flex-col w-full max-w-[560px] mx-auto transition-all`}
+                className={`relative z-10 bg-[#f5f1e6] rounded-t-[28px] border-t border-[#E5E1D8] shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 flex flex-col w-full max-w-[560px] mx-auto transition-all`}
                 style={{
                   marginBottom: virtualKeyboard?.isOpen ? "270px" : "0px",
                   maxHeight: virtualKeyboard?.isOpen ? "calc(100% - 280px)" : "85%",
@@ -2047,8 +2047,8 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                             setShowStateModal(false);
                           }}
                           className={`w-full p-3 rounded-xl border text-left flex items-center justify-between transition-all cursor-pointer ${isSelected
-                            ? "bg-[#F0F7F3] border-[#0F3D2E] shadow-xs"
-                            : "bg-white border border-[#E5E1D8] hover:bg-[#FAF9F5]"
+                            ? "bg-[#c9f26b]/20 border-[#0F3D2E] shadow-xs"
+                            : "bg-white border border-[#E5E1D8] hover:bg-[#f5f1e6]"
                             }`}
                         >
                           <p className={`text-sm font-semibold ${isSelected ? "text-[#1f6b4f]" : "text-[#0f3d2e]"}`}>
@@ -2078,7 +2078,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                 }}
               />
               <div
-                className={`relative z-10 bg-[#FAF9F5] rounded-t-[28px] border-t border-[#E5E1D8] shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 flex flex-col w-full max-w-[560px] mx-auto transition-all`}
+                className={`relative z-10 bg-[#f5f1e6] rounded-t-[28px] border-t border-[#E5E1D8] shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 flex flex-col w-full max-w-[560px] mx-auto transition-all`}
                 style={{
                   marginBottom: virtualKeyboard?.isOpen ? "270px" : "0px",
                   maxHeight: virtualKeyboard?.isOpen ? "calc(100% - 280px)" : "85%",
@@ -2171,8 +2171,8 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                             setShowCityModal(false);
                           }}
                           className={`w-full p-3 rounded-xl border text-left flex items-center justify-between transition-all cursor-pointer ${isSelected
-                            ? "bg-[#F0F7F3] border-[#0F3D2E] shadow-xs"
-                            : "bg-white border border-[#E5E1D8] hover:bg-[#FAF9F5]"
+                            ? "bg-[#c9f26b]/20 border-[#0F3D2E] shadow-xs"
+                            : "bg-white border border-[#E5E1D8] hover:bg-[#f5f1e6]"
                             }`}
                         >
                           <div>

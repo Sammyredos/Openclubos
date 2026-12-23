@@ -5,7 +5,7 @@ import { ArrowLeftIcon } from "@heroicons/react/24/solid";
 
 /** Shared UX Pilot Auth Design System tokens (Login, Registration Steps 1–4, Forgot/Reset Password, Verify OTP) */
 export const AUTH_INPUT_CLS =
-  "w-full h-12 bg-white border border-[#E5E1D8] hover:border-[#D2CCC0] focus:bg-white focus:border-[#0F3D2E] focus:ring-2 focus:ring-[#0F3D2E]/10 rounded-[14px] px-4 text-[14px] font-normal text-[#0F3D2E] placeholder:text-[#9B9A92] focus:outline-hidden transition-all";
+  "w-full h-12 bg-white border border-[#0f3d2e]/12 hover:border-[#0f3d2e]/25 focus:bg-white focus:border-[#0F3D2E] focus:ring-2 focus:ring-[#c9f26b]/45 rounded-[14px] px-4 text-[14px] font-normal text-[#0F3D2E] placeholder:text-[#9B9A92] focus:outline-hidden transition-all";
 
 export const AUTH_LABEL_CLS =
   "text-[13px] font-semibold text-[#11221B] block mb-1.5 text-left";
@@ -20,7 +20,7 @@ export const AUTH_PRIMARY_BTN_DISABLED =
   "bg-[#C1CBC5] text-white/95 cursor-not-allowed shadow-none";
 
 export const AUTH_GOOGLE_BTN_CLS =
-  "w-full h-12 px-4 rounded-[14px] border border-[#E5E1D8] hover:border-[#D2CCC0] bg-white hover:bg-[#FAF9F5] transition-all flex items-center justify-center gap-2.5 text-[14px] font-semibold text-[#111814]";
+  "w-full h-12 px-4 rounded-[14px] border border-[#0f3d2e]/12 hover:border-[#0f3d2e]/25 bg-white hover:bg-[#fffdf7] transition-all flex items-center justify-center gap-2.5 text-[14px] font-semibold text-[#111814]";
 
 export interface MobileAuthShellProps {
   /** Optional back button callback (omit on Login where brand lockup sits at top-left) */
@@ -58,10 +58,10 @@ export function MobileAuthShell({
   const hasStepProgress = typeof step === "number" && typeof totalSteps === "number" && totalSteps > 1;
 
   return (
-    <div className="h-full flex-1 bg-[#FAF9F5] text-[#0F3D2E] flex flex-col overflow-hidden relative">
+    <div className="h-full flex-1 bg-[#f5f1e6] text-[#0F3D2E] flex flex-col overflow-hidden relative">
       {/* Top Header Bar */}
       {(onBack || hasStepProgress || showBrandLockup) && (
-        <div className="px-6 pt-4 pb-2 bg-[#FAF9F5] shrink-0 z-10">
+        <div className="px-6 pt-4 pb-2 bg-[#f5f1e6] shrink-0 z-10">
           <div className="w-full max-w-sm mx-auto space-y-3">
             <div className="flex items-center justify-between min-h-[38px]">
               {onBack ? (
@@ -87,7 +87,7 @@ export function MobileAuthShell({
               )}
 
               {hasStepProgress && (
-                <span className="inline-flex items-center rounded-full bg-[#EFECE3] px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#0F3D2E]">
+                <span className="inline-flex items-center rounded-full bg-[#c9f26b] border border-[#0f3d2e]/10 px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#0F3D2E]">
                   Step {step} of {totalSteps}
                 </span>
               )}
@@ -98,8 +98,12 @@ export function MobileAuthShell({
                 {Array.from({ length: totalSteps }).map((_, idx) => (
                   <div
                     key={idx}
-                    className={`h-[3px] rounded-full transition-colors duration-300 ${
-                      idx + 1 <= step ? "bg-[#0F3D2E]" : "bg-[#E5E1D8]"
+                    className={`h-[3.5px] rounded-full transition-colors duration-300 ${
+                      idx + 1 < step
+                        ? "bg-[#c9f26b]"
+                        : idx + 1 === step
+                          ? "bg-[#0F3D2E]"
+                          : "bg-[#0f3d2e]/12"
                     }`}
                   />
                 ))}
@@ -136,7 +140,7 @@ export function MobileAuthShell({
 
       {/* Optional Sticky Footer */}
       {footer && (
-        <div className="shrink-0 border-t border-[#ECE8DF] bg-[#FAF9F5] px-6 pt-3.5 pb-6">
+        <div className="shrink-0 border-t border-[#0f3d2e]/10 bg-[#f5f1e6] px-6 pt-3.5 pb-6">
           <div className="w-full max-w-sm mx-auto">{footer}</div>
         </div>
       )}

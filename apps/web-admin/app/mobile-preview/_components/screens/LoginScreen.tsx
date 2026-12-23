@@ -2,7 +2,7 @@
 
 import React from "react";
 import { Loader2 } from "lucide-react";
-import { ClockIcon, EyeIcon, EyeSlashIcon } from "@heroicons/react/24/solid";
+import { ClockIcon, EyeIcon, EyeSlashIcon, ArrowRightIcon } from "@heroicons/react/24/solid";
 import {
   MobileAuthShell,
   AUTH_INPUT_CLS,
@@ -196,7 +196,10 @@ export function LoginScreen({ ctx }: { ctx: any }) {
                 </span>
               </>
             ) : (
-              <span>Sign in</span>
+              <>
+                <span>Sign in</span>
+                <ArrowRightIcon className="w-4 h-4 text-[#c9f26b]" />
+              </>
             )}
           </button>
         </div>
