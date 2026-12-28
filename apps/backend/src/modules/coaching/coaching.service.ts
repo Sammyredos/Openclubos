@@ -154,10 +154,10 @@ export class CoachingService {
       data: {
         id: 'default',
         platformFeePercent: 0.0,
-        monthlyPlanPrice: 1000.0,
-        midYearlyPlanPrice: 5500.0,
-        yearlyPlanPrice: 10000.0,
-        flatBookingFee: 0.0,
+        monthlyPlanPrice: 10000.0,
+        midYearlyPlanPrice: 55000.0,
+        yearlyPlanPrice: 100000.0,
+        flatBookingFee: 500.0,
         rescheduleCutoffHours: 0,
         maxReschedules: 99,
       },
@@ -231,10 +231,10 @@ export class CoachingService {
       upper === 'YEARLY' ? 'YEARLY' : upper === 'MID_YEARLY' ? 'MID_YEARLY' : 'MONTHLY';
     const amount =
       normalized === 'YEARLY'
-        ? Number((config as any).yearlyPlanPrice ?? 10000)
+        ? Number((config as any).yearlyPlanPrice ?? 100000)
         : normalized === 'MID_YEARLY'
-          ? Number((config as any).midYearlyPlanPrice ?? 5500)
-          : Number((config as any).monthlyPlanPrice ?? 1000);
+          ? Number((config as any).midYearlyPlanPrice ?? 55000)
+          : Number((config as any).monthlyPlanPrice ?? 10000);
     const paymentReference = `OC_PROPLAN_${Date.now()}_${Math.floor(1000 + Math.random() * 9000)}`;
 
     const payment = await this.prisma.proPlanPayment.create({
@@ -1503,7 +1503,7 @@ export class CoachingService {
         : 'ADVANCE';
     // 0% commission taken from Pros; optional flat player booking/slot-lock fee configured by Super Admin
     const platformFeePercent = 0;
-    const platformFeeAmount = Math.max(0, Math.round(Number((config as any).flatBookingFee ?? 0)));
+    const platformFeeAmount = Math.max(0, Math.round(Number((config as any).flatBookingFee ?? 500)));
     const isOnsiteNoUpfront = paymentMode === 'ONSITE' && platformFeeAmount <= 0;
     const totalPaidAmount =
       paymentMode === 'ONSITE'
@@ -2215,10 +2215,10 @@ export class CoachingService {
         hasActivePlan,
       },
       pricing: {
-        monthlyPlanPrice: Number((config as any).monthlyPlanPrice ?? 1000),
-        midYearlyPlanPrice: Number((config as any).midYearlyPlanPrice ?? 5500),
-        yearlyPlanPrice: Number((config as any).yearlyPlanPrice ?? 10000),
-        flatBookingFee: Number((config as any).flatBookingFee ?? 0),
+        monthlyPlanPrice: Number((config as any).monthlyPlanPrice ?? 10000),
+        midYearlyPlanPrice: Number((config as any).midYearlyPlanPrice ?? 55000),
+        yearlyPlanPrice: Number((config as any).yearlyPlanPrice ?? 100000),
+        flatBookingFee: Number((config as any).flatBookingFee ?? 500),
         platformFeePercent: 0,
       },
       earnings: {
@@ -3507,6 +3507,62 @@ export class CoachingService {
       }),
     ]);
 
+    // Build per-pro wallet audit summary (strictly COMPLETED/NO_SHOW non-disputed lessons vs reserved/paid payouts)
+    const proIds = Array.from(new Set(payouts.map((p) => p.proId).filter(Boolean)));
+    const proWalletMap = new Map<
+      string,
+      { completedNet: number; reservedOrPaid: number; availableBalance: number; lockedBalance: number }
+    >();
+    if (proIds.length > 0) {
+      const [proBookings, proAllPayouts] = await Promise.all([
+        this.prisma.coachingBooking.findMany({
+          where: {
+            proId: { in: proIds },
+            paymentStatus: CoachingPaymentStatus.PAID,
+            status: { in: [CoachingBookingStatus.COMPLETED, CoachingBookingStatus.NO_SHOW] },
+            disputedAt: null,
+          },
+          select: { proId: true, proNetAmount: true },
+        }),
+        this.prisma.proPayoutRequest.findMany({
+          where: { proId: { in: proIds } },
+          select: { proId: true, amount: true, status: true },
+        }),
+      ]);
+
+      for (const pid of proIds) {
+        const completedNet = proBookings
+          .filter((b) => b.proId === pid)
+          .reduce((s, b) => s + Number(b.proNetAmount || 0), 0);
+        const reservedOrPaid = proAllPayouts
+          .filter((p) => p.proId === pid && p.status !== ProPayoutStatus.REJECTED)
+          .reduce((s, p) => s + Number(p.amount || 0), 0);
+        const lockedBalance = proAllPayouts
+          .filter(
+            (p) =>
+              p.proId === pid &&
+              (p.status === ProPayoutStatus.PENDING || p.status === ProPayoutStatus.APPROVED),
+          )
+          .reduce((s, p) => s + Number(p.amount || 0), 0);
+        proWalletMap.set(pid, {
+          completedNet,
+          reservedOrPaid,
+          availableBalance: Math.max(0, completedNet - reservedOrPaid),
+          lockedBalance,
+        });
+      }
+    }
+
+    const enrichedPayouts = payouts.map((p) => ({
+      ...p,
+      proWallet: proWalletMap.get(p.proId) || {
+        completedNet: 0,
+        reservedOrPaid: 0,
+        availableBalance: 0,
+        lockedBalance: 0,
+      },
+    }));
+
     return {
       stats: {
         totalTransactions: transactions.length,
@@ -3521,7 +3577,7 @@ export class CoachingService {
           .filter((p) => p.status === ProPayoutStatus.PAID)
           .reduce((s, p) => s + p.amount, 0),
       },
-      payouts,
+      payouts: enrichedPayouts,
       transactions,
     };
   }
@@ -3529,7 +3585,7 @@ export class CoachingService {
   async processAdminPayout(
     actor: CoachingActor,
     payoutId: string,
-    dto: { status: 'APPROVED' | 'PAID' | 'REJECTED'; adminNotes?: string },
+    dto: { status: 'APPROVED' | 'PAID' | 'REJECTED'; adminNotes?: string; reference?: string },
   ) {
     if (actor.role !== UserRole.SUPER_ADMIN) {
       throw new ForbiddenException('Only Super Admins can process Pro payout requests.');
@@ -3552,10 +3608,26 @@ export class CoachingService {
         throw new BadRequestException('This payout request is already approved.');
       }
 
+      // Verify pro's completed-lesson net earnings cover this payout before marking PAID
+      if (dto.status === 'PAID') {
+        const ledger = await this.getProPayoutsAndTransactions(existing.proId);
+        const totalCommitted = ledger.summary.completedNet;
+        const otherNonRejected = ledger.payouts
+          .filter((p) => p.id !== existing.id && p.status !== ProPayoutStatus.REJECTED)
+          .reduce((s, p) => s + Number(p.amount || 0), 0);
+        if (totalCommitted - otherNonRejected < Number(existing.amount || 0)) {
+          throw new BadRequestException(
+            'Insufficient pro completed-lesson balance to disburse this payout.',
+          );
+        }
+      }
+
+      const trimmedRef = dto.reference?.trim();
       const updated = await this.prisma.proPayoutRequest.update({
         where: { id: payoutId },
         data: {
           status: dto.status as ProPayoutStatus,
+          ...(trimmedRef ? { reference: trimmedRef } : {}),
           adminNotes: dto.adminNotes?.trim() || existing.adminNotes,
           processedById: actor.id,
           processedAt: new Date(),

@@ -318,6 +318,8 @@ export async function generateGroupings(
   day: number = 1,
   rule: 'RANDOM' | 'LEADERBOARD_REVERSE_GROSS' | 'LEADERBOARD_REVERSE_NET' | 'LEADERBOARD_DIRECT_GROSS' | 'LEADERBOARD_DIRECT_NET' | 'CATEGORY_RANDOM' | 'MANUAL_EMPTY' = 'RANDOM',
   teeStartTime?: string,
+  maxPlayersPerGroup?: number,
+  teeIntervalMinutes?: number,
 ): Promise<GroupingData> {
   const res = await authedFetch(`/tournaments/${tournamentId}/groupings/generate?day=${day}`, {
     method: 'POST',
@@ -327,6 +329,8 @@ export async function generateGroupings(
     body: JSON.stringify({
       rule,
       ...(teeStartTime && teeStartTime.trim() ? { teeStartTime: teeStartTime.trim() } : {}),
+      ...(maxPlayersPerGroup && maxPlayersPerGroup >= 1 && maxPlayersPerGroup <= 5 ? { maxPlayersPerGroup } : {}),
+      ...(teeIntervalMinutes && teeIntervalMinutes >= 1 && teeIntervalMinutes <= 60 ? { teeIntervalMinutes } : {}),
     }),
   }).catch(() => null);
 

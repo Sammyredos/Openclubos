@@ -1014,10 +1014,10 @@ enum CoachingPaymentStatus {
 model CoachingPlatformConfig {
   id                    String   @id @default("default")
   platformFeePercent    Float    @default(0.0)
-  monthlyPlanPrice      Float    @default(1000.0)
-  midYearlyPlanPrice    Float    @default(5500.0)
-  yearlyPlanPrice       Float    @default(10000.0)
-  flatBookingFee        Float    @default(0.0)
+  monthlyPlanPrice      Float    @default(10000.0)
+  midYearlyPlanPrice    Float    @default(55000.0)
+  yearlyPlanPrice       Float    @default(100000.0)
+  flatBookingFee        Float    @default(500.0)
   rescheduleCutoffHours Int      @default(0)
   maxReschedules        Int      @default(99)
   updatedAt             DateTime @updatedAt

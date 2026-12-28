@@ -541,15 +541,27 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
   const [editingGroupNameValue, setEditingGroupNameValue] = useState("");
   const [isGroupingRulesModalOpen, setIsGroupingRulesModalOpen] = useState(false);
   const [dayTeeStartTimes, setDayTeeStartTimes] = useState<Record<number, string>>({});
+  const [dayTeeIntervals, setDayTeeIntervals] = useState<Record<number, number>>({});
+  const [dayMaxPlayersPerGroup, setDayMaxPlayersPerGroup] = useState<Record<number, number>>({});
   const [updatingStartTime, setUpdatingStartTime] = useState(false);
 
-  const handleUpdateDayStartTime = async (newTime: string) => {
+  const handleUpdateDayStartTime = async (newTime: string, newInterval?: number) => {
     const trimmed = newTime.trim();
     if (!tournamentId || !trimmed) return;
+    const validInterval =
+      newInterval !== undefined && Number.isFinite(Number(newInterval)) && Number(newInterval) >= 1 && Number(newInterval) <= 60
+        ? Math.round(Number(newInterval))
+        : undefined;
     setUpdatingStartTime(true);
     try {
-      await updateTournament(tournamentId, { teeStartTime: trimmed });
+      await updateTournament(tournamentId, {
+        teeStartTime: trimmed,
+        ...(validInterval !== undefined ? { teeIntervalMinutes: validInterval } : {}),
+      });
       setDayTeeStartTimes((prev) => ({ ...prev, [selectedDay]: trimmed }));
+      if (validInterval !== undefined) {
+        setDayTeeIntervals((prev) => ({ ...prev, [selectedDay]: validInterval }));
+      }
       await reloadSingleTournament();
       broadcastAdminEvent("tournaments-changed", { tournamentId });
       const [hRaw, mRaw] = trimmed.split(":").map(Number);
@@ -557,12 +569,32 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
         !isNaN(hRaw) && !isNaN(mRaw)
           ? `${hRaw % 12 || 12}:${String(mRaw).padStart(2, "0")} ${hRaw >= 12 ? "PM" : "AM"}`
           : trimmed;
-      toast.success(`Start time updated to ${formatted}`);
+      toast.success(
+        validInterval !== undefined
+          ? `Day ${selectedDay} schedule updated: ${formatted} · ${validInterval}m interval`
+          : `Start time updated to ${formatted}`,
+      );
     } catch (err) {
       toast.error((err instanceof Error ? err.message : null) || "Failed to update start time");
     } finally {
       setUpdatingStartTime(false);
     }
+  };
+
+  const handleUpdateDayMaxPlayers = async (newMax: number) => {
+    const clamped = Math.max(1, Math.min(5, Math.round(Number(newMax))));
+    setDayMaxPlayersPerGroup((prev) => ({ ...prev, [selectedDay]: clamped }));
+    // Also persist on the tournament default if no groups exist yet (or best-effort)
+    if (tournamentId && (!groupingsData?.groups || groupingsData.groups.length === 0)) {
+      try {
+        await updateTournament(tournamentId, { maxPlayersPerGroup: clamped });
+        await reloadSingleTournament();
+        broadcastAdminEvent("tournaments-changed", { tournamentId });
+      } catch {
+        // Per-day override still applies cleanly on generateGroupings
+      }
+    }
+    toast.success(`Day ${selectedDay} set to ${clamped} ${clamped === 1 ? "player" : "players"} per tee flight`);
   };
   const [selectedAutoTeeRule, setSelectedAutoTeeRule] = useState<string | null>(null);
   // Groupings Search/Filter
@@ -790,11 +822,21 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
         dayTeeStartTimes[selectedDay] ||
         (selectedTournament as any)?.teeStartTime ||
         undefined;
+      const effectiveDayMaxPlayers =
+        dayMaxPlayersPerGroup[selectedDay] ??
+        selectedTournament?.maxPlayersPerGroup ??
+        4;
+      const effectiveDayInterval =
+        dayTeeIntervals[selectedDay] ??
+        (selectedTournament as any)?.teeIntervalMinutes ??
+        10;
       const data = await generateGroupings(
         tournamentId,
         selectedDay,
         rule,
         effectiveDayStartTime,
+        effectiveDayMaxPlayers,
+        effectiveDayInterval,
       );
       setGroupingsData(data);
       setGroupingsSubTab("grouped");
@@ -815,7 +857,10 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
     // Capacity check
     if (targetGroupId && groupingsData) {
       const targetGroup = groupingsData.groups.find(g => g.id === targetGroupId);
-      const capacity = selectedTournament?.maxPlayersPerGroup || 4;
+      const capacity =
+        dayMaxPlayersPerGroup[selectedDay] ??
+        selectedTournament?.maxPlayersPerGroup ??
+        4;
       if (targetGroup && targetGroup.registrations.length >= capacity) {
         toast.error(`Flight "${targetGroup.name}" is full!`, {
           description: `This flight has reached its maximum capacity of ${capacity} players.`,
@@ -2247,8 +2292,11 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
     setIsGroupingRulesModalOpen,
     dayTeeStartTimes,
     setDayTeeStartTimes,
+    dayTeeIntervals,
+    dayMaxPlayersPerGroup,
     updatingStartTime,
     handleUpdateDayStartTime,
+    handleUpdateDayMaxPlayers,
     selectedAutoTeeRule,
     setSelectedAutoTeeRule,
     publishClickCount,

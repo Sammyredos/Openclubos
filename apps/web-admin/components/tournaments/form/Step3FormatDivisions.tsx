@@ -750,7 +750,7 @@ export function Step3FormatDivisions({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[14.5px] font-semibold text-[#0F172A]">
-                      Pros &amp; Category 1 Amateurs
+                      Pro-Am Tour (Pros &amp; Cat. 1)
                     </span>
                     <span className="text-[11.5px] font-medium px-2.5 py-0.5 rounded-full bg-[#E8F5ED] text-[#009A60] shrink-0">
                       Recommended

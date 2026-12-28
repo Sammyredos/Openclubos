@@ -452,7 +452,7 @@ export const coachingApi = {
 
   processAdminPayout: (
     payoutId: string,
-    payload: { status: "APPROVED" | "PAID" | "REJECTED"; adminNotes?: string },
+    payload: { status: "APPROVED" | "PAID" | "REJECTED"; adminNotes?: string; reference?: string },
   ) =>
     coachingFetch<any>(`/coaching/admin/payouts/${payoutId}`, {
       method: "PATCH",

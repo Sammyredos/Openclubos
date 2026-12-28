@@ -51,6 +51,7 @@ import {
   type AdminWithdrawalStats,
   type WithdrawalStatus
 } from "@/lib/api/withdrawals";
+import { coachingApi } from "@/lib/api/coaching";
 import { BankLogo } from "@/components/ui/bank-logo";
 import { FloatingMenu } from "@/components/ui/floating-menu";
 import { useAuth } from "@/lib/auth/AuthContext";
@@ -134,13 +135,13 @@ function StatusPill({ status }: { status: string }) {
 }
 
 interface SuperAdminPaymentsViewProps {
-  initialTab?: "withdrawals" | "transactions";
+  initialTab?: "withdrawals" | "pro-payouts" | "transactions";
 }
 
 export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdminPaymentsViewProps) {
   const { user } = useAuth();
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<"withdrawals" | "transactions">(initialTab);
+  const [activeTab, setActiveTab] = useState<"withdrawals" | "pro-payouts" | "transactions">(initialTab);
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -169,6 +170,20 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
   // Export dropdown
   const [exportAnchorEl, setExportAnchorEl] = useState<HTMLElement | null>(null);
 
+  // Pro Coaching Payout Queue Data
+  const [proPayouts, setProPayouts] = useState<any[]>([]);
+  const [proPayoutStats, setProPayoutStats] = useState<any | null>(null);
+  const [proPayoutPage, setProPayoutPage] = useState(1);
+  const [proPayoutStatusTab, setProPayoutStatusTab] = useState<"ALL" | "PENDING" | "SUCCESSFUL" | "REJECTED">("ALL");
+  const [proClubFilter, setProClubFilter] = useState("All Clubs");
+  const [selectedProPayout, setSelectedProPayout] = useState<any | null>(null);
+  const [approvingProPayout, setApprovingProPayout] = useState<any | null>(null);
+  const [rejectingProPayout, setRejectingProPayout] = useState<any | null>(null);
+  const [proPayoutReference, setProPayoutReference] = useState("");
+  const [proPayoutNotes, setProPayoutNotes] = useState("");
+  const [proRejectionReason, setProRejectionReason] = useState("");
+  const [proExportAnchorEl, setProExportAnchorEl] = useState<HTMLElement | null>(null);
+
   // Action Modals
   const [selectedWithdrawal, setSelectedWithdrawal] = useState<WithdrawalRequestItem | null>(null);
   const [approvingWithdrawal, setApprovingWithdrawal] = useState<WithdrawalRequestItem | null>(null);
@@ -194,18 +209,29 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
     return ["All Organizers", ...list];
   }, [withdrawals, registrations]);
 
+  const uniqueProClubs = useMemo(() => {
+    const clubMap = new Map<string, string>();
+    proPayouts.forEach((p) => {
+      if (p.club?.name) clubMap.set(p.club.name, p.club.name);
+    });
+    return ["All Clubs", ...Array.from(clubMap.keys()).sort()];
+  }, [proPayouts]);
+
   const loadData = async () => {
     try {
-      const [regData, statsData, allWithdrawalsData, wStats] = await Promise.all([
+      const [regData, statsData, allWithdrawalsData, wStats, proPayoutData] = await Promise.all([
         getRegistrations({ take: 1000, orderBy: 'updatedAt' }).catch(() => ({ total: 0, items: [] })),
         getRegistrationStats().catch(() => ({ totalTransactions: 0, totalRevenue: 0, pendingAmount: 0, refundsAmount: 0, waivedAmount: 0, waivedCount: 0, transactionsChange: 0, revenueChange: 0 })),
         getAllWithdrawals().catch(() => ({ total: 0, items: [] })),
         getAdminWithdrawalStats().catch(() => null),
+        coachingApi.getAdminPayouts().catch(() => ({ stats: null, payouts: [], transactions: [] })),
       ]);
       setRegistrations(regData.items);
       setStats(statsData);
       setWithdrawals(allWithdrawalsData.items || []);
       if (wStats) setWithdrawalStats(wStats);
+      setProPayouts(proPayoutData?.payouts || []);
+      if (proPayoutData?.stats) setProPayoutStats(proPayoutData.stats);
     } catch (err: any) {
       toast.error("Failed to load platform financial data");
     } finally {
@@ -289,6 +315,106 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
       setIsProcessingAction(false);
     }
   };
+
+  const getProPayoutEscrowOk = (payout: any) => {
+    if (!payout?.proWallet) return true;
+    const completedNet = Number(payout.proWallet.completedNet ?? 0);
+    const otherReserved = Math.max(0, Number(payout.proWallet.reservedOrPaid ?? 0) - Number(payout.amount ?? 0));
+    return completedNet - otherReserved >= Number(payout.amount ?? 0);
+  };
+
+  const handleApproveProPayout = async () => {
+    if (!approvingProPayout || isProcessingAction) return;
+
+    if (!getProPayoutEscrowOk(approvingProPayout)) {
+      const completedNet = Number(approvingProPayout.proWallet?.completedNet ?? 0);
+      toast.error("INSUFFICIENT PRO BALANCE", {
+        description: `The pro's verified completed-lesson balance (${formatCurrency(completedNet)}) does not cover this payout of ${formatCurrency(approvingProPayout.amount)}. Confirmation is blocked.`,
+      });
+      return;
+    }
+
+    setIsProcessingAction(true);
+    try {
+      await coachingApi.processAdminPayout(approvingProPayout.id, {
+        status: "PAID",
+        reference: proPayoutReference.trim() || undefined,
+        adminNotes: proPayoutNotes.trim() || undefined,
+      });
+      broadcastAdminEvent("withdrawal-approved", { withdrawalId: approvingProPayout.id });
+      broadcastAdminEvent("withdrawal-updated", { withdrawalId: approvingProPayout.id });
+      toast.success(`Pro payout of ${formatCurrency(approvingProPayout.amount)} approved and marked as paid!`);
+      setApprovingProPayout(null);
+      setProPayoutReference("");
+      setProPayoutNotes("");
+      await loadData();
+    } catch (err: any) {
+      toast.error(err.message || "Failed to approve pro payout");
+    } finally {
+      setIsProcessingAction(false);
+    }
+  };
+
+  const handleRejectProPayout = async () => {
+    if (!rejectingProPayout || isProcessingAction) return;
+    if (!proRejectionReason.trim()) {
+      toast.error("Please provide a rejection reason.");
+      return;
+    }
+    setIsProcessingAction(true);
+    try {
+      await coachingApi.processAdminPayout(rejectingProPayout.id, {
+        status: "REJECTED",
+        adminNotes: proRejectionReason.trim(),
+      });
+      broadcastAdminEvent("withdrawal-rejected", { withdrawalId: rejectingProPayout.id });
+      broadcastAdminEvent("withdrawal-updated", { withdrawalId: rejectingProPayout.id });
+      toast.success("Pro payout request rejected. Funds have been returned to the pro's available balance.");
+      setRejectingProPayout(null);
+      setProRejectionReason("");
+      await loadData();
+    } catch (err: any) {
+      toast.error(err.message || "Failed to reject pro payout");
+    } finally {
+      setIsProcessingAction(false);
+    }
+  };
+
+  const filteredProPayouts = useMemo(() => {
+    return proPayouts.filter((req) => {
+      if (proClubFilter !== "All Clubs") {
+        if (req.club?.name !== proClubFilter) return false;
+      }
+      const st = String(req.status || "").toUpperCase();
+      if (proPayoutStatusTab === "PENDING") {
+        if (st !== "PENDING" && st !== "APPROVED" && st !== "PROCESSING") return false;
+      } else if (proPayoutStatusTab === "SUCCESSFUL") {
+        if (st !== "PAID" && st !== "COMPLETED") return false;
+      } else if (proPayoutStatusTab === "REJECTED") {
+        if (st !== "REJECTED" && st !== "FAILED") return false;
+      }
+      if (search) {
+        const q = search.toLowerCase();
+        const proName = `${req.pro?.firstName || ""} ${req.pro?.lastName || ""}`.toLowerCase();
+        const clubName = (req.club?.name || "").toLowerCase();
+        const bank = (req.bankName || "").toLowerCase();
+        const accName = (req.accountName || "").toLowerCase();
+        const accNum = String(req.accountNumber || "");
+        const ref = (req.reference || "").toLowerCase();
+        if (
+          !proName.includes(q) &&
+          !clubName.includes(q) &&
+          !bank.includes(q) &&
+          !accName.includes(q) &&
+          !accNum.includes(q) &&
+          !ref.includes(q)
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [search, proPayoutStatusTab, proClubFilter, proPayouts]);
 
   const filteredRegistrations = useMemo(() => {
     return registrations.filter((txn) => {
@@ -413,6 +539,50 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
                   </div>
                   <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(stats.waivedAmount || 0)}</div>
                   <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">{stats.waivedCount || 0} waived {stats.waivedCount === 1 ? "entry" : "entries"}</div>
+                </div>
+              </>
+            ) : activeTab === "pro-payouts" ? (
+              <>
+                {/* Card 1: Pending Pro Payout Requests */}
+                <div className="p-5 flex flex-col">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Pending Pro Payouts</span>
+                    {proPayoutStats?.pendingPayoutsCount > 0 ? (
+                      <span className="px-1.5 py-0.5 bg-[#E8F5ED] text-[#009A60] rounded-md text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap">
+                        <Clock className="w-3 h-3 text-[#009A60]" />
+                        {proPayoutStats.pendingPayoutsCount} Pending
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(proPayoutStats?.pendingPayoutsAmount || 0)}</div>
+                  <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Awaiting disbursement</div>
+                </div>
+
+                {/* Card 2: Total Paid Out to Pros */}
+                <div className="p-5 flex flex-col">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Total Paid Out to Pros</span>
+                  </div>
+                  <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(proPayoutStats?.paidOutAmount || 0)}</div>
+                  <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Settled coach transfers</div>
+                </div>
+
+                {/* Card 3: Pro Net Lesson Earnings */}
+                <div className="p-5 flex flex-col">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Pro Net Earnings</span>
+                  </div>
+                  <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(proPayoutStats?.totalProNet || 0)}</div>
+                  <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">100% coach lesson share</div>
+                </div>
+
+                {/* Card 4: Coaching Gross Volume */}
+                <div className="p-5 flex flex-col">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Coaching Volume</span>
+                  </div>
+                  <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(proPayoutStats?.totalGross || 0)}</div>
+                  <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">{proPayoutStats?.totalTransactions || 0} paid lessons</div>
                 </div>
               </>
             ) : (
@@ -825,6 +995,379 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
                   currentPage={withdrawalPage}
                   totalPages={Math.ceil(filteredWithdrawals.length / withdrawalPerPage)}
                   onPageChange={setWithdrawalPage}
+                />
+              )}
+            </div>
+          </div>
+        ) : activeTab === "pro-payouts" ? (
+          <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden font-sans">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 border-b border-[#E1EFE5]">
+              {/* Left: Status Filter Pills */}
+              <div className="inline-flex items-center bg-[#E8F1EC]/60 border border-[#E1EFE5] p-1 rounded-xl gap-1 overflow-x-auto max-w-full">
+                {(
+                  [
+                    { label: "All Requests", val: "ALL" },
+                    { label: "Pending", val: "PENDING" },
+                    { label: "Successful", val: "SUCCESSFUL" },
+                    { label: "Rejected", val: "REJECTED" },
+                  ] as const
+                ).map((t) => {
+                  const isSelected = proPayoutStatusTab === t.val;
+                  return (
+                    <button
+                      key={t.val}
+                      type="button"
+                      onClick={() => {
+                        setProPayoutStatusTab(t.val);
+                        setProPayoutPage(1);
+                      }}
+                      className={cn(
+                        "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap",
+                        isSelected
+                          ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                          : "text-[#475569] hover:text-[#0F172A] font-medium"
+                      )}
+                    >
+                      {t.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Right: Export Ledger */}
+              <div className="flex items-center gap-3 ml-auto">
+                <button
+                  type="button"
+                  onClick={(e) => setProExportAnchorEl(e.currentTarget)}
+                  className="h-10 px-4 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#334155] hover:text-[#009A60] hover:border-[#009A60] gap-2 text-[14px] font-medium flex items-center shadow-xs transition-colors cursor-pointer"
+                >
+                  <Download className="w-4 h-4" /> Export Ledger
+                </button>
+                <FloatingMenu
+                  open={proExportAnchorEl != null}
+                  anchorEl={proExportAnchorEl}
+                  onClose={() => setProExportAnchorEl(null)}
+                  placement="bottom-end"
+                  className="w-48 bg-white rounded-2xl shadow-xl border border-[#E1EFE5] py-2 z-50"
+                >
+                  <button
+                    onClick={() => {
+                      setProExportAnchorEl(null);
+                      exportToCsv(
+                        filteredProPayouts.map((p) => ({
+                          proName: `${p.pro?.firstName || ""} ${p.pro?.lastName || ""}`.trim() || "Club Pro",
+                          club: p.club?.name || "—",
+                          amount: p.amount,
+                          bankName: p.bankName,
+                          accountNumber: p.accountNumber,
+                          accountName: p.accountName,
+                          status: p.status,
+                          reference: p.reference || "",
+                          createdAt: p.createdAt,
+                        })),
+                        [
+                          { header: "Club Pro", key: "proName" },
+                          { header: "Club", key: "club" },
+                          { header: "Amount", key: "amount" },
+                          { header: "Bank", key: "bankName" },
+                          { header: "Account Number", key: "accountNumber" },
+                          { header: "Account Name", key: "accountName" },
+                          { header: "Status", key: "status" },
+                          { header: "Reference", key: "reference" },
+                          { header: "Date", key: "createdAt" },
+                        ],
+                        "pro-payouts-queue.csv"
+                      );
+                    }}
+                    className="w-full text-left px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] transition-colors flex items-center gap-3 cursor-pointer"
+                  >
+                    <FileSpreadsheet className="w-4 h-4 text-[#009A60]" />
+                    Export CSV
+                  </button>
+                  <button
+                    onClick={() => {
+                      setProExportAnchorEl(null);
+                      exportToPdf(
+                        filteredProPayouts.map((p) => ({
+                          proName: `${p.pro?.firstName || ""} ${p.pro?.lastName || ""}`.trim() || "Club Pro",
+                          amount: p.amount,
+                          bankName: p.bankName,
+                          status: p.status,
+                        })),
+                        [
+                          { header: "Club Pro", key: "proName" },
+                          { header: "Amount", key: "amount" },
+                          { header: "Bank", key: "bankName" },
+                          { header: "Status", key: "status" },
+                        ],
+                        "pro-payouts.pdf",
+                        "Pro Payout Queue"
+                      );
+                    }}
+                    className="w-full text-left px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] transition-colors flex items-center gap-3 cursor-pointer"
+                  >
+                    <FileText className="w-4 h-4 text-rose-600" />
+                    Export PDF
+                  </button>
+                </FloatingMenu>
+              </div>
+            </div>
+
+            {/* Search and Filter Bar */}
+            <div className="p-4 sm:p-5 border-b border-[#E1EFE5] bg-[#F8FBF9] flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="relative flex-1">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#94A3B8] stroke-[2.2]" />
+                <Input
+                  placeholder="Search pro name, club, bank, account number, or reference..."
+                  className="pl-10 h-10 rounded-xl text-[15px] font-normal border-[#E1EFE5] bg-white text-[#0F172A] focus:bg-white placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all shadow-xs"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-3 ml-auto">
+                <SearchableSelect
+                  value={proClubFilter}
+                  onValueChange={(v) => {
+                    setProClubFilter(v);
+                    setProPayoutPage(1);
+                  }}
+                  options={uniqueProClubs.map((v) => ({ value: v, label: v }))}
+                  className="min-w-[180px]"
+                  triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#475569] font-normal text-[15px] shadow-xs hover:border-[#009A60]"
+                  placeholder="All Clubs"
+                />
+                {(search || proClubFilter !== "All Clubs") && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearch("");
+                      setProClubFilter("All Clubs");
+                    }}
+                    className="h-10 px-3 text-xs font-medium text-[#64748B] hover:text-[#0F172A] transition-colors cursor-pointer"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Table */}
+            <div className="w-full overflow-x-auto min-h-[350px]">
+              <table className="w-full text-left border-collapse text-sm whitespace-nowrap">
+                <thead>
+                  <tr className="text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] bg-[#FAFCFB] border-b border-[#E1EFE5]/70">
+                    <th className="pl-6 pr-4 py-4 font-medium">Club Pro</th>
+                    <th className="px-4 py-4 font-medium">Amount</th>
+                    <th className="px-4 py-4 font-medium">Destination Account</th>
+                    <th className="px-4 py-4 font-medium">Requested On</th>
+                    <th className="px-4 py-4 font-medium">Status</th>
+                    <th className="px-4 py-4 text-right pr-6 font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
+                  {isLoading ? (
+                    Array.from({ length: 5 }).map((_, i) => (
+                      <tr key={i} className="hover:bg-[#F8FBF9] border-b border-[#E1EFE5]/50 transition-colors">
+                        <td className="pl-6 pr-4 py-4">
+                          <div className="flex items-center gap-3.5">
+                            <Skeleton className="w-10 h-10 rounded-full shrink-0" />
+                            <div className="flex flex-col gap-1.5">
+                              <Skeleton className="h-4 w-32 rounded-md" />
+                              <Skeleton className="h-3 w-24 rounded-md" />
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-4"><Skeleton className="h-4 w-24 rounded-md" /></td>
+                        <td className="px-4 py-4">
+                          <div className="flex items-center gap-3">
+                            <Skeleton className="w-9 h-9 rounded-lg shrink-0" />
+                            <div className="flex flex-col gap-1.5">
+                              <Skeleton className="h-4 w-28 rounded-md" />
+                              <Skeleton className="h-3 w-36 rounded-md" />
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-4"><Skeleton className="h-4 w-24 rounded-md" /></td>
+                        <td className="px-4 py-4"><Skeleton className="h-6 w-20 rounded-full" /></td>
+                        <td className="px-4 py-4 pr-6"><Skeleton className="h-9 w-28 rounded-xl ml-auto" /></td>
+                      </tr>
+                    ))
+                  ) : filteredProPayouts.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-6 py-16 text-center text-[#94A3B8] font-normal text-[14px]">
+                        <Banknote className="w-12 h-12 mx-auto mb-3 opacity-30 text-[#009A60]" />
+                        No pro payout requests found matching your filter criteria
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredProPayouts
+                      .slice((proPayoutPage - 1) * withdrawalPerPage, proPayoutPage * withdrawalPerPage)
+                      .map((req) => {
+                        const proName = `${req.pro?.firstName || ""} ${req.pro?.lastName || ""}`.trim() || "Club Pro";
+                        const proInitials = proName.substring(0, 2).toUpperCase();
+                        const st = String(req.status || "").toUpperCase();
+                        const isPending = st === "PENDING" || st === "APPROVED" || st === "PROCESSING";
+                        const isPaid = st === "PAID" || st === "COMPLETED";
+                        return (
+                          <tr key={req.id} className="hover:bg-[#F8FBF9] border-b border-[#E1EFE5]/50 transition-colors group">
+                            <td className="pl-6 pr-4 py-4">
+                              <div className="flex items-center gap-3.5 min-w-[200px]">
+                                {req.pro?.profilePhoto ? (
+                                  <img
+                                    src={req.pro.profilePhoto}
+                                    alt={proName}
+                                    className="w-10 h-10 rounded-full object-cover border border-[#E1EFE5] bg-white shrink-0 shadow-xs"
+                                  />
+                                ) : (
+                                  <div className="w-10 h-10 rounded-full bg-[#E8F5ED] text-[#009A60] flex items-center justify-center shrink-0 border border-[#E1EFE5] font-semibold text-xs shadow-xs">
+                                    {proInitials}
+                                  </div>
+                                )}
+                                <div className="flex flex-col min-w-0">
+                                  <span className="text-[16px] font-medium text-[#0F172A] leading-snug truncate">
+                                    {proName}
+                                  </span>
+                                  <span className="text-[12px] text-[#94A3B8] font-normal mt-0.5 truncate">
+                                    {req.club?.name || req.pro?.email || "Verified Club Pro"}
+                                  </span>
+                                </div>
+                              </div>
+                            </td>
+
+                            <td className="px-4 py-4">
+                              <span className="text-[#0F172A] text-[15px] font-semibold whitespace-nowrap">
+                                {formatCurrency(req.amount)}
+                              </span>
+                            </td>
+
+                            <td className="px-4 py-4">
+                              <div className="flex items-center gap-3 min-w-[200px]">
+                                <div className="w-9 h-9 rounded-lg bg-[#F5FAF6] border border-[#E1EFE5] flex items-center justify-center shrink-0 overflow-hidden p-1">
+                                  <BankLogo bankName={req.bankName} size="xs" className="w-full h-full border-none shadow-none ring-0 p-0" />
+                                </div>
+                                <div className="flex flex-col min-w-0">
+                                  <span className="text-[14px] font-medium text-[#0F172A] leading-snug truncate">
+                                    {req.bankName}
+                                  </span>
+                                  <span className="text-[12px] font-normal text-[#94A3B8] leading-tight mt-0.5">
+                                    {req.accountNumber} • {toTitleCase(req.accountName)}
+                                  </span>
+                                </div>
+                              </div>
+                            </td>
+
+                            <td className="px-4 py-4">
+                              {(() => {
+                                const { dateStr, timeStr } = formatRequestedDateTime(req.createdAt);
+                                return (
+                                  <div className="flex flex-col">
+                                    <span className="text-[14px] text-[#64748B] font-normal leading-snug">
+                                      {dateStr}
+                                    </span>
+                                    <span className="text-[12px] text-[#94A3B8] font-normal mt-0.5">
+                                      {timeStr}
+                                    </span>
+                                  </div>
+                                );
+                              })()}
+                            </td>
+
+                            <td className="px-4 py-4">
+                              {isPending ? (
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold bg-amber-50 text-amber-700 uppercase">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                                  PENDING
+                                </span>
+                              ) : isPaid ? (
+                                <div className="flex flex-col items-start gap-0.5">
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold bg-[#E8F5ED] text-[#009A60] uppercase">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-[#009A60]" />
+                                    PAID OUT
+                                  </span>
+                                  {req.reference && (
+                                    <span className="text-[11px] font-normal text-[#94A3B8]">
+                                      Ref: {req.reference}
+                                    </span>
+                                  )}
+                                </div>
+                              ) : (
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold bg-rose-50 text-rose-600 uppercase">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                                  REJECTED
+                                </span>
+                              )}
+                            </td>
+
+                            <td className="px-4 py-4 text-right pr-6">
+                              <div className="flex items-center justify-end gap-2">
+                                {isPending ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const d = new Date();
+                                        const dateStr = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+                                        const randomSuffix = Math.floor(100000 + Math.random() * 900000);
+                                        setProPayoutReference(req.reference || `NIP/${dateStr}/PRO-${randomSuffix}`);
+                                        setProPayoutNotes(`Disbursed via ${req.bankName} Corporate Switch (${req.accountNumber})`);
+                                        setApprovingProPayout(req);
+                                      }}
+                                      className="h-9 px-3.5 inline-flex items-center justify-center gap-2 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium shadow-md shadow-[#009A60]/20 transition-colors cursor-pointer whitespace-nowrap"
+                                    >
+                                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                      <span className="whitespace-nowrap">Approve & Pay</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setProRejectionReason("");
+                                        setRejectingProPayout(req);
+                                      }}
+                                      className="h-9 px-3.5 inline-flex items-center justify-center rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/70 text-[14px] font-medium transition-colors cursor-pointer whitespace-nowrap"
+                                    >
+                                      Reject
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedProPayout(req)}
+                                    className="h-9 px-3.5 inline-flex items-center justify-center gap-2 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#334155] hover:text-[#009A60] text-[14px] font-medium shadow-xs transition-colors cursor-pointer"
+                                  >
+                                    <Eye className="w-3.5 h-3.5" />
+                                    <span>View Details</span>
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Table Footer with Pagination */}
+            <div className="px-6 py-4 border-t border-[#E1EFE5]/50 bg-[#FAFCFB] flex flex-col sm:flex-row items-center justify-between gap-3 font-sans">
+              {isLoading ? (
+                <Skeleton className="h-3.5 w-36 rounded" />
+              ) : (
+                <div className="text-[12px] text-[#64748B] font-normal">
+                  Showing{" "}
+                  <strong className="font-semibold text-[#0F172A]">
+                    {filteredProPayouts.length === 0
+                      ? "0"
+                      : `${(proPayoutPage - 1) * withdrawalPerPage + 1}–${Math.min(proPayoutPage * withdrawalPerPage, filteredProPayouts.length)}`}
+                  </strong>{" "}
+                  of <strong className="font-semibold text-[#0F172A]">{filteredProPayouts.length}</strong> requests
+                </div>
+              )}
+              {!isLoading && filteredProPayouts.length > withdrawalPerPage && (
+                <Pagination
+                  currentPage={proPayoutPage}
+                  totalPages={Math.ceil(filteredProPayouts.length / withdrawalPerPage)}
+                  onPageChange={setProPayoutPage}
                 />
               )}
             </div>
@@ -1697,6 +2240,461 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
                   Close
                 </button>
               </div>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* PRO PAYOUT MODAL: APPROVE & MARK PAID (EXACT SAME VERIFICATION STEPS AS ORGANIZER PAYOUTS) */}
+      <Modal
+        isOpen={approvingProPayout !== null}
+        onClose={() => !isProcessingAction && setApprovingProPayout(null)}
+        title={
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center text-[#009A60] shrink-0 shadow-2xs">
+              <CheckCircle2 className="w-4 h-4 text-[#009A60] stroke-[2.2]" />
+            </div>
+            <div>
+              <span className="text-base font-bold text-gray-900 tracking-tight block leading-tight">
+                Approve & Mark Pro Payout as Disbursed
+              </span>
+              <p className="text-[11px] text-gray-400 font-normal mt-0.5">
+                Verify club pro bank credentials & execute ledger settlement
+              </p>
+            </div>
+          </div>
+        }
+        className="max-w-md rounded-[28px]"
+      >
+        {approvingProPayout && (
+          <div className="space-y-3.5 font-sans text-left">
+            <div className="bg-[#f5faf6] border border-[#e1efe5] rounded-2xl p-4 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">CLUB PRO</span>
+                <span className="text-[13px] font-bold text-gray-900 truncate max-w-[240px] text-right">
+                  {`${approvingProPayout.pro?.firstName || ""} ${approvingProPayout.pro?.lastName || ""}`.trim() || "Club Pro"}
+                </span>
+              </div>
+              {approvingProPayout.club?.name && (
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">AFFILIATED CLUB</span>
+                  <span className="text-[13px] font-medium text-gray-700 truncate max-w-[240px] text-right">
+                    {approvingProPayout.club.name}
+                  </span>
+                </div>
+              )}
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">AMOUNT TO TRANSFER</span>
+                <span className="text-2xl font-bold text-[#009A60] tracking-tight">{formatCurrency(approvingProPayout.amount)}</span>
+              </div>
+              <div className="flex items-center justify-between pt-0.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">BANK</span>
+                <div className="flex items-center gap-2">
+                  <div className="w-6 h-6 rounded-md border border-gray-200 bg-white flex items-center justify-center p-0.5 overflow-hidden shrink-0">
+                    <BankLogo bankName={approvingProPayout.bankName} size="xs" className="w-full h-full border-none shadow-none ring-0 p-0" />
+                  </div>
+                  <span className="text-[13px] font-bold text-gray-900 capitalize">{approvingProPayout.bankName}</span>
+                </div>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">ACCOUNT NUMBER</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[13px] font-bold text-gray-900 tracking-wider font-mono">{approvingProPayout.accountNumber}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (typeof navigator !== "undefined" && navigator.clipboard) {
+                        navigator.clipboard.writeText(approvingProPayout.accountNumber);
+                        toast.success("Account number copied!");
+                      }
+                    }}
+                    className="p-1 hover:bg-black/5 rounded text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+                    title="Copy account number"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">ACCOUNT NAME</span>
+                <span className="text-[13px] font-bold text-gray-900 truncate max-w-[240px] text-right">{toTitleCase(approvingProPayout.accountName)}</span>
+              </div>
+            </div>
+
+            {/* Pro Wallet & Completed-Lesson Escrow Audit */}
+            {approvingProPayout.proWallet && (
+              <div
+                className={cn(
+                  "rounded-2xl p-3.5 border transition-all",
+                  getProPayoutEscrowOk(approvingProPayout)
+                    ? "bg-[#f5faf6] border-[#e1efe5]"
+                    : "bg-red-50/70 border-red-200"
+                )}
+              >
+                <div className="flex items-center justify-between pb-2 border-b border-black/[0.06]">
+                  <div className="flex items-center gap-2">
+                    <Wallet
+                      className={cn(
+                        "w-4 h-4",
+                        getProPayoutEscrowOk(approvingProPayout) ? "text-[#009A60]" : "text-red-600"
+                      )}
+                    />
+                    <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-700">
+                      PRO WALLET AUDIT
+                    </span>
+                  </div>
+                  <span
+                    className={cn(
+                      "text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider inline-flex items-center gap-1 shadow-2xs",
+                      getProPayoutEscrowOk(approvingProPayout)
+                        ? "bg-[#009A60] text-white"
+                        : "bg-red-600 text-white"
+                    )}
+                  >
+                    {getProPayoutEscrowOk(approvingProPayout) ? (
+                      <>
+                        <Check className="w-2.5 h-2.5 stroke-[3]" />
+                        <span>ESCROW VERIFIED</span>
+                      </>
+                    ) : (
+                      <>
+                        <AlertCircle className="w-2.5 h-2.5" />
+                        <span>INSUFFICIENT ESCROW</span>
+                      </>
+                    )}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-3 pt-2">
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Available Balance</span>
+                    <span className="text-sm font-bold text-slate-900">
+                      {formatCurrency(approvingProPayout.proWallet.availableBalance ?? 0)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Locked for Payout</span>
+                    <span
+                      className={cn(
+                        "text-sm font-bold",
+                        getProPayoutEscrowOk(approvingProPayout) ? "text-[#009A60]" : "text-red-700"
+                      )}
+                    >
+                      {formatCurrency(approvingProPayout.proWallet.lockedBalance ?? 0)}
+                    </span>
+                  </div>
+                </div>
+                {!getProPayoutEscrowOk(approvingProPayout) && (
+                  <div className="mt-2.5 pt-2 border-t border-red-200/60 flex items-start gap-2 text-xs text-red-700">
+                    <AlertCircle className="w-3.5 h-3.5 text-red-600 shrink-0 mt-0.5" />
+                    <span>
+                      Confirmation blocked: The pro has insufficient verified completed-lesson balance for this payout.
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Disbursement Settlement Details */}
+            <div className="flex items-center gap-2.5 pt-0.5">
+              <div className="w-8 h-8 rounded-xl bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center text-[#009A60] shrink-0">
+                <Receipt className="w-4 h-4 text-[#009A60]" />
+              </div>
+              <div>
+                <h4 className="text-[13px] font-bold text-gray-900 leading-tight">Disbursement Settlement Details</h4>
+                <p className="text-[11px] text-gray-400 font-normal mt-0.5">Auto-generated audit reference and confirmation notes</p>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-700">
+                    TRANSACTION REFERENCE / RECEIPT
+                  </label>
+                  <span className="text-[9px] font-bold text-[#009A60] bg-[#eaf7ee] px-1.5 py-0.5 rounded">
+                    SYSTEM GENERATED
+                  </span>
+                </div>
+                <div className="h-11 w-full rounded-xl border border-[#e1efe5] bg-[#f5faf6] px-3.5 flex items-center gap-2 focus-within:border-[#009A60] focus-within:ring-2 focus-within:ring-[#009A60]/20 transition-all">
+                  <span className="text-slate-400 font-bold text-sm select-none">#</span>
+                  <input
+                    type="text"
+                    value={proPayoutReference}
+                    onChange={(e) => setProPayoutReference(e.target.value)}
+                    className="bg-transparent border-none outline-hidden text-[13px] font-mono font-bold text-[#0F172A] w-full p-0 focus:outline-hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (proPayoutReference && typeof navigator !== "undefined" && navigator.clipboard) {
+                        navigator.clipboard.writeText(proPayoutReference);
+                        toast.success("Transaction reference copied!");
+                      }
+                    }}
+                    className="p-1 hover:bg-black/5 rounded text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+                    title="Copy reference"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-700">
+                  DISBURSEMENT NOTES
+                </label>
+                <div className="h-11 w-full rounded-xl border border-[#e1efe5] bg-[#f5faf6] px-3.5 flex items-center focus-within:border-[#009A60] focus-within:ring-2 focus-within:ring-[#009A60]/20 transition-all">
+                  <input
+                    type="text"
+                    value={proPayoutNotes}
+                    onChange={(e) => setProPayoutNotes(e.target.value)}
+                    placeholder="e.g. Disbursed via Bank Corporate Switch"
+                    className="bg-transparent border-none outline-hidden text-[13px] font-medium text-[#0F172A] w-full p-0 placeholder:text-[#8CA0BA] focus:outline-hidden"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-[#f5faf6] border border-[#c6f0db] rounded-xl px-3.5 py-2.5 flex items-center gap-2.5">
+              <div className="w-5 h-5 rounded-full bg-[#009A60] flex items-center justify-center text-white shrink-0 shadow-2xs">
+                <RefreshCw className="w-3 h-3 text-white" />
+              </div>
+              <p className="text-[11px] text-[#009A60] font-medium leading-snug">
+                Confirming settles locked coaching earnings & notifies the Club Pro in real-time.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                disabled={isProcessingAction}
+                onClick={() => setApprovingProPayout(null)}
+                className="h-10 px-5 text-xs font-bold text-slate-500 hover:text-slate-800 transition-colors bg-transparent border-none cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleApproveProPayout}
+                disabled={isProcessingAction || !getProPayoutEscrowOk(approvingProPayout)}
+                className="h-10 px-6 rounded-xl bg-[#009A60] hover:bg-[#008753] active:scale-[0.99] text-white text-xs font-bold flex items-center gap-2 shadow-xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isProcessingAction ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Processing...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Confirm & Mark Paid</span>
+                    <Check className="w-4 h-4 text-white stroke-[2.5]" />
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* PRO PAYOUT MODAL: REJECT */}
+      <ActionModal
+        isOpen={rejectingProPayout !== null}
+        onClose={() => !isProcessingAction && setRejectingProPayout(null)}
+        title="Reject Pro Payout Request"
+        subtitle="Payments · Pro Payouts"
+        iconType="danger"
+        heading="Reject this pro payout request?"
+        description={
+          rejectingProPayout ? (
+            <>
+              Rejecting this request will immediately unlock and return{" "}
+              <strong className="font-semibold text-[#0F172A]">{formatCurrency(rejectingProPayout.amount)}</strong>{" "}
+              back to the pro&apos;s available balance.
+            </>
+          ) : null
+        }
+        actionLabel={isProcessingAction ? "Rejecting..." : "Reject Payout"}
+        actionVariant="destructive"
+        actionDisabled={isProcessingAction || !proRejectionReason.trim()}
+        isActionLoading={isProcessingAction}
+        onAction={handleRejectProPayout}
+      >
+        <div className="space-y-1.5 text-left">
+          <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B]">
+            Reason for Rejection <span className="text-rose-500">*</span>
+          </label>
+          <textarea
+            placeholder="e.g. Account number does not match account holder name. Please re-enter correct details."
+            value={proRejectionReason}
+            onChange={(e) => setProRejectionReason(e.target.value)}
+            rows={3}
+            className="w-full rounded-xl border border-[#E8ECEA] bg-[#F5F7F6] p-3 text-[13px] font-normal text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-[3px] focus:ring-rose-500/20 resize-none transition-all"
+            required
+          />
+        </div>
+      </ActionModal>
+
+      {/* PRO PAYOUT DETAIL MODAL: AUDIT */}
+      <Modal
+        isOpen={selectedProPayout !== null}
+        onClose={() => setSelectedProPayout(null)}
+        title={
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center text-[#009A60] shrink-0 shadow-2xs">
+              <Receipt className="w-4 h-4 text-[#009A60]" />
+            </div>
+            <span className="text-lg font-bold text-gray-900 tracking-tight">Pro Payout Audit</span>
+          </div>
+        }
+        className="max-w-md rounded-[28px]"
+      >
+        {selectedProPayout && (
+          <div className="space-y-4 text-left font-sans">
+            <div className="flex items-center justify-between pt-0.5">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">REQUEST STATUS</span>
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold tracking-wide",
+                  selectedProPayout.status === "PAID" || selectedProPayout.status === "COMPLETED"
+                    ? "bg-[#EAF7EE] text-[#009A60] border border-[#C6F0DB]"
+                    : selectedProPayout.status === "PENDING" || selectedProPayout.status === "APPROVED"
+                      ? "bg-amber-50 text-amber-700 border border-amber-200"
+                      : "bg-red-50/80 text-red-600 border border-red-200"
+                )}
+              >
+                <span
+                  className={cn(
+                    "w-1.5 h-1.5 rounded-full",
+                    selectedProPayout.status === "PAID" || selectedProPayout.status === "COMPLETED"
+                      ? "bg-[#009A60]"
+                      : selectedProPayout.status === "PENDING" || selectedProPayout.status === "APPROVED"
+                        ? "bg-amber-500"
+                        : "bg-red-600"
+                  )}
+                />
+                {selectedProPayout.status === "PAID" || selectedProPayout.status === "COMPLETED" ? "PAID OUT" : selectedProPayout.status}
+              </span>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-[#e1efe5] p-5 space-y-3.5 shadow-2xs">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">CLUB PRO</span>
+                <span className="text-[13px] font-bold text-gray-900">
+                  {`${selectedProPayout.pro?.firstName || ""} ${selectedProPayout.pro?.lastName || ""}`.trim() || "Club Pro"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">AMOUNT</span>
+                <span className="text-2xl font-bold text-[#009A60] tracking-tight">
+                  {formatCurrency(selectedProPayout.amount).replace(/\.00$/, "")}
+                </span>
+              </div>
+              <div className="flex items-center justify-between pt-0.5">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">BANK</span>
+                <div className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-lg border border-gray-200 bg-white flex items-center justify-center p-0.5 overflow-hidden shrink-0">
+                    <BankLogo bankName={selectedProPayout.bankName} size="xs" className="w-full h-full border-none shadow-none ring-0 p-0" />
+                  </div>
+                  <span className="text-[13px] font-bold text-gray-900 capitalize">{selectedProPayout.bankName}</span>
+                </div>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">ACCOUNT NUMBER</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[13px] font-bold text-gray-900 font-mono tracking-wider">{selectedProPayout.accountNumber}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (typeof navigator !== "undefined" && navigator.clipboard) {
+                        navigator.clipboard.writeText(selectedProPayout.accountNumber);
+                        toast.success("Account number copied!");
+                      }
+                    }}
+                    className="p-1 hover:bg-slate-100 rounded text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+                    title="Copy account number"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">ACCOUNT NAME</span>
+                <span className="text-[13px] font-bold text-gray-900">{toTitleCase(selectedProPayout.accountName)}</span>
+              </div>
+
+              <div className="border-t border-dashed border-gray-200 my-1" />
+
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">REQUESTED ON</span>
+                <span className="text-[12px] font-medium text-gray-700">{formatDate(selectedProPayout.createdAt)}</span>
+              </div>
+              {selectedProPayout.reference && (
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">PAYOUT REFERENCE</span>
+                  <span className="text-[12px] font-bold text-[#009A60] font-mono tracking-wide">{selectedProPayout.reference}</span>
+                </div>
+              )}
+              {selectedProPayout.status === "REJECTED" && selectedProPayout.adminNotes && (
+                <div className="bg-[#FFF5F5] rounded-xl border border-red-200/80 p-3.5 mt-2 space-y-1">
+                  <div className="flex items-center gap-1.5 text-red-600">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    <span className="text-[12px] font-bold">Rejection Reason:</span>
+                  </div>
+                  <p className="text-[12px] text-red-600 font-normal leading-relaxed pl-5">
+                    {selectedProPayout.adminNotes}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {selectedProPayout.status === "REJECTED" ? (
+              <div className="flex items-center gap-3 pt-1 px-1">
+                <div className="w-8 h-8 rounded-full bg-red-50 border border-red-200 flex items-center justify-center text-red-600 shrink-0">
+                  <XCircle className="w-4 h-4 text-red-600" />
+                </div>
+                <div>
+                  <h5 className="text-[13px] font-bold text-gray-900 leading-tight">Request Rejected</h5>
+                  <p className="text-[11px] text-gray-400 font-normal mt-0.5">Funds were unlocked & returned to pro balance</p>
+                </div>
+              </div>
+            ) : selectedProPayout.status === "PENDING" || selectedProPayout.status === "APPROVED" ? (
+              <div className="flex items-center gap-3 pt-1 px-1">
+                <div className="w-8 h-8 rounded-full bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 shrink-0">
+                  <Clock className="w-4 h-4 text-amber-600" />
+                </div>
+                <div>
+                  <h5 className="text-[13px] font-bold text-gray-900 leading-tight">Pending Super Admin Review</h5>
+                  <p className="text-[11px] text-gray-400 font-normal mt-0.5">Awaiting payout approval and settlement</p>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-3 pt-1 px-1">
+                <div className="w-8 h-8 rounded-full bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center text-[#009A60] shrink-0">
+                  <Check className="w-4 h-4 text-[#009A60] stroke-[2.5]" />
+                </div>
+                <div>
+                  <h5 className="text-[13px] font-bold text-gray-900 leading-tight">Audit Completed</h5>
+                  <p className="text-[11px] text-gray-400 font-normal mt-0.5">Verified against coaching settlement logs</p>
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="h-10 px-4 rounded-xl bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5 text-gray-500" />
+                <span>Print Audit</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedProPayout(null)}
+                className="h-10 px-6 rounded-xl bg-white border border-gray-200 hover:bg-gray-50 text-gray-800 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+              >
+                Close
+              </button>
             </div>
           </div>
         )}

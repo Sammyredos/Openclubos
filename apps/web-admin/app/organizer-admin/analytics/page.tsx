@@ -139,8 +139,8 @@ export default function OrganizerAnalyticsPage() {
       {
         label: "Net club earnings",
         value: formatCurrency(k?.netClubEarnings ?? 0),
-        delta: `${100 - (k?.takeRatePct ?? 5)}% net`,
-        caption: `After ${k?.takeRatePct ?? 5}% platform fee`,
+        delta: `${100 - (k?.takeRatePct ?? 4)}% net`,
+        caption: `After ${k?.takeRatePct ?? 4}% platform fee`,
         icon: Wallet,
       },
       {

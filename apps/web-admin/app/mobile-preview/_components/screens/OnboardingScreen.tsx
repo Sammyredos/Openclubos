@@ -293,7 +293,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                 Score every round &amp; track your handicap
               </h2>
               <p className="text-[14px] leading-[1.52] text-[#5E6B63] mt-3">
-                Play solo rounds, host mini tournaments with friends, attest group scorecards, and watch your WHS index update automatically.
+                Play solo rounds, host group games with friends, attest group scorecards, and watch your WHS index update automatically.
               </p>
             </>
           )}

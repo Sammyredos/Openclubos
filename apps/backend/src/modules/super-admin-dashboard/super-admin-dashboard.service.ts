@@ -1531,7 +1531,7 @@ export class SuperAdminDashboardService {
       }
     }
     const subscriptionMrr = Math.round(subscriptionMrrRaw);
-    const platformCommission = Math.round(currentTotalRevenue * 0.1);
+    const platformCommission = Math.round(currentTotalRevenue * 0.04);
     const pendingPayoutsAmount = pendingWithdrawalsAgg._sum?.amount || 0;
     const pendingPayoutsCount = pendingWithdrawalsAgg._count?.id || 0;
     const pendingPayoutsClubsCount = pendingWithdrawalClubsRaw.length;
@@ -1556,7 +1556,7 @@ export class SuperAdminDashboardService {
             return d >= bStart.getTime() && d < bEnd.getTime();
           })
           .reduce((acc, r) => acc + Number(r.tournament?.entryFee || 0), 0);
-        const commission = Math.round(gmv * 0.1);
+        const commission = Math.round(gmv * 0.04);
         const mrrSlice = Math.round(subscriptionMrr / bucketCount);
         return {
           label: formatShortBucketDate(bEnd),
@@ -2339,7 +2339,7 @@ export class SuperAdminDashboardService {
     };
 
     // 1. Financials (strictly clubId's tournaments)
-    const takeRatePct = 5; // 5% platform fee
+    const takeRatePct = 4; // 4% platform fee
     let grossEntryRevenue = 0;
     let unpaidApprovedCount = 0;
     let unpaidValue = 0;

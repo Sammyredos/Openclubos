@@ -721,15 +721,15 @@ export class TournamentsService implements OnModuleInit {
         if (userHcp === null || Number.isNaN(userHcp)) {
           return {
             eligible: false,
-            buttonLabel: 'Pros & Cat. 1 Only',
-            reason: `This Pro Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveMax.toFixed(1)}) only. A verified Handicap Index is required.`,
+            buttonLabel: 'Pro-Am Tour',
+            reason: `This Pro-Am Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveMax.toFixed(1)}) only. A verified Handicap Index is required.`,
           };
         }
         if (userHcp > effectiveMax) {
           return {
             eligible: false,
-            buttonLabel: 'Pros & Cat. 1 Only',
-            reason: `This Pro Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveMax.toFixed(1)}) only. Your Handicap Index is ${userHcp.toFixed(1)}.`,
+            buttonLabel: 'Pro-Am Tour',
+            reason: `This Pro-Am Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveMax.toFixed(1)}) only. Your Handicap Index is ${userHcp.toFixed(1)}.`,
           };
         }
       }
@@ -3289,6 +3289,8 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
     rule: string,
     actor?: TournamentActor,
     teeStartTime?: string,
+    maxPlayersPerGroupOverride?: number,
+    teeIntervalMinutesOverride?: number,
   ) {
     await this.assertTournamentOwnershipById(tournamentId, actor);
     return this.withLock(`groupings:${tournamentId}:${day}`, async () => {
@@ -3354,8 +3356,16 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
         return this.getGroupings(tournamentId, day);
       }
 
-      const maxPlayersPerGroup = tournament?.maxPlayersPerGroup || 4;
-      const interval = tournament?.teeIntervalMinutes || 10;
+      const parsedMaxOverride = Number(maxPlayersPerGroupOverride);
+      const maxPlayersPerGroup =
+        Number.isFinite(parsedMaxOverride) && parsedMaxOverride >= 1 && parsedMaxOverride <= 5
+          ? Math.round(parsedMaxOverride)
+          : tournament?.maxPlayersPerGroup || 4;
+      const parsedIntervalOverride = Number(teeIntervalMinutesOverride);
+      const interval =
+        Number.isFinite(parsedIntervalOverride) && parsedIntervalOverride >= 1 && parsedIntervalOverride <= 60
+          ? Math.round(parsedIntervalOverride)
+          : tournament?.teeIntervalMinutes || 10;
       const startType = tournament?.startType || 'TEE_TIMES';
 
       let existingGroups: any[] = [];

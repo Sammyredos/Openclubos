@@ -562,12 +562,12 @@ export class RegistrationsService {
               : CATEGORY_1_MAX_HANDICAP;
           if (user.handicap === null || user.handicap === undefined) {
             throw new BadRequestException(
-              `This Pro Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)}) only. A verified Handicap Index is required.`,
+              `This Pro-Am Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)}) only. A verified Handicap Index is required.`,
             );
           }
           if (user.handicap > effectiveProTourMaxHcp) {
             throw new BadRequestException(
-              `This Pro Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)}) only. Your Handicap Index is ${user.handicap.toFixed(1)}.`,
+              `This Pro-Am Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)}) only. Your Handicap Index is ${user.handicap.toFixed(1)}.`,
             );
           }
         }
@@ -1581,12 +1581,12 @@ export class RegistrationsService {
             : CATEGORY_1_MAX_HANDICAP;
         if (effectivePublicHandicap === null || Number.isNaN(effectivePublicHandicap)) {
           throw new BadRequestException(
-            `This Pro Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)}) only. A verified Handicap Index is required.`,
+            `This Pro-Am Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)}) only. A verified Handicap Index is required.`,
           );
         }
         if (effectivePublicHandicap > effectiveProTourMaxHcp) {
           throw new BadRequestException(
-            `This Pro Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)}) only. Your Handicap Index is ${effectivePublicHandicap.toFixed(1)}.`,
+            `This Pro-Am Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)}) only. Your Handicap Index is ${effectivePublicHandicap.toFixed(1)}.`,
           );
         }
       }

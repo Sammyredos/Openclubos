@@ -283,6 +283,40 @@ export function LandingPageDirect() {
   // Interactive 4-step organizer workflow
   const [activeClubStep, setActiveClubStep] = useState(0);
 
+  // Live club subscription plan prices (editable from Super Admin → Subscriptions → Plans)
+  const [clubPlanPrices, setClubPlanPrices] = useState<{
+    starter: number;
+    championship: number;
+    enterprise: number;
+  }>({
+    starter: 15000,
+    championship: 45000,
+    enterprise: 120000,
+  });
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_BASE}/subscriptions/public-plans`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list) => {
+        if (!active || !Array.isArray(list) || list.length === 0) return;
+        const next = { starter: 15000, championship: 45000, enterprise: 120000 };
+        for (const p of list) {
+          const n = String(p?.name || "").toLowerCase();
+          const amt = Number(p?.amount);
+          if (!Number.isFinite(amt) || amt <= 0) continue;
+          if (n.includes("starter")) next.starter = amt;
+          else if (n.includes("championship")) next.championship = amt;
+          else if (n.includes("enterprise")) next.enterprise = amt;
+        }
+        setClubPlanPrices(next);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // Load real public tournaments
   useEffect(() => {
     let active = true;
@@ -421,7 +455,7 @@ export function LandingPageDirect() {
               Live leaderboards
             </a>
             <a href="#play-modes" className="hover:text-[#0F172A] transition-colors no-underline">
-              Club event vs mini tour
+              Club event vs group game
             </a>
             <a href="#coaching" className="hover:text-[#0F172A] transition-colors no-underline">
               Pro coaching
@@ -488,7 +522,7 @@ export function LandingPageDirect() {
               onClick={() => setMobileMenuOpen(false)}
               className="block text-[15px] font-semibold text-[#0F172A] py-1 no-underline"
             >
-              Club event vs mini tour
+              Club event vs group game
             </a>
             <a
               href="#coaching"
@@ -560,7 +594,7 @@ export function LandingPageDirect() {
 
             <h1 className="mt-6 text-[42px] sm:text-[52px] xl:text-[62px] font-extrabold leading-[1.03] tracking-[-0.025em] text-[#0F172A]">
               Run official tournaments.{" "}
-              <span className="text-[#009A60]">Host mini tours.</span>{" "}
+              <span className="text-[#009A60]">Host group games.</span>{" "}
               Follow every shot live.
             </h1>
 
@@ -711,7 +745,7 @@ export function LandingPageDirect() {
 
               <div className="mt-3 rounded-2xl bg-[#0F3D2E] text-white p-3.5">
                 <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-[#C9F26B]">
-                  MINI TOUR · WEEKEND
+                  GROUP GAME · WEEKEND
                 </p>
                 <p className="text-[13px] font-bold mt-1">Full 18 · Stableford</p>
                 <div className="mt-2.5 flex items-center justify-between text-[11px]">
@@ -1047,7 +1081,7 @@ export function LandingPageDirect() {
               TWO WAYS TO PLAY
             </p>
             <h2 className="mt-2 text-[32px] sm:text-[40px] font-extrabold tracking-[-0.02em] text-[#0F172A] leading-tight">
-              Official event or mini tour. Know which in five seconds.
+              Official event or group game. Know which in five seconds.
             </h2>
           </div>
 
@@ -1104,7 +1138,7 @@ export function LandingPageDirect() {
                   PLAYER HOSTED · ALWAYS FREE
                 </span>
                 <h3 className="mt-5 text-[26px] sm:text-[28px] font-extrabold tracking-tight text-[#0F172A]">
-                  Mini tour, Play Golf
+                  Group game, Play Golf
                 </h3>
                 <p className="mt-2 text-[15px] text-[#64748B] leading-relaxed">
                   A casual round with friends, set up in about 30 seconds.
@@ -1130,7 +1164,7 @@ export function LandingPageDirect() {
                   href="/mobile-preview?screen=play-golf"
                   className="px-5 py-3 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-[13.5px] font-bold transition-colors no-underline"
                 >
-                  Start a mini tour
+                  Start a group game
                 </Link>
                 <a
                   href="#leaderboards"
@@ -1150,7 +1184,7 @@ export function LandingPageDirect() {
                   <tr className="bg-[#FAFCFB] border-b border-[#E1EFE5] text-[11px] font-bold uppercase tracking-[0.14em] text-[#94A3B8]">
                     <th className="py-4 px-6">CAPABILITY</th>
                     <th className="py-4 px-6">OFFICIAL CLUB EVENT</th>
-                    <th className="py-4 px-6">MINI TOUR</th>
+                    <th className="py-4 px-6">GROUP GAME</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E1EFE5]/70 text-[14px]">
@@ -1354,7 +1388,7 @@ export function LandingPageDirect() {
                   </span>
                 </div>
                 <p className="mt-2 text-[14px] text-[#64748B] leading-relaxed">
-                  See friends in official events, mini tours and normal rounds as they play.
+                  See friends in official events, group games and normal rounds as they play.
                 </p>
 
                 <div className="mt-6 space-y-3">
@@ -1581,13 +1615,13 @@ export function LandingPageDirect() {
                   Free forever
                 </h3>
                 <p className="mt-3 text-[14.5px] text-[#64748B] leading-relaxed">
-                  Join tournaments, host mini tours, track your WHS handicap, score live and chat
+                  Join tournaments, host group games, track your WHS handicap, score live and chat
                   with friends.
                 </p>
 
                 <ul className="mt-6 space-y-3 text-[14px] font-medium text-[#334155]">
                   {[
-                    "Mini tours and live scoring",
+                    "Group games and live scoring",
                     "WHS handicap tracker",
                     "Friends on the course",
                   ].map((item) => (
@@ -1614,8 +1648,8 @@ export function LandingPageDirect() {
                   FOR CLUBS AND ORGANIZERS
                 </p>
                 <p className="mt-2 text-[15px] text-white/75 max-w-2xl">
-                  Choose the plan that fits your club, plus a transparent Paystack transaction fee on
-                  paid entries.
+                  Choose the plan that fits your club, plus a transparent 4% service fee on paid
+                  tournament entries.
                 </p>
 
                 {/* 3 Nested Plans */}
@@ -1624,7 +1658,13 @@ export function LandingPageDirect() {
                   <div className="rounded-2xl bg-white/5 border border-white/10 p-5 flex flex-col justify-between">
                     <div>
                       <h4 className="text-[16px] font-extrabold text-white">Starter Club</h4>
-                      <p className="mt-1 text-[12.5px] text-white/65">
+                      <div className="mt-2 flex items-baseline gap-1">
+                        <span className="text-[24px] font-extrabold text-white tabular-nums">
+                          ₦{clubPlanPrices.starter.toLocaleString()}
+                        </span>
+                        <span className="text-[12px] font-medium text-white/60">/month</span>
+                      </div>
+                      <p className="mt-1.5 text-[12.5px] text-white/65">
                         Single events and a public board
                       </p>
                       <ul className="mt-4 space-y-2 text-[13px] text-white/85">
@@ -1649,7 +1689,13 @@ export function LandingPageDirect() {
                       <h4 className="text-[16px] font-extrabold text-white mt-1">
                         Championship Club
                       </h4>
-                      <p className="mt-1 text-[12.5px] text-white/75">
+                      <div className="mt-2 flex items-baseline gap-1">
+                        <span className="text-[24px] font-extrabold text-[#C9F26B] tabular-nums">
+                          ₦{clubPlanPrices.championship.toLocaleString()}
+                        </span>
+                        <span className="text-[12px] font-medium text-white/70">/month</span>
+                      </div>
+                      <p className="mt-1.5 text-[12.5px] text-white/75">
                         Multi-day events, TV mode and payouts
                       </p>
                       <ul className="mt-4 space-y-2 text-[13px] text-white/95">
@@ -1673,7 +1719,13 @@ export function LandingPageDirect() {
                   <div className="rounded-2xl bg-white/5 border border-white/10 p-5 flex flex-col justify-between">
                     <div>
                       <h4 className="text-[16px] font-extrabold text-white">Tour Enterprise</h4>
-                      <p className="mt-1 text-[12.5px] text-white/65">
+                      <div className="mt-2 flex items-baseline gap-1">
+                        <span className="text-[24px] font-extrabold text-white tabular-nums">
+                          ₦{clubPlanPrices.enterprise.toLocaleString()}
+                        </span>
+                        <span className="text-[12px] font-medium text-white/60">/month</span>
+                      </div>
+                      <p className="mt-1.5 text-[12.5px] text-white/65">
                         Many clubs and a season calendar
                       </p>
                       <ul className="mt-4 space-y-2 text-[13px] text-white/85">
@@ -1760,7 +1812,7 @@ export function LandingPageDirect() {
                 </li>
                 <li>
                   <a href="#play-modes" className="hover:text-[#0F172A] no-underline">
-                    Club event vs mini tour
+                    Club event vs group game
                   </a>
                 </li>
                 <li>

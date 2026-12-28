@@ -689,7 +689,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     } catch (e: any) {
       if (!cached) {
         setView("mode-picker");
-        showToast?.(e?.message || "Could not open Mini Tournament", "error", "ERROR");
+        showToast?.(e?.message || "Could not open Group Game", "error", "ERROR");
       }
     } finally {
       setResumingSessionId(null);
@@ -708,14 +708,14 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
       }
       setCancelTargetMini(null);
       if (res.action === "cancelled") {
-        showToast?.("Mini Tournament cancelled and players notified.", "info", "CANCELLED");
+        showToast?.("Group Game cancelled and players notified.", "info", "CANCELLED");
       } else if (res.action === "withdrawn") {
-        showToast?.("You have withdrawn (WD) from the Mini Tournament.", "info", "WITHDRAWN");
+        showToast?.("You have withdrawn (WD) from the Group Game.", "info", "WITHDRAWN");
       } else {
         showToast?.("Your registration has been removed.", "info", "REMOVED");
       }
     } catch (e: any) {
-      showToast?.(e?.message || "Could not cancel Mini Tournament", "error", "ERROR");
+      showToast?.(e?.message || "Could not cancel Group Game", "error", "ERROR");
     } finally {
       setCancellingMini(false);
     }
@@ -839,7 +839,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
       } catch (e: any) {
         if (!cancelled) {
           setLookupResult(null);
-          setLookupError(e?.message || "No Mini Tournament found with that code.");
+          setLookupError(e?.message || "No Group Game found with that code.");
         }
       } finally {
         if (!cancelled) setLookingUp(false);
@@ -898,7 +898,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
   const handleCreateMiniTournament = async () => {
     if (!requireSignedIn()) return;
     if (!miniName.trim() || miniName.trim().length < 2) {
-      showToast?.("Enter a tournament name", "error", "MISSING NAME");
+      showToast?.("Enter a group game name", "error", "MISSING NAME");
       return;
     }
     if (!miniCourse) {
@@ -908,7 +908,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     let scheduledAtIso: string | null = null;
     if (miniScheduleMode === "later") {
       if (!miniScheduleDate) {
-        showToast?.("Choose a tournament date on the calendar", "error", "DATE REQUIRED");
+        showToast?.("Choose a group game date on the calendar", "error", "DATE REQUIRED");
         return;
       }
       if (!miniScheduleTime) {
@@ -964,14 +964,14 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
         setMiniScheduleDate("");
         setMiniScheduleTime("08:00");
         setView("lobby");
-        showToast?.(`Join code ${created.joinCode} ready to share!`, "success", "MINI TOURNAMENT");
+        showToast?.(`Join code ${created.joinCode} ready to share!`, "success", "GROUP GAME");
       }
     } catch (e: any) {
       if (e?.conflict?.code === "SCHEDULE_CONFLICT") {
         ctx?.setScheduleClash?.(e.conflict);
         return;
       }
-      showToast?.(e?.message || "Could not save Mini Tournament", "error", "ERROR");
+      showToast?.(e?.message || "Could not save Group Game", "error", "ERROR");
     } finally {
       setCreatingMini(false);
     }
@@ -1027,7 +1027,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
         ctx?.setScheduleClash?.(e.conflict);
         return;
       }
-      showToast?.(e?.message || "Could not join Mini Tournament", "error", "JOIN FAILED");
+      showToast?.(e?.message || "Could not join Group Game", "error", "JOIN FAILED");
     } finally {
       setJoiningMini(false);
     }
@@ -1087,7 +1087,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
       setHoleScoresMap(started.myEntry?.holeScores || {});
       setView("scorecard");
     } catch (e: any) {
-      showToast?.(e?.message || "Could not start tournament", "error", "ERROR");
+      showToast?.(e?.message || "Could not start group game", "error", "ERROR");
     } finally {
       setStartingRound(false);
     }
@@ -1238,7 +1238,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
         setActiveMini(finalMini);
         setView("mode-picker");
         switchScreen("hub");
-        showToast?.("Mini Tournament scores saved!", "success", "ROUND COMPLETE");
+        showToast?.("Group Game scores saved!", "success", "ROUND COMPLETE");
       } else if (scorecardMode === "casual" && activeCasualRound) {
         const done = await playGolfApi.completeCasualRound(activeCasualRound.id, token);
         setCachedCasualDetail(done);
@@ -1311,7 +1311,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 className="font-serif text-[19px] font-bold text-[#0f3d2e]"
                 style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
               >
-                Tour Lobby
+                Game Lobby
               </h1>
               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f]">
                 OPENING SESSION...
@@ -1476,7 +1476,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   className="font-serif text-[19px] font-bold text-[#0f3d2e] truncate"
                   style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                 >
-                  Mini Leaderboard
+                  Group Leaderboard
                 </h1>
                 <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#1f6b4f] truncate">
                   {activeMini.course.name} · {holesModeLabel(activeMini.holesMode)}
@@ -1505,7 +1505,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   </div>
                   <div className="min-w-0">
                     <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#c9f26b] block">
-                      {isFinished ? "MINI TOURNAMENT WINNER" : "CURRENT LEADER"}
+                      {isFinished ? "GROUP GAME WINNER" : "CURRENT LEADER"}
                     </span>
                     <h2
                       className="font-serif text-[20px] font-bold text-white truncate mt-0.5"
@@ -1888,7 +1888,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   if (typeof ctx?.openRichShare === "function") {
                     const leader = activeMini.standings[0];
                     ctx.openRichShare({
-                      eyebrow: "MINI TOURNAMENT RESULTS",
+                      eyebrow: "GROUP GAME RESULTS",
                       title: activeMini.name,
                       subtitle: activeMini.course.name,
                       heroLabel: leader ? `LEADER · ${leader.name.toUpperCase()}` : "FINAL STANDINGS",
@@ -1912,12 +1912,12 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   const res = await nativeShare({
                     title: `${activeMini.name} · Results`,
                     text: txt,
-                    dialogTitle: "Share Mini Tournament Results",
+                    dialogTitle: "Share Group Game Results",
                   });
                   if (res === "copied") {
-                    showToast?.("Mini Leaderboard copied to clipboard!", "success", "COPIED");
+                    showToast?.("Group Leaderboard copied to clipboard!", "success", "COPIED");
                   } else if (res === "shared") {
-                    showToast?.("Mini Leaderboard shared!", "success", "SHARED");
+                    showToast?.("Group Leaderboard shared!", "success", "SHARED");
                   }
                 }}
                 className="w-full h-12 rounded-full bg-[#c9f26b] hover:brightness-95 text-[#0f3d2e] font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer"
@@ -1956,7 +1956,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     const isLastHole = activeHoleIdx >= activeHoles.length - 1;
     const title =
       scorecardMode === "mini"
-        ? activeMini?.name || "Mini Tournament"
+        ? activeMini?.name || "Group Game"
         : activeCasualRound?.course?.name || "Casual Round";
     const subTitle =
       scorecardMode === "mini"
@@ -2335,7 +2335,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 className="font-serif text-[19px] font-bold text-[#0f3d2e]"
                 style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
               >
-                Join Tournament
+                Join Group Game
               </h1>
               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f]">
                 ENTER JOIN CODE
@@ -2357,7 +2357,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
               Enter your join code
             </h2>
             <p className="text-[13px] text-[#0f3d2e]/65 mt-1.5 max-w-[280px] mx-auto leading-relaxed">
-              Ask the host for their Mini Tournament code to join.
+              Ask the host for their Group Game code to join.
             </p>
           </div>
 
@@ -2459,11 +2459,11 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 ) : lookupResult?.isFull ? (
                   <>
                     <Lock className="w-4 h-4" />
-                    <span>Tournament Full ({lookupResult.maxPlayers}/{lookupResult.maxPlayers})</span>
+                    <span>Group Game Full ({lookupResult.maxPlayers}/{lookupResult.maxPlayers})</span>
                   </>
                 ) : (
                   <>
-                    <span>{joiningMini ? "Joining..." : "Join Mini Tournament"}</span>
+                    <span>{joiningMini ? "Joining..." : "Join Group Game"}</span>
                     {!joiningMini && <ArrowRight className="w-4 h-4 text-[#c9f26b]" />}
                   </>
                 )}
@@ -2545,7 +2545,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
             </button>
             <div className="text-center min-w-0 flex-1">
               <h1 className="text-[19px] font-bold text-[#0f3d2e] leading-tight">
-                Tour Lobby
+                Game Lobby
               </h1>
               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] truncate mt-0.5">
                 {activeMini.name}
@@ -2556,8 +2556,8 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 <button
                   type="button"
                   onClick={() => openEditMiniTournament(activeMini)}
-                  title="Edit Mini Tournament"
-                  aria-label="Edit Mini Tournament"
+                  title="Edit Group Game"
+                  aria-label="Edit Group Game"
                   className="w-9 h-9 rounded-full bg-[#fffdf7] hover:bg-[#c9f26b]/35 border border-[#0f3d2e]/15 grid place-items-center text-[#0f3d2e] cursor-pointer transition-colors"
                 >
                   <Pencil className="w-3.5 h-3.5" />
@@ -2768,7 +2768,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                         ? "Open Live Scorecard"
                         : needsMorePlayers
                           ? `Need 2+ Players to Start (${activeMini.participantsCount} joined)`
-                          : "Start Mini Tournament"}
+                          : "Start Group Game"}
                   </span>
                   {!needsMorePlayers && <ArrowRight className="w-4 h-4 text-[#c9f26b]" />}
                 </button>
@@ -2800,7 +2800,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
               <div className="px-5 pt-2 pb-3 border-b border-[#0f3d2e]/10 flex items-center justify-between">
                 <div>
                   <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f]">
-                    SHARE MINI TOURNAMENT
+                    SHARE GROUP GAME
                   </div>
                   <h3
                     className="font-serif text-[18px] font-bold text-[#0f3d2e] leading-tight mt-0.5"
@@ -2853,10 +2853,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                     <button
                       type="button"
                       onClick={() => {
-                        const inviteText = `Join my Openclub Golf Mini Tournament "${activeMini.name}" at ${activeMini.course.name}! Use join code: ${activeMini.joinCode}`;
+                        const inviteText = `Join my Openclub Golf Group Game "${activeMini.name}" at ${activeMini.course.name}! Use join code: ${activeMini.joinCode}`;
                         setShowShareInviteSheet(false);
                         ctx.openRichShare({
-                          eyebrow: "MINI TOURNAMENT INVITE",
+                          eyebrow: "GROUP GAME INVITE",
                           title: activeMini.name,
                           subtitle: `${activeMini.course.name} · ${holesModeLabel(activeMini.holesMode)}`,
                           heroLabel: "JOIN CODE",
@@ -2880,7 +2880,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   <button
                     type="button"
                     onClick={async () => {
-                      const inviteText = `Join my Openclub Golf Mini Tournament "${activeMini.name}" at ${activeMini.course.name}! Use join code: ${activeMini.joinCode}`;
+                      const inviteText = `Join my Openclub Golf Group Game "${activeMini.name}" at ${activeMini.course.name}! Use join code: ${activeMini.joinCode}`;
                       const ok = await copyTextReliably(inviteText);
                       showToast?.(
                         ok
@@ -2917,7 +2917,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   className="font-serif text-[19px] font-bold text-[#0f3d2e] mt-3"
                   style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                 >
-                  Start Mini Tournament?
+                  Start Group Game?
                 </h3>
                 <p className="text-[13px] text-[#0f3d2e]/70 leading-relaxed mt-1.5">
                   Launch <strong className="text-[#0f3d2e]">{activeMini.name}</strong> at{" "}
@@ -2926,7 +2926,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                     {activeMini.participantsCount}{" "}
                     {activeMini.participantsCount === 1 ? "player" : "players"}
                   </strong>{" "}
-                  joined? Tournament settings will lock once live scoring begins.
+                  joined? Group game settings will lock once live scoring begins.
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-2.5">
@@ -2944,7 +2944,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   onClick={() => void handleStartMiniRound(false)}
                   className="h-11 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[13px] font-semibold cursor-pointer disabled:opacity-60"
                 >
-                  {startingRound ? "Starting..." : "Start Tournament"}
+                  {startingRound ? "Starting..." : "Start Group Game"}
                 </button>
               </div>
             </div>
@@ -3086,10 +3086,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 className="font-serif text-[19px] font-bold text-[#0f3d2e]"
                 style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
               >
-                {isEditing ? "Edit Mini Tournament" : "Mini Tournament"}
+                {isEditing ? "Edit Group Game" : "Group Game"}
               </h1>
               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f]">
-                {isEditing ? "UPDATE EVENT DETAILS" : "CREATE PRIVATE EVENT"}
+                {isEditing ? "UPDATE EVENT DETAILS" : "CREATE GROUP GAME"}
               </p>
             </div>
             <div className="w-10" />
@@ -3111,7 +3111,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 className="font-serif text-[18px] font-bold leading-tight truncate"
                 style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
               >
-                {miniName.trim() || "Untitled Mini Tournament"}
+                {miniName.trim() || "Untitled Group Game"}
               </h2>
               <p className="text-[11.5px] text-white/75 truncate mt-0.5">
                 {miniCourse?.name || "Select a golf course"} · {holesModeLabel(miniHolesMode)}
@@ -3123,7 +3123,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
           <div className="rounded-[24px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 space-y-4">
             <div>
               <label className="block text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] mb-1.5">
-                TOURNAMENT NAME
+                GROUP GAME NAME
               </label>
               <input
                 type="text"
@@ -3275,7 +3275,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 })}
               </div>
               <p className="text-[11px] text-[#0f3d2e]/55 mt-1.5">
-                Minimum {minPlayersAllowed}, maximum 80 players per Mini Tournament.
+                Minimum {minPlayersAllowed}, maximum 80 players per Group Game.
               </p>
             </div>
 
@@ -3458,7 +3458,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                       </p>
                     ) : (
                       <p className="text-[11px] text-[#0f3d2e]/55 px-1">
-                        Select both a tournament date and tee-off time above.
+                        Select both a group game date and tee-off time above.
                       </p>
                     )}
                   </div>
@@ -3720,7 +3720,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
               </h1>
               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f]">
                 {coursePickerFor === "mini"
-                  ? "MINI TOURNAMENT VENUE"
+                  ? "GROUP GAME VENUE"
                   : "STEP 1 OF 2 · SELECT COURSE"}
               </p>
             </div>
@@ -4050,8 +4050,8 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                     <button
                       type="button"
                       onClick={() => setCancelTargetMini(mini)}
-                      title={mini.isHost ? "Cancel Mini Tournament" : "Remove my Registration"}
-                      aria-label={mini.isHost ? "Cancel Mini Tournament" : "Remove my Registration"}
+                      title={mini.isHost ? "Cancel Group Game" : "Remove my Registration"}
+                      aria-label={mini.isHost ? "Cancel Group Game" : "Remove my Registration"}
                       className="w-9 h-9 rounded-full bg-[#f5f1e6] hover:bg-rose-50 text-[#0f3d2e]/70 hover:text-rose-600 border border-[#0f3d2e]/12 flex items-center justify-center cursor-pointer transition-colors"
                     >
                       <X className="w-3.5 h-3.5" />
@@ -4075,12 +4075,12 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
               <span className="text-[12px] text-[#0f3d2e] truncate">
                 <strong className="font-bold">{upcomingOrUnstartedMinis.length}</strong>{" "}
                 {upcomingOrUnstartedMinis.length === 1
-                  ? "Upcoming Mini Tour"
-                  : "Upcoming Mini Tours"}
+                  ? "Upcoming Group Game"
+                  : "Upcoming Group Games"}
               </span>
             </div>
             <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#1f6b4f] underline underline-offset-2 shrink-0">
-              <span>View My Tours</span>
+              <span>View My Games</span>
               <ArrowRight className="w-3 h-3" />
             </span>
           </button>
@@ -4181,10 +4181,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   className="font-serif text-[28px] font-bold text-white leading-tight"
                   style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                 >
-                  Mini Tournament
+                  Group Game
                 </h2>
                 <p className="text-[13px] text-white/80 leading-relaxed mt-1.5">
-                  Create or schedule a private tournament for up to 80 friends with a live
+                  Create or schedule a private group game for up to 80 friends with a live
                   leaderboard and shareable join code — or join with a code.
                 </p>
               </div>
@@ -4206,7 +4206,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   }}
                   className="w-full h-12 rounded-full bg-[#c9f26b] hover:brightness-95 active:scale-[0.99] text-[#0f3d2e] font-bold text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-all shadow-md"
                 >
-                  <span>Start a Mini Tournament</span>
+                  <span>Start a Group Game</span>
                   <ArrowRight className="w-4 h-4 stroke-[2.5]" />
                 </button>
                 <button
@@ -4235,7 +4235,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 key={idx}
                 type="button"
                 onClick={() => scrollToModeCard(idx as 0 | 1)}
-                aria-label={idx === 0 ? "Normal Game" : "Mini Tournament"}
+                aria-label={idx === 0 ? "Normal Game" : "Group Game"}
                 className={`h-2 rounded-full transition-all cursor-pointer ${activeCardIdx === idx
                   ? "w-7 bg-[#0f3d2e]"
                   : "w-2 bg-[#0f3d2e]/25 hover:bg-[#0f3d2e]/45"
@@ -4331,15 +4331,15 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
               >
                 {cancelTargetMini.isHost
-                  ? "Cancel Mini Tournament?"
-                  : "Leave Mini Tournament?"}
+                  ? "Cancel Group Game?"
+                  : "Leave Group Game?"}
               </h3>
               <p className="text-[13px] text-[#0f3d2e]/70 leading-relaxed mt-1.5">
                 {cancelTargetMini.isHost ? (
                   <>
                     Cancelling{" "}
                     <strong className="text-[#0f3d2e]">{cancelTargetMini.name}</strong> (
-                    {cancelTargetMini.joinCode}) will close the tournament for all{" "}
+                    {cancelTargetMini.joinCode}) will close the group game for all{" "}
                     <strong className="text-[#0f3d2e]">
                       {cancelTargetMini.participantsCount || 1} joined player
                       {(cancelTargetMini.participantsCount || 1) === 1 ? "" : "s"}
@@ -4402,14 +4402,14 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 className="font-serif text-[19px] font-bold text-[#0f3d2e] mt-3"
                 style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
               >
-                Active Mini Tournament in Progress
+                Active Group Game in Progress
               </h3>
               <p className="text-[13px] text-[#0f3d2e]/70 leading-relaxed mt-1.5">
                 You are already{" "}
                 {blockedByActiveMini.isHost ? "hosting" : "playing in"}{" "}
                 <strong className="text-[#0f3d2e]">{blockedByActiveMini.name}</strong> (
                 <strong className="text-[#0f3d2e]">{blockedByActiveMini.joinCode}</strong>).
-                Only one active Mini Tournament is allowed at a time — finish, leave, or cancel
+                Only one active Group Game is allowed at a time — finish, leave, or cancel
                 it before starting or joining another.
               </p>
             </div>
@@ -4424,7 +4424,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 className="w-full h-11 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[13px] font-semibold cursor-pointer"
               >
                 {String(blockedByActiveMini.status || "").toUpperCase() === "IN_PROGRESS"
-                  ? "Resume Active Tournament"
+                  ? "Resume Active Group Game"
                   : "Open Active Lobby"}
               </button>
               <div className="grid grid-cols-2 gap-2">
@@ -4531,7 +4531,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 Host Limit Reached (2 / 2)
               </h3>
               <p className="text-[13px] text-[#0f3d2e]/70 leading-relaxed mt-1.5">
-                You can host up to <strong className="text-[#0f3d2e]">2 active or upcoming Mini Tournaments</strong> at a time. Complete or cancel one in{" "}
+                You can host up to <strong className="text-[#0f3d2e]">2 active or upcoming Group Games</strong> at a time. Complete or cancel one in{" "}
                 <strong className="text-[#0f3d2e]">My Rounds</strong> before creating a new one.
               </p>
             </div>
@@ -4544,7 +4544,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 }}
                 className="w-full h-11 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[13px] font-semibold cursor-pointer"
               >
-                View my Tours in Rounds
+                View Group Games in Rounds
               </button>
               <button
                 type="button"

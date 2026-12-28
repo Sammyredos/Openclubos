@@ -21,23 +21,47 @@ import {
 import { SubscriptionsService } from './subscriptions.service';
 
 @Controller('subscriptions')
-@UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(UserRole.SUPER_ADMIN)
 @SkipClubGuard()
 export class SubscriptionsController {
   constructor(private readonly subscriptionsService: SubscriptionsService) {}
 
+  @Get('public-plans')
+  async getPublicPlans() {
+    const all = await this.subscriptionsService.findAll();
+    return all
+      .filter(
+        (p) =>
+          p.isActive &&
+          String(p.targetAudience || 'ORGANIZER').toUpperCase() === 'ORGANIZER',
+      )
+      .map((p) => ({
+        id: p.id,
+        name: p.name,
+        description: p.description,
+        amount: p.amount,
+        currency: p.currency,
+        billingCycle: p.billingCycle,
+        features: p.features,
+      }));
+  }
+
   @Get('plans')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
   async getPlans() {
     return this.subscriptionsService.findAll();
   }
 
   @Post('plans')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
   async createPlan(@Body() data: CreateSubscriptionPlanDto) {
     return this.subscriptionsService.create(data);
   }
 
   @Put('plans/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
   async updatePlan(
     @Param('id') id: string,
     @Body() data: UpdateSubscriptionPlanDto,
@@ -46,11 +70,15 @@ export class SubscriptionsController {
   }
 
   @Delete('plans/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
   async deletePlan(@Param('id') id: string) {
     return this.subscriptionsService.remove(id);
   }
 
   @Get('admin')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
   async getAdminStats(@Query('type') type?: string) {
     return this.subscriptionsService.getAdminStats(type);
   }

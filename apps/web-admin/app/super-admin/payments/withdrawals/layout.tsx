@@ -1,7 +1,7 @@
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Payouts",
+  title: "Organizer Payouts",
   description: "Review, approve, and process organizer withdrawal and purse payout requests.",
 };
 

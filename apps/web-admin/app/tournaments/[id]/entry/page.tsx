@@ -906,7 +906,7 @@ export default function ExternalTournamentEntryPage() {
                             </>
                           ) : (
                             <>
-                              <strong className="font-semibold">Pro Tour Eligibility:</strong>{" "}
+                              <strong className="font-semibold">Pro-Am Tour Eligibility:</strong>{" "}
                               Open to Verified Professionals and Category 1 Amateurs (HCP ≤ 5.0).
                             </>
                           )}

@@ -725,7 +725,7 @@ export function ChatScreen({ ctx }: { ctx: any }) {
                       <button
                         type="button"
                         onClick={() => {
-                          handleSendPreset("🏆 Want to join a Mini Tournament on Play Golf? Let's tee off!");
+                          handleSendPreset("🏆 Want to join a Group Game on Play Golf? Let's tee off!");
                           setShowChatAttachSheet(false);
                         }}
                         className="flex flex-col items-center gap-1.5 cursor-pointer active:scale-95 transition-transform"

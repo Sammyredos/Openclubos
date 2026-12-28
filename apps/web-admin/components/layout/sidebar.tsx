@@ -131,7 +131,8 @@ const SUPER_ADMIN_SECTIONS: SidebarSection[] = [
         icon: CreditCard,
         subItems: [
           { name: "All Transactions", href: "/super-admin/payments/transactions" },
-          { name: "Payouts", href: "/super-admin/payments/withdrawals" },
+          { name: "Organizer Payouts", href: "/super-admin/payments/withdrawals" },
+          { name: "Pro Payouts", href: "/super-admin/payments/pro-payouts" },
         ],
       },
       {

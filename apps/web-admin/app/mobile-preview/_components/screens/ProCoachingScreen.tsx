@@ -1412,7 +1412,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
 
   const isOnsiteService = selectedService?.paymentMode === "ONSITE";
   const lessonFee = Number(selectedService?.price ?? 0);
-  const platformFee = Math.max(0, Math.round(Number((proProfile?.platformConfig as any)?.flatBookingFee ?? 0)));
+  const platformFee = Math.max(0, Math.round(Number((proProfile?.platformConfig as any)?.flatBookingFee ?? 500)));
   const totalDue = isOnsiteService ? platformFee : lessonFee + platformFee;
 
   // ── SCREEN 6: LESSON CONFIRMED RECEIPT ──
@@ -3954,9 +3954,9 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
           year: "numeric",
         })
       : null;
-    const monthlyAmt = Number(proDashboard?.pricing?.monthlyPlanPrice ?? 1000);
-    const midYearlyAmt = Number(proDashboard?.pricing?.midYearlyPlanPrice ?? 5500);
-    const yearlyAmt = Number(proDashboard?.pricing?.yearlyPlanPrice ?? 10000);
+    const monthlyAmt = Number(proDashboard?.pricing?.monthlyPlanPrice ?? 10000);
+    const midYearlyAmt = Number(proDashboard?.pricing?.midYearlyPlanPrice ?? 55000);
+    const yearlyAmt = Number(proDashboard?.pricing?.yearlyPlanPrice ?? 100000);
     const midYearlySavingsPct =
       monthlyAmt > 0
         ? Math.max(0, Math.round((1 - midYearlyAmt / (monthlyAmt * 6)) * 100))

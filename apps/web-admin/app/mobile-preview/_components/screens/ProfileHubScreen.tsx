@@ -638,11 +638,11 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
                 badgeCount: pendingFriendCount,
                 onClick: () => navigateScreenClean("my-friends"),
               }),
-            matchesQuery("My Rounds & Bookings", "tournaments", "mini-tours", "lessons", "schedule", "social", "activity") &&
+            matchesQuery("My Rounds & Bookings", "tournaments", "group games", "mini-tours", "lessons", "schedule", "social", "activity") &&
               renderSettingRow({
                 icon: <CalendarDaysIcon className="w-[18px] h-[18px]" />,
                 title: "My Rounds & Bookings",
-                subtitle: "Tournaments, mini-tours & pro lessons",
+                subtitle: "Tournaments, group games & pro lessons",
                 onClick: () => navigateScreenClean("my-rounds"),
               }),
             matchesQuery("Saved Tournaments", "bookmarks", "saved events", "social", "activity") &&

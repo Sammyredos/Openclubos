@@ -117,9 +117,10 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
 
   // Pro Pricing & Plans config modal (Super Admin)
   const [showSettingsModal, setShowSettingsModal] = useState(false);
-  const [monthlyPlanPrice, setMonthlyPlanPrice] = useState("1000");
-  const [yearlyPlanPrice, setYearlyPlanPrice] = useState("10000");
-  const [flatBookingFee, setFlatBookingFee] = useState("0");
+  const [monthlyPlanPrice, setMonthlyPlanPrice] = useState("10000");
+  const [midYearlyPlanPrice, setMidYearlyPlanPrice] = useState("55000");
+  const [yearlyPlanPrice, setYearlyPlanPrice] = useState("100000");
+  const [flatBookingFee, setFlatBookingFee] = useState("500");
   const [savingConfig, setSavingConfig] = useState(false);
   const [featuringProId, setFeaturingProId] = useState<string | null>(null);
 
@@ -155,9 +156,10 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
         setApplicationsData(appsRes);
       }
       if (overviewRes?.config) {
-        setMonthlyPlanPrice(String(overviewRes.config.monthlyPlanPrice ?? 1000));
-        setYearlyPlanPrice(String(overviewRes.config.yearlyPlanPrice ?? 10000));
-        setFlatBookingFee(String(overviewRes.config.flatBookingFee ?? 0));
+        setMonthlyPlanPrice(String(overviewRes.config.monthlyPlanPrice ?? 10000));
+        setMidYearlyPlanPrice(String(overviewRes.config.midYearlyPlanPrice ?? 55000));
+        setYearlyPlanPrice(String(overviewRes.config.yearlyPlanPrice ?? 100000));
+        setFlatBookingFee(String(overviewRes.config.flatBookingFee ?? 500));
       }
     } catch (e: any) {
       toast.error(e?.message || "Failed to load Pro Coaching data");
@@ -463,6 +465,7 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
       await coachingApi.updatePlatformConfig({
         platformFeePercent: 0,
         monthlyPlanPrice: Number(monthlyPlanPrice),
+        midYearlyPlanPrice: Number(midYearlyPlanPrice),
         yearlyPlanPrice: Number(yearlyPlanPrice),
         flatBookingFee: Number(flatBookingFee),
       });
@@ -1993,34 +1996,48 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
               </button>
             </div>
             <div className="p-6 space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                 <div>
-                  <label className="block text-[12px] font-medium uppercase tracking-[0.12em] text-[#64748B] mb-1.5">
+                  <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#64748B] mb-1.5">
                     Monthly Plan (₦)
                   </label>
                   <Input
                     type="number"
                     min={0}
-                    step="100"
+                    step="500"
                     value={monthlyPlanPrice}
                     onChange={(e) => setMonthlyPlanPrice(e.target.value)}
                     className="h-11 rounded-xl border-[#E1EFE5]"
                   />
-                  <p className="text-[11px] text-[#94A3B8] mt-1">Default ₦1,000 / 30 days</p>
+                  <p className="text-[11px] text-[#94A3B8] mt-1">Default ₦10,000 / 30d</p>
                 </div>
                 <div>
-                  <label className="block text-[12px] font-medium uppercase tracking-[0.12em] text-[#64748B] mb-1.5">
+                  <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#64748B] mb-1.5">
+                    6-Month Plan (₦)
+                  </label>
+                  <Input
+                    type="number"
+                    min={0}
+                    step="1000"
+                    value={midYearlyPlanPrice}
+                    onChange={(e) => setMidYearlyPlanPrice(e.target.value)}
+                    className="h-11 rounded-xl border-[#E1EFE5]"
+                  />
+                  <p className="text-[11px] text-[#94A3B8] mt-1">Default ₦55,000 / 180d</p>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#64748B] mb-1.5">
                     Yearly Plan (₦)
                   </label>
                   <Input
                     type="number"
                     min={0}
-                    step="500"
+                    step="1000"
                     value={yearlyPlanPrice}
                     onChange={(e) => setYearlyPlanPrice(e.target.value)}
                     className="h-11 rounded-xl border-[#E1EFE5]"
                   />
-                  <p className="text-[11px] text-[#94A3B8] mt-1">Default ₦10,000 / 365 days</p>
+                  <p className="text-[11px] text-[#94A3B8] mt-1">Default ₦100,000 / 365d</p>
                 </div>
               </div>
               <div>

@@ -293,7 +293,7 @@ export class PlayGolfService {
       this.notifications
         .createNotification({
           userId: p.userId,
-          title: 'Mini Tournament Auto-Withdrawn',
+          title: 'Group Game Auto-Withdrawn',
           body: `Your ongoing round in "${p.miniTournament.name}" (${p.miniTournament.joinCode}) was automatically withdrawn after 2 hours of inactivity.`,
           type: 'INFO',
         })
@@ -355,7 +355,7 @@ export class PlayGolfService {
         this.notifications
           .createNotification({
             userId: participant.userId,
-            title: 'Mini Tournament Expired',
+            title: 'Group Game Expired',
             body: `"${mt.name}" (${mt.joinCode}) passed its tee-off window by 4 hours without starting and was automatically closed.`,
             type: 'INFO',
           })
@@ -958,7 +958,7 @@ export class PlayGolfService {
     if (!raw || !String(raw).trim()) return null;
     const d = new Date(raw);
     if (isNaN(d.getTime())) {
-      throw new BadRequestException('Please provide a valid date and time for your scheduled Mini Tournament.');
+      throw new BadRequestException('Please provide a valid date and time for your scheduled Group Game.');
     }
     return d;
   }
@@ -976,7 +976,7 @@ export class PlayGolfService {
   ) {
     const name = dto.name?.trim();
     if (!name || name.length < 2) {
-      throw new BadRequestException('Please enter a name for your Mini Tournament.');
+      throw new BadRequestException('Please enter a name for your Group Game.');
     }
 
     // Enforce max 2 hosted active/upcoming Mini Tournaments per user (WAITING + IN_PROGRESS combined)
@@ -988,13 +988,13 @@ export class PlayGolfService {
     });
     if (hostedActiveCount >= 2) {
       throw new ConflictException(
-        'You can host at most 2 active or upcoming Mini Tournaments at a time. Complete or cancel one from My Rounds before creating another.',
+        'You can host at most 2 active or upcoming Group Games at a time. Complete or cancel one from My Rounds before creating another.',
       );
     }
 
     const maxPlayers = Math.round(Number(dto.maxPlayers ?? 8));
     if (!Number.isFinite(maxPlayers) || maxPlayers < 2 || maxPlayers > 80) {
-      throw new BadRequestException('Mini Tournaments must have between 2 and 80 players.');
+      throw new BadRequestException('Group Games must have between 2 and 80 players.');
     }
     const holesMode =
       dto.holesMode && Object.values(PlayGolfHolesMode).includes(dto.holesMode)
@@ -1071,13 +1071,13 @@ export class PlayGolfService {
         },
       },
     });
-    if (!mt) throw new NotFoundException('Mini Tournament not found.');
+    if (!mt) throw new NotFoundException('Group Game not found.');
     if (mt.hostId !== hostId) {
-      throw new ForbiddenException('Only the host can edit this Mini Tournament.');
+      throw new ForbiddenException('Only the host can edit this Group Game.');
     }
     if (mt.status !== MiniTournamentStatus.WAITING) {
       throw new BadRequestException(
-        'Mini Tournament settings are locked once scoring has started.',
+        'Group Game settings are locked once scoring has started.',
       );
     }
 
@@ -1087,7 +1087,7 @@ export class PlayGolfService {
     if (dto.name !== undefined) {
       const trimmed = dto.name.trim();
       if (trimmed.length < 2) {
-        throw new BadRequestException('Please enter a valid Mini Tournament name.');
+        throw new BadRequestException('Please enter a valid Group Game name.');
       }
       updateData.name = trimmed;
     }
@@ -1095,7 +1095,7 @@ export class PlayGolfService {
     if (dto.maxPlayers !== undefined) {
       const maxPlayers = Math.round(Number(dto.maxPlayers));
       if (!Number.isFinite(maxPlayers) || maxPlayers < 2 || maxPlayers > 80) {
-        throw new BadRequestException('Mini Tournaments must have between 2 and 80 players.');
+        throw new BadRequestException('Group Games must have between 2 and 80 players.');
       }
       if (maxPlayers < activeCount) {
         throw new BadRequestException(
@@ -1141,7 +1141,7 @@ export class PlayGolfService {
       this.notifications
         .createNotification({
           userId: uid,
-          title: 'Mini Tournament Updated',
+          title: 'Group Game Updated',
           body: `The host updated "${updated.name}" (${updated.joinCode}). Check the lobby for the latest details.`,
           type: 'INFO',
         })
@@ -1164,7 +1164,7 @@ export class PlayGolfService {
       },
     });
     if (!mt) {
-      throw new NotFoundException(`No Mini Tournament found with code ${joinCode}.`);
+      throw new NotFoundException(`No Group Game found with code ${joinCode}.`);
     }
     const courseInfo = await this.getCourseWithLogoAndHoles(mt.courseId, mt.holesMode);
     const participantsCount = mt._count.participants;
@@ -1254,10 +1254,10 @@ export class PlayGolfService {
       },
     });
     if (!mt) {
-      throw new NotFoundException(`No Mini Tournament found with code ${joinCode}.`);
+      throw new NotFoundException(`No Group Game found with code ${joinCode}.`);
     }
     if (mt.status === MiniTournamentStatus.COMPLETED || mt.status === MiniTournamentStatus.CANCELLED) {
-      throw new BadRequestException('This Mini Tournament has already ended.');
+      throw new BadRequestException('This Group Game has already ended.');
     }
 
     const alreadyJoined = mt.participants.some((p) => p.userId === userId);
@@ -1290,7 +1290,7 @@ export class PlayGolfService {
 
       if (mt.participants.length >= mt.maxPlayers || mt.participants.length >= 80) {
         throw new ConflictException(
-          `This Mini Tournament is full (${mt.participants.length}/${mt.maxPlayers} players).`,
+          `This Group Game is full (${mt.participants.length}/${mt.maxPlayers} players).`,
         );
       }
       const user = await this.prisma.user.findUnique({
@@ -1313,7 +1313,7 @@ export class PlayGolfService {
             `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || 'A player';
           await this.notifications.createNotification({
             userId: mt.hostId,
-            title: 'Player Joined Mini Tournament',
+            title: 'Player Joined Group Game',
             body: `${joinerName} joined "${mt.name}" (${mt.joinCode}).`,
             type: 'SYSTEM',
             data: {
@@ -1372,7 +1372,7 @@ export class PlayGolfService {
         },
       },
     });
-    if (!mt) throw new NotFoundException('Mini Tournament not found.');
+    if (!mt) throw new NotFoundException('Group Game not found.');
 
     const courseInfo = mt.course
       ? this.formatCourseInfo(mt.course, mt.holesMode)
@@ -1579,14 +1579,14 @@ export class PlayGolfService {
         },
       },
     });
-    if (!mt) throw new NotFoundException('Mini Tournament not found.');
+    if (!mt) throw new NotFoundException('Group Game not found.');
     if (mt.hostId !== hostId) {
-      throw new ForbiddenException('Only the host can start this Mini Tournament.');
+      throw new ForbiddenException('Only the host can start this Group Game.');
     }
     if (mt.status === MiniTournamentStatus.WAITING) {
       if ((mt._count?.participants ?? 0) < 2) {
         throw new BadRequestException(
-          'At least 2 players must join before starting a Mini Tournament.',
+          'At least 2 players must join before starting a Group Game.',
         );
       }
       const [otherOngoingMini, ongoingRound] = await Promise.all([
@@ -1676,7 +1676,7 @@ export class PlayGolfService {
       include: { miniTournament: { select: { id: true, status: true, hostId: true } } },
     });
     if (!participant) {
-      throw new ForbiddenException('You are not a participant in this Mini Tournament.');
+      throw new ForbiddenException('You are not a participant in this Group Game.');
     }
     const holeNumber = Number(dto.holeNumber);
     const strokes = Math.max(1, Math.min(20, Math.round(Number(dto.strokes))));
@@ -1776,9 +1776,9 @@ export class PlayGolfService {
 
   async completeMiniTournament(hostId: string, id: string) {
     const mt = await this.prisma.miniTournament.findUnique({ where: { id } });
-    if (!mt) throw new NotFoundException('Mini Tournament not found.');
+    if (!mt) throw new NotFoundException('Group Game not found.');
     if (mt.hostId !== hostId) {
-      throw new ForbiddenException('Only the host can finish this Mini Tournament.');
+      throw new ForbiddenException('Only the host can finish this Group Game.');
     }
     await this.prisma.miniTournament.update({
       where: { id },
@@ -1828,9 +1828,9 @@ export class PlayGolfService {
         },
       },
     });
-    if (!mt) throw new NotFoundException('Mini Tournament not found.');
+    if (!mt) throw new NotFoundException('Group Game not found.');
     if (mt.status === MiniTournamentStatus.COMPLETED) {
-      throw new BadRequestException('This Mini Tournament is already completed.');
+      throw new BadRequestException('This Group Game is already completed.');
     }
 
     // 1. Host cancels the entire Mini Tournament
@@ -1844,7 +1844,7 @@ export class PlayGolfService {
         this.notifications
           .createNotification({
             userId: p.userId,
-            title: 'Mini Tournament Cancelled',
+            title: 'Group Game Cancelled',
             body: `"${mt.name}" (${mt.joinCode}) was cancelled by the host.`,
             type: 'WARNING',
           })
@@ -1861,7 +1861,7 @@ export class PlayGolfService {
     const requiredHoles = mt.holesMode === PlayGolfHolesMode.FULL_18 ? 18 : 9;
     if (myParticipant.holesCompleted >= requiredHoles) {
       throw new BadRequestException(
-        'Your round is already completed and saved in this Mini Tournament.',
+        'Your round is already completed and saved in this Group Game.',
       );
     }
     const playerName =
@@ -1876,7 +1876,7 @@ export class PlayGolfService {
         try {
           await this.notifications.createNotification({
             userId: mt.hostId,
-            title: 'Player Left Mini Tournament',
+            title: 'Player Left Group Game',
             body: `${playerName} left "${mt.name}" (${mt.joinCode}). Their spot is now open.`,
             type: 'SYSTEM',
             data: {
@@ -1943,16 +1943,16 @@ export class PlayGolfService {
       where: { id: miniId },
       select: { id: true, name: true, hostId: true, status: true },
     });
-    if (!mt) throw new NotFoundException('Mini Tournament not found.');
+    if (!mt) throw new NotFoundException('Group Game not found.');
     if (mt.hostId !== hostUserId) {
-      throw new ForbiddenException('Only the Mini Tournament host can officiate players.');
+      throw new ForbiddenException('Only the Group Game host can officiate players.');
     }
 
     const participant = await this.prisma.miniTournamentParticipant.findUnique({
       where: { miniTournamentId_userId: { miniTournamentId: miniId, userId: participantUserId } },
     });
     if (!participant) {
-      throw new NotFoundException('Player is not a participant in this Mini Tournament.');
+      throw new NotFoundException('Player is not a participant in this Group Game.');
     }
 
     const cleanReason = body.reason ? String(body.reason).trim().slice(0, 180) : null;
@@ -1989,11 +1989,11 @@ export class PlayGolfService {
           disqualifiedReason: cleanReason || 'Disqualified by host',
         } as any,
       });
-      notifyTitle = 'Disqualified from Mini Tournament';
+      notifyTitle = 'Disqualified from Group Game';
       notifyMsg = `You have been disqualified from ${mt.name}${cleanReason ? `: ${cleanReason}` : '.'}`;
     } else if (body.action === 'FORFEIT') {
       if (participant.isHost) {
-        throw new BadRequestException('The host cannot forfeit themselves here. Cancel the tournament instead.');
+        throw new BadRequestException('The host cannot forfeit themselves here. Cancel the group game instead.');
       }
       await this.prisma.miniTournamentParticipant.update({
         where: { id: participant.id },
@@ -2013,7 +2013,7 @@ export class PlayGolfService {
           withdrawnAt: null,
         } as any,
       });
-      notifyTitle = 'Reinstated to Mini Tournament';
+      notifyTitle = 'Reinstated to Group Game';
       notifyMsg = `The host has reinstated you into ${mt.name}.`;
     } else {
       throw new BadRequestException('Unsupported officiating action.');
@@ -2195,7 +2195,7 @@ export class PlayGolfService {
       courseName: (casual ? casual.course?.name : miniEntry!.miniTournament.course?.name) || courseSpec.name,
       tournamentLabel: casual
         ? `Normal Round · ${casual.course?.name || courseSpec.name}`
-        : `Mini Tournament · ${miniEntry!.miniTournament.name}`,
+        : `Group Game · ${miniEntry!.miniTournament.name}`,
       mode: casual ? ('casual' as const) : ('mini' as const),
       holesMode,
       holesCompleted: sc.playedCount,
@@ -2404,7 +2404,7 @@ export class PlayGolfService {
         score: scoreLabel,
         toPar: sc.toPar,
         courseName: entry.miniTournament.course?.name || entry.miniTournament.name,
-        tournamentLabel: `Mini Tournament · ${entry.miniTournament.name}`,
+        tournamentLabel: `Group Game · ${entry.miniTournament.name}`,
         mode: 'mini' as const,
         holesMode: entry.miniTournament.holesMode,
         holesCompleted: holesCount,

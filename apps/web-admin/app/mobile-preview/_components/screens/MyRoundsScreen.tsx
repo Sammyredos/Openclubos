@@ -161,9 +161,9 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
           month: parts.month,
           day: parts.day,
           sortTime: dt ? new Date(dt).getTime() : 0,
-          title: m.name || "Mini Tournament",
+          title: m.name || "Group Game",
           subtitle: `${m.course?.name || "Golf Course"} · ${fmtLabel}`,
-          badge: "MINI TOURNAMENT",
+          badge: "GROUP GAME",
           gross: m.myTotalStrokes > 0 ? m.myTotalStrokes : "—",
           scoreLabel: "GROSS",
         };
@@ -241,10 +241,10 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
         );
         showToast?.(
           res.action === "cancelled"
-            ? "Mini Tournament cancelled and players notified."
+            ? "Group Game cancelled and players notified."
             : res.action === "withdrawn"
-              ? "You withdrew (WD) from the Mini Tournament."
-              : "You left the Mini Tournament.",
+              ? "You withdrew (WD) from the Group Game."
+              : "You left the Group Game.",
           "info",
           res.action === "cancelled" ? "CANCELLED" : "UPDATED",
         );
@@ -1139,7 +1139,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
               {upcomingMiniTournaments.length > 0 && (
                 <section className="px-4 mt-5 space-y-2.5">
                   <span className="text-[10.5px] font-bold tracking-[0.16em] text-[#1f6b4f] uppercase block px-1">
-                    MINI TOURNAMENTS ({upcomingMiniTournaments.length})
+                    GROUP GAMES ({upcomingMiniTournaments.length})
                   </span>
                   {upcomingMiniTournaments.map((mini: any) => {
                     const st = String(mini?.status || "").toUpperCase();
@@ -1165,7 +1165,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                             )}
                           </div>
                           <h3 className="text-[14.5px] font-bold text-[#0f3d2e] truncate mt-1 leading-snug">
-                            {mini.name || "Mini Tournament"}
+                            {mini.name || "Group Game"}
                           </h3>
                           <p className="text-[11.5px] text-[#0f3d2e]/60 truncate mt-0.5">
                             {mini.course?.name || "Golf Course"} · {isLive ? `${scored}/${totalHoles} holes` : "Waiting"} · {playerCount}/{mini.maxPlayers || 80}
@@ -1392,7 +1392,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                     },
                     {
                       id: "mini" as const,
-                      label: `Mini Tours (${completedPlayGolfItems.filter((i: any) => i.kind === "mini").length})`,
+                      label: `Group Games (${completedPlayGolfItems.filter((i: any) => i.kind === "mini").length})`,
                     },
                     {
                       id: "normal" as const,
@@ -1444,7 +1444,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                       No completed rounds yet
                     </h2>
                     <p className="text-[13.5px] text-[#0f3d2e]/65 mt-2 max-w-[260px] mx-auto leading-relaxed">
-                      Once you finish a tournament, normal game, or mini tournament, your scorecards will appear here.
+                      Once you finish a tournament, normal game, or group game, your scorecards will appear here.
                     </p>
                   </div>
                 );
@@ -1455,7 +1455,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                   {completedMinis.length > 0 && (
                     <div className="space-y-2.5">
                       <span className="text-[10.5px] font-bold tracking-[0.16em] text-[#1f6b4f] uppercase block px-1">
-                        MINI TOURS ({completedMinis.length})
+                        GROUP GAMES ({completedMinis.length})
                       </span>
                       {completedMinis.map((item: any) => (
                         <button
@@ -1475,7 +1475,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                             </div>
                             <div className="min-w-0 flex-1">
                               <span className="inline-block px-2 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[9px] font-extrabold uppercase tracking-wider mb-1">
-                                MINI TOUR
+                                GROUP GAME
                               </span>
                               <h3 className="text-[14.5px] font-bold text-[#0f3d2e] truncate leading-snug">
                                 {item.title}
@@ -1609,7 +1609,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
             <div className="px-5 pt-2 pb-3.5 border-b border-[#0f3d2e]/10 flex items-center justify-between gap-2 shrink-0">
               <div className="min-w-0">
                 <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#0f3d2e]/60">
-                  {selectedPlayGolfDetail.kind === "mini" ? "MINI TOURNAMENT RESULTS" : "NORMAL ROUND SCORECARD"}
+                  {selectedPlayGolfDetail.kind === "mini" ? "GROUP GAME RESULTS" : "NORMAL ROUND SCORECARD"}
                 </span>
                 <h3
                   className="font-serif text-[18px] font-bold text-[#0f3d2e] truncate mt-0.5"
@@ -1827,8 +1827,8 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                 {cancelPlayGolfTarget.kind === "casual"
                   ? "End In-Progress Round?"
                   : cancelPlayGolfTarget.item.isHost
-                    ? "Cancel Mini Tournament?"
-                    : "Leave Mini Tournament?"}
+                    ? "Cancel Group Game?"
+                    : "Leave Group Game?"}
               </h3>
               <p className="text-[13px] text-[#0f3d2e]/70 leading-relaxed mt-1.5">
                 {cancelPlayGolfTarget.kind === "casual" ? (
@@ -1886,7 +1886,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
         <MiniPlayerScorecardModal
           player={selectedMiniPlayerScorecard}
           holes={selectedPlayGolfDetail.data.course?.holes || []}
-          tournamentName={selectedPlayGolfDetail.data.name || "Mini Tournament"}
+          tournamentName={selectedPlayGolfDetail.data.name || "Group Game"}
           courseName={selectedPlayGolfDetail.data.course?.name || "Golf Course"}
           format={selectedPlayGolfDetail.data.format || "STROKE_PLAY"}
           onClose={() => setSelectedMiniPlayerScorecard(null)}

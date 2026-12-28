@@ -421,6 +421,7 @@ export class CoachingController {
     body: {
       status: 'APPROVED' | 'PAID' | 'REJECTED';
       adminNotes?: string;
+      reference?: string;
     },
   ) {
     return this.coachingService.processAdminPayout(req.user, payoutId, body);

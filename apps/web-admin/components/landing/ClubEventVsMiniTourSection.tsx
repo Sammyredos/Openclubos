@@ -47,12 +47,12 @@ const COMPARISON_ROWS: Array<{
   {
     feature: "Tee times & NR rules",
     official: "Official flights, 1-hour start window, NR / WD / DQ & Day Lock",
-    mini: "Flexible lobby — host taps Start Tournament when ready",
+    mini: "Flexible lobby — host taps Start Group Game when ready",
   },
   {
     feature: "Schedule clash guard",
     official: "Hard-blocked from clashing with other official events or Pro lessons",
-    mini: "Protected — blocks starting/joining a Mini Tour or Normal Round on a day with an Official Event or Pro lesson",
+    mini: "Protected — blocks starting/joining a Group Game or Normal Round on a day with an Official Event or Pro lesson",
   },
   {
     feature: "Live leaderboards",
@@ -72,7 +72,7 @@ export function ClubEventVsMiniTourSection() {
             Two Ways to Compete
           </span>
           <h2 className="text-3xl sm:text-4xl font-semibold text-[#0F172A] tracking-tight leading-tight">
-            Official Club Events vs. Mini Tours
+            Official Club Events vs. Group Games
           </h2>
           <p className="text-[15px] text-[#64748B] mt-3 leading-relaxed">
             Whether you are running a 200-player club championship with Paystack entry fees and WHS
@@ -153,9 +153,9 @@ export function ClubEventVsMiniTourSection() {
                   Player Hosted · Always Free
                 </span>
               </div>
-              <h3 className="text-2xl font-semibold text-[#0F172A]">Mini Tour (Play Golf)</h3>
+              <h3 className="text-2xl font-semibold text-[#0F172A]">Group Game (Play Golf)</h3>
               <p className="text-[14px] text-[#64748B] mt-2 leading-relaxed">
-                Built for golfers and weekend groups. Spin up a private mini tournament at any
+                Built for golfers and weekend groups. Spin up a private group game at any
                 course in seconds, invite 2 to 65 friends with a join code or QR, and track a live
                 leaderboard hole-by-hole.
               </p>
@@ -189,7 +189,7 @@ export function ClubEventVsMiniTourSection() {
                 href="/mobile-preview?screen=play-golf"
                 className="px-5 py-3 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-medium inline-flex items-center gap-2 transition-colors no-underline"
               >
-                Launch a Mini Tour
+                Launch a Group Game
                 <ArrowRight className="w-4 h-4" />
               </Link>
               <Link
@@ -210,7 +210,7 @@ export function ClubEventVsMiniTourSection() {
                 <tr className="bg-[#FAFCFB] border-b border-[#E1EFE5] text-[12px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">
                   <th className="px-6 py-4 w-1/4">Capability</th>
                   <th className="px-6 py-4 text-[#009A60]">Official Club Event</th>
-                  <th className="px-6 py-4 text-[#0F172A]">Mini Tour (Play Golf)</th>
+                  <th className="px-6 py-4 text-[#0F172A]">Group Game (Play Golf)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E1EFE5]/60 text-[14px]">

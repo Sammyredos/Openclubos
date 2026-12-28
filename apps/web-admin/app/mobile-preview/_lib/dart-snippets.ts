@@ -1185,7 +1185,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
     },
     "play-golf": {
       path: "apps/mobile-app/lib/screens/play_golf_screen.dart",
-      summary: "Swipeable Play Golf mode picker (Normal Game & Mini Tournament up to 10 players with shareable join code), Course Selection with Golf Club logos, Full 18 / Front 9 / Back 9 Round Setup, Live Lobby, Hole-by-Hole Scorecard, and Mini Leaderboard.",
-      snippet: `// PlayGolfScreen — Normal Game & Mini Tournament (Max 10 Players)`,
+      summary: "Swipeable Play Golf mode picker (Normal Game & Group Game up to 10 players with shareable join code), Course Selection with Golf Club logos, Full 18 / Front 9 / Back 9 Round Setup, Live Lobby, Hole-by-Hole Scorecard, and Group Leaderboard.",
+      snippet: `// PlayGolfScreen — Normal Game & Group Game (Max 10 Players)`,
     },
 };

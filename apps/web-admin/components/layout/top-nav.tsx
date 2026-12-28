@@ -41,7 +41,8 @@ const SUPER_ADMIN_PAGES: GlobalSearchItem[] = [
   { id: "p-coach", label: "Pro Coaching", subtitle: "Verified pros, plans & payouts", href: "/super-admin/coaching", group: "Pages" },
   { id: "p-ads", label: "Spotlight Ads", subtitle: "Sponsored campaigns", href: "/super-admin/spotlight-ads", group: "Pages" },
   { id: "p-pay", label: "Transactions", subtitle: "Payment history", href: "/super-admin/payments/transactions", group: "Pages" },
-  { id: "p-wd", label: "Payouts", subtitle: "Withdrawal requests", href: "/super-admin/payments/withdrawals", group: "Pages" },
+  { id: "p-wd", label: "Organizer Payouts", subtitle: "Club withdrawal requests", href: "/super-admin/payments/withdrawals", group: "Pages" },
+  { id: "p-pro-wd", label: "Pro Payouts", subtitle: "Verified coach payout requests", href: "/super-admin/payments/pro-payouts", group: "Pages" },
   { id: "p-plans", label: "Subscription Plans", subtitle: "Pricing tiers", href: "/super-admin/subscriptions/plans", group: "Pages" },
   { id: "p-analytics", label: "Analytics", subtitle: "Platform metrics", href: "/super-admin/analytics", group: "Pages" },
   { id: "p-health", label: "Platform Health", subtitle: "System diagnostics & alerts", href: "/super-admin/system", group: "Pages" },
@@ -479,7 +480,10 @@ export function TopNav() {
       return { segments: items, pageTitle: "Tournament Leaderboard" };
     }
     if (pathname === "/super-admin/payments/withdrawals") {
-      return { segments: [adminRoot, { label: "PAYMENTS", href: "/super-admin/payments" }, { label: "PAYOUTS" }], pageTitle: "Payouts" };
+      return { segments: [adminRoot, { label: "PAYMENTS", href: "/super-admin/payments" }, { label: "ORGANIZER PAYOUTS" }], pageTitle: "Organizer Payouts" };
+    }
+    if (pathname === "/super-admin/payments/pro-payouts") {
+      return { segments: [adminRoot, { label: "PAYMENTS", href: "/super-admin/payments" }, { label: "PRO PAYOUTS" }], pageTitle: "Pro Payouts" };
     }
     if (pathname === "/super-admin/payments/transactions") {
       return { segments: [adminRoot, { label: "PAYMENTS", href: "/super-admin/payments" }, { label: "TRANSACTIONS" }], pageTitle: "Transactions" };

@@ -1031,8 +1031,8 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                 ? "All HCP"
                                 : hcpInfo.value === "Pros Only"
                                   ? "Pros Only"
-                                  : hcpInfo.value === "Pro & Cat 1"
-                                    ? "Pro & Cat 1"
+                                  : hcpInfo.value === "Pro-Am Tour"
+                                    ? "Pro-Am Tour"
                                     : `${hcpInfo.value} ${hcpInfo.unit}`;
 
                             const viewerReg = (tournament as any).viewerRegistration;

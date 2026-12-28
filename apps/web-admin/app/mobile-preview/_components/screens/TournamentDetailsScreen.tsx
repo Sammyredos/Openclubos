@@ -293,7 +293,7 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
           );
           const isStrictProEvent = Boolean((activeTournament as any).strictProOnly);
           const rawHandicapText = isProOnlyEvent
-            ? (isStrictProEvent ? "Pros Only" : "Pro & Cat 1")
+            ? (isStrictProEvent ? "Pros Only" : "Pro-Am Tour")
             : (activeTournament as any).handicapEligibility || (
                 activeTournament.hcpLimit && activeTournament.hcpLimit !== "No Limit" && activeTournament.hcpLimit !== "0"
                   ? String(activeTournament.hcpLimit)

@@ -1441,8 +1441,8 @@ export function HubScreen({ ctx }: { ctx: any }) {
                           ? "All HCP"
                           : hcpInfo.value === "Pros Only"
                             ? "Pros Only"
-                            : hcpInfo.value === "Pro & Cat 1"
-                              ? "Pro & Cat 1"
+                            : hcpInfo.value === "Pro-Am Tour"
+                              ? "Pro-Am Tour"
                               : `${hcpInfo.value} ${hcpInfo.unit}`;
                       const rawFeeNum = Number(tourn.rawFee || 0) || (Number(String(tourn.entryFee || "0").replace(/[^0-9.]/g, "")) || 0);
                       const isFreeEntry = rawFeeNum <= 0;

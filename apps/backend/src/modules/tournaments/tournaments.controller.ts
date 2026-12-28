@@ -297,6 +297,8 @@ export class TournamentsController {
     @Query('day') day?: string,
     @Body('rule') rule?: string,
     @Body('teeStartTime') teeStartTime?: string,
+    @Body('maxPlayersPerGroup') maxPlayersPerGroup?: number,
+    @Body('teeIntervalMinutes') teeIntervalMinutes?: number,
   ) {
     return this.tournamentsService.generateGroupings(
       id,
@@ -304,6 +306,8 @@ export class TournamentsController {
       rule || 'RANDOM',
       req.user,
       teeStartTime,
+      maxPlayersPerGroup,
+      teeIntervalMinutes,
     );
   }
 

@@ -505,8 +505,8 @@ export default function MobilePreviewPage() {
         };
       }
       return {
-        value: "Pro & Cat 1",
-        unit: "â‰¤ 5.0",
+        value: "Pro-Am Tour",
+        unit: "≤ 5.0",
       };
     }
 
@@ -1084,7 +1084,7 @@ export default function MobilePreviewPage() {
     }
 
     const cleanFee = tournament.fee === "Registration Closed" && tournament.feeAmount
-      ? `â‚¦${Number(tournament.feeAmount).toLocaleString()}`
+      ? `₦${Number(tournament.feeAmount).toLocaleString()}`
       : (tournament.fee || "Free").replace(/\s*Fee\s*$/i, "").trim();
     const rawFmt = (tournament.formatType || tournament.format || "Stroke Play");
     const cleanFormat = rawFmt.toLowerCase().includes("match")
@@ -1217,7 +1217,7 @@ export default function MobilePreviewPage() {
       dateFull: displayDate,
       format: tournament.format || cleanFormat,
       formatType: cleanFormat,
-      purse: tournament.purse || "â‚¦15,000,000 Total Purse",
+      purse: tournament.purse || "₦15,000,000 Total Purse",
       holes: tournament.holes || 18,
       cutLine: tournament.cutLine || "Standard Cut",
       bannerUrl: tournament.bannerUrl || tournament.image || "/images/tournaments/ikoyi_sunrise_fairway.jpg",
@@ -1237,7 +1237,7 @@ export default function MobilePreviewPage() {
         if (isProOnlyTournament(divs)) {
           return Boolean(tournament.strictProOnly ?? canonicalTournament?.strictProOnly)
             ? "Pros Only (Scratch)"
-            : "Pro & Cat 1 (â‰¤ 5.0)";
+            : "Pro-Am Tour (≤ 5.0)";
         }
         if (tournament.handicapEligibility) return tournament.handicapEligibility;
         return tournament.hcpLimit && tournament.hcpLimit !== "No Limit" && tournament.hcpLimit !== "0"
@@ -4901,7 +4901,7 @@ export default function MobilePreviewPage() {
       } catch { }
 
       // Also purge from React state immediately so the sender's UI card reverts
-      // from "SENT + Cancel" â†’ back to the green Add Friend (+) button without
+      // from "SENT + Cancel" → back to the green Add Friend (+) button without
       // requiring a page reload. We match on all known aliases of the current user
       // (their id, email, and name) since sentFriendRequests may store any of these.
       const recipientAliases = new Set<string>(
@@ -6900,7 +6900,7 @@ export default function MobilePreviewPage() {
   });
 
   const getFlagEmoji = (isoCode: string) => {
-    if (!isoCode || isoCode.length !== 2) return "ðŸŒ";
+    if (!isoCode || isoCode.length !== 2) return "🌐";
     return String.fromCodePoint(...isoCode.toUpperCase().split("").map((c) => 127397 + c.charCodeAt(0)));
   };
 
@@ -7457,7 +7457,7 @@ export default function MobilePreviewPage() {
               fieldCount: t._count?.registrations ?? 0,
               maxPlayers: t.maxPlayers || 120,
               cutLine: t.enableCut ? `Top ${t.cutLine || 30} + Ties` : "None",
-              weather: "74Â°F Sunny • 6mph NW",
+              weather: "74°F Sunny • 6mph NW",
               stimp: "12.5 Stimp",
               bannerUrl: rawBanner,
               divisions: Array.isArray(t.divisions) && t.divisions.length > 0 ? t.divisions.join(" & ") : "Championship",
@@ -8127,29 +8127,29 @@ export default function MobilePreviewPage() {
           if (parsedPlayerHcp === null) {
             checks.push({
               label: "Division",
-              requirement: `Required: Pro or Cat. 1 (HCP â‰¤ ${effectiveProTourMaxHcp.toFixed(1)})`,
+              requirement: `Required: Pro or Cat. 1 (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)})`,
               userValue: "Amateur (HCP not set)",
               passed: false,
             });
             failures.push({
-              reason: `This Pro Tour event is open to Verified Professionals and Category 1 Amateurs (HCP â‰¤ ${effectiveProTourMaxHcp.toFixed(1)}) only. A verified Handicap Index is required.`,
-              buttonLabel: "Pros & Cat. 1 Only",
+              reason: `This Pro-Am Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)}) only. A verified Handicap Index is required.`,
+              buttonLabel: "Pro-Am Tour",
             });
           } else if (parsedPlayerHcp > effectiveProTourMaxHcp) {
             checks.push({
               label: "Division",
-              requirement: `Required: Pro or Cat. 1 (HCP â‰¤ ${effectiveProTourMaxHcp.toFixed(1)})`,
+              requirement: `Required: Pro or Cat. 1 (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)})`,
               userValue: `Amateur (HCP ${parsedPlayerHcp.toFixed(1)})`,
               passed: false,
             });
             failures.push({
-              reason: `This Pro Tour event is open to Verified Professionals and Category 1 Amateurs (HCP â‰¤ ${effectiveProTourMaxHcp.toFixed(1)}) only. Your Handicap Index is ${parsedPlayerHcp.toFixed(1)}.`,
-              buttonLabel: "Pros & Cat. 1 Only",
+              reason: `This Pro-Am Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)}) only. Your Handicap Index is ${parsedPlayerHcp.toFixed(1)}.`,
+              buttonLabel: "Pro-Am Tour",
             });
           } else {
             checks.push({
               label: "Division",
-              requirement: `Required: Pro or Cat. 1 (HCP â‰¤ ${effectiveProTourMaxHcp.toFixed(1)})`,
+              requirement: `Required: Pro or Cat. 1 (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)})`,
               userValue: `Cat. 1 Amateur (HCP ${parsedPlayerHcp.toFixed(1)})`,
               passed: true,
             });
@@ -10768,14 +10768,14 @@ export default function MobilePreviewPage() {
                   aria-label={`Select hardware model for ${viewMode === "single" ? "device" : `phone ${index + 1}`}`}
                   className="bg-[#0D1522] text-xs font-semibold text-white border border-slate-700/80 rounded-lg px-2.5 py-1 focus:outline-none focus:border-emerald-500 transition-colors cursor-pointer"
                 >
-                  <optgroup label="ðŸ“± Smartphones">
+                  <optgroup label="📱 Smartphones">
                     <option value="iphone-16-pro">iPhone 16 Pro (iOS 18)</option>
                     <option value="galaxy-s24">Samsung Galaxy S24 Ultra</option>
                     <option value="pixel-9">Google Pixel 9 Pro</option>
                     <option value="iphone-notch">iPhone 14 / Classic Notch</option>
                     <option value="iphone-16-max">iPhone 16 Pro Max</option>
                   </optgroup>
-                  <optgroup label="ðŸ’» Tablets">
+                  <optgroup label="💻 Tablets">
                     <option value="ipad-pro-11">iPad Pro 11&quot; (M4)</option>
                     <option value="ipad-mini">iPad Mini 7</option>
                     <option value="galaxy-tab-s9">Samsung Galaxy Tab S9</option>
@@ -10840,7 +10840,7 @@ export default function MobilePreviewPage() {
                 </select>
               ) : (
                 <span className="text-[10px] text-slate-500 font-mono">
-                  {`${modelSpec.width} Ã— ${modelSpec.height} px`}
+                  {`${modelSpec.width} × ${modelSpec.height} px`}
                 </span>
               )}
             </div>
@@ -11019,7 +11019,7 @@ export default function MobilePreviewPage() {
                         : "bg-slate-800 text-slate-300 border border-slate-700"
                         }`}
                     >
-                      {virtualKeyboard.type === "numeric" ? "ðŸ”¢ NUMERIC PAD" : "âŒ¨ï¸ QWERTY KEYBOARD"}
+                      {virtualKeyboard.type === "numeric" ? "🔢 NUMERIC PAD" : "⌨️ QWERTY KEYBOARD"}
                     </span>
                     {virtualKeyboard.type === "numeric" ? (
                       <span className="text-[10px] text-amber-400 font-semibold tracking-tight">
@@ -11145,7 +11145,7 @@ export default function MobilePreviewPage() {
                               }`}
                             title="Shift"
                           >
-                            â‡§
+                            ⇧
                           </button>
                           {["z", "x", "c", "v", "b", "n", "m"].map((letter) => {
                             const char = keyboardShift ? letter.toUpperCase() : letter;
@@ -14052,14 +14052,14 @@ export default function MobilePreviewPage() {
                   onChange={(e) => updatePhoneModel(0, e.target.value as DeviceModelId)}
                   className="w-full bg-[#080D15] text-xs font-semibold text-white border border-slate-700/80 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-emerald-500 transition-colors cursor-pointer"
                 >
-                  <optgroup label="ðŸ“± Smartphones">
+                  <optgroup label="📱 Smartphones">
                     <option value="iphone-16-pro">iPhone 16 Pro (iOS 18)</option>
                     <option value="galaxy-s24">Samsung Galaxy S24 Ultra</option>
                     <option value="pixel-9">Google Pixel 9 Pro</option>
                     <option value="iphone-notch">iPhone 14 / Classic Notch</option>
                     <option value="iphone-16-max">iPhone 16 Pro Max</option>
                   </optgroup>
-                  <optgroup label="ðŸ’» Tablets">
+                  <optgroup label="💻 Tablets">
                     <option value="ipad-pro-11">iPad Pro 11&quot; (M4)</option>
                     <option value="ipad-mini">iPad Mini 7</option>
                     <option value="galaxy-tab-s9">Samsung Galaxy Tab S9</option>
@@ -14270,7 +14270,7 @@ export default function MobilePreviewPage() {
                 </div>
                 <span className="text-slate-500 flex items-center gap-1.5">
                   <span className="inline-block w-1.5 h-1.5 rounded-full bg-slate-600"></span>
-                  <span>Independent 2D scrolling active â‡„ â‡…</span>
+                  <span>Independent 2D scrolling active ⇄ ⇅</span>
                 </span>
               </div>
             </aside>
@@ -14303,7 +14303,7 @@ export default function MobilePreviewPage() {
                   onClick={() => setShowScorecardModal(false)}
                   className="h-7 w-7 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 hover:text-[#0f3d2e] transition-colors"
                 >
-                  âœ•
+                  ✕
                 </button>
               </div>
             </div>
@@ -14437,7 +14437,7 @@ export default function MobilePreviewPage() {
                 onClick={() => setShowAttestModal(false)}
                 className="h-8 w-8 rounded-full bg-slate-800 flex items-center justify-center text-slate-400 hover:text-white"
               >
-                âœ•
+                ✕
               </button>
             </div>
 

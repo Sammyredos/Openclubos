@@ -87,8 +87,8 @@ const FAQ_ITEMS = [
     a: "Your index is calculated from the best 8 of your last 20 attested rounds, adjusted for course rating and slope.",
   },
   {
-    q: "How do Mini-Tournament join codes work?",
-    a: "Create a Mini Tournament in Play Golf to generate a 6-character code. Share it with up to 65 friends so they can join your Tour Lobby instantly.",
+    q: "How do Group Game join codes work?",
+    a: "Create a Group Game in Play Golf to generate a 6-character code. Share it with up to 65 friends so they can join your Game Lobby instantly.",
   },
   {
     q: "How do I book a Verified Club Pro?",
@@ -1850,7 +1850,7 @@ export function ProfileSubPages({
                 {
                   key: "notifyMiniTours" as const,
                   icon: BellIcon,
-                  title: "Mini-Tournament Lobby Updates",
+                  title: "Group Game Lobby Updates",
                   sub: "Join codes & lobby changes",
                   val: prefs.notifyMiniTours ?? true,
                 },

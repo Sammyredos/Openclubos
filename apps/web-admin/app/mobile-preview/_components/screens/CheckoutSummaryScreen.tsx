@@ -346,9 +346,9 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
         ineligibleReason =
           "This tournament is strictly for Verified Professionals only. Amateur entries are not permitted.";
       } else if (nullablePlayerHcp === null) {
-        ineligibleReason = `This Pro Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)}) only. A verified Handicap Index is required.`;
+        ineligibleReason = `This Pro-Am Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)}) only. A verified Handicap Index is required.`;
       } else if (nullablePlayerHcp > effectiveProTourMaxHcp) {
-        ineligibleReason = `This Pro Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)}) only. Your Handicap Index is ${nullablePlayerHcp.toFixed(1)}.`;
+        ineligibleReason = `This Pro-Am Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)}) only. Your Handicap Index is ${nullablePlayerHcp.toFixed(1)}.`;
       }
     }
 
@@ -593,7 +593,7 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
     0
   );
   const entryFee = isNaN(rawEntryFee) || rawEntryFee < 0 ? 0 : rawEntryFee;
-  const serviceCharge = entryFee > 0 ? Math.round(entryFee * 0.03) : 0;
+  const serviceCharge = entryFee > 0 ? Math.round(entryFee * 0.04) : 0;
   const discount = appliedPromo?.discount || 0;
   const totalAmount = Math.max(0, entryFee + serviceCharge - discount);
   const isFreeEntry = totalAmount <= 0;

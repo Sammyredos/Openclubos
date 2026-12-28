@@ -265,9 +265,9 @@ export class HealthMonitorService {
       ),
       makeDbModule(
         'play_golf',
-        'Play Golf & Mini Tournaments',
+        'Play Golf & Group Games',
         'Core Golf',
-        `${getCount('CasualRound', 'casual_rounds').toLocaleString()} casual rounds · ${getCount('MiniTournament', 'mini_tournaments').toLocaleString()} mini tours`,
+        `${getCount('CasualRound', 'casual_rounds').toLocaleString()} casual rounds · ${getCount('MiniTournament', 'mini_tournaments').toLocaleString()} group games`,
       ),
       makeDbModule(
         'friends_chat',
