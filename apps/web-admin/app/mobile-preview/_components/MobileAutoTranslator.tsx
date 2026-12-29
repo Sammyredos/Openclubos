@@ -228,6 +228,12 @@ const RAW_PHRASES: Record<string, LangMap> = {
   "earnings": { fr: "Revenus", es: "Ganancias", pt: "Ganhos", ar: "الأرباح" },
   "payouts": { fr: "Paiements", es: "Pagos", pt: "Pagamentos", ar: "المدفوعات" },
   "availability": { fr: "Disponibilité", es: "Disponibilidad", pt: "Disponibilidade", ar: "الأوقات المتاحة" },
+  "auto-fills or enter your account name": {
+    fr: "Remplissage auto ou saisissez le nom du compte",
+    es: "Se completa automáticamente o ingresa el titular",
+    pt: "Preenchimento automático ou digite o titular",
+    ar: "يُملأ تلقائياً أو أدخل اسم صاحب الحساب",
+  },
 
   // ── Social & Profile Hub + All 9 Sub-Pages ──
   "golf identity": { fr: "IDENTITÉ GOLF", es: "IDENTIDAD DE GOLF", pt: "IDENTIDADE NO GOLFE", ar: "هوية الغولف" },

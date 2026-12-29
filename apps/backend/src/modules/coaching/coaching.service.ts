@@ -3248,6 +3248,8 @@ export class CoachingService {
       bankName: string;
       accountNumber: string;
       accountName: string;
+      countryCode?: string;
+      routingCode?: string;
       idempotencyKey?: string;
     },
   ) {
@@ -3256,14 +3258,28 @@ export class CoachingService {
     if (!Number.isFinite(amount) || amount < 10000) {
       throw new BadRequestException('Minimum payout request is ₦10,000.');
     }
-    const bankName = dto.bankName?.trim();
-    const accountNumber = dto.accountNumber?.replace(/\s+/g, '').trim();
+    const countryCode = String(dto.countryCode || 'NG').trim().toUpperCase();
+    const rawBankName = dto.bankName?.trim();
+    const routingCode = dto.routingCode?.trim();
+    const bankName = routingCode
+      ? `${rawBankName} (${routingCode})`
+      : rawBankName;
+    const accountNumber =
+      countryCode === 'NG'
+        ? dto.accountNumber?.replace(/\s+/g, '').trim()
+        : dto.accountNumber?.replace(/\s+/g, '').toUpperCase().trim();
     const accountName = dto.accountName?.trim();
     if (!bankName || !accountNumber || !accountName) {
       throw new BadRequestException('Bank name, account number, and account name are required.');
     }
-    if (!/^\d{10}$/.test(accountNumber)) {
-      throw new BadRequestException('Account number must be a valid 10-digit NUBAN number.');
+    if (countryCode === 'NG') {
+      if (!/^\d{10}$/.test(accountNumber)) {
+        throw new BadRequestException('Account number must be a valid 10-digit NUBAN number.');
+      }
+    } else if (!/^[A-Z0-9-]{6,34}$/i.test(accountNumber)) {
+      throw new BadRequestException(
+        'Please enter a valid bank account number or IBAN (6–34 characters).',
+      );
     }
 
     // Verify payout bank account holder name tallies with the Pro's registered profile name
@@ -3294,8 +3310,10 @@ export class CoachingService {
     const bankTokens = new Set(tokenizeName(accountName));
     const ownerNameDisplay =
       `${pro.firstName || ''} ${pro.lastName || ''}`.trim() || pro.email;
+    const matchedOwnerTokens = ownerTokens.filter((t) => bankTokens.has(t)).length;
+    const requiredMatches = Math.min(2, ownerTokens.length);
     const ownerMatchesBank =
-      ownerTokens.length > 0 && ownerTokens.every((t) => bankTokens.has(t));
+      ownerTokens.length === 0 || matchedOwnerTokens >= requiredMatches;
     if (!ownerMatchesBank) {
       throw new BadRequestException(
         `Payout account name (${accountName}) does not match your registered profile name (${ownerNameDisplay}). Payouts can only be sent to a bank account in your own name.`,

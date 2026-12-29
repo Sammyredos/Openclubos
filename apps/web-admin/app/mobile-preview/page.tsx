@@ -5726,11 +5726,34 @@ export default function MobilePreviewPage() {
     showToast(`Friend request sent to ${targetPlayer?.name || "Golfer"}.`, "success", "REQUEST SENT");
   };
 
-  // Compute unread count dynamically (strictly for general notifications, not friend requests)
+  // Compute unread count dynamically using the EXACT same visibility rules as NotificationsScreen
+  // so the Hub bell badge never shows a ghost count for items hidden on the Notifications screen.
   const unreadNotificationsCount = useMemo(() => {
-    return mobileNotifications.filter(
-      (n: any) => (!n.isRead && n.unread !== false) && n.data?.type !== "FRIEND_REQUEST" && n.data?.type !== "FRIEND_REQUEST_SENT"
-    ).length;
+    const seenKeys = new Set<string>();
+    return mobileNotifications.filter((n: any) => {
+      if (n.isRead === true || n.unread === false) return false;
+      const parsedData =
+        typeof n?.data === "string"
+          ? (() => { try { return JSON.parse(n.data); } catch { return {}; } })()
+          : n?.data || {};
+      const nType = String(parsedData?.type || n?.type || "").toUpperCase();
+      const titleLower = String(n?.title || "").trim().toLowerCase();
+      const bodyLower = String(n?.body || n?.desc || n?.message || "").trim().toLowerCase();
+      if (
+        nType === "FRIEND_REQUEST" ||
+        nType === "FRIEND_REQUEST_SENT" ||
+        nType === "FLIGHT_GROUPING" ||
+        nType === "SYSTEM_HEALTH_ALERT" ||
+        titleLower.includes("flight grouping") ||
+        bodyLower.includes("you are grouped with")
+      ) {
+        return false;
+      }
+      const key = `${titleLower}:::${bodyLower}`;
+      if (key !== ":::" && seenKeys.has(key)) return false;
+      if (key !== ":::") seenKeys.add(key);
+      return true;
+    }).length;
   }, [mobileNotifications]);
 
   // Synchronize friends, friend requests, and blocked users directly from PostgreSQL database

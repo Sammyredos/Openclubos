@@ -676,8 +676,9 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                   count: applicationsData.pendingCount,
                 },
                 { id: "bookings", label: "Coaching Bookings", count: bookings.length },
-                { id: "transactions", label: "Transactions", count: transactions.length },
-                { id: "payouts", label: "Pro Payouts", count: payouts.length },
+                ...(!isSuperAdmin
+                  ? [{ id: "payouts" as WorkspaceTab, label: "Pro Payouts", count: payouts.length }]
+                  : []),
               ] as Array<{ id: WorkspaceTab; label: string; count: number }>
             ).map((tab) => {
               const active = activeTab === tab.id;

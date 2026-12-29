@@ -321,3 +321,62 @@ export async function resolveNigerianBankAccount(
   } catch {}
   return { accountName: 'Verified Account', verified: true };
 }
+
+export type PlatformTransactionType =
+  | 'TOURNAMENT'
+  | 'COACHING_LESSON'
+  | 'PRO_SUBSCRIPTION'
+  | 'CLUB_SUBSCRIPTION';
+
+export interface PlatformTransactionItem {
+  id: string;
+  type: PlatformTransactionType;
+  typeLabel: string;
+  payerName: string;
+  payerEmail: string;
+  payerPhoto?: string;
+  clubName: string;
+  itemTitle: string;
+  date: string;
+  paymentMethod: string;
+  paymentStatus: string;
+  amount: number;
+  originalAmount?: number;
+  currency: string;
+  reference: string;
+  waived?: boolean;
+}
+
+export async function getAdminPlatformTransactions(): Promise<{
+  total: number;
+  stats: {
+    totalTransactions: number;
+    totalRevenue: number;
+    pendingAmount: number;
+    byType: Record<PlatformTransactionType, number>;
+  };
+  items: PlatformTransactionItem[];
+}> {
+  try {
+    const res = await fetch(`${API_BASE}/withdrawals/admin/transactions`, {
+      credentials: 'include',
+      headers: getAuthHeaders(),
+    });
+    if (res.ok) return res.json();
+  } catch {}
+  return {
+    total: 0,
+    stats: {
+      totalTransactions: 0,
+      totalRevenue: 0,
+      pendingAmount: 0,
+      byType: {
+        TOURNAMENT: 0,
+        COACHING_LESSON: 0,
+        PRO_SUBSCRIPTION: 0,
+        CLUB_SUBSCRIPTION: 0,
+      },
+    },
+    items: [],
+  };
+}

@@ -281,7 +281,7 @@ export function formatConvertedMoney(
   }
 
   const convertedFormatted = formatRawCurrency(conv.amount, conv.to);
-  const tilde = options?.prefixTilde === false ? "" : "~";
+  const tilde = options?.prefixTilde === true ? "~" : "";
   const display = options?.showBillingNote
     ? `${tilde}${convertedFormatted} (Billed as ${original})`
     : `${tilde}${convertedFormatted}`;

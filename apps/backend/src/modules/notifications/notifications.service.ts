@@ -200,34 +200,57 @@ export class NotificationsService {
 
     // Exclude FRIEND_REQUEST / FRIEND_REQUEST_SENT (managed by /friends/requests) and
     // Platform/System Health alerts (managed exclusively by the dedicated System Health icon/page).
-    const excludedNotificationFilter = {
-      NOT: [
-        { data: { path: ['type'], equals: 'FRIEND_REQUEST' } },
-        { data: { path: ['type'], equals: 'FRIEND_REQUEST_SENT' } },
-        { data: { path: ['type'], equals: 'SYSTEM_HEALTH_ALERT' } },
-        { data: { path: ['route'], equals: '/super-admin/system' } },
-        { title: { startsWith: 'System Alert:' } },
-        { title: { startsWith: 'Module Recovered:' } },
-      ],
+    // IMPORTANT: Do NOT use Prisma `NOT: [{ data: { path: ['route'], equals: ... } }]` in SQL,
+    // because PostgreSQL evaluates `NOT (NULL = '...')` to UNKNOWN (FALSE) and drops every
+    // notification whose JSON `data` is NULL or lacks that key!
+    const isExcludedNotification = (n: { title?: string | null; data?: any }): boolean => {
+      const title = String(n.title || '');
+      if (title.startsWith('System Alert:') || title.startsWith('Module Recovered:')) {
+        return true;
+      }
+      const d =
+        typeof n.data === 'string'
+          ? (() => {
+              try {
+                return JSON.parse(n.data);
+              } catch {
+                return {};
+              }
+            })()
+          : n.data && typeof n.data === 'object'
+            ? n.data
+            : {};
+      const dataType = String(d.type || '').toUpperCase();
+      if (
+        dataType === 'FRIEND_REQUEST' ||
+        dataType === 'FRIEND_REQUEST_SENT' ||
+        dataType === 'SYSTEM_HEALTH_ALERT'
+      ) {
+        return true;
+      }
+      if (String(d.route || '') === '/super-admin/system') {
+        return true;
+      }
+      return false;
     };
 
-    const where: any = { userId, ...excludedNotificationFilter };
-    if (query?.unreadOnly === true || query?.unreadOnly === 'true') {
-      where.isRead = false;
-    }
+    const skip = query?.skip ? Number(query.skip) : 0;
+    const take = query?.take ? Number(query.take) : 20;
+    const unreadOnly = query?.unreadOnly === true || query?.unreadOnly === 'true';
 
-    const [items, total, unreadCount] = await Promise.all([
-      this.prisma.notification.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        skip: query?.skip ? Number(query.skip) : 0,
-        take: query?.take ? Number(query.take) : 20,
-      }),
-      this.prisma.notification.count({ where }),
-      this.prisma.notification.count({
-        where: { userId, isRead: false, ...excludedNotificationFilter },
-      }),
-    ]);
+    const rawRows = await this.prisma.notification.findMany({
+      where: {
+        userId,
+        ...(unreadOnly ? { isRead: false } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+      take: Math.max((skip + take) * 3, 200),
+    });
+
+    const visibleRows = rawRows.filter((row) => !isExcludedNotification(row));
+    const items = visibleRows.slice(skip, skip + take);
+    const total = visibleRows.length;
+    const unreadCount = visibleRows.filter((row) => !row.isRead).length;
 
     return {
       items,

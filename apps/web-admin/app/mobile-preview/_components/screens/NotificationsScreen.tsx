@@ -506,6 +506,10 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
               parsedData?.type === "PRO_VERIFICATION" ||
               notif.title?.toLowerCase().includes("verified club pro") ||
               notif.title?.toLowerCase().includes("pro verification");
+            const isPayoutNotif =
+              parsedData?.type === "COACHING_PAYOUT" ||
+              String(notif.type || "").toUpperCase().includes("WITHDRAWAL") ||
+              notif.title?.toLowerCase().includes("payout");
 
             return (
               <div
@@ -521,7 +525,7 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
                     <GraduationCap className="w-4 h-4 text-[#0f3d2e]" />
                   ) : notif.type === "TOURNAMENT_UPDATE" || notif.type === "TOURNAMENT_ALERT" ? (
                     <Trophy className="w-4 h-4 text-[#1f6b4f]" />
-                  ) : notif.type === "PAYMENT_RECEIVED" || notif.type?.includes("WITHDRAWAL") ? (
+                  ) : notif.type === "PAYMENT_RECEIVED" || isPayoutNotif ? (
                     <ShieldCheck className="w-4 h-4 text-[#1f6b4f]" />
                   ) : parsedData?.type === "BOOKING" || notif.title?.toLowerCase().includes("booking") ? (
                     <CalendarCheck className="w-4 h-4 text-[#1f6b4f]" />
@@ -540,6 +544,10 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
                       {isProVerification ? (
                         <span className="px-1.5 py-0.5 rounded-md bg-[#c9f26b] text-[#0f3d2e] text-[9.5px] font-bold uppercase tracking-wide">
                           {parsedData?.isVerifiedPro === false ? "PRO STATUS" : "VERIFIED PRO"}
+                        </span>
+                      ) : isPayoutNotif ? (
+                        <span className="px-1.5 py-0.5 rounded-md bg-[#c9f26b] text-[#0f3d2e] text-[9.5px] font-bold uppercase tracking-wide">
+                          PAYOUT
                         </span>
                       ) : isCoachingBooking ? (
                         <span className="px-1.5 py-0.5 rounded-md bg-[#c9f26b] text-[#0f3d2e] text-[9.5px] font-bold uppercase tracking-wide">

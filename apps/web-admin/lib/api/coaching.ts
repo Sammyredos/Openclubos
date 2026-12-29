@@ -411,6 +411,8 @@ export const coachingApi = {
       bankName: string;
       accountNumber: string;
       accountName: string;
+      countryCode?: string;
+      routingCode?: string;
       idempotencyKey?: string;
     },
     token?: string | null,
@@ -421,9 +423,9 @@ export const coachingApi = {
       token,
     ),
 
-  getNigerianBanks: (token?: string | null) =>
+  getNigerianBanks: (token?: string | null, country = "NG") =>
     coachingFetch<Array<{ name: string; code: string; slug?: string }>>(
-      `/withdrawals/banks`,
+      `/withdrawals/banks${country ? `?country=${encodeURIComponent(country)}` : ""}`,
       {},
       token,
     ),

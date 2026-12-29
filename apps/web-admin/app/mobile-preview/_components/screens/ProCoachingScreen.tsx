@@ -485,13 +485,27 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
   const [proPayoutLedger, setProPayoutLedger] = useState<any | null>(null);
   const [loadingPayouts, setLoadingPayouts] = useState(false);
   const [showPayoutModal, setShowPayoutModal] = useState(false);
+  const [payoutCountry, setPayoutCountry] = useState<string>(() => {
+    const raw = String(authenticatedPlayer?.country || "").trim().toUpperCase();
+    if (!raw || raw === "NG" || raw.includes("NIGERIA")) return "NG";
+    if (raw === "GH" || raw.includes("GHANA")) return "GH";
+    if (raw === "ZA" || raw.includes("SOUTH AFRICA")) return "ZA";
+    if (raw === "KE" || raw.includes("KENYA")) return "KE";
+    if (raw === "GB" || raw === "UK" || raw.includes("UNITED KINGDOM") || raw.includes("BRITAIN")) return "GB";
+    if (raw === "US" || raw === "USA" || raw.includes("UNITED STATES")) return "US";
+    if (raw === "CA" || raw.includes("CANADA")) return "CA";
+    if (raw === "AE" || raw === "UAE" || raw.includes("EMIRATES")) return "AE";
+    if (raw === "EU" || raw.includes("FRANCE") || raw.includes("GERMANY") || raw.includes("SPAIN") || raw.includes("ITALY") || raw.includes("PORTUGAL") || raw.includes("IRELAND") || raw.includes("NETHERLANDS")) return "EU";
+    return "NG";
+  });
   const [payoutAmount, setPayoutAmount] = useState("");
   const [payoutBankCode, setPayoutBankCode] = useState("");
   const [payoutBankName, setPayoutBankName] = useState("");
+  const [payoutRoutingCode, setPayoutRoutingCode] = useState("");
   const [payoutAccountNumber, setPayoutAccountNumber] = useState("");
   const [payoutAccountName, setPayoutAccountName] = useState("");
   const [payoutIdempotencyKey, setPayoutIdempotencyKey] = useState("");
-  const [nigerianBanks, setNigerianBanks] = useState<Array<{ name: string; code: string }>>([]);
+  const [countryBanks, setCountryBanks] = useState<Array<{ name: string; code: string }>>([]);
   const [loadingBanks, setLoadingBanks] = useState(false);
   const [resolvingAccount, setResolvingAccount] = useState(false);
   const [accountVerified, setAccountVerified] = useState(false);
@@ -1210,30 +1224,42 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
     }
   }, [token]);
 
-  // Load verified Nigerian banks list when opening the Withdraw sheet
+  // Load bank list for the selected payout country whenever the Withdraw sheet is open or country changes
   useEffect(() => {
-    if (!showPayoutModal || nigerianBanks.length > 0) return;
+    if (!showPayoutModal) return;
+    if (payoutCountry === "EU" || payoutCountry === "OTHER") {
+      setCountryBanks([]);
+      setLoadingBanks(false);
+      return;
+    }
     let cancelled = false;
     setLoadingBanks(true);
     coachingApi
-      .getNigerianBanks(token)
+      .getNigerianBanks(token, payoutCountry)
       .then((list) => {
         if (!cancelled && Array.isArray(list)) {
-          setNigerianBanks(list);
+          setCountryBanks(list);
         }
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!cancelled) setCountryBanks([]);
+      })
       .finally(() => {
         if (!cancelled) setLoadingBanks(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [showPayoutModal, nigerianBanks.length, token]);
+  }, [showPayoutModal, payoutCountry, token]);
 
-  // Live NUBAN 10-digit account resolution (same Paystack resolver used by Organizers)
+  // Live NUBAN 10-digit account resolution (Nigeria only — same Paystack resolver used by Organizers)
   useEffect(() => {
-    if (!showPayoutModal) return;
+    if (!showPayoutModal || payoutCountry !== "NG") {
+      setResolvingAccount(false);
+      setAccountVerified(false);
+      setAccountResolveError(null);
+      return;
+    }
     const cleanNum = payoutAccountNumber.replace(/\D/g, "");
     if (!payoutBankCode || cleanNum.length !== 10) {
       setAccountVerified(false);
@@ -1253,7 +1279,9 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
           setAccountResolveError(null);
         } else {
           setAccountVerified(false);
-          setAccountResolveError("Could not verify account name automatically.");
+          setAccountResolveError(
+            "Enter your bank account name exactly as registered on your bank account.",
+          );
         }
       })
       .catch((err: any) => {
@@ -1269,7 +1297,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
     return () => {
       cancelled = true;
     };
-  }, [showPayoutModal, payoutBankCode, payoutAccountNumber, token]);
+  }, [showPayoutModal, payoutCountry, payoutBankCode, payoutAccountNumber, token]);
 
   const handleRequestPayout = async () => {
     if (payoutSubmitLockRef.current) return;
@@ -1278,22 +1306,32 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
       proPayoutLedger?.summary?.availableBalance ??
       proDashboard?.earnings?.availableEarnings ??
       0;
+    const walletCurrency = proDashboard?.earnings?.currency || "NGN";
+    const walletSym = getCurrencySymbol(walletCurrency);
     if (!Number.isFinite(amt) || amt < 10000) {
-      showToast?.("Minimum payout amount is ₦10,000", "error", "INVALID AMOUNT");
+      showToast?.(`Minimum payout amount is ${walletSym}10,000`, "error", "INVALID AMOUNT");
       return;
     }
     if (amt > liveAvailable) {
       showToast?.(
-        `Amount exceeds your available balance (₦${Math.floor(liveAvailable).toLocaleString()})`,
+        `Amount exceeds your available balance (${walletSym}${Math.floor(liveAvailable).toLocaleString()})`,
         "error",
         "INSUFFICIENT BALANCE",
       );
       return;
     }
-    const cleanAcct = payoutAccountNumber.replace(/\D/g, "");
-    if (!payoutBankName.trim() || !/^\d{10}$/.test(cleanAcct) || !payoutAccountName.trim()) {
+    const isNigeria = payoutCountry === "NG";
+    const cleanAcct = isNigeria
+      ? payoutAccountNumber.replace(/\D/g, "")
+      : payoutAccountNumber.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+    const isAcctValid = isNigeria
+      ? /^\d{10}$/.test(cleanAcct)
+      : cleanAcct.length >= 6 && cleanAcct.length <= 34;
+    if (!payoutBankName.trim() || !isAcctValid || !payoutAccountName.trim()) {
       showToast?.(
-        "Please select a bank, enter a 10-digit account number, and verify account name",
+        isNigeria
+          ? "Please select a bank, enter a 10-digit account number, and verify account name"
+          : "Please enter your bank name, valid account/IBAN number, and account holder name",
         "error",
         "MISSING DETAILS",
       );
@@ -1308,6 +1346,8 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
           bankName: payoutBankName.trim(),
           accountNumber: cleanAcct,
           accountName: payoutAccountName.trim(),
+          countryCode: payoutCountry,
+          routingCode: payoutRoutingCode.trim() || undefined,
           idempotencyKey:
             payoutIdempotencyKey ||
             `pro-pay-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -1317,6 +1357,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
       showToast?.("Payout request submitted for processing", "success", "REQUEST SENT");
       setShowPayoutModal(false);
       setPayoutAmount("");
+      setPayoutRoutingCode("");
       setPayoutIdempotencyKey("");
       await Promise.all([loadProDashboard(), loadProPayouts()]);
     } catch (e: any) {
@@ -5084,13 +5125,128 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         </div>
         </div>
 
-        {/* Request Payout Bottom Sheet (Contained strictly within phone frame + Owner Name Match) */}
+        {/* Request Payout Bottom Sheet (Contained strictly within phone frame + Dynamic Multi-Country + Owner Name Match) */}
         {showPayoutModal && (() => {
+          const PAYOUT_COUNTRIES: Array<{
+            code: string;
+            label: string;
+            accountLabel: string;
+            accountPlaceholder: string;
+            routingLabel?: string;
+            routingPlaceholder?: string;
+            isNumericOnly?: boolean;
+            maxLength?: number;
+          }> = [
+            {
+              code: "NG",
+              label: "Nigeria",
+              accountLabel: "Account Number (10-Digit NUBAN)",
+              accountPlaceholder: "0123456789",
+              isNumericOnly: true,
+              maxLength: 10,
+            },
+            {
+              code: "GH",
+              label: "Ghana",
+              accountLabel: "Account Number",
+              accountPlaceholder: "Enter account number",
+              isNumericOnly: true,
+              maxLength: 16,
+            },
+            {
+              code: "ZA",
+              label: "South Africa",
+              accountLabel: "Account Number",
+              accountPlaceholder: "Enter account number",
+              routingLabel: "Branch Code (Optional)",
+              routingPlaceholder: "e.g. 250655",
+              isNumericOnly: true,
+              maxLength: 16,
+            },
+            {
+              code: "KE",
+              label: "Kenya",
+              accountLabel: "Account Number",
+              accountPlaceholder: "Enter account number",
+              isNumericOnly: true,
+              maxLength: 16,
+            },
+            {
+              code: "GB",
+              label: "United Kingdom",
+              accountLabel: "Account Number (8 Digits)",
+              accountPlaceholder: "12345678",
+              routingLabel: "Sort Code",
+              routingPlaceholder: "e.g. 20-00-00",
+              isNumericOnly: true,
+              maxLength: 12,
+            },
+            {
+              code: "US",
+              label: "United States",
+              accountLabel: "Account Number",
+              accountPlaceholder: "Enter account number",
+              routingLabel: "ABA Routing Number",
+              routingPlaceholder: "9-digit routing number",
+              isNumericOnly: true,
+              maxLength: 17,
+            },
+            {
+              code: "CA",
+              label: "Canada",
+              accountLabel: "Account Number",
+              accountPlaceholder: "Enter account number",
+              routingLabel: "Transit / Institution #",
+              routingPlaceholder: "e.g. 00123-003",
+              isNumericOnly: true,
+              maxLength: 16,
+            },
+            {
+              code: "AE",
+              label: "United Arab Emirates",
+              accountLabel: "IBAN / Account Number",
+              accountPlaceholder: "AE07 0331 2345 6789 0123 456",
+              routingLabel: "SWIFT / BIC (Optional)",
+              routingPlaceholder: "e.g. EBILAEAD",
+              isNumericOnly: false,
+              maxLength: 34,
+            },
+            {
+              code: "EU",
+              label: "Europe (SEPA)",
+              accountLabel: "IBAN",
+              accountPlaceholder: "DE89 3704 0044 0532 0130 00",
+              routingLabel: "SWIFT / BIC (Optional)",
+              routingPlaceholder: "e.g. COBADEFFXXX",
+              isNumericOnly: false,
+              maxLength: 34,
+            },
+            {
+              code: "OTHER",
+              label: "Other Country",
+              accountLabel: "IBAN / Account Number",
+              accountPlaceholder: "Enter IBAN or account number",
+              routingLabel: "SWIFT / BIC / Routing Code",
+              routingPlaceholder: "e.g. SWIFT or routing code",
+              isNumericOnly: false,
+              maxLength: 34,
+            },
+          ];
+          const countryMeta =
+            PAYOUT_COUNTRIES.find((c) => c.code === payoutCountry) || PAYOUT_COUNTRIES[0];
+          const isNigeria = payoutCountry === "NG";
+          const walletSymbol = getCurrencySymbol(earnings.currency || "NGN");
+
           const liveAvail =
             proPayoutLedger?.summary?.availableBalance ?? earnings.availableEarnings ?? 0;
           const livePendingLessons = proPayoutLedger?.summary?.pendingLessonsNet ?? 0;
           const livePendingPayouts = proPayoutLedger?.summary?.pendingPayouts ?? 0;
-          const cleanAcct = payoutAccountNumber.replace(/\D/g, "");
+          const cleanAcct = isNigeria
+            ? payoutAccountNumber.replace(/\D/g, "")
+            : payoutAccountNumber.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+          const isAcctValid = isNigeria
+            ? /^\d{10}$/.test(cleanAcct)
+            : cleanAcct.length >= 6 && cleanAcct.length <= 34;
           const parsedAmt = parseCommaAmount(payoutAmount);
           const isValidAmount =
             Number.isFinite(parsedAmt) && parsedAmt >= 10000 && parsedAmt <= liveAvail;
@@ -5128,9 +5284,11 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
           const ownerTokens = tokenizeName(ownerProfileName);
           const bankTokens = new Set(tokenizeName(payoutAccountName));
           const hasEnteredAcctName = Boolean(payoutAccountName.trim());
+          const matchedOwnerTokens = ownerTokens.filter((t) => bankTokens.has(t)).length;
+          const requiredMatches = Math.min(2, ownerTokens.length);
           const accountNameMatchesOwner =
             hasEnteredAcctName &&
-            (ownerTokens.length === 0 || ownerTokens.every((t) => bankTokens.has(t)));
+            (ownerTokens.length === 0 || matchedOwnerTokens >= requiredMatches);
           const showNameMismatchError = hasEnteredAcctName && !resolvingAccount && !accountNameMatchesOwner;
 
           const canSubmit =
@@ -5138,7 +5296,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             !resolvingAccount &&
             isValidAmount &&
             Boolean(payoutBankName.trim()) &&
-            /^\d{10}$/.test(cleanAcct) &&
+            isAcctValid &&
             accountNameMatchesOwner;
 
           return (
@@ -5160,7 +5318,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       Request Payout
                     </h3>
                     <p className="text-[11.5px] text-[#1f6b4f]">
-                      Withdraw directly to your Nigerian bank account
+                      Withdraw directly to your bank account
                     </p>
                   </div>
                   <button
@@ -5205,7 +5363,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70">
-                        Payout Amount (₦)
+                        Payout Amount ({walletSymbol})
                       </label>
                       <button
                         type="button"
@@ -5225,7 +5383,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                     />
                     {payoutAmount && parsedAmt > 0 && parsedAmt < 10000 && (
                       <p className="text-[11px] text-rose-600 mt-1">
-                        Minimum withdrawable balance is ₦10,000.
+                        Minimum withdrawable balance is {walletSymbol}10,000.
                       </p>
                     )}
                     {payoutAmount && parsedAmt > liveAvail && (
@@ -5235,18 +5393,47 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                     )}
                   </div>
 
-                  {/* Verified Nigerian Bank Selector */}
+                  {/* Country Selector */}
+                  <div>
+                    <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
+                      Bank Country
+                    </label>
+                    <div className="relative">
+                      <select
+                        value={payoutCountry}
+                        onChange={(e) => {
+                          setPayoutCountry(e.target.value);
+                          setPayoutBankCode("");
+                          setPayoutBankName("");
+                          setPayoutAccountNumber("");
+                          setPayoutRoutingCode("");
+                          setAccountVerified(false);
+                          setAccountResolveError(null);
+                        }}
+                        className="w-full h-11 appearance-none rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 pr-9 text-[13.5px] text-[#0f3d2e] focus:outline-none focus:border-[#0f3d2e] cursor-pointer"
+                      >
+                        {PAYOUT_COUNTRIES.map((c) => (
+                          <option key={c.code} value={c.code}>
+                            {c.label}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-[#0f3d2e]/45 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
+                  </div>
+
+                  {/* Dynamic Bank Selector / Input */}
                   <div>
                     <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
                       Bank Name
                     </label>
-                    {nigerianBanks.length > 0 ? (
+                    {countryBanks.length > 0 ? (
                       <div className="relative">
                         <select
                           value={payoutBankCode}
                           onChange={(e) => {
                             const code = e.target.value;
-                            const found = nigerianBanks.find((b) => b.code === code);
+                            const found = countryBanks.find((b) => b.code === code);
                             setPayoutBankCode(code);
                             setPayoutBankName(found?.name || "");
                             setAccountVerified(false);
@@ -5254,7 +5441,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                           className="w-full h-11 appearance-none rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 pr-9 text-[13.5px] text-[#0f3d2e] focus:outline-none focus:border-[#0f3d2e] cursor-pointer"
                         >
                           <option value="">Select your bank...</option>
-                          {nigerianBanks.map((bank) => (
+                          {countryBanks.map((bank) => (
                             <option key={`${bank.code}-${bank.name}`} value={bank.code}>
                               {bank.name}
                             </option>
@@ -5267,43 +5454,63 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                         type="text"
                         value={payoutBankName}
                         onChange={(e) => setPayoutBankName(e.target.value)}
-                        placeholder={loadingBanks ? "Loading banks..." : "e.g. GTBank, Access Bank"}
+                        placeholder={loadingBanks ? "Loading banks..." : "Enter your bank name"}
                         className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e]"
                       />
                     )}
                   </div>
 
-                  {/* 10-Digit NUBAN Account Number */}
+                  {/* Country-Specific Routing / Sort Code / SWIFT (when applicable) */}
+                  {countryMeta.routingLabel && (
+                    <div>
+                      <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
+                        {countryMeta.routingLabel}
+                      </label>
+                      <input
+                        type="text"
+                        value={payoutRoutingCode}
+                        onChange={(e) => setPayoutRoutingCode(e.target.value.slice(0, 24))}
+                        placeholder={countryMeta.routingPlaceholder}
+                        className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e] tracking-wider focus:outline-none focus:border-[#0f3d2e]"
+                      />
+                    </div>
+                  )}
+
+                  {/* Dynamic Account Number / IBAN */}
                   <div>
                     <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
-                      Account Number (10-Digit NUBAN)
+                      {countryMeta.accountLabel}
                     </label>
                     <input
                       type="text"
-                      inputMode="numeric"
-                      maxLength={10}
+                      inputMode={countryMeta.isNumericOnly ? "numeric" : "text"}
+                      maxLength={countryMeta.maxLength || 34}
                       value={payoutAccountNumber}
                       onChange={(e) => {
-                        setPayoutAccountNumber(e.target.value.replace(/\D/g, "").slice(0, 10));
+                        const raw = e.target.value;
+                        const cleaned = countryMeta.isNumericOnly
+                          ? raw.replace(/\D/g, "").slice(0, countryMeta.maxLength || 16)
+                          : raw.toUpperCase().slice(0, countryMeta.maxLength || 34);
+                        setPayoutAccountNumber(cleaned);
                         setAccountVerified(false);
                       }}
-                      placeholder="0123456789"
+                      placeholder={countryMeta.accountPlaceholder}
                       className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e] tracking-wider tabular-nums focus:outline-none focus:border-[#0f3d2e]"
                     />
                   </div>
 
-                  {/* Auto-Resolved Account Holder Name */}
+                  {/* Account Holder Name (Auto-resolved in NG, manual entry everywhere else) */}
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70">
                         Account Name
                       </label>
-                      {resolvingAccount && (
+                      {isNigeria && resolvingAccount && (
                         <span className="text-[11px] font-semibold text-[#1f6b4f]">
                           Verifying NUBAN...
                         </span>
                       )}
-                      {accountVerified && !resolvingAccount && (
+                      {isNigeria && accountVerified && !resolvingAccount && (
                         <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1f6b4f]">
                           <Check className="w-3 h-3 stroke-[3]" />
                           Verified
@@ -5313,13 +5520,20 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                     <input
                       type="text"
                       value={payoutAccountName}
-                      readOnly={accountVerified}
-                      onChange={(e) => setPayoutAccountName(e.target.value)}
-                      placeholder="Auto-fills once bank & 10-digit account are entered"
+                      readOnly={isNigeria && accountVerified && !showNameMismatchError}
+                      onChange={(e) => {
+                        setPayoutAccountName(e.target.value);
+                        if (accountVerified) setAccountVerified(false);
+                      }}
+                      placeholder={
+                        isNigeria
+                          ? "Auto-fills or enter your account name"
+                          : "Enter account holder full name"
+                      }
                       className={`w-full h-11 rounded-xl border px-3.5 text-[13.5px] text-[#0f3d2e] ${
                         showNameMismatchError
                           ? "bg-rose-50 border-rose-300 font-semibold text-rose-800"
-                          : accountVerified
+                          : isNigeria && accountVerified
                             ? "bg-[#e8f5ed] border-[#1f6b4f]/30 font-semibold"
                             : "bg-white border-[#0f3d2e]/12"
                       }`}
@@ -5330,7 +5544,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                         only be sent to a bank account in your own name.
                       </p>
                     )}
-                    {accountResolveError && !accountVerified && (
+                    {isNigeria && accountResolveError && !accountVerified && (
                       <p className="text-[11px] text-amber-700 mt-1">{accountResolveError}</p>
                     )}
                   </div>

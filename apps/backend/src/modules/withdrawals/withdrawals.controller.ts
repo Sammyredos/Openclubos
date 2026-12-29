@@ -71,6 +71,12 @@ export class WithdrawalsController {
     return this.withdrawalsService.getAdminStats();
   }
 
+  @Get('admin/transactions')
+  @Roles(UserRole.SUPER_ADMIN)
+  getAdminPlatformTransactions() {
+    return this.withdrawalsService.getAdminPlatformTransactions();
+  }
+
   @Get('my')
   @Roles(UserRole.CLUB_ADMIN, UserRole.MANAGER, UserRole.STAFF)
   getMyWithdrawals(
@@ -209,8 +215,8 @@ export class WithdrawalsController {
   }
 
   @Get('banks')
-  getNigerianBanks() {
-    return this.withdrawalsService.getNigerianBanks();
+  getNigerianBanks(@Query('country') country?: string) {
+    return this.withdrawalsService.getBanksByCountry(country);
   }
 
   @Post('resolve-account')
@@ -222,7 +228,13 @@ export class WithdrawalsController {
     UserRole.PLAYER,
   )
   resolveAccount(@Request() req: any, @Body() dto: ResolveAccountDto) {
-    const effectiveClubId = this.resolveScopedClubId(req, undefined, false);
-    return this.withdrawalsService.resolveAccount(dto, effectiveClubId);
+    const isPlayer = req.user?.role === UserRole.PLAYER;
+    const effectiveClubId = isPlayer
+      ? undefined
+      : this.resolveScopedClubId(req, undefined, false);
+    return this.withdrawalsService.resolveAccount(dto, effectiveClubId, {
+      userId: req.user?.id,
+      role: req.user?.role,
+    });
   }
 }

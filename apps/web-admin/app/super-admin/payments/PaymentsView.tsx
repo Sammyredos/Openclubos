@@ -45,11 +45,14 @@ import { getRegistrations, getRegistrationStats, type RegistrationListItem } fro
 import {
   getAllWithdrawals,
   getAdminWithdrawalStats,
+  getAdminPlatformTransactions,
   approveWithdrawal,
   rejectWithdrawal,
   type WithdrawalRequestItem,
   type AdminWithdrawalStats,
-  type WithdrawalStatus
+  type WithdrawalStatus,
+  type PlatformTransactionItem,
+  type PlatformTransactionType,
 } from "@/lib/api/withdrawals";
 import { coachingApi } from "@/lib/api/coaching";
 import { BankLogo } from "@/components/ui/bank-logo";
@@ -147,14 +150,15 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
     setActiveTab(initialTab);
   }, [initialTab]);
 
-  // Registration data
-  const [registrations, setRegistrations] = useState<RegistrationListItem[]>([]);
+  // Unified Platform Transactions data
+  const [platformTransactions, setPlatformTransactions] = useState<PlatformTransactionItem[]>([]);
+  const [transactionTypeFilter, setTransactionTypeFilter] = useState<"ALL" | PlatformTransactionType>("ALL");
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounce(search, 300);
   const [statusFilter, setStatusFilter] = useState("All Status");
   const [page, setPage] = useState(1);
-  const [selectedTxn, setSelectedTxn] = useState<RegistrationListItem | null>(null);
+  const [selectedTxn, setSelectedTxn] = useState<PlatformTransactionItem | null>(null);
   const [stats, setStats] = useState({ totalTransactions: 0, totalRevenue: 0, pendingAmount: 0, refundsAmount: 0, waivedAmount: 0, waivedCount: 0, transactionsChange: 0, revenueChange: 0 });
   const perPage = 10;
 
@@ -200,14 +204,14 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
         clubMap.set(w.club.name, w.club.name);
       }
     });
-    registrations.forEach((r) => {
-      if (r.tournament?.club?.name) {
-        clubMap.set(r.tournament.club.name, r.tournament.club.name);
+    platformTransactions.forEach((t) => {
+      if (t.clubName) {
+        clubMap.set(t.clubName, t.clubName);
       }
     });
     const list = Array.from(clubMap.keys()).sort();
     return ["All Organizers", ...list];
-  }, [withdrawals, registrations]);
+  }, [withdrawals, platformTransactions]);
 
   const uniqueProClubs = useMemo(() => {
     const clubMap = new Map<string, string>();
@@ -219,15 +223,24 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
 
   const loadData = async () => {
     try {
-      const [regData, statsData, allWithdrawalsData, wStats, proPayoutData] = await Promise.all([
-        getRegistrations({ take: 1000, orderBy: 'updatedAt' }).catch(() => ({ total: 0, items: [] })),
+      const [txnData, statsData, allWithdrawalsData, wStats, proPayoutData] = await Promise.all([
+        getAdminPlatformTransactions().catch(() => ({ total: 0, stats: { totalTransactions: 0, totalRevenue: 0, pendingAmount: 0, byType: { TOURNAMENT: 0, COACHING_LESSON: 0, PRO_SUBSCRIPTION: 0, CLUB_SUBSCRIPTION: 0 } }, items: [] })),
         getRegistrationStats().catch(() => ({ totalTransactions: 0, totalRevenue: 0, pendingAmount: 0, refundsAmount: 0, waivedAmount: 0, waivedCount: 0, transactionsChange: 0, revenueChange: 0 })),
         getAllWithdrawals().catch(() => ({ total: 0, items: [] })),
         getAdminWithdrawalStats().catch(() => null),
         coachingApi.getAdminPayouts().catch(() => ({ stats: null, payouts: [], transactions: [] })),
       ]);
-      setRegistrations(regData.items);
-      setStats(statsData);
+      const txns = txnData.items || [];
+      setPlatformTransactions(txns);
+      const waivedTxns = txns.filter((t) => t.waived || t.paymentStatus === "WAIVED");
+      setStats({
+        ...statsData,
+        totalTransactions: txnData.stats?.totalTransactions ?? txns.length,
+        totalRevenue: txnData.stats?.totalRevenue ?? statsData.totalRevenue,
+        pendingAmount: txnData.stats?.pendingAmount ?? statsData.pendingAmount,
+        waivedCount: waivedTxns.length,
+        waivedAmount: waivedTxns.reduce((s, t) => s + Number(t.originalAmount || 0), 0),
+      });
       setWithdrawals(allWithdrawalsData.items || []);
       if (wStats) setWithdrawalStats(wStats);
       setProPayouts(proPayoutData?.payouts || []);
@@ -416,33 +429,29 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
     });
   }, [search, proPayoutStatusTab, proClubFilter, proPayouts]);
 
-  const filteredRegistrations = useMemo(() => {
-    return registrations.filter((txn) => {
+  const filteredTransactions = useMemo(() => {
+    return platformTransactions.filter((txn) => {
+      if (transactionTypeFilter !== "ALL" && txn.type !== transactionTypeFilter) {
+        return false;
+      }
       if (organizerFilter !== "All Organizers") {
-        if (txn.tournament?.club?.name !== organizerFilter) return false;
+        if (txn.clubName !== organizerFilter) return false;
       }
       if (statusFilter !== "All Status") {
-        const mappedStatus =
-          statusFilter === "Paid"
-            ? "PAID"
-            : statusFilter === "Pending"
-              ? "UNPAID"
-              : statusFilter === "Refunded"
-                ? "REFUNDED"
-                : statusFilter;
-        if (txn.paymentStatus !== mappedStatus) return false;
+        const st = String(txn.paymentStatus || "").toUpperCase();
+        if (statusFilter === "Paid" && st !== "PAID") return false;
+        if (statusFilter === "Pending" && st !== "UNPAID" && st !== "PENDING") return false;
+        if (statusFilter === "Waived" && st !== "WAIVED") return false;
+        if (statusFilter === "Refunded" && st !== "REFUNDED") return false;
       }
-      if (search) {
-        const q = search.toLowerCase();
-        const playerName = `${txn.user?.firstName} ${txn.user?.lastName}`.toLowerCase();
-        const clubName = txn.tournament?.club?.name?.toLowerCase() || "";
-        if (!playerName.includes(q) && !clubName.includes(q) && !txn.id.toLowerCase().includes(q)) {
-          return false;
-        }
+      if (debouncedSearch) {
+        const q = debouncedSearch.toLowerCase();
+        const hay = `${txn.payerName} ${txn.payerEmail} ${txn.clubName} ${txn.itemTitle} ${txn.typeLabel} ${txn.reference}`.toLowerCase();
+        if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [debouncedSearch, statusFilter, organizerFilter, registrations]);
+  }, [debouncedSearch, statusFilter, organizerFilter, transactionTypeFilter, platformTransactions]);
 
   const filteredWithdrawals = useMemo(() => {
     return withdrawals.filter((req) => {
@@ -500,7 +509,7 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
         </div>
       ) : (
         <div className="w-full bg-white rounded-2xl border border-[#E1EFE5] shadow-xs overflow-x-auto font-sans">
-          <div className={cn("grid grid-cols-2 divide-x divide-[#E1EFE5]/70 min-w-[760px]", activeTab === "transactions" ? "xl:grid-cols-5" : "xl:grid-cols-4")}>
+          <div className="grid grid-cols-2 xl:grid-cols-4 divide-x divide-[#E1EFE5]/70 min-w-[760px]">
             {activeTab === "transactions" ? (
               <>
                 {/* Card 1: Gross Revenue */}
@@ -1420,13 +1429,18 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
                     onClick={() => {
                       setExportAnchorEl(null);
                       exportToCsv(
-                        filteredRegistrations,
+                        filteredTransactions,
                         [
-                          { header: "Player", key: "user.firstName" },
-                          { header: "Club", key: "tournament.club.name" },
-                          { header: "Tournament", key: "tournament.name" },
-                          { header: "Amount", key: "tournament.entryFee" },
+                          { header: "Type", key: "typeLabel" },
+                          { header: "Payer", key: "payerName" },
+                          { header: "Email", key: "payerEmail" },
+                          { header: "Club / Organizer", key: "clubName" },
+                          { header: "Item", key: "itemTitle" },
+                          { header: "Method", key: "paymentMethod" },
                           { header: "Status", key: "paymentStatus" },
+                          { header: "Amount", key: "amount" },
+                          { header: "Reference", key: "reference" },
+                          { header: "Date", key: "date" },
                         ],
                         "platform-transactions.csv"
                       );
@@ -1440,11 +1454,13 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
                     onClick={() => {
                       setExportAnchorEl(null);
                       exportToPdf(
-                        filteredRegistrations,
+                        filteredTransactions,
                         [
-                          { header: "Player", key: "user.firstName" },
-                          { header: "Club", key: "tournament.club.name" },
-                          { header: "Amount", key: "tournament.entryFee" },
+                          { header: "Type", key: "typeLabel" },
+                          { header: "Payer", key: "payerName" },
+                          { header: "Club / Organizer", key: "clubName" },
+                          { header: "Item", key: "itemTitle" },
+                          { header: "Amount", key: "amount" },
                           { header: "Status", key: "paymentStatus" },
                         ],
                         "platform-transactions.pdf",
@@ -1465,14 +1481,34 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
               <div className="relative flex-1">
                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#94A3B8] stroke-[2.2]" />
                 <Input
-                  placeholder="Search player, club, reference..."
+                  placeholder="Search payer, club, item, or reference..."
                   className="pl-10 h-10 rounded-xl text-[15px] font-normal border-[#E1EFE5] bg-white text-[#0F172A] focus:bg-white placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all shadow-xs"
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setPage(1);
+                  }}
                 />
               </div>
 
               <div className="flex flex-wrap items-center gap-3 ml-auto">
+                <SearchableSelect
+                  value={transactionTypeFilter}
+                  onValueChange={(v) => {
+                    setTransactionTypeFilter(v as "ALL" | PlatformTransactionType);
+                    setPage(1);
+                  }}
+                  options={[
+                    { value: "ALL", label: "All Transaction Types" },
+                    { value: "TOURNAMENT", label: "Tournament Entry" },
+                    { value: "COACHING_LESSON", label: "Coaching Lesson" },
+                    { value: "PRO_SUBSCRIPTION", label: "Coach Subscription" },
+                    { value: "CLUB_SUBSCRIPTION", label: "Club Subscription" },
+                  ]}
+                  className="min-w-[195px]"
+                  triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#475569] font-normal text-[15px] shadow-xs hover:border-[#009A60]"
+                  placeholder="All Transaction Types"
+                />
                 <SearchableSelect
                   value={organizerFilter}
                   onValueChange={(v) => {
@@ -1484,6 +1520,20 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
                   triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#475569] font-normal text-[15px] shadow-xs hover:border-[#009A60]"
                   placeholder="All Organizers"
                 />
+                {(search || organizerFilter !== "All Organizers" || transactionTypeFilter !== "ALL") && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearch("");
+                      setOrganizerFilter("All Organizers");
+                      setTransactionTypeFilter("ALL");
+                      setPage(1);
+                    }}
+                    className="h-10 px-3 text-xs font-medium text-[#64748B] hover:text-[#0F172A] transition-colors cursor-pointer"
+                  >
+                    Reset
+                  </button>
+                )}
               </div>
             </div>
 
@@ -1492,10 +1542,11 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
               <table className="w-full text-left border-collapse text-sm whitespace-nowrap">
                 <thead>
                   <tr className="text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] bg-[#FAFCFB] border-b border-[#E1EFE5]/70">
-                    <th className="pl-6 pr-4 py-4 font-medium">Player</th>
-                    <th className="px-4 py-4 font-medium">Club / Tournament</th>
+                    <th className="pl-6 pr-4 py-4 font-medium">Payer</th>
+                    <th className="px-4 py-4 font-medium">Type</th>
+                    <th className="px-4 py-4 font-medium">Club / Item</th>
                     <th className="px-4 py-4 font-medium">Date & Time</th>
-                    <th className="px-4 py-4 font-medium">Payment Method</th>
+                    <th className="px-4 py-4 font-medium">Method</th>
                     <th className="px-4 py-4 font-medium">Status</th>
                     <th className="px-4 py-4 text-right font-medium">Amount</th>
                     <th className="px-4 py-4 text-right pr-6 font-medium">Action</th>
@@ -1514,6 +1565,7 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
                             </div>
                           </div>
                         </td>
+                        <td className="px-4 py-4"><Skeleton className="h-6 w-24 rounded-full" /></td>
                         <td className="px-4 py-4">
                           <div className="flex flex-col gap-1.5">
                             <Skeleton className="h-4 w-32 rounded-md" />
@@ -1527,65 +1579,83 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
                         <td className="px-4 py-4 pr-6"><Skeleton className="h-9 w-28 rounded-xl ml-auto" /></td>
                       </tr>
                     ))
-                  ) : filteredRegistrations.length === 0 ? (
+                  ) : filteredTransactions.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="px-6 py-16 text-center text-[#94A3B8] font-normal text-[14px]">
+                      <td colSpan={8} className="px-6 py-16 text-center text-[#94A3B8] font-normal text-[14px]">
                         <CreditCard className="w-12 h-12 mx-auto mb-3 opacity-30 text-[#009A60]" />
                         No transactions found matching your filter criteria
                       </td>
                     </tr>
                   ) : (
-                    filteredRegistrations.slice((page - 1) * perPage, page * perPage).map((txn) => {
-                      const fullName = txn.user?.firstName ? `${txn.user.firstName} ${txn.user.lastName || ""}`.trim() : "Guest Golfer";
-                      const initials = txn.user?.firstName ? `${txn.user.firstName[0]}${txn.user.lastName?.[0] || ""}`.toUpperCase() : "GG";
+                    filteredTransactions.slice((page - 1) * perPage, page * perPage).map((txn) => {
+                      const initials = txn.payerName
+                        .split(/\s+/)
+                        .filter(Boolean)
+                        .slice(0, 2)
+                        .map((w) => w[0])
+                        .join("")
+                        .toUpperCase() || "OC";
+                      const typeBadgeStyle =
+                        txn.type === "TOURNAMENT"
+                          ? "bg-[#E8F5ED] text-[#009A60] border-[#C6F0DB]"
+                          : txn.type === "COACHING_LESSON"
+                            ? "bg-sky-50 text-sky-700 border-sky-200"
+                            : txn.type === "PRO_SUBSCRIPTION"
+                              ? "bg-purple-50 text-purple-700 border-purple-200"
+                              : "bg-amber-50 text-amber-700 border-amber-200";
                       return (
                         <tr key={txn.id} className="hover:bg-[#F8FBF9] border-b border-[#E1EFE5]/50 transition-colors group">
                           <td className="pl-6 pr-4 py-4">
-                            <div className="flex items-center gap-3.5 min-w-[220px]">
-                              {txn.user?.profilePhoto ? (
-                                <img src={txn.user.profilePhoto} alt={fullName} className="w-10 h-10 rounded-full object-cover flex-shrink-0 group-hover:scale-105 transition-transform border border-[#E1EFE5] shadow-xs" />
+                            <div className="flex items-center gap-3.5 min-w-[210px]">
+                              {txn.payerPhoto ? (
+                                <img src={txn.payerPhoto} alt={txn.payerName} className="w-10 h-10 rounded-full object-cover flex-shrink-0 group-hover:scale-105 transition-transform border border-[#E1EFE5] shadow-xs" />
                               ) : (
                                 <div className="w-10 h-10 rounded-full bg-[#E8F5ED] text-[#009A60] flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform border border-[#E1EFE5] font-semibold text-xs shadow-xs">
                                   {initials}
                                 </div>
                               )}
                               <div className="flex flex-col min-w-0">
-                                <span className="text-[#0F172A] text-[16px] font-medium truncate leading-snug">{fullName}</span>
-                                <span className="text-[#94A3B8] text-[12px] font-normal truncate mt-0.5">{txn.user?.email || txn.id}</span>
+                                <span className="text-[#0F172A] text-[16px] font-medium truncate leading-snug">{txn.payerName}</span>
+                                <span className="text-[#94A3B8] text-[12px] font-normal truncate mt-0.5">{txn.payerEmail}</span>
                               </div>
                             </div>
                           </td>
                           <td className="px-4 py-4">
-                            <div className="flex flex-col min-w-0">
-                              <span className="text-[14px] text-[#0F172A] font-medium truncate leading-snug">{txn.tournament?.club?.name || "Golf Club"}</span>
-                              <span className="text-[12px] text-[#94A3B8] font-normal truncate mt-0.5">{txn.tournament?.name || "Tournament"}</span>
+                            <span className={cn("inline-flex items-center px-2.5 py-0.5 rounded-full border text-[11px] font-semibold whitespace-nowrap", typeBadgeStyle)}>
+                              {txn.typeLabel}
+                            </span>
+                          </td>
+                          <td className="px-4 py-4">
+                            <div className="flex flex-col min-w-0 max-w-[240px]">
+                              <span className="text-[14px] text-[#0F172A] font-medium truncate leading-snug">{txn.clubName}</span>
+                              <span className="text-[12px] text-[#94A3B8] font-normal truncate mt-0.5">{txn.itemTitle}</span>
                             </div>
                           </td>
                           <td className="px-4 py-4">
-                            <span className="text-[14px] text-[#64748B] font-normal">{formatDate(txn.registeredAt)}</span>
+                            <span className="text-[14px] text-[#64748B] font-normal">{formatDate(txn.date)}</span>
                           </td>
                           <td className="px-4 py-4">
                             <div className="inline-flex items-center gap-1.5 text-[14px] text-[#475569] font-normal">
                               <CreditCard className="w-3.5 h-3.5 text-[#94A3B8]" />
-                              {formatPaymentMethod(txn.paymentReference)}
+                              {txn.paymentMethod}
                             </div>
                           </td>
                           <td className="px-4 py-4">
-                            <StatusPill status={isWaivedReference(txn.paymentReference) ? "WAIVED" : txn.paymentStatus} />
+                            <StatusPill status={txn.waived ? "WAIVED" : txn.paymentStatus} />
                           </td>
                           <td className="px-4 py-4 text-right">
-                            {isWaivedReference(txn.paymentReference) ? (
+                            {txn.waived ? (
                               <div className="flex flex-col items-end">
                                 <span className="text-[#0F172A] text-[15px] font-semibold whitespace-nowrap">
-                                  {formatCurrency(0)}
+                                  {formatCurrency(0, txn.currency)}
                                 </span>
                                 <span className="text-[11px] text-[#94A3B8] line-through whitespace-nowrap">
-                                  {formatCurrency(txn.tournament?.entryFee || 0)}
+                                  {formatCurrency(txn.originalAmount || 0, txn.currency)}
                                 </span>
                               </div>
                             ) : (
                               <span className="text-[#0F172A] text-[15px] font-semibold whitespace-nowrap">
-                                {formatCurrency(txn.tournament?.entryFee || 0)}
+                                {formatCurrency(txn.amount, txn.currency)}
                               </span>
                             )}
                           </td>
@@ -1615,17 +1685,17 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
                 <div className="text-[12px] text-[#64748B] font-normal">
                   Showing{" "}
                   <strong className="font-semibold text-[#0F172A]">
-                    {filteredRegistrations.length === 0
+                    {filteredTransactions.length === 0
                       ? "0"
-                      : `${(page - 1) * perPage + 1}–${Math.min(page * perPage, filteredRegistrations.length)}`}
+                      : `${(page - 1) * perPage + 1}–${Math.min(page * perPage, filteredTransactions.length)}`}
                   </strong>{" "}
-                  of <strong className="font-semibold text-[#0F172A]">{filteredRegistrations.length}</strong> transactions
+                  of <strong className="font-semibold text-[#0F172A]">{filteredTransactions.length}</strong> transactions
                 </div>
               )}
-              {!isLoading && filteredRegistrations.length > perPage && (
+              {!isLoading && filteredTransactions.length > perPage && (
                 <Pagination
                   currentPage={page}
-                  totalPages={Math.ceil(filteredRegistrations.length / perPage)}
+                  totalPages={Math.ceil(filteredTransactions.length / perPage)}
                   onPageChange={setPage}
                 />
               )}
@@ -1653,62 +1723,43 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
             {/* Status Row */}
             <div className="flex items-center justify-between pt-1">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">PAYMENT STATUS</span>
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold tracking-wide",
-                  selectedTxn.paymentStatus === "PAID"
-                    ? "bg-[#EAF7EE] text-[#009A60]"
-                    : selectedTxn.paymentStatus === "UNPAID"
-                      ? "bg-amber-50 text-amber-700 border border-amber-200"
-                      : "bg-red-50 text-red-700 border border-red-200"
-                )}
-              >
-                <span
-                  className={cn(
-                    "w-1.5 h-1.5 rounded-full",
-                    selectedTxn.paymentStatus === "PAID"
-                      ? "bg-[#009A60]"
-                      : selectedTxn.paymentStatus === "UNPAID"
-                        ? "bg-amber-500"
-                        : "bg-red-500"
-                  )}
-                />
-                {selectedTxn.paymentStatus === "PAID" ? "PAID" : selectedTxn.paymentStatus === "UNPAID" ? "PENDING" : selectedTxn.paymentStatus}
-              </span>
+              <StatusPill status={selectedTxn.waived ? "WAIVED" : selectedTxn.paymentStatus} />
             </div>
 
             {/* Audit Details Card */}
             <div className="bg-white rounded-2xl border border-[#e1efe5] p-5 space-y-3.5">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">PLAYER</span>
-                <span className="text-[13px] font-bold text-gray-900">
-                  {selectedTxn.user?.firstName ? `${selectedTxn.user.firstName} ${selectedTxn.user.lastName || ""}` : "Guest Golfer"}
-                </span>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">TYPE</span>
+                <span className="text-[13px] font-bold text-[#009A60]">{selectedTxn.typeLabel}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">PAYER</span>
+                <span className="text-[13px] font-bold text-gray-900">{selectedTxn.payerName}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">EMAIL</span>
-                <span className="text-[13px] font-medium text-gray-700">{selectedTxn.user?.email || "—"}</span>
+                <span className="text-[13px] font-medium text-gray-700">{selectedTxn.payerEmail || "—"}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">AMOUNT PAID</span>
                 <span className="text-2xl font-bold text-[#009A60] tracking-tight">
-                  {formatCurrency(selectedTxn.tournament?.entryFee || 0).replace(/\.00$/, "")}
+                  {formatCurrency(selectedTxn.amount || 0, selectedTxn.currency).replace(/\.00$/, "")}
                 </span>
               </div>
               <div className="flex items-center justify-between pt-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">ORGANIZER</span>
-                <span className="text-[13px] font-bold text-gray-900">{selectedTxn.tournament?.club?.name || "Golf Club"}</span>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">CLUB / ORGANIZER</span>
+                <span className="text-[13px] font-bold text-gray-900">{selectedTxn.clubName}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">TOURNAMENT</span>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">ITEM</span>
                 <span className="text-[13px] font-bold text-gray-900 truncate max-w-[240px] text-right">
-                  {selectedTxn.tournament?.name || "Tournament Entry"}
+                  {selectedTxn.itemTitle}
                 </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">PAYMENT METHOD</span>
                 <span className="text-[13px] font-bold text-gray-900 capitalize">
-                  {formatPaymentMethod(selectedTxn.paymentReference)}
+                  {selectedTxn.paymentMethod}
                 </span>
               </div>
 
@@ -1716,12 +1767,12 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
 
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">PAYMENT DATE</span>
-                <span className="text-[12px] font-medium text-gray-700">{formatDate(selectedTxn.registeredAt)}</span>
+                <span className="text-[12px] font-medium text-gray-700">{formatDate(selectedTxn.date)}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">TRANSACTION REF</span>
                 <span className="text-[12px] font-bold text-[#009A60] font-mono tracking-wide">
-                  {selectedTxn.paymentReference || selectedTxn.id}
+                  {selectedTxn.reference}
                 </span>
               </div>
             </div>

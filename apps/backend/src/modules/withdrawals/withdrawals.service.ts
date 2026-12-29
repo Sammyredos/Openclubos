@@ -1178,6 +1178,128 @@ export class WithdrawalsService {
   /**
    * Curated list of popular Nigerian banks for account linking.
    */
+  async getBanksByCountry(rawCountry?: string) {
+    const norm = String(rawCountry || 'NG').trim().toUpperCase();
+    const countryCode =
+      norm === 'NIGERIA' || norm === 'NG'
+        ? 'NG'
+        : norm === 'GHANA' || norm === 'GH'
+          ? 'GH'
+          : norm === 'SOUTH AFRICA' || norm === 'ZA'
+            ? 'ZA'
+            : norm === 'KENYA' || norm === 'KE'
+              ? 'KE'
+              : norm === 'UNITED KINGDOM' || norm === 'UK' || norm === 'GB'
+                ? 'GB'
+                : norm === 'UNITED STATES' || norm === 'USA' || norm === 'US'
+                  ? 'US'
+                  : norm === 'CANADA' || norm === 'CA'
+                    ? 'CA'
+                    : norm === 'UNITED ARAB EMIRATES' || norm === 'UAE' || norm === 'AE'
+                      ? 'AE'
+                      : norm;
+
+    const paystackCountryMap: Record<string, string> = {
+      NG: 'nigeria',
+      GH: 'ghana',
+      ZA: 'south africa',
+      KE: 'kenya',
+    };
+
+    const paystackSecret = process.env.PAYSTACK_SECRET_KEY?.trim();
+    if (
+      paystackSecret &&
+      !paystackSecret.includes('REPLACE_') &&
+      paystackCountryMap[countryCode]
+    ) {
+      try {
+        const res = await fetch(
+          `https://api.paystack.co/bank?country=${encodeURIComponent(paystackCountryMap[countryCode])}&perPage=100`,
+          { headers: { Authorization: `Bearer ${paystackSecret}` } },
+        );
+        const payload: any = await res.json().catch(() => null);
+        if (res.ok && payload?.status && Array.isArray(payload?.data) && payload.data.length > 0) {
+          return payload.data
+            .filter((b: any) => b?.active !== false && b?.name)
+            .map((b: any) => ({
+              id: String(b.id || b.code),
+              name: String(b.name),
+              code: String(b.code || ''),
+              slug: String(b.slug || ''),
+            }));
+        }
+      } catch {
+        // Fall through to curated fallback list
+      }
+    }
+
+    if (countryCode === 'NG') return this.getNigerianBanks();
+
+    const FALLBACK_BANKS_BY_COUNTRY: Record<
+      string,
+      Array<{ id: string; name: string; code: string; slug: string }>
+    > = {
+      GH: [
+        { id: 'gh-1', name: 'GCB Bank', code: 'GH040100', slug: 'gcb-bank' },
+        { id: 'gh-2', name: 'Ecobank Ghana', code: 'GH130100', slug: 'ecobank-ghana' },
+        { id: 'gh-3', name: 'Absa Bank Ghana', code: 'GH030100', slug: 'absa-ghana' },
+        { id: 'gh-4', name: 'Fidelity Bank Ghana', code: 'GH240100', slug: 'fidelity-ghana' },
+        { id: 'gh-5', name: 'Stanbic Bank Ghana', code: 'GH190100', slug: 'stanbic-ghana' },
+        { id: 'gh-6', name: 'Zenith Bank Ghana', code: 'GH120100', slug: 'zenith-ghana' },
+        { id: 'gh-7', name: 'MTN Mobile Money (MoMo)', code: 'MTN', slug: 'mtn-momo' },
+      ],
+      ZA: [
+        { id: 'za-1', name: 'First National Bank (FNB)', code: '250655', slug: 'fnb' },
+        { id: 'za-2', name: 'Standard Bank South Africa', code: '051001', slug: 'standard-bank' },
+        { id: 'za-3', name: 'Absa Bank', code: '632005', slug: 'absa' },
+        { id: 'za-4', name: 'Nedbank', code: '198765', slug: 'nedbank' },
+        { id: 'za-5', name: 'Capitec Bank', code: '470010', slug: 'capitec' },
+        { id: 'za-6', name: 'Discovery Bank', code: '679000', slug: 'discovery-bank' },
+      ],
+      KE: [
+        { id: 'ke-1', name: 'KCB Bank Kenya', code: '01', slug: 'kcb' },
+        { id: 'ke-2', name: 'Equity Bank Kenya', code: '68', slug: 'equity-bank' },
+        { id: 'ke-3', name: 'Co-operative Bank of Kenya', code: '11', slug: 'coop-bank' },
+        { id: 'ke-4', name: 'NCBA Bank Kenya', code: '07', slug: 'ncba' },
+        { id: 'ke-5', name: 'Absa Bank Kenya', code: '03', slug: 'absa-kenya' },
+        { id: 'ke-6', name: 'Safaricom M-Pesa', code: 'MPESA', slug: 'mpesa' },
+      ],
+      GB: [
+        { id: 'gb-1', name: 'Barclays UK', code: 'BARCGB22', slug: 'barclays' },
+        { id: 'gb-2', name: 'HSBC UK', code: 'HBUKGB4B', slug: 'hsbc-uk' },
+        { id: 'gb-3', name: 'Lloyds Bank', code: 'LOYDGB2L', slug: 'lloyds' },
+        { id: 'gb-4', name: 'NatWest', code: 'NWBKGB2L', slug: 'natwest' },
+        { id: 'gb-5', name: 'Monzo Bank', code: 'MONZGB2L', slug: 'monzo' },
+        { id: 'gb-6', name: 'Starling Bank', code: 'SRLGGB2L', slug: 'starling' },
+        { id: 'gb-7', name: 'Revolut UK', code: 'REVOGB21', slug: 'revolut' },
+      ],
+      US: [
+        { id: 'us-1', name: 'JPMorgan Chase', code: 'CHASUS33', slug: 'chase' },
+        { id: 'us-2', name: 'Bank of America', code: 'BOFAUS3N', slug: 'bank-of-america' },
+        { id: 'us-3', name: 'Wells Fargo', code: 'WFBIUS6S', slug: 'wells-fargo' },
+        { id: 'us-4', name: 'Citibank', code: 'CITIUS33', slug: 'citibank' },
+        { id: 'us-5', name: 'Capital One', code: 'HIBKUS44', slug: 'capital-one' },
+        { id: 'us-6', name: 'Mercury / Choice Financial', code: 'MERCURY', slug: 'mercury' },
+      ],
+      CA: [
+        { id: 'ca-1', name: 'Royal Bank of Canada (RBC)', code: 'ROYCCAT2', slug: 'rbc' },
+        { id: 'ca-2', name: 'TD Canada Trust', code: 'TDOMCATTTOR', slug: 'td' },
+        { id: 'ca-3', name: 'Scotiabank', code: 'NOSCCATT', slug: 'scotiabank' },
+        { id: 'ca-4', name: 'Bank of Montreal (BMO)', code: 'BOFMCAM2', slug: 'bmo' },
+        { id: 'ca-5', name: 'CIBC', code: 'CIBCCATT', slug: 'cibc' },
+      ],
+      AE: [
+        { id: 'ae-1', name: 'Emirates NBD', code: 'EBILAEAD', slug: 'emirates-nbd' },
+        { id: 'ae-2', name: 'First Abu Dhabi Bank (FAB)', code: 'NBADAEAA', slug: 'fab' },
+        { id: 'ae-3', name: 'Abu Dhabi Commercial Bank (ADCB)', code: 'ADCBAEAA', slug: 'adcb' },
+        { id: 'ae-4', name: 'Mashreq Bank', code: 'BOMLAEAD', slug: 'mashreq' },
+        { id: 'ae-5', name: 'Wio Bank', code: 'WIOBAEAD', slug: 'wio' },
+      ],
+    };
+
+    return FALLBACK_BANKS_BY_COUNTRY[countryCode] || [];
+  }
+
   getNigerianBanks() {
     return [
       {
@@ -1251,10 +1373,74 @@ export class WithdrawalsService {
   /**
    * Resolves account details directly from database bank accounts, withdrawal history, and club records.
    */
-  async resolveAccount(dto: ResolveAccountDto, clubId?: string) {
+  async resolveAccount(
+    dto: ResolveAccountDto,
+    clubId?: string,
+    actor?: { userId?: string; role?: string },
+  ) {
     const cleanAccountNumber = dto.accountNumber.trim();
+    const isPlayer = actor?.role === 'PLAYER';
 
-    // 1. Check saved ClubBankAccount records in PostgreSQL first
+    // 0. Try live Paystack NUBAN resolution first when PAYSTACK_SECRET_KEY is configured
+    const paystackSecret = process.env.PAYSTACK_SECRET_KEY?.trim();
+    if (
+      paystackSecret &&
+      !paystackSecret.includes('REPLACE_') &&
+      /^\d{10}$/.test(cleanAccountNumber) &&
+      dto.bankCode
+    ) {
+      try {
+        const res = await fetch(
+          `https://api.paystack.co/bank/resolve?account_number=${encodeURIComponent(cleanAccountNumber)}&bank_code=${encodeURIComponent(dto.bankCode)}`,
+          {
+            headers: { Authorization: `Bearer ${paystackSecret}` },
+          },
+        );
+        const payload: any = await res.json().catch(() => null);
+        if (res.ok && payload?.status && payload?.data?.account_name) {
+          return {
+            accountName: String(payload.data.account_name).trim(),
+            accountNumber: cleanAccountNumber,
+            bankCode: dto.bankCode,
+            verified: true,
+          };
+        }
+      } catch {
+        // Fall through to local history lookup
+      }
+    }
+
+    // For Pro / Player accounts: ONLY check the Pro's own past payout history — NEVER return a club name!
+    if (isPlayer) {
+      if (actor?.userId) {
+        const priorProPayout = await this.prisma.proPayoutRequest.findFirst({
+          where: {
+            proId: actor.userId,
+            accountNumber: cleanAccountNumber,
+          },
+          orderBy: { createdAt: 'desc' },
+          select: { accountName: true, bankName: true },
+        });
+        if (priorProPayout?.accountName) {
+          return {
+            accountName: priorProPayout.accountName,
+            accountNumber: cleanAccountNumber,
+            bankCode:
+              dto.bankCode ||
+              this.resolveBankCodeByName(priorProPayout.bankName),
+            verified: true,
+          };
+        }
+      }
+      return {
+        accountName: null,
+        accountNumber: cleanAccountNumber,
+        bankCode: dto.bankCode,
+        verified: false,
+      };
+    }
+
+    // 1. Check saved ClubBankAccount records in PostgreSQL first (Organizers / Admins)
     const existingBankAccount = await this.prisma.clubBankAccount.findFirst({
       where: {
         accountNumber: cleanAccountNumber,
@@ -1401,6 +1587,299 @@ export class WithdrawalsService {
         );
       }
     }
+  }
+
+  async getAdminPlatformTransactions() {
+    const [registrations, coachingBookings, proPlanPayments, subscriptions] =
+      await Promise.all([
+        this.prisma.registration.findMany({
+          take: 500,
+          orderBy: { updatedAt: 'desc' },
+          include: {
+            user: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+                profilePhoto: true,
+              },
+            },
+            tournament: {
+              select: {
+                id: true,
+                name: true,
+                entryFee: true,
+                currency: true,
+                club: { select: { id: true, name: true } },
+              },
+            },
+          },
+        }),
+        this.prisma.coachingBooking.findMany({
+          take: 300,
+          orderBy: { createdAt: 'desc' },
+          include: {
+            player: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+                profilePhoto: true,
+              },
+            },
+            pro: {
+              select: { id: true, firstName: true, lastName: true },
+            },
+            service: {
+              select: { id: true, title: true },
+            },
+            club: {
+              select: { id: true, name: true },
+            },
+          },
+        }),
+        this.prisma.proPlanPayment.findMany({
+          take: 200,
+          orderBy: { createdAt: 'desc' },
+          include: {
+            pro: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+                profilePhoto: true,
+                club: { select: { id: true, name: true } },
+              },
+            },
+          },
+        }),
+        this.prisma.subscription.findMany({
+          take: 200,
+          orderBy: { createdAt: 'desc' },
+          include: {
+            club: {
+              select: {
+                id: true,
+                name: true,
+                logo: true,
+                users: {
+                  select: { email: true },
+                  take: 1,
+                },
+              },
+            },
+            user: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+                profilePhoto: true,
+              },
+            },
+            subscriptionPlan: {
+              select: {
+                id: true,
+                name: true,
+                amount: true,
+                currency: true,
+                billingCycle: true,
+              },
+            },
+          },
+        }),
+      ]);
+
+    const items: Array<{
+      id: string;
+      type:
+        | 'TOURNAMENT'
+        | 'COACHING_LESSON'
+        | 'PRO_SUBSCRIPTION'
+        | 'CLUB_SUBSCRIPTION';
+      typeLabel: string;
+      payerName: string;
+      payerEmail: string;
+      payerPhoto?: string;
+      clubName: string;
+      itemTitle: string;
+      date: string;
+      paymentMethod: string;
+      paymentStatus: string;
+      amount: number;
+      originalAmount?: number;
+      currency: string;
+      reference: string;
+      waived?: boolean;
+    }> = [];
+
+    for (const r of registrations) {
+      const ref = String(r.paymentReference || '').trim();
+      const waived = /^(SUPER_ADMIN_)?WAIVED_/i.test(ref);
+      const payerName =
+        `${r.user?.firstName || ''} ${r.user?.lastName || ''}`.trim() ||
+        'Guest Golfer';
+      const entryFee = Number(r.tournament?.entryFee || 0);
+      items.push({
+        id: `reg_${r.id}`,
+        type: 'TOURNAMENT',
+        typeLabel: 'Tournament Entry',
+        payerName,
+        payerEmail: r.user?.email || r.id,
+        payerPhoto: r.user?.profilePhoto || undefined,
+        clubName: r.tournament?.club?.name || 'Golf Club',
+        itemTitle: r.tournament?.name || 'Tournament Entry',
+        date: r.registeredAt.toISOString(),
+        paymentMethod: waived
+          ? 'Waived'
+          : ref.startsWith('CASH')
+            ? 'Cash'
+            : ref.startsWith('BANK_TRANSFER') || ref.startsWith('TRANSFER')
+              ? 'Bank Transfer'
+              : 'Paystack / Card',
+        paymentStatus: waived ? 'WAIVED' : String(r.paymentStatus || 'UNPAID'),
+        amount: waived ? 0 : entryFee,
+        originalAmount: waived ? entryFee : undefined,
+        currency: r.tournament?.currency || 'NGN',
+        reference: ref || r.id,
+        waived,
+      });
+    }
+
+    for (const b of coachingBookings) {
+      const payerName =
+        `${b.player?.firstName || ''} ${b.player?.lastName || ''}`.trim() ||
+        'Golfer';
+      const proName =
+        `${b.pro?.firstName || ''} ${b.pro?.lastName || ''}`.trim() ||
+        'Club Pro';
+      const serviceTitle = b.service?.title || 'Coaching Lesson';
+      items.push({
+        id: `coach_${b.id}`,
+        type: 'COACHING_LESSON',
+        typeLabel: 'Coaching Lesson',
+        payerName,
+        payerEmail: b.player?.email || b.bookingCode || b.id,
+        payerPhoto: b.player?.profilePhoto || undefined,
+        clubName: b.club?.name || 'OpenClub Coaching',
+        itemTitle: `${serviceTitle} · Pro ${proName}`,
+        date: (b.paidAt || b.createdAt).toISOString(),
+        paymentMethod:
+          String(b.paymentMode || '').toUpperCase() === 'ONSITE'
+            ? 'Pay at Club'
+            : 'Paystack / Card',
+        paymentStatus:
+          String(b.paymentStatus || 'PENDING').toUpperCase() === 'PENDING'
+            ? 'PENDING'
+            : String(b.paymentStatus || 'PENDING').toUpperCase(),
+        amount: Number(b.totalPaidAmount || b.grossAmount || 0),
+        currency: b.currency || 'NGN',
+        reference: b.paymentReference || b.bookingCode || b.id,
+      });
+    }
+
+    for (const p of proPlanPayments) {
+      const proName =
+        `${p.pro?.firstName || ''} ${p.pro?.lastName || ''}`.trim() ||
+        'Club Pro';
+      const planLabel =
+        p.planType === 'YEARLY'
+          ? 'Yearly Coach Plan'
+          : p.planType === 'MID_YEARLY'
+            ? '6-Month Coach Plan'
+            : 'Monthly Coach Plan';
+      items.push({
+        id: `proplan_${p.id}`,
+        type: 'PRO_SUBSCRIPTION',
+        typeLabel: 'Coach Subscription',
+        payerName: proName,
+        payerEmail: p.pro?.email || p.id,
+        payerPhoto: p.pro?.profilePhoto || undefined,
+        clubName: p.pro?.club?.name || 'Independent Pro',
+        itemTitle: planLabel,
+        date: (p.paidAt || p.createdAt).toISOString(),
+        paymentMethod: 'Paystack / Card',
+        paymentStatus: String(p.paymentStatus || 'PENDING').toUpperCase(),
+        amount: Number(p.amount || 0),
+        currency: p.currency || 'NGN',
+        reference: p.paymentReference || p.id,
+      });
+    }
+
+    for (const s of subscriptions) {
+      const isClub = Boolean(s.club);
+      const payerName = isClub
+        ? s.club?.name || 'Golf Club'
+        : `${s.user?.firstName || ''} ${s.user?.lastName || ''}`.trim() ||
+          s.user?.email ||
+          'Subscriber';
+      const payerEmail = isClub
+        ? s.club?.users?.[0]?.email || 'club-billing@openclub.golf'
+        : s.user?.email || s.id;
+      const statusRaw = String(s.status || 'ACTIVE').toUpperCase();
+      const mappedStatus =
+        statusRaw === 'ACTIVE'
+          ? 'PAID'
+          : statusRaw === 'TRIALING' || statusRaw === 'PAST_DUE'
+            ? 'PENDING'
+            : 'REFUNDED';
+      const cycle =
+        String(s.subscriptionPlan?.billingCycle || 'MONTHLY').toUpperCase() ===
+        'ANNUAL'
+          ? 'Annual'
+          : 'Monthly';
+      items.push({
+        id: `sub_${s.id}`,
+        type: 'CLUB_SUBSCRIPTION',
+        typeLabel: 'Club Subscription',
+        payerName,
+        payerEmail,
+        payerPhoto: isClub
+          ? s.club?.logo || undefined
+          : s.user?.profilePhoto || undefined,
+        clubName: s.club?.name || 'OpenClub Platform',
+        itemTitle: `${s.subscriptionPlan?.name || 'Club Plan'} (${cycle})`,
+        date: s.createdAt.toISOString(),
+        paymentMethod: 'Subscription Billing',
+        paymentStatus: mappedStatus,
+        amount: Number(s.subscriptionPlan?.amount || 0),
+        currency: s.subscriptionPlan?.currency || 'NGN',
+        reference: `SUB-${s.id.slice(0, 8).toUpperCase()}`,
+      });
+    }
+
+    items.sort(
+      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
+    );
+
+    const paidItems = items.filter((t) => t.paymentStatus === 'PAID');
+    const pendingItems = items.filter(
+      (t) => t.paymentStatus === 'PENDING' || t.paymentStatus === 'UNPAID',
+    );
+    const totalRevenue = paidItems.reduce((sum, t) => sum + t.amount, 0);
+    const pendingAmount = pendingItems.reduce((sum, t) => sum + t.amount, 0);
+
+    return {
+      total: items.length,
+      stats: {
+        totalTransactions: items.length,
+        totalRevenue,
+        pendingAmount,
+        byType: {
+          TOURNAMENT: items.filter((t) => t.type === 'TOURNAMENT').length,
+          COACHING_LESSON: items.filter((t) => t.type === 'COACHING_LESSON')
+            .length,
+          PRO_SUBSCRIPTION: items.filter((t) => t.type === 'PRO_SUBSCRIPTION')
+            .length,
+          CLUB_SUBSCRIPTION: items.filter((t) => t.type === 'CLUB_SUBSCRIPTION')
+            .length,
+        },
+      },
+      items,
+    };
   }
 
   private formatWithdrawalItem(i: any) {

@@ -350,6 +350,8 @@ export class CoachingController {
       bankName: string;
       accountNumber: string;
       accountName: string;
+      countryCode?: string;
+      routingCode?: string;
       idempotencyKey?: string;
     },
   ) {
