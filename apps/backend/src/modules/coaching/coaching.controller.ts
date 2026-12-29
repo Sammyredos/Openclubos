@@ -278,6 +278,35 @@ export class CoachingController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Get('pro/students')
+  listProStudents(@Req() req: any, @Query('search') search?: string) {
+    return this.coachingService.listProStudents(req.user.id, search);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('pro/bookings/on-behalf')
+  bookOnBehalfOfPlayer(
+    @Req() req: any,
+    @Body()
+    body: {
+      serviceId: string;
+      scheduledStart: string;
+      playerId?: string;
+      newPlayer?: {
+        firstName: string;
+        lastName: string;
+        email: string;
+        phone?: string;
+        gender?: 'MALE' | 'FEMALE';
+        homeClub?: string;
+      };
+      notes?: string;
+    },
+  ) {
+    return this.coachingService.bookOnBehalfOfPlayer(req.user.id, body);
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Put('pro/availability')
   upsertAvailability(
     @Req() req: any,

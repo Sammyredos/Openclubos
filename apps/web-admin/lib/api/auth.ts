@@ -48,14 +48,20 @@ function clearAuthSession() {
 }
 
 export async function registerPlayerRequest(payload: {
-  name: string;
+  name?: string;
+  firstName?: string;
+  lastName?: string;
   email: string;
   password?: string;
   phone?: string;
+  gender?: 'MALE' | 'FEMALE';
   handicap?: number;
   homeClub?: string;
 }): Promise<LoginResponse> {
   const password = payload.password || `OpenClub@${Math.random().toString(36).slice(-6)}`;
+  const fullName =
+    payload.name?.trim() ||
+    `${payload.firstName || ''} ${payload.lastName || ''}`.trim();
   const res = await fetch(`${API_BASE}/auth/register`, {
     method: 'POST',
     credentials: 'include',
@@ -65,6 +71,7 @@ export async function registerPlayerRequest(payload: {
     },
     body: JSON.stringify({
       ...payload,
+      name: fullName,
       password,
     }),
   });
@@ -97,6 +104,14 @@ export async function handleAuthFailure(res: Response) {
   if (message === 'TOKEN_REVOKED') url.searchParams.set('reason', 'revoked');
 
   clearAuthSession();
+  const currentPath = window.location.pathname || '';
+  if (
+    currentPath.startsWith('/coach') ||
+    currentPath.startsWith('/tournaments') ||
+    currentPath.startsWith('/tv')
+  ) {
+    return;
+  }
   window.location.href = url.toString();
 }
 

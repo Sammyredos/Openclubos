@@ -11,12 +11,14 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import {
   CoachingBookingStatus,
   CoachingPaymentStatus,
+  Gender,
   PlayerClassification,
   ProPayoutStatus,
   RegistrationStatus,
   TournamentStatus,
   UserRole,
 } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../common/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { EmailService } from '../email/email.service';
@@ -4250,5 +4252,341 @@ export class CoachingService {
     }
 
     return updated;
+  }
+
+  /**
+   * Lists golfers who previously booked with this Pro or are registered members of the Pro's club,
+   * so the Pro can quickly book a lesson on behalf of a busy player in 1 tap.
+   */
+  async listProStudents(proId: string, search?: string) {
+    const pro = await this.prisma.user.findUnique({
+      where: { id: proId },
+      select: { id: true, isVerifiedPro: true, clubId: true },
+    });
+    if (!pro || !pro.isVerifiedPro) {
+      throw new ForbiddenException('Only Verified Club Pros can access their student list.');
+    }
+
+    const q = (search || '').trim().toLowerCase();
+
+    // 1. Previously booked students (highest priority)
+    const pastBookings = await this.prisma.coachingBooking.findMany({
+      where: { proId },
+      orderBy: { createdAt: 'desc' },
+      take: 250,
+      select: {
+        createdAt: true,
+        player: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            phone: true,
+            profilePhoto: true,
+            gender: true,
+            club: { select: { name: true } },
+          },
+        },
+      },
+    });
+
+    const byId = new Map<
+      string,
+      {
+        id: string;
+        firstName: string;
+        lastName: string;
+        name: string;
+        email: string;
+        phone: string | null;
+        profilePhoto: string | null;
+        clubName: string | null;
+        bookingsCount: number;
+        lastBookedAt: string | null;
+        source: 'PREVIOUS_STUDENT' | 'CLUB_MEMBER';
+      }
+    >();
+
+    for (const row of pastBookings) {
+      const p = row.player;
+      if (!p || p.id === proId) continue;
+      const existing = byId.get(p.id);
+      if (existing) {
+        existing.bookingsCount += 1;
+      } else {
+        const name = `${p.firstName || ''} ${p.lastName || ''}`.trim() || p.email;
+        byId.set(p.id, {
+          id: p.id,
+          firstName: p.firstName || '',
+          lastName: p.lastName || '',
+          name,
+          email: p.email,
+          phone: p.phone || null,
+          profilePhoto: p.profilePhoto || null,
+          clubName: p.club?.name || null,
+          bookingsCount: 1,
+          lastBookedAt: row.createdAt.toISOString(),
+          source: 'PREVIOUS_STUDENT',
+        });
+      }
+    }
+
+    // 2. Registered golfers at the Pro's home club
+    if (pro.clubId) {
+      const clubMembers = await this.prisma.user.findMany({
+        where: {
+          clubId: pro.clubId,
+          deletedAt: null,
+          id: { not: proId },
+          ...(q
+            ? {
+                OR: [
+                  { firstName: { contains: q, mode: 'insensitive' } },
+                  { lastName: { contains: q, mode: 'insensitive' } },
+                  { email: { contains: q, mode: 'insensitive' } },
+                  { phone: { contains: q, mode: 'insensitive' } },
+                ],
+              }
+            : {}),
+        },
+        take: 80,
+        orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          email: true,
+          phone: true,
+          profilePhoto: true,
+          club: { select: { name: true } },
+        },
+      });
+      for (const m of clubMembers) {
+        if (byId.has(m.id)) continue;
+        const name = `${m.firstName || ''} ${m.lastName || ''}`.trim() || m.email;
+        byId.set(m.id, {
+          id: m.id,
+          firstName: m.firstName || '',
+          lastName: m.lastName || '',
+          name,
+          email: m.email,
+          phone: m.phone || null,
+          profilePhoto: m.profilePhoto || null,
+          clubName: m.club?.name || null,
+          bookingsCount: 0,
+          lastBookedAt: null,
+          source: 'CLUB_MEMBER',
+        });
+      }
+    }
+
+    let list = Array.from(byId.values());
+    if (q) {
+      list = list.filter(
+        (s) =>
+          s.name.toLowerCase().includes(q) ||
+          s.email.toLowerCase().includes(q) ||
+          (s.phone || '').toLowerCase().includes(q),
+      );
+    }
+
+    // Sort: previous students first (by most recent booking), then club members alphabetically
+    list.sort((a, b) => {
+      if (a.bookingsCount !== b.bookingsCount) return b.bookingsCount - a.bookingsCount;
+      return a.name.localeCompare(b.name);
+    });
+
+    return list.slice(0, 60);
+  }
+
+  /**
+   * Allows a Verified Club Pro to book a coaching session on behalf of a busy player
+   * (either an existing registered/previously-booked golfer OR a brand-new walk-in golfer),
+   * and immediately notifies the player via Email (Resend) and in-app Notification.
+   */
+  async bookOnBehalfOfPlayer(
+    proId: string,
+    dto: {
+      serviceId: string;
+      scheduledStart: string;
+      playerId?: string;
+      newPlayer?: {
+        firstName: string;
+        lastName: string;
+        email: string;
+        phone?: string;
+        gender?: 'MALE' | 'FEMALE';
+        homeClub?: string;
+      };
+      notes?: string;
+    },
+  ) {
+    const pro = await this.prisma.user.findUnique({
+      where: { id: proId },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        isVerifiedPro: true,
+        clubId: true,
+        club: { select: { id: true, name: true } },
+      },
+    });
+    if (!pro || !pro.isVerifiedPro) {
+      throw new ForbiddenException('Only Verified Club Pros can book on behalf of players.');
+    }
+
+    const service = await this.prisma.coachingService.findUnique({
+      where: { id: dto.serviceId },
+      include: { club: { select: { id: true, name: true } } },
+    });
+    if (!service || service.proId !== proId) {
+      throw new ForbiddenException('You can only book your own coaching services.');
+    }
+
+    let targetPlayer: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+      email: string;
+    } | null = null;
+
+    if (dto.playerId) {
+      targetPlayer = await this.prisma.user.findUnique({
+        where: { id: dto.playerId },
+        select: { id: true, firstName: true, lastName: true, email: true },
+      });
+      if (!targetPlayer) {
+        throw new NotFoundException('Selected player account was not found.');
+      }
+    } else if (dto.newPlayer) {
+      const email = String(dto.newPlayer.email || '').trim().toLowerCase();
+      const firstName = String(dto.newPlayer.firstName || '').trim();
+      const lastName = String(dto.newPlayer.lastName || '').trim();
+      if (!email || !email.includes('@') || !firstName || !lastName) {
+        throw new BadRequestException('First name, last name, and valid email are required.');
+      }
+
+      const existing = await this.prisma.user.findFirst({
+        where: { email: { equals: email, mode: 'insensitive' }, deletedAt: null },
+        select: { id: true, firstName: true, lastName: true, email: true },
+      });
+
+      if (existing) {
+        targetPlayer = existing;
+      } else {
+        let resolvedClubId: string | null = pro.clubId || service.clubId || null;
+        if (dto.newPlayer.homeClub && dto.newPlayer.homeClub.trim().toLowerCase() !== 'none') {
+          const matchedClub = await this.prisma.club.findFirst({
+            where: { name: { equals: dto.newPlayer.homeClub.trim(), mode: 'insensitive' } },
+            select: { id: true },
+          });
+          if (matchedClub) resolvedClubId = matchedClub.id;
+        }
+        const tempPasswordHash = await bcrypt.hash(
+          `OpenClub@${Math.random().toString(36).slice(-8)}`,
+          10,
+        );
+        targetPlayer = await this.prisma.user.create({
+          data: {
+            email,
+            firstName,
+            lastName,
+            phone: dto.newPlayer.phone?.trim() || null,
+            gender:
+              dto.newPlayer.gender === 'MALE'
+                ? Gender.MALE
+                : dto.newPlayer.gender === 'FEMALE'
+                  ? Gender.FEMALE
+                  : null,
+            clubId: resolvedClubId,
+            passwordHash: tempPasswordHash,
+            role: UserRole.PLAYER,
+            emailVerified: true,
+          },
+          select: { id: true, firstName: true, lastName: true, email: true },
+        });
+      }
+    } else {
+      throw new BadRequestException('Select an existing player or enter new golfer details.');
+    }
+
+    // Auto-detect an active multi-lesson CoachingPack for this player + service
+    const now = new Date();
+    const activePack = await this.prisma.coachingPack.findFirst({
+      where: {
+        playerId: targetPlayer.id,
+        serviceId: service.id,
+        proId,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+    const usablePackId =
+      activePack && activePack.usedSessions < activePack.totalSessions
+        ? activePack.id
+        : undefined;
+
+    const result = await this.createBooking(targetPlayer.id, {
+      serviceId: service.id,
+      scheduledStart: dto.scheduledStart,
+      notes: dto.notes,
+      packId: usablePackId,
+    });
+
+    const proName =
+      `${pro.firstName || ''} ${pro.lastName || ''}`.trim() || 'Your Club Pro';
+    const playerName =
+      `${targetPlayer.firstName || ''} ${targetPlayer.lastName || ''}`.trim() ||
+      targetPlayer.email;
+    const clubName = service.club?.name || pro.club?.name || 'Your Golf Club';
+    const whenLabel = this.formatLessonWhen(new Date(dto.scheduledStart));
+    const amountFormatted = `₦${Math.round(Number(service.price || 0)).toLocaleString('en-US')}`;
+    const paymentStatusLabel = result.redeemedFromPack
+      ? 'Redeemed from Lesson Pack (Paid)'
+      : service.paymentMode === 'ONSITE' || result.booking?.status === 'CONFIRMED'
+        ? 'Confirmed · Pay Onsite (Cash / POS at Club)'
+        : 'Pending Online Payment (Paystack)';
+
+    // 1. In-app Notification to the Player
+    this.notifications
+      .createNotification({
+        userId: targetPlayer.id,
+        title: 'Lesson Booked by Your Coach',
+        body: `Pro ${proName} booked "${service.title}" for you on ${whenLabel} (${result.booking.bookingCode}).`,
+        type: 'TOURNAMENT_UPDATE' as any,
+        data: {
+          type: 'COACHING_BOOKING',
+          bookingId: result.booking.id,
+          bookingCode: result.booking.bookingCode,
+        },
+      })
+      .catch(() => {});
+
+    // 2. Email Notification to the Player (Resend)
+    if (targetPlayer.email) {
+      this.emailService
+        .sendCoachBookedOnBehalfEmail({
+          to: targetPlayer.email,
+          playerName,
+          proName,
+          serviceTitle: service.title,
+          clubName,
+          whenLabel,
+          bookingCode: result.booking.bookingCode,
+          amountFormatted,
+          paymentStatusLabel,
+          paystackUrl: result.paystackAuthorizationUrl,
+          notes: dto.notes?.trim() || null,
+        })
+        .catch(() => {});
+    }
+
+    return {
+      ...result,
+      player: targetPlayer,
+      emailNotified: Boolean(targetPlayer.email),
+    };
   }
 }

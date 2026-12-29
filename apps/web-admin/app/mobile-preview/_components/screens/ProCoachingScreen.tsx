@@ -31,6 +31,7 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  Share2,
   Star,
   Trash2,
   Wallet,
@@ -541,6 +542,66 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
   const [showServiceModal, setShowServiceModal] = useState(false);
   const [showEditBioModal, setShowEditBioModal] = useState(false);
   const [showUpgradePlanModal, setShowUpgradePlanModal] = useState(false);
+  // Book-on-behalf-of-player state (Coach Studio)
+  const [showBookForPlayerScreen, setShowBookForPlayerScreen] = useState(false);
+  const [bfpPlayerMode, setBfpPlayerMode] = useState<"existing" | "new">("existing");
+  const [bfpStudents, setBfpStudents] = useState<
+    Array<{
+      id: string;
+      name: string;
+      email: string;
+      phone: string | null;
+      clubName: string | null;
+      bookingsCount: number;
+      source: "PREVIOUS_STUDENT" | "CLUB_MEMBER";
+    }>
+  >([]);
+  const [bfpLoadingStudents, setBfpLoadingStudents] = useState(false);
+  const [bfpSearch, setBfpSearch] = useState("");
+  const [bfpSelectedPlayerId, setBfpSelectedPlayerId] = useState<string>("");
+  const [bfpNewFirstName, setBfpNewFirstName] = useState("");
+  const [bfpNewLastName, setBfpNewLastName] = useState("");
+  const [bfpNewEmail, setBfpNewEmail] = useState("");
+  const [bfpNewPhone, setBfpNewPhone] = useState("");
+  const [bfpNewGender, setBfpNewGender] = useState<"" | "MALE" | "FEMALE">("");
+  const [bfpNewClub, setBfpNewClub] = useState("");
+  const [bfpServiceId, setBfpServiceId] = useState("");
+  const [bfpDate, setBfpDate] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  });
+  const [bfpSlots, setBfpSlots] = useState<CoachingSlot[]>([]);
+  const [bfpLoadingSlots, setBfpLoadingSlots] = useState(false);
+  const [bfpSelectedSlot, setBfpSelectedSlot] = useState<CoachingSlot | null>(null);
+  const [bfpNotes, setBfpNotes] = useState("");
+  const [bfpSubmitting, setBfpSubmitting] = useState(false);
+
+  // Load live slots when Coach opens "Book for Player" and picks service/date
+  useEffect(() => {
+    if (!showBookForPlayerScreen || !bfpServiceId || !bfpDate) return;
+    const myProId = proDashboard?.pro?.id || authenticatedPlayer?.id;
+    if (!myProId) return;
+    let active = true;
+    setBfpLoadingSlots(true);
+    setBfpSelectedSlot(null);
+    coachingApi
+      .getAvailableSlots(myProId, bfpServiceId, bfpDate)
+      .then((res) => {
+        if (!active) return;
+        const list = Array.isArray(res?.slots) ? res.slots.filter((s) => s.available) : [];
+        setBfpSlots(list);
+        if (list.length > 0) setBfpSelectedSlot(list[0]);
+      })
+      .catch(() => {
+        if (active) setBfpSlots([]);
+      })
+      .finally(() => {
+        if (active) setBfpLoadingSlots(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [showBookForPlayerScreen, bfpServiceId, bfpDate, proDashboard?.pro?.id, authenticatedPlayer?.id]);
   const [draftProBio, setDraftProBio] = useState("");
   const [draftProSpecialties, setDraftProSpecialties] = useState<string[]>([]);
   const [savingProBio, setSavingProBio] = useState(false);
@@ -4698,23 +4759,102 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                   : "Add a short bio so golfers know your coaching style."}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setDraftProBio(String(proDashboard?.pro?.proBio || ""));
-                setDraftProSpecialties(
-                  Array.isArray(proDashboard?.pro?.proSpecialties)
-                    ? proDashboard.pro.proSpecialties
-                    : [],
-                );
-                setShowEditBioModal(true);
-              }}
-              className="h-9 px-3 min-w-0 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[11.5px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
-            >
-              <Pencil className="w-3 h-3 text-[#c9f26b] shrink-0" />
-              <span className="truncate">Edit Bio</span>
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={async () => {
+                  const proIdToShare = proDashboard?.pro?.id || authenticatedPlayer?.id;
+                  if (!proIdToShare || typeof window === "undefined") return;
+                  const shareUrl = `${window.location.origin}/coach/${proIdToShare}`;
+                  try {
+                    if (navigator.share) {
+                      await navigator.share({
+                        title: "Book a golf lesson with me on OpenClubOS",
+                        url: shareUrl,
+                      });
+                      return;
+                    }
+                    await navigator.clipboard.writeText(shareUrl);
+                    showToast?.("Public booking link copied!", "success", "LINK COPIED");
+                  } catch {
+                    await navigator.clipboard.writeText(shareUrl).catch(() => null);
+                    showToast?.("Public booking link copied!", "success", "LINK COPIED");
+                  }
+                }}
+                aria-label="Share booking link"
+                title="Share public web booking link"
+                className="h-9 w-9 rounded-full bg-[#c9f26b] hover:bg-[#bdf052] text-[#0f3d2e] grid place-items-center shrink-0 cursor-pointer transition-colors"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDraftProBio(String(proDashboard?.pro?.proBio || ""));
+                  setDraftProSpecialties(
+                    Array.isArray(proDashboard?.pro?.proSpecialties)
+                      ? proDashboard.pro.proSpecialties
+                      : [],
+                  );
+                  setShowEditBioModal(true);
+                }}
+                className="h-9 px-3 min-w-0 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[11.5px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+              >
+                <Pencil className="w-3 h-3 text-[#c9f26b] shrink-0" />
+                <span className="truncate">Edit Bio</span>
+              </button>
+            </div>
           </div>
+
+          {/* Book Lesson on Behalf of a Busy Player Quick Action */}
+          <button
+            type="button"
+            onClick={() => {
+              const activeSvcs = services.filter((s) => s.isActive);
+              if (activeSvcs.length === 0) {
+                showToast?.("Add and activate at least one service first.", "error", "NO ACTIVE SERVICE");
+                return;
+              }
+              setBfpServiceId(activeSvcs[0].id);
+              setBfpPlayerMode("existing");
+              setBfpSearch("");
+              setBfpSelectedPlayerId("");
+              setBfpNewFirstName("");
+              setBfpNewLastName("");
+              setBfpNewEmail("");
+              setBfpNewPhone("");
+              setBfpNewGender("");
+              setBfpNewClub(proDashboard?.club?.name || "");
+              setBfpNotes("");
+              setShowBookForPlayerScreen(true);
+              setBfpLoadingStudents(true);
+              coachingApi
+                .listProStudents(undefined, authToken)
+                .then((list) => {
+                  setBfpStudents(Array.isArray(list) ? list : []);
+                })
+                .catch(() => setBfpStudents([]))
+                .finally(() => setBfpLoadingStudents(false));
+            }}
+            className="w-full rounded-[20px] bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/12 px-4 py-3 flex items-center justify-between gap-3 cursor-pointer transition-colors shadow-2xs"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-[14px] bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e] shrink-0">
+                <Calendar className="w-4 h-4" />
+              </div>
+              <div className="text-left min-w-0">
+                <span className="block text-[13.5px] font-bold text-[#0f3d2e] truncate">
+                  Book for a Player
+                </span>
+                <span className="block text-[11.5px] text-[#0f3d2e]/60 truncate">
+                  Schedule on behalf of a golfer &amp; notify via email
+                </span>
+              </div>
+            </div>
+            <span className="w-8 h-8 rounded-full bg-[#0f3d2e] text-[#c9f26b] flex items-center justify-center shrink-0">
+              <ArrowRight className="w-3.5 h-3.5" />
+            </span>
+          </button>
 
           {/* 3-Way Segmented Control (Services · Availability · Payouts — Bookings unified in My Lessons) */}
           <div>
@@ -5962,6 +6102,330 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       : "Submit Payout Request"}
                 </button>
               </div>
+            </div>
+          );
+        })()}
+
+        {/* Book on Behalf of a Busy Player — Full-Screen Coach View */}
+        {showBookForPlayerScreen && (() => {
+          const activeSvcs = services.filter((s) => s.isActive);
+          const filteredStudents = bfpStudents.filter((st) => {
+            const q = bfpSearch.trim().toLowerCase();
+            if (!q) return true;
+            return (
+              st.name.toLowerCase().includes(q) ||
+              st.email.toLowerCase().includes(q) ||
+              (st.phone || "").toLowerCase().includes(q)
+            );
+          });
+          const chosenSvc = activeSvcs.find((s) => s.id === bfpServiceId) || activeSvcs[0] || null;
+
+          const handleSubmitBookForPlayer = async () => {
+            if (!chosenSvc || !bfpSelectedSlot) {
+              showToast?.("Select a service and an available time slot.", "error", "MISSING DETAILS");
+              return;
+            }
+            if (bfpPlayerMode === "existing" && !bfpSelectedPlayerId) {
+              showToast?.("Select a player from the list or switch to New Golfer.", "error", "SELECT PLAYER");
+              return;
+            }
+            if (
+              bfpPlayerMode === "new" &&
+              (!bfpNewFirstName.trim() || !bfpNewLastName.trim() || !bfpNewEmail.includes("@"))
+            ) {
+              showToast?.("Enter first name, last name, and a valid email.", "error", "MISSING PLAYER INFO");
+              return;
+            }
+            setBfpSubmitting(true);
+            try {
+              const res = await coachingApi.bookOnBehalfOfPlayer(
+                {
+                  serviceId: chosenSvc.id,
+                  scheduledStart: bfpSelectedSlot.startIso,
+                  ...(bfpPlayerMode === "existing"
+                    ? { playerId: bfpSelectedPlayerId }
+                    : {
+                        newPlayer: {
+                          firstName: bfpNewFirstName.trim(),
+                          lastName: bfpNewLastName.trim(),
+                          email: bfpNewEmail.trim(),
+                          phone: bfpNewPhone.trim() || undefined,
+                          gender: bfpNewGender || undefined,
+                          homeClub: bfpNewClub.trim() || undefined,
+                        },
+                      }),
+                  notes: bfpNotes.trim() || undefined,
+                },
+                authToken,
+              );
+              setShowBookForPlayerScreen(false);
+              showToast?.(
+                `Booked (${res.booking.bookingCode}) & emailed player!`,
+                "success",
+                "LESSON BOOKED",
+              );
+              void loadProDashboard();
+            } catch (err: any) {
+              showToast?.(err?.message || "Could not book lesson on behalf of player.", "error", "BOOKING FAILED");
+            } finally {
+              setBfpSubmitting(false);
+            }
+          };
+
+          return (
+            <div className="absolute inset-0 z-50 bg-[#f5f1e6] text-[#0f3d2e] flex flex-col h-full overflow-hidden animate-in slide-in-from-right duration-200">
+              <header className="shrink-0 bg-[#f5f1e6] border-b border-[#0f3d2e]/10 px-5 pt-5 pb-3.5 flex items-center gap-3 z-10">
+                <button
+                  type="button"
+                  onClick={() => setShowBookForPlayerScreen(false)}
+                  aria-label="Back"
+                  className="h-10 w-10 shrink-0 aspect-square rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/12 grid place-items-center text-[#0f3d2e] active:scale-95 transition-all cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
+                </button>
+                <div className="min-w-0 flex-1">
+                  <h1
+                    className="font-serif text-[20px] font-bold text-[#0f3d2e] leading-tight truncate"
+                    style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                  >
+                    Book for a Player
+                  </h1>
+                  <p className="text-[11.5px] text-[#0f3d2e]/60 truncate mt-0.5">
+                    Player receives an email &amp; app notification
+                  </p>
+                </div>
+              </header>
+
+              <main className="flex-1 overflow-y-auto scrollbar-hide px-4 py-4 space-y-3.5">
+                {/* 1. Player Selection Card */}
+                <section className="rounded-[20px] bg-white border border-[#0f3d2e]/10 p-4 space-y-3">
+                  <div className="flex rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/10 p-1">
+                    <button
+                      type="button"
+                      onClick={() => setBfpPlayerMode("existing")}
+                      className={`flex-1 py-2 rounded-lg text-[12px] font-semibold cursor-pointer transition-all ${
+                        bfpPlayerMode === "existing"
+                          ? "bg-[#0f3d2e] text-white shadow-xs"
+                          : "text-[#0f3d2e]/65"
+                      }`}
+                    >
+                      Registered Players
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBfpPlayerMode("new")}
+                      className={`flex-1 py-2 rounded-lg text-[12px] font-semibold cursor-pointer transition-all ${
+                        bfpPlayerMode === "new"
+                          ? "bg-[#0f3d2e] text-white shadow-xs"
+                          : "text-[#0f3d2e]/65"
+                      }`}
+                    >
+                      New Golfer
+                    </button>
+                  </div>
+
+                  {bfpPlayerMode === "existing" ? (
+                    <div className="space-y-2.5">
+                      <div className="relative">
+                        <Search className="w-4 h-4 text-[#0f3d2e]/45 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          value={bfpSearch}
+                          onChange={(e) => setBfpSearch(e.target.value)}
+                          placeholder="Search by name, email or phone..."
+                          className="w-full h-10 pl-9 pr-3 rounded-xl bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 text-[13px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
+                        />
+                      </div>
+
+                      {bfpLoadingStudents ? (
+                        <p className="text-[12px] text-[#0f3d2e]/55 text-center py-4">
+                          Loading players...
+                        </p>
+                      ) : filteredStudents.length === 0 ? (
+                        <div className="rounded-xl bg-[#f5f1e6]/60 border border-dashed border-[#0f3d2e]/15 p-4 text-center text-[12px] text-[#0f3d2e]/60">
+                          No matching player found. Tap <strong>New Golfer</strong> above to add them.
+                        </div>
+                      ) : (
+                        <div className="max-h-44 overflow-y-auto space-y-1.5 pr-0.5">
+                          {filteredStudents.map((st) => {
+                            const selected = bfpSelectedPlayerId === st.id;
+                            return (
+                              <button
+                                key={st.id}
+                                type="button"
+                                onClick={() => setBfpSelectedPlayerId(st.id)}
+                                className={`w-full rounded-xl border px-3 py-2.5 text-left flex items-center justify-between gap-2 transition-all cursor-pointer ${
+                                  selected
+                                    ? "border-[#0f3d2e] bg-[#0f3d2e] text-white"
+                                    : "border-[#0f3d2e]/10 bg-[#f5f1e6]/55 text-[#0f3d2e]"
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <span className="block text-[13px] font-bold truncate">
+                                    {st.name}
+                                  </span>
+                                  <span
+                                    className={`block text-[11px] truncate ${
+                                      selected ? "text-[#c9f26b]" : "text-[#0f3d2e]/55"
+                                    }`}
+                                  >
+                                    {st.email}
+                                    {st.bookingsCount > 0 ? ` · ${st.bookingsCount} booked` : ""}
+                                  </span>
+                                </div>
+                                {selected && <Check className="w-4 h-4 text-[#c9f26b] shrink-0" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <input
+                          type="text"
+                          value={bfpNewFirstName}
+                          onChange={(e) => setBfpNewFirstName(e.target.value)}
+                          placeholder="First name"
+                          className="w-full h-10 px-3 rounded-xl bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 text-[13px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
+                        />
+                        <input
+                          type="text"
+                          value={bfpNewLastName}
+                          onChange={(e) => setBfpNewLastName(e.target.value)}
+                          placeholder="Last name"
+                          className="w-full h-10 px-3 rounded-xl bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 text-[13px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
+                        />
+                      </div>
+                      <input
+                        type="email"
+                        value={bfpNewEmail}
+                        onChange={(e) => setBfpNewEmail(e.target.value)}
+                        placeholder="Email address"
+                        className="w-full h-10 px-3 rounded-xl bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 text-[13px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
+                      />
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <input
+                          type="tel"
+                          value={bfpNewPhone}
+                          onChange={(e) => setBfpNewPhone(e.target.value)}
+                          placeholder="Phone number"
+                          className="w-full h-10 px-3 rounded-xl bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 text-[13px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
+                        />
+                        <select
+                          value={bfpNewGender}
+                          onChange={(e) => setBfpNewGender(e.target.value as "" | "MALE" | "FEMALE")}
+                          className="w-full h-10 px-3 rounded-xl bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 text-[13px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
+                        >
+                          <option value="">Gender</option>
+                          <option value="MALE">Male</option>
+                          <option value="FEMALE">Female</option>
+                        </select>
+                      </div>
+                      <input
+                        type="text"
+                        value={bfpNewClub}
+                        onChange={(e) => setBfpNewClub(e.target.value)}
+                        placeholder="Home golf club (optional)"
+                        className="w-full h-10 px-3 rounded-xl bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 text-[13px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
+                      />
+                    </div>
+                  )}
+                </section>
+
+                {/* 2. Coaching Service & Date/Time Card */}
+                <section className="rounded-[20px] bg-white border border-[#0f3d2e]/10 p-4 space-y-3.5">
+                  <div>
+                    <label className="block text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f] mb-1.5">
+                      Coaching Service
+                    </label>
+                    <select
+                      value={bfpServiceId}
+                      onChange={(e) => setBfpServiceId(e.target.value)}
+                      className="w-full h-11 px-3 rounded-xl bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 text-[13.5px] font-semibold text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
+                    >
+                      {activeSvcs.map((svc) => (
+                        <option key={svc.id} value={svc.id}>
+                          {svc.title} · {svc.durationMinutes} min ({formatMoney(svc.price, svc.currency)})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f] mb-1.5">
+                      Lesson Date
+                    </label>
+                    <input
+                      type="date"
+                      value={bfpDate}
+                      onChange={(e) => setBfpDate(e.target.value)}
+                      className="w-full h-11 px-3 rounded-xl bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 text-[13.5px] font-semibold text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f] mb-1.5">
+                      Available Time Slots
+                    </label>
+                    {bfpLoadingSlots ? (
+                      <p className="text-[12px] text-[#0f3d2e]/55 py-2">Loading slots...</p>
+                    ) : bfpSlots.length === 0 ? (
+                      <p className="text-[12px] text-[#0f3d2e]/55 py-2">
+                        No open slots on this date. Try another day.
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-3 gap-2">
+                        {bfpSlots.map((slot) => {
+                          const active = bfpSelectedSlot?.startIso === slot.startIso;
+                          return (
+                            <button
+                              key={slot.startIso}
+                              type="button"
+                              onClick={() => setBfpSelectedSlot(slot)}
+                              className={`h-9 rounded-xl border text-[12px] font-bold cursor-pointer transition-all ${
+                                active
+                                  ? "border-[#0f3d2e] bg-[#0f3d2e] text-white"
+                                  : "border-[#0f3d2e]/12 bg-[#f5f1e6]/60 text-[#0f3d2e]"
+                              }`}
+                            >
+                              {slot.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f] mb-1.5">
+                      Coach Note (Optional)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={bfpNotes}
+                      onChange={(e) => setBfpNotes(e.target.value)}
+                      placeholder="e.g. Bring driver and 7-iron..."
+                      className="w-full rounded-xl bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 p-3 text-[13px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f] resize-none"
+                    />
+                  </div>
+                </section>
+              </main>
+
+              <footer className="shrink-0 bg-[#f5f1e6] border-t border-[#0f3d2e]/10 px-5 pt-3 pb-6">
+                <button
+                  type="button"
+                  disabled={bfpSubmitting || !bfpSelectedSlot}
+                  onClick={() => void handleSubmitBookForPlayer()}
+                  className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[14px] font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition-colors"
+                >
+                  <span>
+                    {bfpSubmitting ? "Booking & Notifying..." : "Confirm Booking & Email Player"}
+                  </span>
+                  <ArrowRight className="w-4 h-4 text-[#c9f26b]" />
+                </button>
+              </footer>
             </div>
           );
         })()}

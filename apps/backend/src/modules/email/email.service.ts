@@ -1704,4 +1704,74 @@ export class EmailService {
       `Pro verification (${isVerified ? 'verified' : 'revoked'}) email sent to ${to}`,
     );
   }
+
+  async sendCoachBookedOnBehalfEmail(params: {
+    to: string;
+    playerName: string;
+    proName: string;
+    serviceTitle: string;
+    clubName: string;
+    whenLabel: string;
+    bookingCode: string;
+    amountFormatted: string;
+    paymentStatusLabel: string;
+    paystackUrl?: string | null;
+    notes?: string | null;
+  }) {
+    const frontendUrl = (
+      process.env.FRONTEND_URL ||
+      process.env.NEXT_PUBLIC_APP_URL ||
+      'https://openclubos.com'
+    ).replace(/\/+$/, '');
+
+    const ctaHtml = params.paystackUrl
+      ? this.button('Complete Payment Now', params.paystackUrl, '#009A60')
+      : this.button('View in My Lessons', `${frontendUrl}/mobile-preview`, '#009A60');
+
+    const html = this.wrap(
+      'Golf Lesson Booked for You',
+      `${params.proName} · ${params.clubName}`,
+      `
+      ${this.p(`Hi <strong>${params.playerName}</strong>,`)}
+      ${this.p(`Your coach <strong>${params.proName}</strong> has booked a golf coaching session on your behalf at <strong>${params.clubName}</strong>.`)}
+      <table role="presentation" style="width: 100%; border-collapse: collapse; margin: 20px 0; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+        <tr>
+          <td style="padding: 12px 18px; border-bottom: 1px solid #f1f5f9; color: #64748b; font-size: 13px; width: 40%;">Booking Code</td>
+          <td style="padding: 12px 18px; border-bottom: 1px solid #f1f5f9; color: #009A60; font-size: 14px; font-weight: 700; text-align: right; font-family: monospace;">${params.bookingCode}</td>
+        </tr>
+        <tr>
+          <td style="padding: 12px 18px; border-bottom: 1px solid #f1f5f9; color: #64748b; font-size: 13px;">Lesson</td>
+          <td style="padding: 12px 18px; border-bottom: 1px solid #f1f5f9; color: #0f172a; font-size: 14px; font-weight: 600; text-align: right;">${params.serviceTitle}</td>
+        </tr>
+        <tr>
+          <td style="padding: 12px 18px; border-bottom: 1px solid #f1f5f9; color: #64748b; font-size: 13px;">Date &amp; Time</td>
+          <td style="padding: 12px 18px; border-bottom: 1px solid #f1f5f9; color: #0f172a; font-size: 14px; font-weight: 600; text-align: right;">${params.whenLabel}</td>
+        </tr>
+        <tr>
+          <td style="padding: 12px 18px; border-bottom: 1px solid #f1f5f9; color: #64748b; font-size: 13px;">Club</td>
+          <td style="padding: 12px 18px; border-bottom: 1px solid #f1f5f9; color: #0f172a; font-size: 14px; font-weight: 600; text-align: right;">${params.clubName}</td>
+        </tr>
+        <tr>
+          <td style="padding: 12px 18px; border-bottom: 1px solid #f1f5f9; color: #64748b; font-size: 13px;">Lesson Fee</td>
+          <td style="padding: 12px 18px; border-bottom: 1px solid #f1f5f9; color: #0f172a; font-size: 14px; font-weight: 700; text-align: right;">${params.amountFormatted}</td>
+        </tr>
+        <tr>
+          <td style="padding: 12px 18px; color: #64748b; font-size: 13px;">Payment</td>
+          <td style="padding: 12px 18px; color: #0f172a; font-size: 13px; font-weight: 600; text-align: right;">${params.paymentStatusLabel}</td>
+        </tr>
+      </table>
+      ${params.notes ? this.p(`<strong>Coach Note:</strong> ${params.notes}`) : ''}
+      ${ctaHtml}
+      ${this.p(`Need to reschedule? Sign in to Openclub Golf with your email address anytime.`)}
+      `,
+      '#065f46, #047857',
+    );
+
+    return this.send(
+      params.to,
+      `Lesson Booked with ${params.proName} (${params.bookingCode})`,
+      html,
+      `Coach on-behalf booking email (${params.bookingCode}) sent to ${params.to}`,
+    );
+  }
 }

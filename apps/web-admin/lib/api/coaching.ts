@@ -286,6 +286,56 @@ export const coachingApi = {
       token,
     ),
 
+  listProStudents: (search?: string, token?: string | null) =>
+    coachingFetch<
+      Array<{
+        id: string;
+        firstName: string;
+        lastName: string;
+        name: string;
+        email: string;
+        phone: string | null;
+        profilePhoto: string | null;
+        clubName: string | null;
+        bookingsCount: number;
+        lastBookedAt: string | null;
+        source: "PREVIOUS_STUDENT" | "CLUB_MEMBER";
+      }>
+    >(
+      `/coaching/pro/students${search?.trim() ? `?search=${encodeURIComponent(search.trim())}` : ""}`,
+      {},
+      token,
+    ),
+
+  bookOnBehalfOfPlayer: (
+    payload: {
+      serviceId: string;
+      scheduledStart: string;
+      playerId?: string;
+      newPlayer?: {
+        firstName: string;
+        lastName: string;
+        email: string;
+        phone?: string;
+        gender?: "MALE" | "FEMALE";
+        homeClub?: string;
+      };
+      notes?: string;
+    },
+    token?: string | null,
+  ) =>
+    coachingFetch<{
+      booking: CoachingBookingItem;
+      paymentReference: string;
+      paystackAuthorizationUrl: string | null;
+      redeemedFromPack?: boolean;
+      emailNotified?: boolean;
+    }>(
+      `/coaching/pro/bookings/on-behalf`,
+      { method: "POST", body: JSON.stringify(payload) },
+      token,
+    ),
+
   createService: (
     payload: {
       title: string;

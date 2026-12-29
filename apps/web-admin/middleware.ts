@@ -55,6 +55,8 @@ export function middleware(request: NextRequest) {
     pathname.startsWith('/confirm-identity-change') ||
     pathname.startsWith('/accept-invite') ||
     pathname.startsWith('/tournaments') ||
+    pathname.startsWith('/coach') ||
+    pathname.startsWith('/tv') ||
     pathname === '/signup-organisation' ||
     pathname === '/' ||
     pathname.startsWith('/_next') ||
