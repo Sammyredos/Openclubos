@@ -245,13 +245,22 @@ export function ScheduleClashModal({
   const dateLabel = formatClashDateRange(clash.startDate, clash.endDate, isBooking);
 
   return (
-    <div className="absolute inset-0 z-[120] bg-[#0f3d2e]/55 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="w-full max-w-[348px] rounded-[28px] bg-[#fffdf7] border border-[#0f3d2e]/12 p-5 shadow-2xl relative">
+    <div
+      className="absolute inset-0 z-[120] bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-[560px] mx-auto rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/12 px-5 pt-3 pb-6 shadow-2xl relative max-h-[88%] overflow-y-auto animate-in slide-in-from-bottom duration-200"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Sheet Drag Handle */}
+        <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/20 mx-auto mb-3.5" />
+
         <button
           type="button"
           onClick={onClose}
           aria-label="Close schedule clash dialog"
-          className="absolute top-4 right-4 w-9 h-9 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e] cursor-pointer"
+          className="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e] cursor-pointer"
         >
           <XMarkIcon className="w-4 h-4" />
         </button>
@@ -263,26 +272,23 @@ export function ScheduleClashModal({
           </div>
         </div>
 
-        <h3 className="font-serif text-[21px] font-bold text-[#0f3d2e] text-center leading-tight">
+        <h3 className="font-serif text-[21px] font-bold text-[#0f3d2e] text-center leading-tight px-2">
           {heading}
         </h3>
-        <p className="text-[13px] text-[#0f3d2e]/70 text-center leading-relaxed mt-1.5">
+        <p className="text-[13px] text-[#0f3d2e]/70 text-center leading-relaxed mt-1.5 px-1">
           {bodyCopy}
         </p>
 
         {/* Conflicting Event / Booking Details Card */}
-        <div className="mt-4 rounded-[20px] bg-[#f5f1e6] border border-[#0f3d2e]/10 p-4 space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[10px] font-bold uppercase tracking-[0.1em]">
+        <div className="mt-4 rounded-[20px] bg-[#f5f1e6] border border-[#0f3d2e]/10 p-4">
+          <div className="flex items-start justify-between gap-2">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[10px] font-bold uppercase tracking-[0.1em] max-w-full truncate">
               {badgeLabel}
-            </span>
-            <span className="font-serif text-[18px] font-bold text-[#0f3d2e] tabular-nums">
-              {amountLabel}
             </span>
           </div>
 
-          <div className="min-w-0">
-            <p className="text-[15px] font-bold text-[#0f3d2e] leading-snug">
+          <div className="mt-2.5 min-w-0">
+            <p className="text-[15.5px] font-bold text-[#0f3d2e] leading-snug break-words">
               {clash.title}
             </p>
             {isBooking && clash.proName && (
@@ -290,7 +296,15 @@ export function ScheduleClashModal({
                 with Pro {clash.proName}
               </p>
             )}
-            <p className="text-[12px] text-[#0f3d2e]/65 mt-1">{dateLabel}</p>
+          </div>
+
+          <div className="mt-3 pt-2.5 border-t border-[#0f3d2e]/10 flex items-center justify-between gap-3">
+            <span className="text-[12px] font-medium text-[#0f3d2e]/70 min-w-0 truncate">
+              {dateLabel}
+            </span>
+            <span className="font-serif text-[17px] font-bold text-[#0f3d2e] tabular-nums shrink-0">
+              {amountLabel}
+            </span>
           </div>
         </div>
 
@@ -300,7 +314,7 @@ export function ScheduleClashModal({
             <button
               type="button"
               onClick={() => onPrimaryAction(clash)}
-              className="w-full h-11 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[13.5px] font-semibold cursor-pointer transition-colors"
+              className="w-full h-11 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[13.5px] font-semibold cursor-pointer transition-colors px-4 truncate"
             >
               {primaryLabel}
             </button>
@@ -308,7 +322,7 @@ export function ScheduleClashModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-full h-10 rounded-full bg-white border border-[#0f3d2e]/15 text-[#0f3d2e] text-[13px] font-semibold cursor-pointer"
+            className="w-full h-10 rounded-full bg-white border border-[#0f3d2e]/15 text-[#0f3d2e] text-[13px] font-semibold cursor-pointer px-4"
           >
             Close
           </button>

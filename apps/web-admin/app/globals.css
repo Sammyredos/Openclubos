@@ -639,3 +639,40 @@ body {
     animation: none;
   }
 }
+
+/* Global multi-language button & icon overflow protection for mobile app */
+[data-mobile-i18n-root="true"] button svg {
+  flex-shrink: 0;
+}
+
+/* Never clip floating notification badges on relative icon buttons (e.g. Bell 9+ badge) or calendar day cells */
+[data-mobile-i18n-root="true"] button[class*="rounded-full"][class*="h-"]:not([class*="relative"]):not([class*="aspect-square"]):not([class*="w-7"]):not([class*="w-8"]):not([class*="w-9"]):not([class*="w-10"]):not([class*="w-11"]):not([class*="w-12"]) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Ensure fixed-height pill buttons without explicit horizontal padding always have breathing room */
+[data-mobile-i18n-root="true"] button[class*="rounded-full"][class*="h-"]:not([class*="relative"]):not([class*="aspect-square"]):not([class*="w-7"]):not([class*="w-8"]):not([class*="w-9"]):not([class*="w-10"]):not([class*="w-11"]):not([class*="w-12"]):not([class*="px-"]):not([class*="pl-"]) {
+  padding-inline: 0.75rem;
+}
+
+/* Never add pill padding or ellipsis to 7-column calendar date cells */
+[data-mobile-i18n-root="true"] .grid-cols-7 button {
+  padding-inline: 0 !important;
+  text-overflow: clip !important;
+  overflow: visible !important;
+}
+
+[data-mobile-i18n-root="true"] button[class*="rounded-full"][class*="h-"]:not([class*="relative"]) > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Keep Latin names & codes readable (never "...muel Obadina") when truncated in Arabic RTL */
+[data-mobile-i18n-root="true"][dir="rtl"] .truncate {
+  unicode-bidi: plaintext;
+}

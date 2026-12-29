@@ -162,6 +162,7 @@ import { GroupPlayerAvatarItem } from "../GroupPlayerAvatarItem";
 import { LuxuryClubCrest } from "../LuxuryClubCrest";
 import { CountryFlag, resolvePlayerCountryIso } from "../CountryFlag";
 import { SmartImage } from "@/components/ui/smart-image";
+import { TranslatableText } from "../TranslatableText";
 import { SplashScreen } from "../SplashScreen";
 import { ScoringScreen } from "../ScoringScreen";
 import { usePreferredCurrency } from "../../_lib/currency";
@@ -569,10 +570,13 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                         >
                           About the event
                         </h2>
-                        <p className="text-sm text-[#0f3d2e]/70 leading-relaxed mt-2">
-                          {activeTournament.description ||
-                            "Championship golf competition for amateur and club players holding a valid handicap index, scored under official WHS stroke-play rules."}
-                        </p>
+                        <TranslatableText
+                          text={
+                            activeTournament.description ||
+                            "Championship golf competition for amateur and club players holding a valid handicap index, scored under official WHS stroke-play rules."
+                          }
+                          className="text-sm text-[#0f3d2e]/70 leading-relaxed mt-2"
+                        />
                       </div>
 
                       {/* B. Schedule */}

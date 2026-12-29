@@ -2599,18 +2599,18 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                     ok ? "COPIED" : "JOIN CODE",
                   );
                 }}
-                className="h-10 rounded-full bg-[#c9f26b] hover:brightness-95 text-[#0f3d2e] text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="h-10 px-3 min-w-0 overflow-hidden rounded-full bg-[#c9f26b] hover:brightness-95 text-[#0f3d2e] text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Copy className="w-3.5 h-3.5" />
-                <span>Copy Code</span>
+                <Copy className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Copy Code</span>
               </button>
               <button
                 type="button"
                 onClick={() => setShowShareInviteSheet(true)}
-                className="h-10 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-white text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="h-10 px-3 min-w-0 overflow-hidden rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-white text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Share2 className="w-3.5 h-3.5" />
-                <span>Share Invite</span>
+                <Share2 className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Share Invite</span>
               </button>
             </div>
             <p className="text-[11.5px] text-white/70 mt-4 pt-3.5 border-t border-white/15">
@@ -3211,16 +3211,16 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                     key={id}
                     type="button"
                     onClick={() => setMiniFormat(id)}
-                    className={`h-10 rounded-full text-[12px] font-semibold border cursor-pointer transition-all inline-flex items-center justify-center gap-1.5 ${miniFormat === id
+                    className={`h-10 px-3 min-w-0 overflow-hidden rounded-full text-[12px] font-semibold border cursor-pointer transition-all inline-flex items-center justify-center gap-1.5 ${miniFormat === id
                       ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
                       : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/75"
                       }`}
                   >
                     <Icon
-                      className={`w-3.5 h-3.5 ${miniFormat === id ? "text-[#c9f26b]" : "text-[#1f6b4f]"
+                      className={`w-3.5 h-3.5 shrink-0 ${miniFormat === id ? "text-[#c9f26b]" : "text-[#1f6b4f]"
                         }`}
                     />
-                    <span>{label}</span>
+                    <span className="truncate">{label}</span>
                   </button>
                 ))}
               </div>
@@ -3288,24 +3288,24 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 <button
                   type="button"
                   onClick={() => setMiniScheduleMode("now")}
-                  className={`h-10 rounded-full text-[12px] font-semibold border cursor-pointer transition-all inline-flex items-center justify-center gap-1.5 ${miniScheduleMode === "now"
+                  className={`h-10 px-3 min-w-0 overflow-hidden rounded-full text-[12px] font-semibold border cursor-pointer transition-all inline-flex items-center justify-center gap-1.5 ${miniScheduleMode === "now"
                     ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
                     : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/75"
                     }`}
                 >
-                  <Clock className={`w-3.5 h-3.5 ${miniScheduleMode === "now" ? "text-[#c9f26b]" : "text-[#1f6b4f]"}`} />
-                  <span>Start Now</span>
+                  <Clock className={`w-3.5 h-3.5 shrink-0 ${miniScheduleMode === "now" ? "text-[#c9f26b]" : "text-[#1f6b4f]"}`} />
+                  <span className="truncate">Start Now</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setMiniScheduleMode("later")}
-                  className={`h-10 rounded-full text-[12px] font-semibold border cursor-pointer transition-all inline-flex items-center justify-center gap-1.5 ${miniScheduleMode === "later"
+                  className={`h-10 px-3 min-w-0 overflow-hidden rounded-full text-[12px] font-semibold border cursor-pointer transition-all inline-flex items-center justify-center gap-1.5 ${miniScheduleMode === "later"
                     ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
                     : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/75"
                     }`}
                 >
-                  <Calendar className={`w-3.5 h-3.5 ${miniScheduleMode === "later" ? "text-[#c9f26b]" : "text-[#1f6b4f]"}`} />
-                  <span>Schedule Later</span>
+                  <Calendar className={`w-3.5 h-3.5 shrink-0 ${miniScheduleMode === "later" ? "text-[#c9f26b]" : "text-[#1f6b4f]"}`} />
+                  <span className="truncate">Schedule Later</span>
                 </button>
               </div>
               {miniScheduleMode === "later" && (() => {
@@ -4185,7 +4185,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 </h2>
                 <p className="text-[13px] text-white/80 leading-relaxed mt-1.5">
                   Create or schedule a private group game for up to 80 friends with a live
-                  leaderboard and shareable join code — or join with a code.
+                  leaderboard and shareable join code or join with a code.
                 </p>
               </div>
 

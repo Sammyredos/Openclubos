@@ -529,18 +529,18 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
             <button
               type="button"
               onClick={() => setActiveSubPage("edit-profile")}
-              className="h-11 rounded-full bg-[#C4F255] hover:brightness-95 text-[#12412A] text-[13px] font-bold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-all"
+              className="h-11 px-3.5 min-w-0 overflow-hidden rounded-full bg-[#C4F255] hover:brightness-95 text-[#12412A] text-[13px] font-bold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-all"
             >
-              <PencilIcon className="w-3.5 h-3.5" />
-              <span>Edit Profile</span>
+              <PencilIcon className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Edit Profile</span>
             </button>
             <button
               type="button"
               onClick={() => openPlayerProfile?.(authenticatedPlayer)}
-              className="h-11 rounded-full bg-white/12 hover:bg-white/18 border border-white/15 text-white text-[13px] font-semibold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-all"
+              className="h-11 px-3.5 min-w-0 overflow-hidden rounded-full bg-white/12 hover:bg-white/18 border border-white/15 text-white text-[13px] font-semibold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-all"
             >
-              <EyeIcon className="w-3.5 h-3.5" />
-              <span>Public Profile</span>
+              <EyeIcon className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Public Profile</span>
             </button>
           </div>
         </section>

@@ -9,6 +9,7 @@ import {
   Award,
   Calendar,
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -17,12 +18,14 @@ import {
   CreditCard,
   Download,
   FileText,
+  Flag,
   Hash,
   Image as ImageIcon,
   Info,
   Landmark,
   Lock,
   MessageCircle,
+  Minus,
   Pencil,
   Plus,
   RefreshCw,
@@ -30,6 +33,7 @@ import {
   Search,
   Star,
   Trash2,
+  Wallet,
   X,
 } from "lucide-react";
 import {
@@ -47,6 +51,7 @@ import {
   type CoachingSlot,
 } from "@/lib/api/coaching";
 import { SmartImage } from "@/components/ui/smart-image";
+import { TranslatableText } from "../TranslatableText";
 import { CalendarDaysIcon, PlusIcon as SolidPlusIcon } from "@heroicons/react/24/solid";
 import { getCurrencySymbol, subscribeAdminEvents } from "@/lib/utils";
 import { getTwoInitials, nativeShare } from "../../_lib/helpers";
@@ -151,8 +156,15 @@ const SPECIALTY_FILTERS = [
   "Full Swing",
   "Short Game",
   "Putting",
+  "Bunker Play",
   "Playing Lesson",
+  "Course Management",
+  "Swing Analysis",
+  "Beginners",
   "Juniors",
+  "Mental Game",
+  "Golf Fitness",
+  "Club Fitting",
 ];
 
 function HorizontalScrollRow({
@@ -256,19 +268,33 @@ const SERVICE_CATEGORIES = [
   "Full Swing",
   "Short Game",
   "Putting",
+  "Bunker Play",
   "Playing Lesson",
+  "Course Management",
+  "Swing Analysis",
+  "Beginners",
   "Juniors",
+  "Mental Game",
+  "Golf Fitness",
+  "Club Fitting",
 ];
 
 function normalizeServiceCategory(raw?: string | null): string {
   const v = String(raw || "").trim();
   if (!v) return "Full Swing";
   const lower = v.toLowerCase();
-  if (lower === "swing" || lower === "full swing") return "Full Swing";
+  if (lower === "swing" || lower === "full swing" || lower === "full_swing") return "Full Swing";
   if (lower === "short game" || lower === "short_game") return "Short Game";
   if (lower === "putting") return "Putting";
+  if (lower === "bunker" || lower === "bunker play" || lower === "bunker_play") return "Bunker Play";
   if (lower === "playing lesson" || lower === "playing_lesson") return "Playing Lesson";
+  if (lower === "course management" || lower === "course_management") return "Course Management";
+  if (lower === "swing analysis" || lower === "swing_analysis") return "Swing Analysis";
+  if (lower === "beginner" || lower === "beginners" || lower === "get into golf") return "Beginners";
   if (lower === "juniors" || lower === "junior") return "Juniors";
+  if (lower === "mental" || lower === "mental game" || lower === "mental_game") return "Mental Game";
+  if (lower === "fitness" || lower === "golf fitness" || lower === "golf_fitness") return "Golf Fitness";
+  if (lower === "club fitting" || lower === "club_fitting" || lower === "fitting") return "Club Fitting";
   return v;
 }
 
@@ -513,6 +539,11 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
   const [submittingPayout, setSubmittingPayout] = useState(false);
   const payoutSubmitLockRef = useRef(false);
   const [showServiceModal, setShowServiceModal] = useState(false);
+  const [showEditBioModal, setShowEditBioModal] = useState(false);
+  const [showUpgradePlanModal, setShowUpgradePlanModal] = useState(false);
+  const [draftProBio, setDraftProBio] = useState("");
+  const [draftProSpecialties, setDraftProSpecialties] = useState<string[]>([]);
+  const [savingProBio, setSavingProBio] = useState(false);
   const [editingService, setEditingService] = useState<CoachingServiceItem | null>(null);
   const [svcTitle, setSvcTitle] = useState("");
   const [svcCategory, setSvcCategory] = useState("Full Swing");
@@ -1298,6 +1329,42 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
       cancelled = true;
     };
   }, [showPayoutModal, payoutCountry, payoutBankCode, payoutAccountNumber, token]);
+
+  const handleSaveProBio = async () => {
+    const cleanedBio = draftProBio.trim();
+    if (cleanedBio.length < 15) {
+      showToast?.("Coaching bio must be at least 15 characters.", "error", "BIO REQUIRED");
+      return;
+    }
+    setSavingProBio(true);
+    try {
+      const updated = await coachingApi.updateOwnProProfile(
+        {
+          proBio: cleanedBio,
+          proSpecialties: draftProSpecialties,
+        },
+        token,
+      );
+      setProDashboard((prev: any) =>
+        prev
+          ? {
+              ...prev,
+              pro: {
+                ...(prev.pro || {}),
+                proBio: updated.proBio ?? cleanedBio,
+                proSpecialties: updated.proSpecialties ?? draftProSpecialties,
+              },
+            }
+          : prev,
+      );
+      showToast?.("Coaching profile updated.", "success", "SAVED");
+      setShowEditBioModal(false);
+    } catch (e: any) {
+      showToast?.(e?.message || "Failed to update coaching profile", "error", "ERROR");
+    } finally {
+      setSavingProBio(false);
+    }
+  };
 
   const handleRequestPayout = async () => {
     if (payoutSubmitLockRef.current) return;
@@ -2709,7 +2776,11 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                 </div>
               </div>
 
-              <p className="text-[13px] text-white/75 mt-3.5 leading-relaxed">{proProfile.proBio}</p>
+              <TranslatableText
+                text={proProfile.proBio}
+                className="text-[13px] text-white/75 mt-3.5 leading-relaxed"
+                tone="light"
+              />
 
               <div className="border-t border-white/15 mt-4 pt-3.5 grid grid-cols-3 divide-x divide-white/15 text-center">
                 <div className="min-w-0 px-1">
@@ -2820,9 +2891,10 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       </span>
                     </div>
                     {svc.description && (
-                      <p className="text-[13px] text-[#0f3d2e]/65 leading-relaxed">
-                        {svc.description}
-                      </p>
+                      <TranslatableText
+                        text={svc.description}
+                        className="text-[13px] text-[#0f3d2e]/65 leading-relaxed"
+                      />
                     )}
                     <div className="pt-1 flex items-center justify-between gap-2">
                       <span
@@ -3648,7 +3720,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                           setConfirmedBooking(b);
                           setView("confirmed");
                         }}
-                        className="h-9 rounded-full bg-white border border-[#0f3d2e]/15 text-[#0f3d2e] text-[12px] font-semibold cursor-pointer hover:bg-[#f5f1e6]"
+                        className="h-9 px-3 min-w-0 overflow-hidden rounded-full bg-white border border-[#0f3d2e]/15 text-[#0f3d2e] text-[12px] font-semibold cursor-pointer hover:bg-[#f5f1e6] truncate"
                       >
                         View Receipt
                       </button>
@@ -3660,16 +3732,16 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                             setReviewRating(5);
                             setReviewComment("");
                           }}
-                          className="h-9 rounded-full bg-[#c9f26b] hover:bg-[#bdf052] text-[#0f3d2e] text-[12px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                          className="h-9 px-3 min-w-0 overflow-hidden rounded-full bg-[#c9f26b] hover:bg-[#bdf052] text-[#0f3d2e] text-[12px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
                         >
-                          <Star className="w-3.5 h-3.5 fill-[#0f3d2e]" />
-                          <span>Rate Lesson</span>
+                          <Star className="w-3.5 h-3.5 shrink-0 fill-[#0f3d2e]" />
+                          <span className="truncate">Rate Lesson</span>
                         </button>
                       )}
                       {b.status === "COMPLETED" && b.review && (
-                        <div className="h-9 rounded-full bg-[#f5f1e6] text-[#0f3d2e] text-[11.5px] font-semibold inline-flex items-center justify-center gap-1">
-                          <Star className="w-3.5 h-3.5 fill-[#c9f26b] text-[#0f3d2e]" />
-                          <span>Rated {b.review.rating}/5</span>
+                        <div className="h-9 px-3 min-w-0 overflow-hidden rounded-full bg-[#f5f1e6] text-[#0f3d2e] text-[11.5px] font-semibold inline-flex items-center justify-center gap-1">
+                          <Star className="w-3.5 h-3.5 shrink-0 fill-[#c9f26b] text-[#0f3d2e]" />
+                          <span className="truncate">Rated {b.review.rating}/5</span>
                         </div>
                       )}
                       {b.canDispute && (
@@ -3988,6 +4060,21 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
 
     const activePlan = proDashboard?.pro?.proPlanType as "MONTHLY" | "MID_YEARLY" | "YEARLY" | null;
     const hasActivePlan = Boolean(proDashboard?.pro?.hasActivePlan);
+    const planDaysLeft = proDashboard?.pro?.proPlanExpiresAt
+      ? Math.max(
+          0,
+          Math.ceil(
+            (new Date(proDashboard.pro.proPlanExpiresAt).getTime() - Date.now()) /
+              (24 * 60 * 60 * 1000),
+          ),
+        )
+      : null;
+    const activePlanTierLabel =
+      activePlan === "YEARLY"
+        ? "Yearly"
+        : activePlan === "MID_YEARLY"
+          ? "6-Month"
+          : "Monthly";
     const planExpiresLabel = proDashboard?.pro?.proPlanExpiresAt
       ? new Date(proDashboard.pro.proPlanExpiresAt).toLocaleDateString("en-US", {
           month: "short",
@@ -4060,13 +4147,14 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
       const isLivePaystack = Boolean(planCheckout.paystackAuthorizationUrl);
       return (
         <div
-          className="absolute inset-0 z-50 bg-[#0F3D2E]/55 backdrop-blur-[2px] flex items-end justify-center p-3"
+          className="absolute inset-0 z-50 bg-[#0F3D2E]/55 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150"
           onClick={() => !verifyingPlanPayment && setPlanCheckout(null)}
         >
           <div
-            className="w-full max-w-[380px] rounded-[26px] bg-[#FFFDF7] border border-[#0F3D2E]/15 p-5 shadow-2xl space-y-4"
+            className="w-full max-w-[560px] mx-auto rounded-t-[28px] bg-[#FFFDF7] border-t border-[#0F3D2E]/15 px-5 pt-3 pb-6 shadow-2xl space-y-4 max-h-[88%] overflow-y-auto animate-in slide-in-from-bottom duration-200"
             onClick={(e) => e.stopPropagation()}
           >
+            <div className="w-10 h-1 rounded-full bg-[#0F3D2E]/20 mx-auto" />
             <div className="flex items-start justify-between gap-3">
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#1F6B4F] block">
@@ -4203,33 +4291,33 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
       const midYearlyMonthlyEquiv = Math.round(midYearlyAmt / 6);
       return (
         <div className="flex-1 flex flex-col bg-[#F5F1E6] text-[#0F3D2E] h-full relative overflow-hidden">
-          <div className="flex-1 overflow-y-auto scrollbar-hide flex flex-col">
-            {/* 1. Top Navigation */}
-            <header className="flex items-center justify-between px-5 pt-5 pb-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  if (myLessonsReturnView === "external") {
-                    if (typeof goBack === "function") goBack("hub");
-                    else switchScreen("hub");
-                  } else {
-                    setView(myLessonsReturnView || "clubs");
-                  }
-                }}
-                className="h-11 w-11 shrink-0 aspect-square rounded-full bg-[#FFFDF7] hover:bg-white border border-[#0F3D2E]/15 grid place-items-center text-[#0F3D2E] active:scale-95 transition-all cursor-pointer"
-                aria-label="Back"
-              >
-                <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
-              </button>
-              <h1
-                className="font-serif text-[19px] font-bold text-[#0F3D2E]"
-                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-              >
-                Pro Coaching Plan
-              </h1>
-              <div className="h-11 w-11 shrink-0" />
-            </header>
+          {/* 1. Static Top Navigation */}
+          <header className="flex items-center justify-between px-5 pt-5 pb-3 bg-[#F5F1E6] border-b border-[#0F3D2E]/8 shrink-0 z-10">
+            <button
+              type="button"
+              onClick={() => {
+                if (myLessonsReturnView === "external") {
+                  if (typeof goBack === "function") goBack("hub");
+                  else switchScreen("hub");
+                } else {
+                  setView(myLessonsReturnView || "clubs");
+                }
+              }}
+              className="h-11 w-11 shrink-0 aspect-square rounded-full bg-[#FFFDF7] hover:bg-white border border-[#0F3D2E]/15 grid place-items-center text-[#0F3D2E] active:scale-95 transition-all cursor-pointer"
+              aria-label="Back"
+            >
+              <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
+            </button>
+            <h1
+              className="font-serif text-[19px] font-bold text-[#0F3D2E] truncate px-2"
+              style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+            >
+              Pro Coaching Plan
+            </h1>
+            <div className="h-11 w-11 shrink-0" />
+          </header>
 
+          <div className="flex-1 overflow-y-auto scrollbar-hide flex flex-col">
             {/* 2. Main Scrollable Content */}
             <main className="flex-1 space-y-3 px-5 pt-3 pb-6">
               {/* 3. Hero Card */}
@@ -4451,8 +4539,8 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
 
     return (
       <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full relative overflow-hidden">
-        <div className="flex-1 overflow-y-auto scrollbar-hide pb-8">
-        <header className="flex items-center justify-between px-4 pt-5 pb-3">
+        {/* Static Sticky Top Header (UX Pilot) */}
+        <header className="shrink-0 bg-[#f5f1e6] border-b border-[#0f3d2e]/10 flex items-center justify-between px-4 pt-4 pb-3 z-20">
           <button
             type="button"
             onClick={() => {
@@ -4463,13 +4551,13 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                 setView(myLessonsReturnView || "clubs");
               }
             }}
-            className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/15 shadow-2xs grid place-items-center text-[#0f3d2e] active:scale-95 transition-all cursor-pointer"
+            className="w-10 h-10 shrink-0 aspect-square rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/12 shadow-2xs grid place-items-center text-[#0f3d2e] active:scale-95 transition-all cursor-pointer"
             aria-label="Back"
           >
-            <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
+            <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
           </button>
           <h1
-            className="font-serif text-[19px] font-bold text-[#0f3d2e]"
+            className="font-serif text-[19px] font-bold text-[#0f3d2e] truncate px-2"
             style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
           >
             My Coaching
@@ -4490,14 +4578,15 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               setSvcPaymentMode("ADVANCE");
               setShowServiceModal(true);
             }}
-            className="h-9 px-3 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+            className="h-9 px-3.5 rounded-full bg-[#c9f26b] hover:bg-[#bdf052] text-[#0f3d2e] text-[12px] font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
           >
             <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
             <span>Add Service</span>
           </button>
         </header>
 
-        <div className="px-4 mt-2 space-y-4">
+        <div className="flex-1 overflow-y-auto scrollbar-hide pb-8">
+        <div className="px-4 mt-3.5 space-y-3.5">
           {/* Dark Forest Earnings Card */}
           <div className="rounded-[24px] bg-[#0f3d2e] text-[#f5f1e6] p-5 shadow-lg shadow-[#0f3d2e]/15">
             <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#c9f26b]">
@@ -4545,58 +4634,112 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             <p className="text-[11.5px] text-white/65 mt-2.5">
               {earnings.completedLessonsCount} completed lessons · 0% commission (keep 100%)
             </p>
+
+            {/* Demarcated Active Plan Footer inside Dark Forest Earnings Card */}
+            <div className="border-t border-white/15 mt-4 pt-3.5 flex items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#c9f26b]">
+                    ACTIVE PLAN
+                  </span>
+                  {planDaysLeft !== null && (
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
+                        planDaysLeft <= 7
+                          ? "bg-amber-400/20 text-amber-200"
+                          : "bg-white/12 text-[#c9f26b]"
+                      }`}
+                    >
+                      {`${planDaysLeft} ${planDaysLeft === 1 ? "day left" : "days left"}`}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[12px] font-medium text-white/85 truncate mt-0.5">
+                  {`${activePlanTierLabel}${planExpiresLabel ? ` · Valid through ${planExpiresLabel}` : " · 0% commission studio active"}`}
+                </p>
+              </div>
+              {activePlan !== "YEARLY" ? (
+                <button
+                  type="button"
+                  disabled={subscribingPlan !== null}
+                  onClick={() => setShowUpgradePlanModal(true)}
+                  className="h-8 px-3.5 rounded-full bg-white/12 hover:bg-white/20 border border-white/20 text-white text-[11.5px] font-semibold shrink-0 cursor-pointer transition-colors disabled:opacity-50"
+                >
+                  {subscribingPlan ? "Upgrading..." : "Upgrade"}
+                </button>
+              ) : planDaysLeft !== null && planDaysLeft <= 30 ? (
+                <button
+                  type="button"
+                  disabled={subscribingPlan !== null}
+                  onClick={() => setShowUpgradePlanModal(true)}
+                  className="h-8 px-3.5 rounded-full bg-white/12 hover:bg-white/20 border border-white/20 text-white text-[11.5px] font-semibold shrink-0 cursor-pointer transition-colors disabled:opacity-50"
+                >
+                  {subscribingPlan ? "Upgrading..." : "Renew"}
+                </button>
+              ) : (
+                <span className="px-2.5 py-1 rounded-full bg-[#c9f26b]/15 border border-[#c9f26b]/35 text-[#c9f26b] text-[10px] font-bold uppercase tracking-wide shrink-0">
+                  Top Plan
+                </span>
+              )}
+            </div>
           </div>
 
-          {/* Active Pro Coaching Plan Status Card (Monthly / Yearly only) */}
           {renderPlanCheckoutModal()}
+
+          {/* Coaching Profile & Bio Card */}
           <div className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 px-4 py-3 flex items-center justify-between gap-3">
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] block">
-                {activePlan === "YEARLY"
-                  ? "YEARLY PLAN ACTIVE"
-                  : activePlan === "MID_YEARLY"
-                    ? "MID-YEARLY PLAN ACTIVE"
-                    : "MONTHLY PLAN ACTIVE"}
+                COACHING BIO
               </span>
-              <p className="text-[12px] text-[#0f3d2e]/70 truncate mt-0.5">
-                {planExpiresLabel ? `Valid through ${planExpiresLabel}` : "0% commission studio active"}
+              <p className="text-[12px] text-[#0f3d2e]/75 line-clamp-2 mt-0.5 leading-snug">
+                {proDashboard?.pro?.proBio
+                  ? proDashboard.pro.proBio
+                  : "Add a short bio so golfers know your coaching style."}
               </p>
             </div>
-            {activePlan !== "YEARLY" ? (
-              <button
-                type="button"
-                disabled={subscribingPlan !== null}
-                onClick={() => void handleActivatePlan("YEARLY")}
-                className="px-3 py-1.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[11px] font-bold shrink-0 cursor-pointer hover:brightness-95 disabled:opacity-50"
-              >
-                {subscribingPlan === "YEARLY" ? "Upgrading..." : `Yearly (${formatMoney(yearlyAmt, "NGN")})`}
-              </button>
-            ) : (
-              <span className="px-2.5 py-1 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[10.5px] font-bold uppercase tracking-wide shrink-0">
-                Yearly
-              </span>
-            )}
+            <button
+              type="button"
+              onClick={() => {
+                setDraftProBio(String(proDashboard?.pro?.proBio || ""));
+                setDraftProSpecialties(
+                  Array.isArray(proDashboard?.pro?.proSpecialties)
+                    ? proDashboard.pro.proSpecialties
+                    : [],
+                );
+                setShowEditBioModal(true);
+              }}
+              className="h-9 px-3 min-w-0 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[11.5px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+            >
+              <Pencil className="w-3 h-3 text-[#c9f26b] shrink-0" />
+              <span className="truncate">Edit Bio</span>
+            </button>
           </div>
 
           {/* 3-Way Segmented Control (Services · Availability · Payouts — Bookings unified in My Lessons) */}
-          <div className="flex rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 p-1 shrink-0">
-            {(["services", "availability", "payouts"] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => {
-                  setProTab(t);
-                  if (t === "payouts") void loadProPayouts();
-                }}
-                className={`flex-1 py-2 rounded-lg text-[12.5px] capitalize transition-all cursor-pointer ${
-                  proTab === t
-                    ? "bg-[#0f3d2e] text-white font-semibold shadow-xs"
-                    : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
-                }`}
-              >
-                {t}
-              </button>
-            ))}
+          <div>
+            <div className="flex rounded-[14px] bg-[#e8e4d8] border border-[#0f3d2e]/12 p-1 shrink-0">
+              {(["services", "availability", "payouts"] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => {
+                    setProTab(t);
+                    if (t === "payouts") void loadProPayouts();
+                  }}
+                  className={`flex-1 py-2 rounded-[10px] text-[12.5px] capitalize transition-all cursor-pointer ${
+                    proTab === t
+                      ? "bg-[#0f3d2e] text-white font-semibold shadow-xs"
+                      : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
+                  }`}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+            <p className="text-center text-[11px] text-[#0f3d2e]/50 mt-2">
+              Lesson bookings are managed in your My Lessons hub.
+            </p>
           </div>
 
           {loadingProDash ? (
@@ -4622,6 +4765,11 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             </div>
           ) : proTab === "services" ? (
             <div className="space-y-3">
+              {services.length > 0 && (
+                <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#0f3d2e] px-0.5">
+                  {`YOUR SERVICES · ${services.length}`}
+                </p>
+              )}
               {services.length === 0 ? (
                 <div className="rounded-2xl bg-[#fffdf7] border border-dashed border-[#0f3d2e]/15 p-6 text-center text-[13px] text-[#0f3d2e]/65">
                   Tap <strong>+ Add Service</strong> above to publish your first coaching package.
@@ -4630,17 +4778,17 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                 services.map((svc) => (
                   <div
                     key={svc.id}
-                    className="rounded-[22px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 shadow-2xs space-y-3"
+                    className="rounded-[18px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 shadow-2xs space-y-3"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div>
+                      <div className="min-w-0">
                         <h3
-                          className="font-serif text-[16.5px] font-bold text-[#0f3d2e]"
+                          className="font-serif text-[16px] font-bold text-[#0f3d2e] leading-snug"
                           style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                         >
                           {svc.title}
                         </h3>
-                        <p className="text-[12px] text-[#0f3d2e]/55">
+                        <p className="text-[12px] text-[#0f3d2e]/55 mt-0.5">
                           {normalizeServiceCategory(svc.category)} · {svc.durationMinutes} min
                         </p>
                       </div>
@@ -4659,9 +4807,15 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                             onConfirm: () => handleToggleServiceActive(svc),
                           });
                         }}
-                        className="inline-flex items-center gap-2 cursor-pointer"
+                        className="inline-flex items-center gap-2 cursor-pointer shrink-0"
                       >
-                        <span className="text-[11.5px] font-semibold text-[#0f3d2e]/65">
+                        <span
+                          className={`text-[11px] ${
+                            svc.isActive
+                              ? "font-semibold text-[#1f6b4f]"
+                              : "font-medium text-[#0f3d2e]/45"
+                          }`}
+                        >
                           {svc.isActive ? "Active" : "Paused"}
                         </span>
                         <div
@@ -4712,14 +4866,14 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             </div>
           ) : proTab === "availability" ? (
             <div className="space-y-3.5">
-              {/* Availability Sub-Tabs: Weekly Availability | Days Off (Matches QR Code Switcher Geometry) */}
-              <div className="flex rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 p-1 shrink-0">
+              {/* Availability Sub-Tabs: Weekly Availability | Days Off (Level 2 — Crisp White Track + Lime Active Pill) */}
+              <div className="flex rounded-xl bg-white border border-[#0f3d2e]/12 shadow-2xs p-1 shrink-0">
                 <button
                   type="button"
                   onClick={() => setAvailSubTab("weekly")}
-                  className={`flex-1 py-2 rounded-lg text-[13.5px] transition-all cursor-pointer inline-flex items-center justify-center ${
+                  className={`flex-1 py-2 rounded-lg text-[13px] transition-all cursor-pointer inline-flex items-center justify-center ${
                     availSubTab === "weekly"
-                      ? "bg-[#0f3d2e] text-white font-semibold shadow-xs"
+                      ? "bg-[#c9f26b] text-[#0f3d2e] font-bold shadow-2xs"
                       : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
                   }`}
                 >
@@ -4728,9 +4882,9 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                 <button
                   type="button"
                   onClick={() => setAvailSubTab("days-off")}
-                  className={`flex-1 py-2 rounded-lg text-[13.5px] transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+                  className={`flex-1 py-2 rounded-lg text-[13px] transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 ${
                     availSubTab === "days-off"
-                      ? "bg-[#0f3d2e] text-white font-semibold shadow-xs"
+                      ? "bg-[#c9f26b] text-[#0f3d2e] font-bold shadow-2xs"
                       : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
                   }`}
                 >
@@ -4740,8 +4894,8 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       <span
                         className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
                           availSubTab === "days-off"
-                            ? "bg-[#c9f26b] text-[#0f3d2e]"
-                            : "bg-[#ebe6da] text-[#0f3d2e]"
+                            ? "bg-[#0f3d2e] text-[#c9f26b]"
+                            : "bg-[#f5f1e6] text-[#0f3d2e]"
                         }`}
                       >
                         {proDashboard.blockedSlots.length}
@@ -4982,14 +5136,14 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                 </div>
               ) : (
                 <>
-                  {/* Payouts Sub-Tabs: Payout Requests | Transactions (Matches Weekly Availability | Days Off) */}
-                  <div className="flex rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 p-1 shrink-0">
+                  {/* Payouts Sub-Tabs: Payout Requests | Transactions (Level 2 — Crisp White Track + Lime Active Pill) */}
+                  <div className="flex rounded-xl bg-white border border-[#0f3d2e]/12 shadow-2xs p-1 shrink-0">
                     <button
                       type="button"
                       onClick={() => setPayoutSubTab("requests")}
-                      className={`flex-1 py-2 rounded-lg text-[13.5px] transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                      className={`flex-1 py-2 rounded-lg text-[13px] transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
                         payoutSubTab === "requests"
-                          ? "bg-[#0f3d2e] text-white font-semibold shadow-xs"
+                          ? "bg-[#c9f26b] text-[#0f3d2e] font-bold shadow-2xs"
                           : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
                       }`}
                     >
@@ -4998,8 +5152,8 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                         <span
                           className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
                             payoutSubTab === "requests"
-                              ? "bg-[#c9f26b] text-[#0f3d2e]"
-                              : "bg-[#ebe6da] text-[#0f3d2e]"
+                              ? "bg-[#0f3d2e] text-[#c9f26b]"
+                              : "bg-[#f5f1e6] text-[#0f3d2e]"
                           }`}
                         >
                           {proPayoutLedger.payouts.length}
@@ -5009,9 +5163,9 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                     <button
                       type="button"
                       onClick={() => setPayoutSubTab("transactions")}
-                      className={`flex-1 py-2 rounded-lg text-[13.5px] transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                      className={`flex-1 py-2 rounded-lg text-[13px] transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
                         payoutSubTab === "transactions"
-                          ? "bg-[#0f3d2e] text-white font-semibold shadow-xs"
+                          ? "bg-[#c9f26b] text-[#0f3d2e] font-bold shadow-2xs"
                           : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
                       }`}
                     >
@@ -5021,8 +5175,8 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                           <span
                             className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
                               payoutSubTab === "transactions"
-                                ? "bg-[#c9f26b] text-[#0f3d2e]"
-                                : "bg-[#ebe6da] text-[#0f3d2e]"
+                                ? "bg-[#0f3d2e] text-[#c9f26b]"
+                                : "bg-[#f5f1e6] text-[#0f3d2e]"
                             }`}
                           >
                             {proPayoutLedger.transactions.length}
@@ -5124,6 +5278,241 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
           )}
         </div>
         </div>
+
+        {/* Upgrade / Renew Plan Bottom Sheet (Checks activePlan and shows only eligible upgrades) */}
+        {showUpgradePlanModal && (() => {
+          const upgradeOptions: Array<{
+            planType: "MID_YEARLY" | "YEARLY";
+            title: string;
+            duration: string;
+            amount: number;
+            badge?: string;
+          }> = [];
+          if (activePlan === "MONTHLY" || !activePlan) {
+            upgradeOptions.push({
+              planType: "MID_YEARLY",
+              title: "6-Month Plan",
+              duration: "180 Days",
+              amount: midYearlyAmt,
+              badge: midYearlySavingsPct > 0 ? `Save ${midYearlySavingsPct}%` : undefined,
+            });
+            upgradeOptions.push({
+              planType: "YEARLY",
+              title: "Yearly Plan",
+              duration: "365 Days",
+              amount: yearlyAmt,
+              badge: "Best value",
+            });
+          } else if (activePlan === "MID_YEARLY") {
+            upgradeOptions.push({
+              planType: "YEARLY",
+              title: "Yearly Plan",
+              duration: "365 Days",
+              amount: yearlyAmt,
+              badge: "Best value",
+            });
+          } else {
+            upgradeOptions.push({
+              planType: "YEARLY",
+              title: "Renew Yearly Plan",
+              duration: "365 Days",
+              amount: yearlyAmt,
+              badge: "Best value",
+            });
+          }
+
+          return (
+            <div
+              className="absolute inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150"
+              onClick={() => !subscribingPlan && setShowUpgradePlanModal(false)}
+            >
+              <div
+                className="w-full max-w-[560px] mx-auto bg-[#f5f1e6] rounded-t-[28px] px-5 pt-3 pb-6 space-y-4 border-t border-[#0f3d2e]/15 max-h-[88%] overflow-y-auto animate-in slide-in-from-bottom duration-200"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/20 mx-auto" />
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3
+                      className="font-serif text-[19px] font-bold text-[#0f3d2e]"
+                      style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                    >
+                      {activePlan === "YEARLY" ? "Renew Plan" : "Upgrade Plan"}
+                    </h3>
+                    <p className="text-[11.5px] text-[#1f6b4f]">
+                      Remaining days carry over automatically
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={subscribingPlan !== null}
+                    onClick={() => setShowUpgradePlanModal(false)}
+                    className="w-8 h-8 rounded-full bg-white grid place-items-center text-[#0f3d2e] cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* Current Active Plan Summary */}
+                <div className="rounded-2xl bg-[#0f3d2e] text-white px-4 py-3 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#c9f26b] block">
+                      ACTIVE PLAN
+                    </span>
+                    <p className="text-[13px] font-semibold text-white truncate mt-0.5">
+                      {`${activePlanTierLabel}${planExpiresLabel ? ` · Valid through ${planExpiresLabel}` : ""}`}
+                    </p>
+                  </div>
+                  {planDaysLeft !== null && (
+                    <span className="px-2.5 py-1 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[10.5px] font-bold shrink-0 tabular-nums">
+                      {`${planDaysLeft} ${planDaysLeft === 1 ? "day left" : "days left"}`}
+                    </span>
+                  )}
+                </div>
+
+                {/* Eligible Upgrade Plans */}
+                <div className="space-y-2.5">
+                  {upgradeOptions.map((opt) => (
+                    <button
+                      key={opt.planType}
+                      type="button"
+                      disabled={subscribingPlan !== null}
+                      onClick={() => {
+                        setShowUpgradePlanModal(false);
+                        void handleActivatePlan(opt.planType);
+                      }}
+                      className="w-full rounded-2xl bg-white hover:bg-[#fffdf7] border border-[#0f3d2e]/12 hover:border-[#0f3d2e] p-4 flex items-center justify-between gap-3 text-left transition-all cursor-pointer disabled:opacity-50"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[14px] font-bold text-[#0f3d2e]">
+                            {opt.title}
+                          </span>
+                          {opt.badge && (
+                            <span className="px-2 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[10px] font-bold uppercase tracking-wide">
+                              {opt.badge}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11.5px] text-[#0f3d2e]/60 mt-0.5">
+                          {`${opt.duration} · 0% lesson commission`}
+                        </p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div
+                          className="font-serif text-[17px] font-bold text-[#0f3d2e] tabular-nums"
+                          style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                        >
+                          {formatMoney(opt.amount, "NGN")}
+                        </div>
+                        <span className="text-[10.5px] font-semibold text-[#1f6b4f]">
+                          Select →
+                        </span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Edit Coaching Bio & Specialties Bottom Sheet */}
+        {showEditBioModal && (
+          <div
+            className="absolute inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150"
+            onClick={() => !savingProBio && setShowEditBioModal(false)}
+          >
+            <div
+              className="w-full max-w-[560px] mx-auto bg-[#f5f1e6] rounded-t-[28px] px-5 pt-3 pb-6 space-y-4 border-t border-[#0f3d2e]/15 max-h-[88%] overflow-y-auto animate-in slide-in-from-bottom duration-200"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/20 mx-auto" />
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3
+                    className="font-serif text-[19px] font-bold text-[#0f3d2e]"
+                    style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                  >
+                    Edit Coaching Bio
+                  </h3>
+                  <p className="text-[11.5px] text-[#1f6b4f]">
+                    Shown on your public coach profile
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={savingProBio}
+                  onClick={() => setShowEditBioModal(false)}
+                  className="w-8 h-8 rounded-full bg-white grid place-items-center text-[#0f3d2e] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="space-y-3.5">
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70">
+                      Coaching Bio
+                    </label>
+                    <span className="text-[11px] text-[#0f3d2e]/50 tabular-nums">
+                      {draftProBio.trim().length}/1000
+                    </span>
+                  </div>
+                  <textarea
+                    rows={4}
+                    maxLength={1000}
+                    value={draftProBio}
+                    onChange={(e) => setDraftProBio(e.target.value)}
+                    placeholder="Share your coaching philosophy, certifications, and teaching focus..."
+                    className="w-full rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 py-2.5 text-[13.5px] text-[#0f3d2e] leading-relaxed focus:outline-none focus:border-[#0f3d2e] resize-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
+                    Specialties
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {SERVICE_CATEGORIES.map((spec) => {
+                      const active = draftProSpecialties.includes(spec);
+                      return (
+                        <button
+                          key={spec}
+                          type="button"
+                          onClick={() =>
+                            setDraftProSpecialties((prev) =>
+                              prev.includes(spec)
+                                ? prev.filter((s) => s !== spec)
+                                : [...prev, spec],
+                            )
+                          }
+                          className={`px-3 py-1.5 rounded-full text-[11.5px] font-semibold border transition-all cursor-pointer ${
+                            active
+                              ? "bg-[#0f3d2e] border-[#0f3d2e] text-[#c9f26b]"
+                              : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/75"
+                          }`}
+                        >
+                          {spec}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={savingProBio || draftProBio.trim().length < 15}
+                onClick={() => void handleSaveProBio()}
+                className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[13.5px] font-semibold cursor-pointer disabled:opacity-50 transition-all"
+              >
+                {savingProBio ? "Saving..." : "Save Changes"}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Request Payout Bottom Sheet (Contained strictly within phone frame + Dynamic Multi-Country + Owner Name Match) */}
         {showPayoutModal && (() => {
@@ -5577,221 +5966,405 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
           );
         })()}
 
-        {/* Add / Edit Service Sheet Modal */}
-        {showServiceModal && (
-          <div
-            className="absolute inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end"
-            onClick={() => setShowServiceModal(false)}
-          >
-            <div
-              className="w-full max-w-[560px] mx-auto bg-[#f5f1e6] rounded-t-[28px] px-5 pt-3 pb-6 space-y-4 border-t border-[#0f3d2e]/15 max-h-[85%] overflow-y-auto animate-in slide-in-from-bottom duration-200"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/20 mx-auto" />
-              <div className="flex items-center justify-between">
-                <h3
-                  className="font-serif text-[18px] font-bold text-[#0f3d2e]"
-                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                >
-                  {editingService ? "Edit Service" : "New Coaching Service"}
-                </h3>
+        {/* Add / Edit Coaching Service — Full-Screen Editorial View (UX Pilot) */}
+        {showServiceModal && (() => {
+          const parsedDurationNum = Math.max(15, Math.min(360, parseInt(svcDuration || "60", 10) || 60));
+          const parsedPlayersNum = Math.max(1, Math.min(20, parseInt(svcMaxPlayers || "1", 10) || 1));
+          const parsedLessonsNum = Math.max(1, Math.min(20, parseInt(svcSessionCount || "1", 10) || 1));
+          const parsedRestNum = Math.max(0, Math.min(60, parseInt(svcBufferMinutes || "0", 10) || 0));
+          const parsedFeeVal = parseCommaAmount(svcPrice);
+          const durationPresets = [
+            { label: "30m", mins: 30 },
+            { label: "45m", mins: 45 },
+            { label: "1h", mins: 60 },
+            { label: "90m", mins: 90 },
+            { label: "2h", mins: 120 },
+          ];
+          const liveSummaryFee =
+            Number.isFinite(parsedFeeVal) && parsedFeeVal > 0
+              ? formatMoney(parsedFeeVal, "NGN")
+              : formatMoney(0, "NGN");
+
+          return (
+            <div className="absolute inset-0 z-50 bg-[#f5f1e6] text-[#0f3d2e] flex flex-col h-full overflow-hidden animate-in slide-in-from-right duration-200">
+              {/* 1. Static Sticky Top Header */}
+              <header className="shrink-0 bg-[#f5f1e6] border-b border-[#0f3d2e]/10 px-5 pt-5 pb-3.5 flex items-center gap-3 z-10">
                 <button
                   type="button"
                   onClick={() => setShowServiceModal(false)}
-                  className="w-8 h-8 rounded-full bg-white grid place-items-center text-[#0f3d2e] cursor-pointer"
+                  aria-label="Back"
+                  className="h-10 w-10 shrink-0 aspect-square rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/12 grid place-items-center text-[#0f3d2e] active:scale-95 transition-all cursor-pointer"
                 >
-                  <X className="w-4 h-4" />
+                  <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
                 </button>
-              </div>
-              <div className="space-y-3.5">
-                <div>
-                  <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
-                    Service Title
-                  </label>
-                  <input
-                    type="text"
-                    value={svcTitle}
-                    onChange={(e) => setSvcTitle(e.target.value)}
-                    placeholder="e.g. 1-on-1 Swing Assessment"
-                    className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e] placeholder:text-[#0f3d2e]/40 focus:outline-none focus:border-[#1f6b4f]"
-                  />
-                </div>
-
-                <div className="relative">
-                  <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
-                    Coaching Category
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setSvcCategoryOpen((prev) => !prev)}
-                    className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e] flex items-center justify-between cursor-pointer hover:border-[#1f6b4f] transition-colors"
+                <div className="min-w-0 flex-1">
+                  <h1
+                    className="font-serif text-[20px] font-bold text-[#0f3d2e] leading-tight truncate"
+                    style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                   >
-                    <span className="font-medium text-[#0f3d2e]">{svcCategory}</span>
-                    <ChevronDown
-                      className={`w-4 h-4 text-[#0f3d2e]/55 transition-transform ${
-                        svcCategoryOpen ? "rotate-180" : ""
-                      }`}
-                    />
-                  </button>
-                  {svcCategoryOpen && (
-                    <div className="mt-1.5 rounded-2xl bg-white border border-[#0f3d2e]/12 shadow-lg overflow-hidden z-20">
-                      {SERVICE_CATEGORIES.map((cat) => {
-                        const selected = svcCategory === cat;
-                        return (
-                          <button
-                            key={cat}
-                            type="button"
-                            onClick={() => {
-                              setSvcCategory(cat);
-                              setSvcCategoryOpen(false);
-                            }}
-                            className={`w-full px-3.5 py-2.5 text-left text-[13.5px] flex items-center justify-between transition-colors cursor-pointer ${
-                              selected
-                                ? "bg-[#f5f1e6] text-[#0f3d2e] font-semibold"
-                                : "text-[#0f3d2e]/80 hover:bg-[#f5f1e6]/60"
-                            }`}
-                          >
-                            <span>{cat}</span>
-                            {selected && <Check className="w-4 h-4 text-[#1f6b4f]" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+                    {editingService ? "Edit Service" : "New Coaching Service"}
+                  </h1>
+                  <p className="text-[11.5px] text-[#0f3d2e]/60 truncate mt-0.5">
+                    Published to your club&apos;s Book a Pro directory
+                  </p>
                 </div>
+              </header>
 
-                <div>
-                  <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
-                    Service Description
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={svcDesc}
-                    onChange={(e) => setSvcDesc(e.target.value)}
-                    placeholder="Short description of what players will learn..."
-                    className="w-full rounded-xl bg-white border border-[#0f3d2e]/12 p-3 text-[13px] text-[#0f3d2e] placeholder:text-[#0f3d2e]/40 focus:outline-none focus:border-[#1f6b4f]"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
+              {/* 2. Scrollable 4-Card Editorial Form Body */}
+              <main className="flex-1 overflow-y-auto scrollbar-hide px-4 py-4 space-y-3.5">
+                {/* Card 1 — Service Details */}
+                <section className="rounded-[20px] bg-white border border-[#0f3d2e]/10 p-4 space-y-4">
+                  {/* SERVICE TITLE */}
                   <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
-                      Lesson Length (Mins)
-                    </label>
-                    <input
-                      type="number"
-                      min={15}
-                      max={360}
-                      value={svcDuration}
-                      onChange={(e) => setSvcDuration(e.target.value)}
-                      placeholder="60"
-                      className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e] placeholder:text-[#0f3d2e]/40 focus:outline-none focus:border-[#1f6b4f]"
-                    />
-                    {formatDurationHuman(svcDuration) && (
-                      <p className="text-[11px] font-semibold text-[#1f6b4f] mt-1">
-                        ≈ {formatDurationHuman(svcDuration)}
-                      </p>
-                    )}
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
-                      Lesson Fee (₦)
+                    <label className="block text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f] mb-1.5">
+                      Service Title
                     </label>
                     <input
                       type="text"
-                      inputMode="numeric"
-                      value={svcPrice}
-                      onChange={(e) => setSvcPrice(formatCommaAmount(e.target.value))}
-                      placeholder="45,000"
-                      className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e] tabular-nums placeholder:text-[#0f3d2e]/40 focus:outline-none focus:border-[#1f6b4f]"
+                      value={svcTitle}
+                      onChange={(e) => setSvcTitle(e.target.value)}
+                      placeholder="1-on-1 Swing Assessment"
+                      className="w-full h-11 rounded-xl bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 px-3.5 text-[13.5px] font-medium text-[#0f3d2e] placeholder:text-[#0f3d2e]/40 focus:outline-none focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#c9f26b]/50 transition-all"
                     />
-                    <p className="text-[11px] text-[#0f3d2e]/55 mt-1">You keep 100%</p>
                   </div>
-                </div>
-                <div className="grid grid-cols-3 gap-2.5">
-                  <div>
-                    <label className="block text-[10.5px] font-medium uppercase tracking-[0.1em] text-[#0f3d2e]/70 mb-1.5">
-                      Rest Gap (Mins)
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      max={60}
-                      value={svcBufferMinutes}
-                      onChange={(e) => setSvcBufferMinutes(e.target.value)}
-                      placeholder="0"
-                      className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3 text-[13.5px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
-                    />
-                    <p className="text-[10px] text-[#0f3d2e]/50 mt-1">After lesson</p>
-                  </div>
-                  <div>
-                    <label className="block text-[10.5px] font-medium uppercase tracking-[0.1em] text-[#0f3d2e]/70 mb-1.5">
-                      Players Allowed
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={20}
-                      value={svcMaxPlayers}
-                      onChange={(e) => setSvcMaxPlayers(e.target.value)}
-                      placeholder="1"
-                      className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3 text-[13.5px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
-                    />
-                    <p className="text-[10px] text-[#0f3d2e]/50 mt-1">1 = Private</p>
-                  </div>
-                  <div>
-                    <label className="block text-[10.5px] font-medium uppercase tracking-[0.1em] text-[#0f3d2e]/70 mb-1.5">
-                      Total Lessons
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={20}
-                      value={svcSessionCount}
-                      onChange={(e) => setSvcSessionCount(e.target.value)}
-                      placeholder="1"
-                      className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3 text-[13.5px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
-                    />
-                    <p className="text-[10px] text-[#0f3d2e]/50 mt-1">1 = Single</p>
-                  </div>
-                </div>
 
-                {/* Payment Collection Option: Pay in Advance vs Pay Onsite */}
-                <div>
-                  <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
+                  {/* COACHING CATEGORY (Accordion + Inline 12-Category Chip Picker) */}
+                  <div>
+                    <label className="block text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f] mb-1.5">
+                      Coaching Category
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setSvcCategoryOpen((prev) => !prev)}
+                      className="w-full h-11 rounded-xl bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 px-3 text-[13.5px] text-[#0f3d2e] flex items-center justify-between gap-2.5 cursor-pointer hover:border-[#1f6b4f] transition-colors"
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <span className="w-7 h-7 rounded-lg bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e] shrink-0">
+                          <Flag className="w-3.5 h-3.5" />
+                        </span>
+                        <span className="font-semibold text-[#0f3d2e] truncate">{svcCategory}</span>
+                      </span>
+                      <ChevronDown
+                        className={`w-4 h-4 text-[#0f3d2e]/55 shrink-0 transition-transform duration-200 ${
+                          svcCategoryOpen ? "rotate-180" : ""
+                        }`}
+                      />
+                    </button>
+                    {svcCategoryOpen && (
+                      <div className="mt-2.5 flex flex-wrap gap-1.5 pt-1 animate-in fade-in duration-150">
+                        {SERVICE_CATEGORIES.map((cat) => {
+                          const selected = svcCategory === cat;
+                          return (
+                            <button
+                              key={cat}
+                              type="button"
+                              onClick={() => {
+                                setSvcCategory(cat);
+                                setSvcCategoryOpen(false);
+                              }}
+                              className={`px-3 py-1.5 rounded-full text-[12px] font-semibold transition-all cursor-pointer ${
+                                selected
+                                  ? "bg-[#0f3d2e] text-white shadow-xs"
+                                  : "bg-[#f5f1e6] text-[#0f3d2e] border border-[#0f3d2e]/12 hover:border-[#1f6b4f]"
+                              }`}
+                            >
+                              {cat}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* WHAT PLAYERS WILL LEARN */}
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f]">
+                        What Players Will Learn
+                      </label>
+                      <span className="text-[11px] font-medium text-[#0f3d2e]/45">Optional</span>
+                    </div>
+                    <textarea
+                      rows={3}
+                      value={svcDesc}
+                      onChange={(e) => setSvcDesc(e.target.value)}
+                      placeholder="Short description of drills, focus areas, or equipment needed..."
+                      className="w-full rounded-xl bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 p-3 text-[13px] text-[#0f3d2e] placeholder:text-[#0f3d2e]/40 focus:outline-none focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#c9f26b]/50 transition-all resize-none"
+                    />
+                  </div>
+                </section>
+
+                {/* Card 2 — Pricing & Duration */}
+                <section className="rounded-[20px] bg-white border border-[#0f3d2e]/10 p-4 space-y-3.5">
+                  <div className="grid grid-cols-2 gap-3">
+                    {/* LESSON FEE */}
+                    <div>
+                      <label className="block text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f] mb-1.5">
+                        Lesson Fee (₦)
+                      </label>
+                      <div className="h-12 rounded-xl bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 px-3 flex items-center gap-1.5 focus-within:border-[#1f6b4f] focus-within:ring-2 focus-within:ring-[#c9f26b]/50 transition-all">
+                        <span className="text-[14px] font-bold text-[#0f3d2e]/55 shrink-0">₦</span>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={svcPrice}
+                          onChange={(e) => setSvcPrice(formatCommaAmount(e.target.value))}
+                          placeholder="45,000"
+                          className="w-full min-w-0 bg-transparent font-serif text-[18px] font-bold text-[#0f3d2e] tabular-nums placeholder:text-[#0f3d2e]/35 focus:outline-none"
+                          style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                        />
+                      </div>
+                      <div className="mt-2 rounded-lg bg-[#c9f26b]/35 px-2 py-1.5 flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#0f3d2e] shrink-0" />
+                        <span className="text-[10px] font-semibold text-[#0f3d2e] leading-tight">
+                          You keep 100% · 0% commission
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* DURATION (MINS) */}
+                    <div>
+                      <label className="block text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f] mb-1.5">
+                        Duration (Mins)
+                      </label>
+                      <div className="h-12 rounded-xl bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 px-3 flex items-center justify-between gap-1.5 focus-within:border-[#1f6b4f] focus-within:ring-2 focus-within:ring-[#c9f26b]/50 transition-all">
+                        <input
+                          type="number"
+                          min={15}
+                          max={360}
+                          value={svcDuration}
+                          onChange={(e) => setSvcDuration(e.target.value)}
+                          placeholder="60"
+                          className="w-full min-w-0 bg-transparent font-serif text-[18px] font-bold text-[#0f3d2e] tabular-nums placeholder:text-[#0f3d2e]/35 focus:outline-none"
+                          style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                        />
+                        <span className="text-[11.5px] font-semibold text-[#0f3d2e]/50 shrink-0">
+                          min
+                        </span>
+                      </div>
+                      {formatDurationHuman(svcDuration) && (
+                        <p className="text-[11px] font-semibold text-[#1f6b4f] mt-2">
+                          ≈ {formatDurationHuman(svcDuration)}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Quick Duration Preset Chips */}
+                  <div className="grid grid-cols-5 gap-1.5 pt-0.5">
+                    {durationPresets.map((preset) => {
+                      const active = parsedDurationNum === preset.mins;
+                      return (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => setSvcDuration(String(preset.mins))}
+                          className={`h-8 rounded-full text-[11.5px] font-bold transition-all cursor-pointer flex items-center justify-center ${
+                            active
+                              ? "bg-[#0f3d2e] text-white shadow-xs"
+                              : "bg-[#f5f1e6] text-[#0f3d2e] border border-[#0f3d2e]/12 hover:border-[#1f6b4f]"
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+
+                {/* Card 3 — Players, Lessons & Rest Gap (3-Column Stepper Tiles) */}
+                <section className="rounded-[20px] bg-white border border-[#0f3d2e]/10 p-3.5">
+                  <div className="grid grid-cols-3 gap-2">
+                    {/* PLAYERS */}
+                    <div className="rounded-2xl bg-[#f5f1e6] px-2 py-3 flex flex-col items-center text-center">
+                      <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f]">
+                        Players
+                      </span>
+                      <div className="mt-2 flex items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          aria-label="Fewer players"
+                          disabled={parsedPlayersNum <= 1}
+                          onClick={() => setSvcMaxPlayers(String(Math.max(1, parsedPlayersNum - 1)))}
+                          className="w-7 h-7 rounded-full bg-white border border-[#0f3d2e]/12 flex items-center justify-center text-[#0f3d2e] disabled:opacity-35 cursor-pointer active:scale-95 transition-all"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <span
+                          className="font-serif text-[18px] font-bold text-[#0f3d2e] tabular-nums min-w-[20px]"
+                          style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                        >
+                          {parsedPlayersNum}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label="More players"
+                          disabled={parsedPlayersNum >= 20}
+                          onClick={() => setSvcMaxPlayers(String(Math.min(20, parsedPlayersNum + 1)))}
+                          className="w-7 h-7 rounded-full bg-white border border-[#0f3d2e]/12 flex items-center justify-center text-[#0f3d2e] disabled:opacity-35 cursor-pointer active:scale-95 transition-all"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      </div>
+                      <span className="text-[11px] font-semibold text-[#1f6b4f] mt-1.5">
+                        {parsedPlayersNum === 1 ? "Private" : "Group"}
+                      </span>
+                      <span className="text-[9.5px] text-[#0f3d2e]/50 mt-0.5 leading-tight">
+                        1 = Private · 2+ = Group
+                      </span>
+                    </div>
+
+                    {/* LESSONS */}
+                    <div className="rounded-2xl bg-[#f5f1e6] px-2 py-3 flex flex-col items-center text-center">
+                      <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f]">
+                        Lessons
+                      </span>
+                      <div className="mt-2 flex items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          aria-label="Fewer lessons"
+                          disabled={parsedLessonsNum <= 1}
+                          onClick={() => setSvcSessionCount(String(Math.max(1, parsedLessonsNum - 1)))}
+                          className="w-7 h-7 rounded-full bg-white border border-[#0f3d2e]/12 flex items-center justify-center text-[#0f3d2e] disabled:opacity-35 cursor-pointer active:scale-95 transition-all"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <span
+                          className="font-serif text-[18px] font-bold text-[#0f3d2e] tabular-nums min-w-[20px]"
+                          style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                        >
+                          {parsedLessonsNum}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label="More lessons"
+                          disabled={parsedLessonsNum >= 20}
+                          onClick={() => setSvcSessionCount(String(Math.min(20, parsedLessonsNum + 1)))}
+                          className="w-7 h-7 rounded-full bg-white border border-[#0f3d2e]/12 flex items-center justify-center text-[#0f3d2e] disabled:opacity-35 cursor-pointer active:scale-95 transition-all"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      </div>
+                      <span className="text-[11px] font-semibold text-[#1f6b4f] mt-1.5">
+                        {parsedLessonsNum === 1 ? "Single" : "Pack"}
+                      </span>
+                      <span className="text-[9.5px] text-[#0f3d2e]/50 mt-0.5 leading-tight">
+                        1 = Single · 2+ = Pack
+                      </span>
+                    </div>
+
+                    {/* REST GAP */}
+                    <div className="rounded-2xl bg-[#f5f1e6] px-2 py-3 flex flex-col items-center text-center">
+                      <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f]">
+                        Rest Gap
+                      </span>
+                      <div className="mt-2 flex items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          aria-label="Shorter rest"
+                          disabled={parsedRestNum <= 0}
+                          onClick={() => setSvcBufferMinutes(String(Math.max(0, parsedRestNum - 5)))}
+                          className="w-7 h-7 rounded-full bg-white border border-[#0f3d2e]/12 flex items-center justify-center text-[#0f3d2e] disabled:opacity-35 cursor-pointer active:scale-95 transition-all"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <span
+                          className="font-serif text-[18px] font-bold text-[#0f3d2e] tabular-nums min-w-[20px]"
+                          style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                        >
+                          {parsedRestNum}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label="Longer rest"
+                          disabled={parsedRestNum >= 60}
+                          onClick={() => setSvcBufferMinutes(String(Math.min(60, parsedRestNum + 5)))}
+                          className="w-7 h-7 rounded-full bg-white border border-[#0f3d2e]/12 flex items-center justify-center text-[#0f3d2e] disabled:opacity-35 cursor-pointer active:scale-95 transition-all"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      </div>
+                      <span className="text-[11px] font-semibold text-[#1f6b4f] mt-1.5">
+                        mins
+                      </span>
+                      <span className="text-[9.5px] text-[#0f3d2e]/50 mt-0.5 leading-tight">
+                        Buffer after lesson
+                      </span>
+                    </div>
+                  </div>
+                </section>
+
+                {/* Card 4 — Payment Method */}
+                <section className="rounded-[20px] bg-white border border-[#0f3d2e]/10 p-4 space-y-3">
+                  <label className="block text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f]">
                     How Should Players Pay?
                   </label>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {/* Pay in Advance */}
                     <button
                       type="button"
                       onClick={() => setSvcPaymentMode("ADVANCE")}
-                      className={`rounded-xl border px-3 py-2.5 text-left transition-all cursor-pointer ${
+                      className={`rounded-2xl border p-3.5 text-left transition-all cursor-pointer ${
                         svcPaymentMode === "ADVANCE"
-                          ? "border-[#0f3d2e] bg-[#0f3d2e] text-white"
-                          : "border-[#0f3d2e]/15 bg-white text-[#0f3d2e]"
+                          ? "border-[#0f3d2e] bg-[#0f3d2e] text-white shadow-sm"
+                          : "border-[#0f3d2e]/12 bg-[#fafaf7] text-[#0f3d2e] hover:border-[#1f6b4f]"
                       }`}
                     >
-                      <span className="block text-[12.5px] font-semibold">Pay in Advance</span>
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="w-8 h-8 rounded-lg bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e] shrink-0">
+                          <CreditCard className="w-4 h-4" />
+                        </span>
+                        <span
+                          className={`w-5 h-5 rounded-full flex items-center justify-center transition-colors ${
+                            svcPaymentMode === "ADVANCE"
+                              ? "bg-[#c9f26b] text-[#0f3d2e]"
+                              : "border border-[#0f3d2e]/20 bg-white"
+                          }`}
+                        >
+                          {svcPaymentMode === "ADVANCE" && <Check className="w-3 h-3 stroke-[3]" />}
+                        </span>
+                      </div>
+                      <span className="block text-[13.5px] font-bold leading-snug">
+                        Pay in Advance
+                      </span>
                       <span
-                        className={`block text-[10.5px] mt-0.5 ${
+                        className={`block text-[11px] mt-0.5 ${
                           svcPaymentMode === "ADVANCE" ? "text-[#c9f26b]" : "text-[#0f3d2e]/60"
                         }`}
                       >
                         Online before lesson
                       </span>
                     </button>
+
+                    {/* Pay Onsite */}
                     <button
                       type="button"
                       onClick={() => setSvcPaymentMode("ONSITE")}
-                      className={`rounded-xl border px-3 py-2.5 text-left transition-all cursor-pointer ${
+                      className={`rounded-2xl border p-3.5 text-left transition-all cursor-pointer ${
                         svcPaymentMode === "ONSITE"
-                          ? "border-[#0f3d2e] bg-[#0f3d2e] text-white"
-                          : "border-[#0f3d2e]/15 bg-white text-[#0f3d2e]"
+                          ? "border-[#0f3d2e] bg-[#0f3d2e] text-white shadow-sm"
+                          : "border-[#0f3d2e]/12 bg-[#fafaf7] text-[#0f3d2e] hover:border-[#1f6b4f]"
                       }`}
                     >
-                      <span className="block text-[12.5px] font-semibold">Pay Onsite</span>
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="w-8 h-8 rounded-lg bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e] shrink-0">
+                          <Wallet className="w-4 h-4" />
+                        </span>
+                        <span
+                          className={`w-5 h-5 rounded-full flex items-center justify-center transition-colors ${
+                            svcPaymentMode === "ONSITE"
+                              ? "bg-[#c9f26b] text-[#0f3d2e]"
+                              : "border border-[#0f3d2e]/20 bg-white"
+                          }`}
+                        >
+                          {svcPaymentMode === "ONSITE" && <Check className="w-3 h-3 stroke-[3]" />}
+                        </span>
+                      </div>
+                      <span className="block text-[13.5px] font-bold leading-snug">
+                        Pay Onsite
+                      </span>
                       <span
-                        className={`block text-[10.5px] mt-0.5 ${
+                        className={`block text-[11px] mt-0.5 ${
                           svcPaymentMode === "ONSITE" ? "text-[#c9f26b]" : "text-[#0f3d2e]/60"
                         }`}
                       >
@@ -5799,35 +6372,45 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       </span>
                     </button>
                   </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                disabled={savingService}
-                onClick={() => {
-                  const parsedSvcPrice = parseCommaAmount(svcPrice);
-                  if (!svcTitle.trim() || !Number.isFinite(parsedSvcPrice) || parsedSvcPrice <= 0) {
-                    showToast?.("Please enter a valid title and price", "error", "MISSING FIELDS");
-                    return;
-                  }
-                  setConfirmSheet({
-                    tone: "primary",
-                    title: editingService ? "Save Service Changes?" : "Publish New Service?",
-                    description: editingService
-                      ? `Update "${svcTitle.trim()}" (${svcCategory}) to ${formatMoney(parsedSvcPrice, "NGN")} for ${formatDurationHuman(svcDuration) || `${svcDuration} min`}?`
-                      : `Publish "${svcTitle.trim()}" (${svcCategory}) so players at your club can book it for ${formatMoney(parsedSvcPrice, "NGN")}?`,
-                    summary: `${svcTitle.trim()} · ${formatDurationHuman(svcDuration) || `${svcDuration} min`} · ${formatMoney(parsedSvcPrice, "NGN")}`,
-                    confirmLabel: editingService ? "Confirm & Save" : "Confirm & Publish",
-                    onConfirm: handleSaveService,
-                  });
-                }}
-                className="w-full h-12 rounded-full bg-[#0f3d2e] text-white text-[14px] font-semibold cursor-pointer"
-              >
-                {savingService ? "Saving..." : editingService ? "Save Changes" : "Publish Service"}
-              </button>
+                </section>
+              </main>
+
+              {/* 3. Sticky Bottom Footer with Live Summary & CTA */}
+              <footer className="shrink-0 bg-[#f5f1e6] border-t border-[#0f3d2e]/10 px-5 pt-3 pb-6 space-y-2.5">
+                <p className="text-center text-[11.5px] font-medium text-[#0f3d2e]/65 truncate">
+                  {`${svcTitle.trim() || "New Coaching Service"} · ${parsedDurationNum} min · ${liveSummaryFee}`}
+                </p>
+                <button
+                  type="button"
+                  disabled={savingService}
+                  onClick={() => {
+                    const parsedSvcPrice = parseCommaAmount(svcPrice);
+                    if (!svcTitle.trim() || !Number.isFinite(parsedSvcPrice) || parsedSvcPrice <= 0) {
+                      showToast?.("Please enter a valid title and price", "error", "MISSING FIELDS");
+                      return;
+                    }
+                    setConfirmSheet({
+                      tone: "primary",
+                      title: editingService ? "Save Service Changes?" : "Publish New Service?",
+                      description: editingService
+                        ? `Update "${svcTitle.trim()}" (${svcCategory}) to ${formatMoney(parsedSvcPrice, "NGN")} for ${formatDurationHuman(svcDuration) || `${svcDuration} min`}?`
+                        : `Publish "${svcTitle.trim()}" (${svcCategory}) so players at your club can book it for ${formatMoney(parsedSvcPrice, "NGN")}?`,
+                      summary: `${svcTitle.trim()} · ${formatDurationHuman(svcDuration) || `${svcDuration} min`} · ${formatMoney(parsedSvcPrice, "NGN")}`,
+                      confirmLabel: editingService ? "Confirm & Save" : "Confirm & Publish",
+                      onConfirm: handleSaveService,
+                    });
+                  }}
+                  className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[14px] font-semibold flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer disabled:opacity-55"
+                >
+                  <span>
+                    {savingService ? "Saving..." : editingService ? "Save Changes" : "Publish Service"}
+                  </span>
+                  <ArrowRight className="w-4 h-4 text-[#c9f26b]" />
+                </button>
+              </footer>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Coach Post-Lesson Notes & Drills Bottom Sheet */}
         {notesModalBooking && (

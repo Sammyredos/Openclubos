@@ -265,6 +265,19 @@ export class CoachingController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Patch('pro/profile')
+  updateOwnProProfile(
+    @Req() req: any,
+    @Body()
+    body: {
+      proBio?: string;
+      proSpecialties?: string[];
+    },
+  ) {
+    return this.coachingService.updateOwnProProfile(req.user.id, body);
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Put('pro/availability')
   upsertAvailability(
     @Req() req: any,

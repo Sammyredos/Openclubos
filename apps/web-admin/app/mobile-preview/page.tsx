@@ -11008,10 +11008,9 @@ export default function MobilePreviewPage() {
               </div>
             )}
 
-            {/* SCREEN CONTENT VIEW */}
-            <MobileAutoTranslator>
+            {/* SCREEN CONTENT VIEW + ALL GLOBAL SHEETS, MODALS & TOASTERS */}
+            <MobileAutoTranslator className="flex-1 flex flex-col min-h-0 h-full relative">
               {renderScreenContent(effectiveScreen, index)}
-            </MobileAutoTranslator>
 
             {/* Bottom Navigation Handle (hidden in native Capacitor app) */}
             {!isNativeMobileApp && (
@@ -13622,6 +13621,7 @@ export default function MobilePreviewPage() {
                 )}
               </div>
             )}
+            </MobileAutoTranslator>
           </div>
         </div>
       </div>
@@ -14301,10 +14301,17 @@ export default function MobilePreviewPage() {
         </div>
       )}
 
-      {/* --- MODAL 1: 18-HOLE SCORECARD SUMMARY --- */}
+      {/* --- BOTTOM SHEET 1: 18-HOLE SCORECARD SUMMARY --- */}
       {showScorecardModal && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-3xl max-w-md w-full p-5 shadow-2xl text-[#0f3d2e]">
+        <div
+          className="fixed inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150"
+          onClick={() => setShowScorecardModal(false)}
+        >
+          <div
+            className="bg-[#fffdf7] border-t border-[#0f3d2e]/12 rounded-t-[28px] max-w-[560px] mx-auto w-full px-5 pt-3 pb-6 shadow-2xl text-[#0f3d2e] max-h-[88vh] overflow-y-auto animate-in slide-in-from-bottom duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/20 mx-auto mb-3" />
             {/* Header: FINAL SCORECARD • ROUND 1  &  Total: ... */}
             <div className="flex items-center justify-between pb-3.5 border-b border-slate-100">
               <div>
@@ -14445,48 +14452,57 @@ export default function MobilePreviewPage() {
         </div>
       )}
 
-      {/* --- MODAL 2: OFFICIAL ATTESTATION CERTIFICATION --- */}
+      {/* --- BOTTOM SHEET 2: OFFICIAL ATTESTATION CERTIFICATION --- */}
       {showAttestModal && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-[#0E1521] border border-slate-700/80 rounded-2xl max-w-md w-full p-5 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-emerald-400" />
-                <h3 className="text-lg font-bold text-white">
+        <div
+          className="fixed inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150"
+          onClick={() => setShowAttestModal(false)}
+        >
+          <div
+            className="bg-[#fffdf7] border-t border-[#0f3d2e]/12 rounded-t-[28px] max-w-[560px] mx-auto w-full px-5 pt-3 pb-6 shadow-2xl text-[#0f3d2e] max-h-[88vh] overflow-y-auto animate-in slide-in-from-bottom duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/20 mx-auto mb-3" />
+            <div className="flex items-center justify-between pb-3 border-b border-[#0f3d2e]/10">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e] shrink-0">
+                  <ShieldCheck className="h-5 w-5" />
+                </div>
+                <h3 className="font-serif text-[19px] font-bold text-[#0f3d2e]">
                   Confirm Attestation
                 </h3>
               </div>
               <button
                 onClick={() => setShowAttestModal(false)}
-                className="h-8 w-8 rounded-full bg-slate-800 flex items-center justify-center text-slate-400 hover:text-white"
+                className="h-8 w-8 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e] cursor-pointer"
               >
                 ✕
               </button>
             </div>
 
             <div className="py-4 space-y-3 text-sm">
-              <p className="text-slate-300 leading-relaxed font-medium">
+              <p className="text-[#0f3d2e]/75 leading-relaxed font-normal">
                 I hereby attest that I have verified the hole-by-hole scores of{" "}
-                <strong className="text-white font-bold">
+                <strong className="text-[#0f3d2e] font-bold">
                   {selectedPlayerForScorecard?.name || (registeredPlayers[0]?.name || "Competitor")} (Gross: {selectedPlayerForScorecard?.gross || "--"})
                 </strong>{" "}
                 in accordance with USGA rules of golf and tournament standards.
               </p>
 
-              <div className="rounded-xl border border-dashed border-slate-700 p-4 bg-black/30 text-center">
-                <span className="text-xs text-slate-400 block mb-1">
+              <div className="rounded-2xl border border-dashed border-[#0f3d2e]/20 p-4 bg-[#f5f1e6] text-center">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#1f6b4f] block mb-1">
                   Digital Marker Signature
                 </span>
-                <span className="text-xl font-serif italic text-emerald-400 tracking-wider">
+                <span className="text-xl font-serif italic text-[#0f3d2e] tracking-wider">
                   {currentDisplayName || formatPlayerName(authenticatedPlayer?.name || "Attested Marker", authenticatedPlayer)}
                 </span>
               </div>
             </div>
 
-            <div className="pt-3 border-t border-slate-800 flex items-center justify-end gap-2">
+            <div className="pt-3 border-t border-[#0f3d2e]/10 flex items-center gap-2.5">
               <button
                 onClick={() => setShowAttestModal(false)}
-                className="px-4 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-400 text-sm font-semibold capitalize transition-all"
+                className="flex-1 h-11 rounded-full bg-white border border-[#0f3d2e]/15 text-[#0f3d2e] text-[13px] font-semibold cursor-pointer transition-all"
               >
                 Cancel
               </button>
@@ -14507,7 +14523,7 @@ export default function MobilePreviewPage() {
                   ]);
                   showToast("Attestation submitted and certified!");
                 }}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold shadow-lg shadow-emerald-950"
+                className="flex-[1.5] h-11 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[13px] font-semibold shadow-sm cursor-pointer transition-all"
               >
                 Confirm & Certify Scores
               </button>

@@ -531,18 +531,18 @@ export function RichShareSheet({ payload, onClose, showToast }: RichShareSheetPr
             type="button"
             disabled={busyMode !== null || preparing}
             onClick={() => void handleSaveImage()}
-            className="h-11 rounded-full bg-[#c9f26b] hover:bg-[#bdf052] text-[#0f3d2e] text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-55"
+            className="h-11 px-3 min-w-0 overflow-hidden rounded-full bg-[#c9f26b] hover:bg-[#bdf052] text-[#0f3d2e] text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-55"
           >
-            <Download className="w-4 h-4" />
-            <span>{busyMode === "save" ? "Saving..." : "Save Image"}</span>
+            <Download className="w-4 h-4 shrink-0" />
+            <span className="truncate">{busyMode === "save" ? "Saving..." : "Save Image"}</span>
           </button>
           <button
             type="button"
             onClick={() => void handleCopy()}
-            className="h-11 rounded-full bg-white hover:bg-[#fffdf7] border border-[#0f3d2e]/12 text-[#0f3d2e] text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            className="h-11 px-3 min-w-0 overflow-hidden rounded-full bg-white hover:bg-[#fffdf7] border border-[#0f3d2e]/12 text-[#0f3d2e] text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
           >
-            <Copy className="w-4 h-4 text-[#1f6b4f]" />
-            <span>Copy Text</span>
+            <Copy className="w-4 h-4 shrink-0 text-[#1f6b4f]" />
+            <span className="truncate">Copy Text</span>
           </button>
         </div>
       </div>

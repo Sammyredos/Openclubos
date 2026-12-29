@@ -7,10 +7,11 @@ import { JobsModule } from '../jobs/jobs.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { HealthController } from './health.controller';
 import { HealthMonitorService } from './health-monitor.service';
+import { TranslateController } from './translate.controller';
 
 @Module({
   imports: [TerminusModule, JobsModule, NotificationsModule],
-  controllers: [HealthController],
+  controllers: [HealthController, TranslateController],
   providers: [
     PrismaService,
     QueueHealthIndicator,

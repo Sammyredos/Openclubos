@@ -269,6 +269,23 @@ export const coachingApi = {
   getProDashboard: (token?: string | null) =>
     coachingFetch<any>(`/coaching/pro/dashboard`, {}, token),
 
+  updateOwnProProfile: (
+    payload: {
+      proBio?: string;
+      proSpecialties?: string[];
+    },
+    token?: string | null,
+  ) =>
+    coachingFetch<{
+      id: string;
+      proBio: string | null;
+      proSpecialties: string[];
+    }>(
+      `/coaching/pro/profile`,
+      { method: "PATCH", body: JSON.stringify(payload) },
+      token,
+    ),
+
   createService: (
     payload: {
       title: string;

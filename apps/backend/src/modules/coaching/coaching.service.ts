@@ -957,6 +957,13 @@ export class CoachingService {
         proBio: true,
         proSpecialties: true,
         proExperienceYears: true,
+        createdAt: true,
+        proCoachingApplications: {
+          where: { status: 'APPROVED' },
+          select: { reviewedAt: true },
+          orderBy: { reviewedAt: 'desc' },
+          take: 1,
+        },
         isFeaturedPro: true,
         featuredProUntil: true,
         proPlanType: true,
@@ -1034,7 +1041,10 @@ export class CoachingService {
           proTourId: p.proTourId,
           proBio: p.proBio,
           proSpecialties: p.proSpecialties || [],
-          proExperienceYears: p.proExperienceYears,
+          proExperienceYears: this.computeLiveProExperienceYears(
+            p.proExperienceYears,
+            p.proCoachingApplications?.[0]?.reviewedAt || p.createdAt,
+          ),
           isFeaturedPro: isFeaturedActive,
           proPlanType: p.proPlanType ?? null,
           isYearlyPro: isYearlyActive,
@@ -1082,6 +1092,13 @@ export class CoachingService {
         proBio: true,
         proSpecialties: true,
         proExperienceYears: true,
+        createdAt: true,
+        proCoachingApplications: {
+          where: { status: 'APPROVED' },
+          select: { reviewedAt: true },
+          orderBy: { reviewedAt: 'desc' },
+          take: 1,
+        },
         classification: true,
         isPro: true,
         isVerifiedPro: true,
@@ -1141,7 +1158,11 @@ export class CoachingService {
         pro.proBio ||
         'Verified Club Professional helping golfers improve swing mechanics, short game, and on-course strategy.',
       proSpecialties: pro.proSpecialties || [],
-      proExperienceYears: pro.proExperienceYears ?? 5,
+      proExperienceYears:
+        this.computeLiveProExperienceYears(
+          pro.proExperienceYears,
+          pro.proCoachingApplications?.[0]?.reviewedAt || pro.createdAt,
+        ) ?? 5,
       completedLessonsCount: pro._count.proBookings,
       averageRating:
         reviewAgg._avg.rating != null
@@ -2189,6 +2210,16 @@ export class CoachingService {
         proPlanPaidAt: true,
         proPlanExpiresAt: true,
         proPlanAmount: true,
+        proBio: true,
+        proSpecialties: true,
+        proExperienceYears: true,
+        createdAt: true,
+        proCoachingApplications: {
+          where: { status: 'APPROVED' },
+          select: { reviewedAt: true },
+          orderBy: { reviewedAt: 'desc' },
+          take: 1,
+        },
       },
     });
     const planTypeNormalized =
@@ -2212,6 +2243,12 @@ export class CoachingService {
         proPlanPaidAt: proPlanRow?.proPlanPaidAt ?? null,
         proPlanExpiresAt: proPlanRow?.proPlanExpiresAt ?? null,
         proPlanAmount: proPlanRow?.proPlanAmount ?? null,
+        proBio: proPlanRow?.proBio ?? '',
+        proSpecialties: Array.isArray(proPlanRow?.proSpecialties) ? proPlanRow.proSpecialties : [],
+        proExperienceYears: this.computeLiveProExperienceYears(
+          proPlanRow?.proExperienceYears,
+          proPlanRow?.proCoachingApplications?.[0]?.reviewedAt || proPlanRow?.createdAt,
+        ),
         hasActivePlan,
       },
       pricing: {
@@ -2239,6 +2276,66 @@ export class CoachingService {
       payouts,
       blockedSlots,
     };
+  }
+
+  private computeLiveProExperienceYears(
+    baseYears?: number | null,
+    anchorDate?: Date | string | null,
+  ): number | null {
+    if (baseYears == null || !Number.isFinite(Number(baseYears))) return null;
+    const base = Math.max(0, Math.floor(Number(baseYears)));
+    if (!anchorDate) return Math.min(70, base);
+    const anchorMs = new Date(anchorDate).getTime();
+    if (Number.isNaN(anchorMs) || anchorMs >= Date.now()) {
+      return Math.min(70, base);
+    }
+    const MS_PER_YEAR = 365.25 * 24 * 60 * 60 * 1000;
+    const fullYearsElapsed = Math.floor((Date.now() - anchorMs) / MS_PER_YEAR);
+    return Math.min(70, base + Math.max(0, fullYearsElapsed));
+  }
+
+  async updateOwnProProfile(
+    proId: string,
+    dto: {
+      proBio?: string;
+      proSpecialties?: string[];
+    },
+  ) {
+    await this.assertVerifiedPro(proId);
+    const data: Record<string, any> = {};
+
+    if (dto.proBio !== undefined) {
+      const cleaned = String(dto.proBio || '').trim();
+      if (cleaned.length < 15) {
+        throw new BadRequestException('Coaching bio must be at least 15 characters.');
+      }
+      if (cleaned.length > 1000) {
+        throw new BadRequestException('Coaching bio cannot exceed 1,000 characters.');
+      }
+      data.proBio = cleaned;
+    }
+
+    if (dto.proSpecialties !== undefined) {
+      const list = Array.isArray(dto.proSpecialties)
+        ? dto.proSpecialties
+            .map((s) => String(s || '').trim())
+            .filter(Boolean)
+            .slice(0, 8)
+        : [];
+      data.proSpecialties = list;
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: proId },
+      data,
+      select: {
+        id: true,
+        proBio: true,
+        proSpecialties: true,
+      },
+    });
+
+    return updated;
   }
 
   async getUnavailableDates(proId: string, days = 30) {

@@ -521,9 +521,16 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                   className="w-full overflow-x-auto scrollbar-hide no-scrollbar scroll-smooth cursor-grab active:cursor-grabbing select-none touch-pan-x px-4 pt-3.5 pb-2.5"
                   style={{ scrollbarWidth: "none", msOverflowStyle: "none", WebkitOverflowScrolling: "touch" }}
                 >
-                  <div className="flex items-center gap-2 w-max min-w-max mx-auto pe-4">
+                  <div className="flex items-center gap-1.5 w-max min-w-max pe-4">
                     {(["All", "Ongoing", "Upcoming", "Completed"] as const).map((cat) => {
                       const isActive = tournamentFilter === cat;
+                      const catCount = combinedTournaments.filter((t: any) => {
+                        const isComp = t.status === "Closed" || t.status === "Completed" || !t.isOpen;
+                        if (cat === "All") return !isComp;
+                        if (cat === "Ongoing") return !isComp && (t.status === "Live" || t.category === "Ongoing");
+                        if (cat === "Upcoming") return !isComp;
+                        return isComp;
+                      }).length;
                       return (
                         <button
                           key={cat}
@@ -541,12 +548,12 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                               block: "nearest",
                             });
                           }}
-                          className={`rounded-full px-4 py-1.5 text-[12px] transition-all cursor-pointer shrink-0 ${isActive
-                            ? "bg-[#0f3d2e] text-white border border-[#0f3d2e] font-semibold shadow-xs"
-                            : "bg-[#fffdf7] text-[#0f3d2e]/70 border border-[#0f3d2e]/10 font-medium hover:border-[#0f3d2e]/30 hover:text-[#0f3d2e]"
+                          className={`px-3 py-1.5 rounded-full text-[11.5px] font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${isActive
+                            ? "bg-[#0f3d2e] text-white shadow-xs"
+                            : "bg-[#fffdf7] text-[#0f3d2e]/70 border border-[#0f3d2e]/12 hover:text-[#0f3d2e]"
                             }`}
                         >
-                          {cat}
+                          {`${cat} (${catCount})`}
                         </button>
                       );
                     })}
@@ -562,11 +569,11 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                           }
                           setTournamentFormatFilter("All");
                         }}
-                        className="rounded-full pl-3.5 pr-2 py-1.5 text-[12px] bg-[#f5f1e6] text-[#1f6b4f] border border-[#0f3d2e]/15 font-bold flex items-center gap-1.5 shrink-0 shadow-2xs cursor-pointer hover:bg-[#d8f3e3]"
+                        className="rounded-full pl-3 pr-2 py-1.5 text-[11.5px] bg-[#fffdf7] text-[#1f6b4f] border border-[#0f3d2e]/12 font-bold whitespace-nowrap flex items-center gap-1.5 shrink-0 cursor-pointer hover:text-[#0f3d2e]"
                         title="Remove format filter"
                       >
                         <span>{tournamentFormatFilter}</span>
-                        <X className="w-3.5 h-3.5" />
+                        <X className="w-3 h-3" />
                       </button>
                     )}
 
@@ -581,11 +588,11 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                           }
                           setTournamentFeeFilter("All");
                         }}
-                        className="rounded-full pl-3.5 pr-2 py-1.5 text-[12px] bg-[#f5f1e6] text-[#1f6b4f] border border-[#0f3d2e]/15 font-bold flex items-center gap-1.5 shrink-0 shadow-2xs cursor-pointer hover:bg-[#d8f3e3]"
+                        className="rounded-full pl-3 pr-2 py-1.5 text-[11.5px] bg-[#fffdf7] text-[#1f6b4f] border border-[#0f3d2e]/12 font-bold whitespace-nowrap flex items-center gap-1.5 shrink-0 cursor-pointer hover:text-[#0f3d2e]"
                         title="Remove fee filter"
                       >
                         <span>{tournamentFeeFilter}</span>
-                        <X className="w-3.5 h-3.5" />
+                        <X className="w-3 h-3" />
                       </button>
                     )}
                   </div>
