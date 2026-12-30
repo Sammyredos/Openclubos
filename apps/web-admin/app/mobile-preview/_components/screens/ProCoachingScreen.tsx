@@ -3465,8 +3465,9 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
     const list = lessonsTab === "upcoming" ? upcoming : completed;
 
     return (
-      <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full overflow-y-auto scrollbar-hide pb-8">
-        <header className="flex items-center justify-between px-4 pt-5 pb-3">
+      <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full overflow-hidden">
+        {/* Static Header (UX Pilot) */}
+        <header className="shrink-0 px-4 pt-3 pb-3 flex items-center gap-3">
           <button
             type="button"
             onClick={() => {
@@ -3477,21 +3478,18 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                 setView(myLessonsReturnView || "clubs");
               }
             }}
-            className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/15 shadow-2xs grid place-items-center text-[#0f3d2e] active:scale-95 transition-all cursor-pointer"
+            className="w-9 h-9 shrink-0 aspect-square rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e] active:scale-95 transition-all cursor-pointer"
             aria-label="Back"
           >
-            <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
+            <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
           </button>
-          <h1
-            className="font-serif text-[19px] font-bold text-[#0f3d2e]"
-            style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-          >
+          <h1 className="flex-1 text-center font-sans text-[16px] font-bold text-[#0f3d2e] truncate">
             My Lessons
           </h1>
           <button
             type="button"
             onClick={() => setView("clubs")}
-            className="inline-flex items-center gap-1.5 h-10 bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-medium pl-2.5 pr-3.5 rounded-full cursor-pointer active:scale-95 transition-all shrink-0"
+            className="inline-flex items-center gap-1.5 h-9 bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-medium pl-2 pr-3 rounded-full cursor-pointer active:scale-95 transition-all shrink-0"
           >
             <span className="w-[18px] h-[18px] rounded-full bg-[#c9f26b] grid place-items-center shrink-0">
               <SolidPlusIcon className="w-3 h-3 text-[#0f3d2e]" />
@@ -3500,42 +3498,40 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
           </button>
         </header>
 
-        <div className="px-4 mt-2 space-y-4">
-          {/* Segmented Tab Switcher matching My Rounds geometry & typography */}
-          <div
-            className="flex rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/15 p-1 shrink-0"
-            role="tablist"
-            aria-label="Lessons filter"
-          >
+        {/* Static Segmented Tabs (UX Pilot) */}
+        <nav className="shrink-0 px-4 pb-3" role="tablist" aria-label="Lessons filter">
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#fffdf7] border border-[#0f3d2e]/10">
             <button
               type="button"
               role="tab"
               aria-selected={lessonsTab === "upcoming"}
               onClick={() => setLessonsTab("upcoming")}
-              className={`flex-1 py-2 rounded-lg text-[13.5px] transition-all cursor-pointer ${
+              className={`h-8 rounded-lg text-[12.5px] font-semibold flex items-center justify-center transition-all cursor-pointer ${
                 lessonsTab === "upcoming"
-                  ? "bg-[#0f3d2e] text-[#f5f1e6] font-semibold shadow-xs"
-                  : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
+                  ? "bg-[#0f3d2e] text-white shadow-sm"
+                  : "text-[#0f3d2e]/65 hover:text-[#0f3d2e]"
               }`}
             >
-              Upcoming ({upcoming.length})
+              Upcoming{upcoming.length > 0 ? ` (${upcoming.length})` : ""}
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={lessonsTab === "completed"}
               onClick={() => setLessonsTab("completed")}
-              className={`flex-1 py-2 rounded-lg text-[13.5px] transition-all cursor-pointer ${
+              className={`h-8 rounded-lg text-[12.5px] font-semibold flex items-center justify-center transition-all cursor-pointer ${
                 lessonsTab === "completed"
-                  ? "bg-[#0f3d2e] text-[#f5f1e6] font-semibold shadow-xs"
-                  : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
+                  ? "bg-[#0f3d2e] text-white shadow-sm"
+                  : "text-[#0f3d2e]/65 hover:text-[#0f3d2e]"
               }`}
             >
-              Completed ({completed.length})
+              Completed{completed.length > 0 ? ` (${completed.length})` : ""}
             </button>
           </div>
+        </nav>
 
-          {/* Role Filter Pill for Verified Pros (All · Teaching · Booked) */}
+        <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide px-4 pb-6 space-y-2.5">
+          {/* Role Filter Pill for Verified Pros (All · Coaching · Booked) */}
           {hasTeachingAny && (
             <div className="flex items-center gap-1.5">
               {(
@@ -3610,26 +3606,20 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
           )}
 
           {loadingMyBookings ? (
-            <div className="space-y-3 animate-pulse">
+            <div className="space-y-2.5 animate-pulse">
               {[0, 1, 2].map((i) => (
                 <div
                   key={i}
-                  className="rounded-[22px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 space-y-3"
+                  className="rounded-[18px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 space-y-3"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3 flex-1">
-                      <div className="w-12 h-12 rounded-2xl bg-[#0f3d2e]/10 shrink-0" />
-                      <div className="space-y-2 flex-1">
-                        <div className="h-4 w-36 rounded-lg bg-[#0f3d2e]/15" />
-                        <div className="h-3 w-28 rounded-full bg-[#0f3d2e]/10" />
-                      </div>
+                  <div className="flex items-start gap-3">
+                    <div className="w-11 h-11 rounded-xl bg-[#0f3d2e]/10 shrink-0" />
+                    <div className="space-y-2 flex-1">
+                      <div className="h-3.5 w-32 rounded-lg bg-[#0f3d2e]/15" />
+                      <div className="h-3 w-24 rounded-full bg-[#0f3d2e]/10" />
                     </div>
-                    <div className="h-5 w-20 rounded-full bg-[#c9f26b]/60" />
                   </div>
-                  <div className="border-t border-[#0f3d2e]/8 pt-3 flex items-center justify-between">
-                    <div className="h-3.5 w-24 rounded-full bg-[#0f3d2e]/10" />
-                    <div className="h-8 w-24 rounded-full bg-[#0f3d2e]/12" />
-                  </div>
+                  <div className="h-9 w-full rounded-xl bg-[#0f3d2e]/8" />
                 </div>
               ))}
             </div>
@@ -3640,10 +3630,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                   <Clock className="w-8 h-8" />
                 </div>
               </div>
-              <h3
-                className="font-serif text-[20px] font-bold text-[#0f3d2e]"
-                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-              >
+              <h3 className="font-sans text-[18px] font-bold text-[#0f3d2e]">
                 No {lessonsTab} lessons yet
               </h3>
               <p className="text-[13px] text-[#0f3d2e]/60 mt-1.5">
@@ -3651,7 +3638,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               </p>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               {list.map((b) => {
                 const isTeaching = isTeachingBooking(b);
                 const dt = new Date(b.scheduledStart);
@@ -3673,170 +3660,197 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                     day: "numeric",
                   });
                   const dtSummary = `${datePart} · ${time}`;
+                  const isCancelledStatus =
+                    b.status === "CANCELLED" || b.status === "NO_SHOW";
                   return (
-                    <div
+                    <article
                       key={b.id}
-                      className="rounded-[24px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 shadow-2xs space-y-3.5"
+                      className="rounded-[18px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 space-y-3"
                     >
-                      {/* Top Header: Student Avatar + Name + TEACHING & Status Pills */}
-                      <div className="flex items-start justify-between gap-2.5">
-                        <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <div className="w-12 h-12 shrink-0 rounded-[16px] bg-[#c9f26b] border border-[#0f3d2e]/10 overflow-hidden flex items-center justify-center text-[#0f3d2e] font-bold text-[15px] shadow-2xs">
-                            <SmartImage
-                              src={b.player?.profilePhoto || undefined}
-                              alt={playerName}
-                              className="w-full h-full object-cover"
-                              fallback={<span>{getTwoInitials(playerName)}</span>}
-                            />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
-                              <span className="px-2 py-0.5 rounded-full bg-[#0f3d2e] text-[#c9f26b] text-[9px] font-bold uppercase tracking-wider shrink-0">
-                                COACHING
-                              </span>
-                            </div>
-                            <h3
-                              className="font-serif text-[17px] font-bold text-[#0f3d2e] leading-snug truncate mt-0.5"
-                              style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                            >
-                              {playerName}
-                            </h3>
-                            <p className="text-[12.5px] text-[#0f3d2e]/65 truncate mt-0.5">
-                              {b.service?.title} · {b.durationMinutes || b.service?.durationMinutes || 60} min
-                            </p>
-                          </div>
+                      {/* Compact Top Row (UX Pilot) */}
+                      <div className="flex items-start gap-3">
+                        <div className="w-11 h-11 shrink-0 rounded-xl bg-[#0f3d2e] text-[#c9f26b] text-[13px] font-bold flex items-center justify-center overflow-hidden">
+                          <SmartImage
+                            src={b.player?.profilePhoto || undefined}
+                            alt={playerName}
+                            className="w-full h-full object-cover"
+                            fallback={<span>{getTwoInitials(playerName)}</span>}
+                          />
                         </div>
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[10px] font-bold uppercase tracking-wide shrink-0">
-                          {b.status === "CONFIRMED" && <Check className="w-3 h-3 stroke-[3]" />}
-                          <span>{String(b.status || "").replace(/_/g, " ")}</span>
-                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="px-1.5 py-0.5 rounded-md bg-[#0f3d2e] text-white text-[9px] font-bold tracking-wider">
+                              COACHING
+                            </span>
+                            <span
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-bold tracking-wide whitespace-nowrap ${
+                                isCancelledStatus
+                                  ? "bg-rose-50 text-rose-600"
+                                  : "bg-[#c9f26b] text-[#0f3d2e]"
+                              }`}
+                            >
+                              {b.status === "CONFIRMED" && (
+                                <CheckCircle2 className="w-2.5 h-2.5 shrink-0" />
+                              )}
+                              <span>{String(b.status || "").replace(/_/g, " ")}</span>
+                            </span>
+                          </div>
+                          <p className="mt-1 font-sans text-[15px] font-semibold leading-tight text-[#0f3d2e] truncate">
+                            {playerName}
+                          </p>
+                          <p className="text-[12px] text-[#0f3d2e]/60 truncate">
+                            {b.service?.title} · {b.durationMinutes || b.service?.durationMinutes || 60} min
+                          </p>
+                        </div>
                       </div>
 
-                      {/* Warm Date & Time Pill Bar */}
-                      <div className="rounded-[16px] bg-[#f5f1e6] px-3.5 py-2.5 flex items-center gap-2.5 text-[13px] font-semibold text-[#0f3d2e]">
-                        <Calendar className="w-4 h-4 text-[#1f6b4f] shrink-0" />
-                        <span className="truncate">{dtSummary}</span>
-                      </div>
+                      {b.status === "CONFIRMED" ? (
+                        <>
+                          {/* Full-width Date/Time Row (UX Pilot Upcoming) */}
+                          <div className="flex items-center gap-2 rounded-xl bg-[#f5f1e6] px-3 py-2 text-[12.5px] font-semibold text-[#0f3d2e]">
+                            <Calendar className="w-3.5 h-3.5 text-[#1f6b4f] shrink-0" />
+                            <span className="truncate">{dtSummary}</span>
+                          </div>
 
-                      {b.status === "CONFIRMED" &&
-                        (() => {
-                          const hasStarted = Date.now() >= dt.getTime();
-                          if (!hasStarted) {
+                          {(() => {
+                            const hasStarted = Date.now() >= dt.getTime();
+                            if (!hasStarted) {
+                              return (
+                                <div className="grid grid-cols-2 gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openSelectTime(
+                                        {
+                                          id: b.service.id,
+                                          proId: b.proId,
+                                          clubId: b.clubId,
+                                          title: b.service.title,
+                                          category: b.service.category || "SWING",
+                                          durationMinutes: b.durationMinutes,
+                                          price: b.grossAmount,
+                                          currency: b.currency,
+                                          isActive: true,
+                                        },
+                                        b,
+                                      )
+                                    }
+                                    className="h-9 rounded-full bg-[#0f3d2e] hover:bg-[#0b3024] text-white text-[12.5px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                                  >
+                                    <CalendarDaysIcon className="w-3.5 h-3.5 text-[#c9f26b] shrink-0" />
+                                    <span>Reschedule</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setConfirmSheet({
+                                        tone: "danger",
+                                        title: "Cancel & Refund Lesson?",
+                                        description: `Cancel "${b.service?.title}" with ${playerName}? The player will be notified and their payment marked for refund.`,
+                                        summary: `${playerName} · ${dtSummary}`,
+                                        confirmLabel: "Cancel & Refund",
+                                        onConfirm: async () => {
+                                          await coachingApi.cancelBooking(
+                                            b.id,
+                                            "Cancelled by Pro",
+                                            token,
+                                          );
+                                          showToast?.(
+                                            "Lesson cancelled & player notified",
+                                            "success",
+                                            "CANCELLED",
+                                          );
+                                          await loadMyLessons(true);
+                                        },
+                                      });
+                                    }}
+                                    className="h-9 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 text-[12.5px] font-semibold cursor-pointer transition-colors"
+                                  >
+                                    Cancel &amp; Refund
+                                  </button>
+                                </div>
+                              );
+                            }
                             return (
-                              <div className="border-t border-[#0f3d2e]/8 pt-3 grid grid-cols-2 gap-2.5">
+                              <div className="grid grid-cols-2 gap-2">
                                 <button
                                   type="button"
-                                  onClick={() =>
-                                    openSelectTime(
-                                      {
-                                        id: b.service.id,
-                                        proId: b.proId,
-                                        clubId: b.clubId,
-                                        title: b.service.title,
-                                        category: b.service.category || "SWING",
-                                        durationMinutes: b.durationMinutes,
-                                        price: b.grossAmount,
-                                        currency: b.currency,
-                                        isActive: true,
+                                  onClick={() => {
+                                    setConfirmSheet({
+                                      tone: "primary",
+                                      title: "Mark Lesson Completed?",
+                                      description: `Confirm that your session "${b.service?.title}" with ${playerName} has been completed. Your net earnings will move to Available Balance for payout.`,
+                                      summary: `${playerName} · ${dtSummary}`,
+                                      confirmLabel: "Confirm Completed",
+                                      onConfirm: async () => {
+                                        await coachingApi.markBookingCompleted(b.id, token);
+                                        showToast?.("Lesson marked completed", "success", "COMPLETED");
+                                        await Promise.all([loadMyLessons(true), loadProPayouts()]);
                                       },
-                                      b,
-                                    )
-                                  }
-                                  className="h-10 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                                    });
+                                  }}
+                                  className="h-9 rounded-full bg-[#0f3d2e] hover:bg-[#0b3024] text-white text-[12.5px] font-semibold cursor-pointer transition-colors"
                                 >
-                                  <Calendar className="w-3.5 h-3.5 text-[#c9f26b] shrink-0" />
-                                  <span>Reschedule</span>
+                                  Mark Completed
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setConfirmSheet({
                                       tone: "danger",
-                                      title: "Cancel & Refund Lesson?",
-                                      description: `Cancel "${b.service?.title}" with ${playerName}? The player will be notified and their payment marked for refund.`,
+                                      title: "Mark Student No-Show?",
+                                      description: `Confirm that ${playerName} did not attend "${b.service?.title}". Your net earnings will still move to Available Balance.`,
                                       summary: `${playerName} · ${dtSummary}`,
-                                      confirmLabel: "Cancel & Refund",
+                                      confirmLabel: "Confirm No-Show",
                                       onConfirm: async () => {
-                                        await coachingApi.cancelBooking(
-                                          b.id,
-                                          "Cancelled by Pro",
-                                          token,
-                                        );
-                                        showToast?.(
-                                          "Lesson cancelled & player notified",
-                                          "success",
-                                          "CANCELLED",
-                                        );
-                                        await loadMyLessons(true);
+                                        await coachingApi.markBookingNoShow(b.id, undefined, token);
+                                        showToast?.("Marked as No-Show", "success", "NO-SHOW");
+                                        await Promise.all([loadMyLessons(true), loadProPayouts()]);
                                       },
                                     });
                                   }}
-                                  className="h-10 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 text-[12.5px] font-semibold cursor-pointer transition-colors"
+                                  className="h-9 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[12.5px] font-semibold cursor-pointer"
                                 >
-                                  Cancel &amp; Refund
+                                  No-Show
                                 </button>
                               </div>
                             );
-                          }
-                          return (
-                            <div className="border-t border-[#0f3d2e]/8 pt-3 grid grid-cols-2 gap-2">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setConfirmSheet({
-                                    tone: "primary",
-                                    title: "Mark Lesson Completed?",
-                                    description: `Confirm that your session "${b.service?.title}" with ${playerName} has been completed. Your net earnings will move to Available Balance for payout.`,
-                                    summary: `${playerName} · ${dtSummary}`,
-                                    confirmLabel: "Confirm Completed",
-                                    onConfirm: async () => {
-                                      await coachingApi.markBookingCompleted(b.id, token);
-                                      showToast?.("Lesson marked completed", "success", "COMPLETED");
-                                      await Promise.all([loadMyLessons(true), loadProPayouts()]);
-                                    },
-                                  });
-                                }}
-                                className="h-9 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-semibold cursor-pointer transition-colors"
-                              >
-                                Mark Completed
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setConfirmSheet({
-                                    tone: "danger",
-                                    title: "Mark Student No-Show?",
-                                    description: `Confirm that ${playerName} did not attend "${b.service?.title}". Your net earnings will still move to Available Balance.`,
-                                    summary: `${playerName} · ${dtSummary}`,
-                                    confirmLabel: "Confirm No-Show",
-                                    onConfirm: async () => {
-                                      await coachingApi.markBookingNoShow(b.id, undefined, token);
-                                      showToast?.("Marked as No-Show", "success", "NO-SHOW");
-                                      await Promise.all([loadMyLessons(true), loadProPayouts()]);
-                                    },
-                                  });
-                                }}
-                                className="h-9 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[12px] font-semibold cursor-pointer"
-                              >
-                                No-Show
-                              </button>
-                            </div>
-                          );
-                        })()}
+                          })()}
 
-                      {(b.status === "CONFIRMED" || b.status === "COMPLETED") && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setNotesModalBooking(b);
-                            setCoachNotesDraft(b.coachNotes || "");
-                          }}
-                          className="w-full h-9 rounded-full bg-[#f5f1e6] hover:bg-[#ebe5d5] text-[#0f3d2e] text-[12px] font-semibold cursor-pointer"
-                        >
-                          {b.coachNotes ? "Edit Lesson Notes & Drills" : "+ Add Lesson Notes & Drills"}
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNotesModalBooking(b);
+                              setCoachNotesDraft(b.coachNotes || "");
+                            }}
+                            className="w-full h-7 text-[11.5px] font-semibold text-[#1f6b4f] hover:text-[#0f3d2e] transition-colors cursor-pointer"
+                          >
+                            {b.coachNotes ? "Edit lesson notes & drills" : "+ Lesson notes & drills"}
+                          </button>
+                        </>
+                      ) : (
+                        /* Compact Completed / Past Bottom Row (UX Pilot Completed) */
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1 min-w-0 flex items-center gap-2 rounded-xl bg-[#f5f1e6] px-3 py-2 text-[12.5px] font-semibold text-[#0f3d2e]">
+                            <Calendar className="w-3.5 h-3.5 text-[#1f6b4f] shrink-0" />
+                            <span className="truncate">{dtSummary}</span>
+                          </div>
+                          {b.status === "COMPLETED" && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setNotesModalBooking(b);
+                                setCoachNotesDraft(b.coachNotes || "");
+                              }}
+                              className="h-9 shrink-0 px-3.5 rounded-xl bg-white border border-[#0f3d2e]/15 text-[12px] font-semibold text-[#0f3d2e] flex items-center gap-1.5 hover:border-[#1f6b4f] transition-colors cursor-pointer"
+                            >
+                              <Pencil className="w-3 h-3 text-[#1f6b4f] shrink-0" />
+                              <span>Notes &amp; drills</span>
+                            </button>
+                          )}
+                        </div>
                       )}
-                    </div>
+                    </article>
                   );
                 }
 
@@ -5258,7 +5272,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <h3 className="font-sans text-[13.5px] font-bold text-[#0f3d2e] leading-tight">
+                        <h3 className="font-sans text-[13.5px] font-medium text-[#0f3d2e] leading-tight">
                           {svc.title}
                         </h3>
                         <p className="font-sans text-[11px] text-[#0f3d2e]/55 mt-0.5">
