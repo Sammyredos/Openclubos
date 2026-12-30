@@ -4501,7 +4501,7 @@ export class CoachingService {
                   ? Gender.FEMALE
                   : null,
             clubId: resolvedClubId,
-            passwordHash: tempPasswordHash,
+            password: tempPasswordHash,
             role: UserRole.PLAYER,
             emailVerified: true,
           },

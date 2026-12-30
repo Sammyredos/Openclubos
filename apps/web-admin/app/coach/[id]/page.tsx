@@ -7,6 +7,7 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Copy,
   CreditCard,
@@ -14,6 +15,7 @@ import {
   Loader2,
   Lock,
   MapPin,
+  Search,
   Share2,
   Smartphone,
   Star,
@@ -94,7 +96,9 @@ export default function PublicCoachBookingPage() {
   const { user } = useAuth();
 
   const [profile, setProfile] = useState<any | null>(null);
-  const [clubsList, setClubsList] = useState<CoachingClubItem[]>([]);
+  const [clubsList, setClubsList] = useState<Array<{ id: string; name: string; location?: string }>>([]);
+  const [clubDropdownOpen, setClubDropdownOpen] = useState(false);
+  const [clubSearchQuery, setClubSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -141,15 +145,56 @@ export default function PublicCoachBookingPage() {
     let active = true;
     setLoading(true);
     setErrorMsg(null);
+    const apiBase = process.env.NEXT_PUBLIC_API_URL || "/api";
     Promise.all([
       coachingApi.getProProfile(proId),
       coachingApi.getUnavailableDates(proId, 30).catch(() => ({ unavailableDates: [] })),
       coachingApi.listClubs().catch(() => []),
+      fetch(`${apiBase}/courses/public?take=500`)
+        .then((r) => (r.ok ? r.json() : []))
+        .catch(() => []),
     ])
-      .then(([prof, unavail, clubs]) => {
+      .then(([prof, unavail, coachingClubs, publicCourses]) => {
         if (!active) return;
         setProfile(prof);
-        setClubsList(Array.isArray(clubs) ? clubs : []);
+        // Merge & deduplicate ALL golf clubs across the platform
+        const clubMap = new Map<string, { id: string; name: string; location?: string }>();
+        const addClub = (id: string, name?: string | null, loc?: string | null) => {
+          const clean = String(name || "").trim();
+          if (!clean) return;
+          const key = clean.toLowerCase();
+          if (!clubMap.has(key)) {
+            clubMap.set(key, { id: id || key, name: clean, location: loc || undefined });
+          }
+        };
+        const courseArr = Array.isArray(publicCourses)
+          ? publicCourses
+          : Array.isArray(publicCourses?.data)
+            ? publicCourses.data
+            : [];
+        for (const c of courseArr) {
+          const clubNameVal = c?.club?.name || c?.clubName || c?.name;
+          const locVal =
+            [c?.club?.city || c?.city, c?.club?.state || c?.state].filter(Boolean).join(", ") ||
+            c?.location ||
+            "";
+          addClub(c?.club?.id || c?.id, clubNameVal, locVal);
+        }
+        if (Array.isArray(coachingClubs)) {
+          for (const cc of coachingClubs) {
+            addClub(cc.id, cc.name, cc.location);
+          }
+        }
+        if (prof?.club?.name) {
+          addClub(
+            prof.club.id || "pro-club",
+            prof.club.name,
+            [prof.club.city, prof.club.state].filter(Boolean).join(", "),
+          );
+        }
+        setClubsList(
+          Array.from(clubMap.values()).sort((a, b) => a.name.localeCompare(b.name)),
+        );
         const unavailSet = new Set<string>(unavail?.unavailableDates || []);
         setUnavailableDates(unavailSet);
         const activeSvcs: CoachingServiceItem[] = Array.isArray(prof?.services)
@@ -589,9 +634,9 @@ export default function PublicCoachBookingPage() {
                 </div>
 
                 <div className="px-5 sm:px-6 pb-6">
-                  {/* Overlapping Avatar + Name + Verified Badge */}
-                  <div className="flex flex-col sm:flex-row sm:items-end gap-4 -mt-12 relative z-10">
-                    <div className="w-24 h-24 rounded-2xl border-4 border-white bg-[#0f3d2e] shadow-sm overflow-hidden shrink-0 flex items-center justify-center text-2xl font-bold text-[#c9f26b]">
+                  {/* Overlapping Avatar + Name cleanly on white background */}
+                  <div className="flex flex-col sm:flex-row sm:items-start gap-4 relative z-10">
+                    <div className="-mt-12 w-24 h-24 rounded-2xl border-4 border-white bg-[#0f3d2e] shadow-sm overflow-hidden shrink-0 flex items-center justify-center text-2xl font-bold text-[#c9f26b]">
                       {pro?.profilePhoto ? (
                         <SmartImage
                           src={pro.profilePhoto}
@@ -602,7 +647,7 @@ export default function PublicCoachBookingPage() {
                         coachInitials
                       )}
                     </div>
-                    <div className="pb-1 min-w-0">
+                    <div className="pt-1 sm:pt-3 min-w-0 flex-1">
                       <h1 className="text-[24px] sm:text-[26px] font-bold text-[#0F172A] leading-tight truncate">
                         {coachName}
                       </h1>
@@ -615,14 +660,24 @@ export default function PublicCoachBookingPage() {
                     </div>
                   </div>
 
-                  {/* Location Row */}
-                  <p className="mt-3.5 text-[13.5px] text-[#475569] flex items-center gap-1.5">
-                    <MapPin className="w-4 h-4 text-[#009A60] shrink-0" />
-                    <span>
-                      {clubName}
-                      {clubLocation ? ` · ${clubLocation}` : ""}
-                    </span>
-                  </p>
+                  {/* Club Logo + Location Row */}
+                  <div className="mt-4 flex items-center gap-2.5 text-[13.5px] text-[#475569]">
+                    {profile?.club?.logo ? (
+                      <div className="w-7 h-7 rounded-lg border border-[#E2E8F0] bg-white overflow-hidden shrink-0 flex items-center justify-center p-0.5 shadow-2xs">
+                        <SmartImage
+                          src={profile.club.logo}
+                          alt={clubName}
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                    ) : (
+                      <MapPin className="w-4 h-4 text-[#009A60] shrink-0" />
+                    )}
+                    <span className="font-medium text-[#0F172A]">{clubName}</span>
+                    {clubLocation ? (
+                      <span className="text-[#64748B]">· {clubLocation}</span>
+                    ) : null}
+                  </div>
 
                   {/* 2 Compact Stat Tiles */}
                   <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -1232,26 +1287,129 @@ export default function PublicCoachBookingPage() {
                     </div>
                   </div>
 
-                  <div>
+                  <div className="relative">
                     <label className="block text-[12px] font-semibold text-[#334155] mb-1">
                       Golf club
                     </label>
-                    <input
-                      type="text"
-                      list="openclub-golf-clubs-list"
-                      required
-                      value={authGolfClub}
-                      onChange={(e) => setAuthGolfClub(e.target.value)}
-                      placeholder="Search or type your club"
-                      className="w-full h-10 px-3 rounded-[10px] border border-[#E2E8F0] text-[13.5px] focus:outline-none focus:border-[#009A60]"
-                    />
-                    <datalist id="openclub-golf-clubs-list">
-                      {clubsList.map((c) => (
-                        <option key={c.id} value={c.name} />
-                      ))}
-                    </datalist>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setClubDropdownOpen((prev) => !prev);
+                        setClubSearchQuery("");
+                      }}
+                      className="w-full h-10 px-3 rounded-[10px] border border-[#E2E8F0] bg-white text-[13.5px] text-left flex items-center justify-between gap-2 focus:outline-none focus:border-[#009A60] cursor-pointer"
+                    >
+                      <span
+                        className={`truncate ${
+                          authGolfClub ? "text-[#0F172A] font-medium" : "text-[#94A3B8]"
+                        }`}
+                      >
+                        {authGolfClub || "Select or search golf club"}
+                      </span>
+                      <ChevronDown
+                        className={`w-4 h-4 text-[#64748B] shrink-0 transition-transform ${
+                          clubDropdownOpen ? "rotate-180" : ""
+                        }`}
+                      />
+                    </button>
+
+                    {clubDropdownOpen && (
+                      <div className="mt-1.5 rounded-xl border border-[#E2E8F0] bg-white shadow-xl overflow-hidden z-30">
+                        <div className="p-2 border-b border-[#E2E8F0] bg-[#F8FAFC]">
+                          <div className="relative">
+                            <Search className="w-3.5 h-3.5 text-[#94A3B8] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                            <input
+                              type="text"
+                              autoFocus
+                              value={clubSearchQuery}
+                              onChange={(e) => setClubSearchQuery(e.target.value)}
+                              placeholder="Search golf clubs..."
+                              className="w-full h-8 pl-8 pr-2.5 rounded-lg border border-[#E2E8F0] bg-white text-[12.5px] text-[#0F172A] focus:outline-none focus:border-[#009A60]"
+                            />
+                          </div>
+                        </div>
+                        <div className="max-h-48 overflow-y-auto divide-y divide-[#F1F5F9]">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAuthGolfClub("None");
+                              setClubDropdownOpen(false);
+                            }}
+                            className={`w-full px-3 py-2 text-left text-[12.5px] flex items-center justify-between gap-2 hover:bg-[#F4FBF7] cursor-pointer ${
+                              authGolfClub.toLowerCase() === "none"
+                                ? "bg-[#F4FBF7] font-semibold text-[#009A60]"
+                                : "text-[#475569]"
+                            }`}
+                          >
+                            <span>None (Not a member of a club)</span>
+                            {authGolfClub.toLowerCase() === "none" && (
+                              <Check className="w-3.5 h-3.5 text-[#009A60] shrink-0" />
+                            )}
+                          </button>
+                          {clubsList
+                            .filter((c) => {
+                              const q = clubSearchQuery.trim().toLowerCase();
+                              if (!q) return true;
+                              return (
+                                c.name.toLowerCase().includes(q) ||
+                                (c.location || "").toLowerCase().includes(q)
+                              );
+                            })
+                            .map((c) => {
+                              const selected =
+                                authGolfClub.trim().toLowerCase() === c.name.toLowerCase();
+                              return (
+                                <button
+                                  key={c.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setAuthGolfClub(c.name);
+                                    setClubDropdownOpen(false);
+                                  }}
+                                  className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 hover:bg-[#F4FBF7] cursor-pointer ${
+                                    selected ? "bg-[#F4FBF7]" : ""
+                                  }`}
+                                >
+                                  <div className="min-w-0">
+                                    <span
+                                      className={`block text-[13px] truncate ${
+                                        selected
+                                          ? "font-semibold text-[#009A60]"
+                                          : "font-medium text-[#0F172A]"
+                                      }`}
+                                    >
+                                      {c.name}
+                                    </span>
+                                    {c.location && (
+                                      <span className="block text-[11px] text-[#64748B] truncate">
+                                        {c.location}
+                                      </span>
+                                    )}
+                                  </div>
+                                  {selected && (
+                                    <Check className="w-3.5 h-3.5 text-[#009A60] shrink-0" />
+                                  )}
+                                </button>
+                              );
+                            })}
+                          {clubsList.filter((c) => {
+                            const q = clubSearchQuery.trim().toLowerCase();
+                            if (!q) return true;
+                            return (
+                              c.name.toLowerCase().includes(q) ||
+                              (c.location || "").toLowerCase().includes(q)
+                            );
+                          }).length === 0 && (
+                            <div className="px-3 py-3 text-center text-[12px] text-[#64748B]">
+                              No matching golf club found
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
                     <p className="text-[11px] text-[#64748B] mt-1">
-                      Not a member of a club? Enter &quot;None&quot;.
+                      Not a member of a club? Select &quot;None&quot;.
                     </p>
                   </div>
                 </>

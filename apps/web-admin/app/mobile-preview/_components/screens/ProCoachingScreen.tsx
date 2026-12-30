@@ -565,6 +565,9 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
   const [bfpNewPhone, setBfpNewPhone] = useState("");
   const [bfpNewGender, setBfpNewGender] = useState<"" | "MALE" | "FEMALE">("");
   const [bfpNewClub, setBfpNewClub] = useState("");
+  const [bfpAllClubs, setBfpAllClubs] = useState<Array<{ id: string; name: string; location?: string }>>([]);
+  const [bfpClubDropdownOpen, setBfpClubDropdownOpen] = useState(false);
+  const [bfpClubSearch, setBfpClubSearch] = useState("");
   const [bfpServiceId, setBfpServiceId] = useState("");
   const [bfpDate, setBfpDate] = useState(() => {
     const d = new Date();
@@ -4825,15 +4828,57 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               setBfpNewPhone("");
               setBfpNewGender("");
               setBfpNewClub(proDashboard?.club?.name || "");
+              setBfpClubDropdownOpen(false);
+              setBfpClubSearch("");
               setBfpNotes("");
               setShowBookForPlayerScreen(true);
               setBfpLoadingStudents(true);
-              coachingApi
-                .listProStudents(undefined, authToken)
-                .then((list) => {
+              const apiBase = process.env.NEXT_PUBLIC_API_URL || "/api";
+              Promise.all([
+                coachingApi.listProStudents(undefined, token).catch(() => []),
+                fetch(`${apiBase}/courses/public?take=500`)
+                  .then((r) => (r.ok ? r.json() : []))
+                  .catch(() => []),
+              ])
+                .then(([list, publicCourses]) => {
                   setBfpStudents(Array.isArray(list) ? list : []);
+                  const clubMap = new Map<string, { id: string; name: string; location?: string }>();
+                  const courseArr = Array.isArray(publicCourses)
+                    ? publicCourses
+                    : Array.isArray(publicCourses?.data)
+                      ? publicCourses.data
+                      : [];
+                  for (const c of courseArr) {
+                    const cname = String(c?.club?.name || c?.clubName || c?.name || "").trim();
+                    if (!cname) continue;
+                    const key = cname.toLowerCase();
+                    if (!clubMap.has(key)) {
+                      const loc =
+                        [c?.club?.city || c?.city, c?.club?.state || c?.state]
+                          .filter(Boolean)
+                          .join(", ") ||
+                        c?.location ||
+                        "";
+                      clubMap.set(key, {
+                        id: c?.club?.id || c?.id || key,
+                        name: cname,
+                        location: loc || undefined,
+                      });
+                    }
+                  }
+                  if (proDashboard?.club?.name) {
+                    const cname = String(proDashboard.club.name).trim();
+                    if (cname && !clubMap.has(cname.toLowerCase())) {
+                      clubMap.set(cname.toLowerCase(), {
+                        id: proDashboard.club.id || "pro-club",
+                        name: cname,
+                      });
+                    }
+                  }
+                  setBfpAllClubs(
+                    Array.from(clubMap.values()).sort((a, b) => a.name.localeCompare(b.name)),
+                  );
                 })
-                .catch(() => setBfpStudents([]))
                 .finally(() => setBfpLoadingStudents(false));
             }}
             className="w-full rounded-[20px] bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/12 px-4 py-3 flex items-center justify-between gap-3 cursor-pointer transition-colors shadow-2xs"
@@ -6156,7 +6201,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       }),
                   notes: bfpNotes.trim() || undefined,
                 },
-                authToken,
+                token,
               );
               setShowBookForPlayerScreen(false);
               showToast?.(
@@ -6323,13 +6368,112 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                           <option value="FEMALE">Female</option>
                         </select>
                       </div>
-                      <input
-                        type="text"
-                        value={bfpNewClub}
-                        onChange={(e) => setBfpNewClub(e.target.value)}
-                        placeholder="Home golf club (optional)"
-                        className="w-full h-10 px-3 rounded-xl bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 text-[13px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
-                      />
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBfpClubDropdownOpen((prev) => !prev);
+                            setBfpClubSearch("");
+                          }}
+                          className="w-full h-10 px-3 rounded-xl bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 text-[13px] text-left flex items-center justify-between gap-2 focus:outline-none focus:border-[#1f6b4f] cursor-pointer"
+                        >
+                          <span
+                            className={`truncate ${
+                              bfpNewClub ? "text-[#0f3d2e] font-medium" : "text-[#0f3d2e]/45"
+                            }`}
+                          >
+                            {bfpNewClub || "Select home golf club"}
+                          </span>
+                          <ChevronDown
+                            className={`w-4 h-4 text-[#0f3d2e]/55 shrink-0 transition-transform ${
+                              bfpClubDropdownOpen ? "rotate-180" : ""
+                            }`}
+                          />
+                        </button>
+                        {bfpClubDropdownOpen && (
+                          <div className="mt-1.5 rounded-xl border border-[#0f3d2e]/15 bg-white shadow-lg overflow-hidden z-20">
+                            <div className="p-2 border-b border-[#0f3d2e]/10 bg-[#f5f1e6]/60">
+                              <div className="relative">
+                                <Search className="w-3.5 h-3.5 text-[#0f3d2e]/45 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                                <input
+                                  type="text"
+                                  value={bfpClubSearch}
+                                  onChange={(e) => setBfpClubSearch(e.target.value)}
+                                  placeholder="Search golf clubs..."
+                                  className="w-full h-8 pl-8 pr-2.5 rounded-lg border border-[#0f3d2e]/12 bg-white text-[12.5px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
+                                />
+                              </div>
+                            </div>
+                            <div className="max-h-44 overflow-y-auto divide-y divide-[#0f3d2e]/8">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setBfpNewClub("None");
+                                  setBfpClubDropdownOpen(false);
+                                }}
+                                className={`w-full px-3 py-2 text-left text-[12.5px] flex items-center justify-between gap-2 cursor-pointer ${
+                                  bfpNewClub.toLowerCase() === "none"
+                                    ? "bg-[#f5f1e6] font-semibold text-[#0f3d2e]"
+                                    : "text-[#0f3d2e]/70 hover:bg-[#f5f1e6]/60"
+                                }`}
+                              >
+                                <span>None (Not a member of a club)</span>
+                                {bfpNewClub.toLowerCase() === "none" && (
+                                  <Check className="w-3.5 h-3.5 text-[#1f6b4f] shrink-0" />
+                                )}
+                              </button>
+                              {bfpAllClubs
+                                .filter((c) => {
+                                  const q = bfpClubSearch.trim().toLowerCase();
+                                  if (!q) return true;
+                                  return (
+                                    c.name.toLowerCase().includes(q) ||
+                                    (c.location || "").toLowerCase().includes(q)
+                                  );
+                                })
+                                .map((c) => {
+                                  const selected =
+                                    bfpNewClub.trim().toLowerCase() === c.name.toLowerCase();
+                                  return (
+                                    <button
+                                      key={c.id}
+                                      type="button"
+                                      onClick={() => {
+                                        setBfpNewClub(c.name);
+                                        setBfpClubDropdownOpen(false);
+                                      }}
+                                      className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 cursor-pointer ${
+                                        selected
+                                          ? "bg-[#f5f1e6]"
+                                          : "hover:bg-[#f5f1e6]/60"
+                                      }`}
+                                    >
+                                      <div className="min-w-0">
+                                        <span
+                                          className={`block text-[13px] truncate ${
+                                            selected
+                                              ? "font-semibold text-[#0f3d2e]"
+                                              : "font-medium text-[#0f3d2e]"
+                                          }`}
+                                        >
+                                          {c.name}
+                                        </span>
+                                        {c.location && (
+                                          <span className="block text-[11px] text-[#0f3d2e]/55 truncate">
+                                            {c.location}
+                                          </span>
+                                        )}
+                                      </div>
+                                      {selected && (
+                                        <Check className="w-3.5 h-3.5 text-[#1f6b4f] shrink-0" />
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   )}
                 </section>
