@@ -3073,12 +3073,10 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                             </span>
                           )}
                         </div>
-                        <h3
-                          className="font-serif text-[17px] font-bold text-[#0f3d2e] leading-snug"
-                          style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                        >
-                          {svc.title}
-                        </h3>
+                        <TranslatableText
+                          text={svc.title}
+                          className="font-sans text-[15px] font-semibold text-[#0f3d2e] leading-snug"
+                        />
                       </div>
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#f5f1e6] text-[#0f3d2e]/70 text-[11px] font-semibold shrink-0">
                         <Clock className="w-3 h-3" />
@@ -3148,9 +3146,10 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       </span>
                     </div>
                     {rev.comment && (
-                      <p className="text-[12.5px] text-[#0f3d2e]/70 leading-relaxed">
-                        {rev.comment}
-                      </p>
+                      <TranslatableText
+                        text={rev.comment}
+                        className="text-[12.5px] text-[#0f3d2e]/70 leading-relaxed"
+                      />
                     )}
                   </div>
                 ))
@@ -3898,9 +3897,10 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                         <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f] block">
                           COACH NOTES &amp; DRILLS
                         </span>
-                        <p className="text-[12.5px] text-[#0f3d2e]/80 leading-relaxed whitespace-pre-line">
-                          {b.coachNotes}
-                        </p>
+                        <TranslatableText
+                          text={b.coachNotes}
+                          className="text-[12.5px] text-[#0f3d2e]/80 leading-relaxed whitespace-pre-line"
+                        />
                       </div>
                     )}
 
@@ -5061,11 +5061,16 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] block">
                 COACHING BIO
               </span>
-              <p className="text-[12px] text-[#0f3d2e]/75 line-clamp-2 mt-0.5 leading-snug">
-                {proDashboard?.pro?.proBio
-                  ? proDashboard.pro.proBio
-                  : "Add a short bio so golfers know your coaching style."}
-              </p>
+              {proDashboard?.pro?.proBio ? (
+                <TranslatableText
+                  text={proDashboard.pro.proBio}
+                  className="text-[12px] text-[#0f3d2e]/75 line-clamp-2 mt-0.5 leading-snug"
+                />
+              ) : (
+                <p className="text-[12px] text-[#0f3d2e]/75 line-clamp-2 mt-0.5 leading-snug">
+                  Add a short bio so golfers know your coaching style.
+                </p>
+              )}
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               <button
@@ -5272,9 +5277,10 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <h3 className="font-sans text-[13.5px] font-medium text-[#0f3d2e] leading-tight">
-                          {svc.title}
-                        </h3>
+                        <TranslatableText
+                          text={svc.title}
+                          className="font-sans text-[13.5px] font-medium text-[#0f3d2e] leading-tight"
+                        />
                         <p className="font-sans text-[11px] text-[#0f3d2e]/55 mt-0.5">
                           {normalizeServiceCategory(svc.category)} · {svc.durationMinutes} min
                         </p>

@@ -218,7 +218,7 @@ const RAW_PHRASES: Record<string, LangMap> = {
   "stableford": { fr: "Stableford (pts)", es: "Stableford (pts)", pt: "Stableford (pts)", ar: "ستابلفورد (نقاط)" },
   "services": { fr: "Services", es: "Servicios", pt: "Serviços", ar: "الخدمات" },
   "active plan": { fr: "Forfait actif", es: "Plan activo", pt: "Plano ativo", ar: "الباقة النشطة" },
-  "upgrade": { fr: "Améliorer", es: "Mejorar", pt: "Upgrade", ar: "ترقية" },
+  "upgrade": { fr: "Améliorer", es: "Mejorar", pt: "Atualizar", ar: "ترقية" },
   "renew": { fr: "Renouveler", es: "Renovar", pt: "Renovar", ar: "تجديد" },
   "top plan": { fr: "Forfait max", es: "Plan máximo", pt: "Plano máximo", ar: "أعلى باقة" },
   "upgrade plan": { fr: "Améliorer le forfait", es: "Mejorar plan", pt: "Fazer upgrade", ar: "ترقية الباقة" },
@@ -1606,11 +1606,31 @@ function translateDynamicPattern(trimmed: string, lang: Exclude<SupportedLanguag
           : { fr: "Mensuel", es: "Mensual", pt: "Mensal", ar: "شهري" }[lang];
     return `${label} (${price})`;
   }
-  // 5g. "Valid through <date>"
+  // 5g. "[Monthly|Mid-Yearly|Yearly] · Valid through <date>" or "Valid through <date>"
+  const planValidThruM = trimmed.match(
+    /^(monthly|mid-yearly|yearly)\s*[·•-]\s*valid\s+through\s+(.+)$/i,
+  );
+  if (planValidThruM) {
+    const [, rawTier, rawDate] = planValidThruM;
+    const tierKey = rawTier.toLowerCase();
+    const tierMap: Record<string, Record<Exclude<SupportedLanguageCode, "en">, string>> = {
+      monthly: { fr: "Mensuel", es: "Mensual", pt: "Mensal", ar: "شهري" },
+      "mid-yearly": { fr: "Semestriel", es: "Semestral", pt: "Semestral", ar: "نصف سنوي" },
+      yearly: { fr: "Annuel", es: "Anual", pt: "Anual", ar: "سنوي" },
+    };
+    const tTier = tierMap[tierKey]?.[lang] || rawTier;
+    const cleanDate = rawDate.trim().replace(/\b([A-Za-z]{3})\./g, "$1");
+    const tDate = translateDateString(cleanDate, lang) || cleanDate;
+    if (lang === "fr") return `${tTier} · Valable jusqu'au ${tDate}`;
+    if (lang === "es") return `${tTier} · Válido hasta ${tDate}`;
+    if (lang === "pt") return `${tTier} · Válido até ${tDate}`;
+    if (lang === "ar") return `${tTier} · سارية حتى ${tDate}`;
+  }
   const validThruM = trimmed.match(/^valid\s+through\s+(.+)$/i);
   if (validThruM) {
     const [, rawDate] = validThruM;
-    const tDate = translateDateString(rawDate.trim(), lang) || rawDate.trim();
+    const cleanDate = rawDate.trim().replace(/\b([A-Za-z]{3})\./g, "$1");
+    const tDate = translateDateString(cleanDate, lang) || cleanDate;
     if (lang === "fr") return `Valable jusqu'au ${tDate}`;
     if (lang === "es") return `Válido hasta el ${tDate}`;
     if (lang === "pt") return `Válido até ${tDate}`;
