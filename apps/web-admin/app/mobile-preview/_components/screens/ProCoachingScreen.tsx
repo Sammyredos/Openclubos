@@ -32,8 +32,8 @@ import {
   RotateCcw,
   Search,
   Share2,
-  Sparkles,
   Star,
+  Ticket,
   Trash2,
   Wallet,
   X,
@@ -4516,8 +4516,40 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
       }
     };
 
+    // Prevent My Coaching Studio from flashing before plan status is known
+    if (!proDashboard) {
+      return (
+        <div className="flex-1 flex flex-col bg-[#F5F1E6] text-[#0F3D2E] h-full overflow-hidden">
+          <header className="flex items-center justify-between px-5 pt-5 pb-3 bg-[#F5F1E6] border-b border-[#0F3D2E]/8 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                if (myLessonsReturnView === "external") {
+                  if (typeof goBack === "function") goBack("hub");
+                  else switchScreen("hub");
+                } else {
+                  setView(myLessonsReturnView || "clubs");
+                }
+              }}
+              className="h-11 w-11 shrink-0 aspect-square rounded-full bg-[#FFFDF7] border border-[#0F3D2E]/15 grid place-items-center text-[#0F3D2E] cursor-pointer"
+              aria-label="Back"
+            >
+              <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
+            </button>
+            <div className="h-5 w-36 rounded-lg bg-[#0F3D2E]/12 animate-pulse" />
+            <div className="h-11 w-11 shrink-0" />
+          </header>
+          <div className="flex-1 px-5 pt-4 space-y-4 animate-pulse">
+            <div className="h-44 rounded-[26px] bg-[#0F3D2E]/12" />
+            <div className="h-28 rounded-[20px] bg-white/80 border border-[#0F3D2E]/8" />
+            <div className="h-24 rounded-[20px] bg-white/80 border border-[#0F3D2E]/8" />
+          </div>
+        </div>
+      );
+    }
+
     // Paywall Gate: Exact UX Pilot Pro Coaching Plan UI (shown exclusively until a Coaching Plan is active)
-    if (!loadingProDash && proDashboard && !hasActivePlan) {
+    if (!hasActivePlan) {
       const monthlyEquiv = Math.round(yearlyAmt / 12);
       const midYearlyMonthlyEquiv = Math.round(midYearlyAmt / 6);
       const waitingProBookings = proBookings
@@ -4777,7 +4809,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               <div className="rounded-[20px] border border-[#0F3D2E]/12 bg-[#FFFDF7] p-4 space-y-2.5">
                 <div className="flex items-center gap-2">
                   <span className="w-7 h-7 rounded-lg bg-[#C9F26B] text-[#0F3D2E] grid place-items-center shrink-0">
-                    <Sparkles className="w-3.5 h-3.5" />
+                    <Ticket className="w-4 h-4" />
                   </span>
                   <div>
                     <p className="text-[12px] font-bold text-[#0F3D2E] leading-tight">
