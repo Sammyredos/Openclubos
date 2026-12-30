@@ -1335,6 +1335,7 @@ export class CoachingService {
       scheduledStart: string;
       notes?: string;
       packId?: string;
+      callbackUrl?: string;
     },
   ) {
     const service = await this.prisma.coachingService.findUnique({
@@ -1583,13 +1584,21 @@ export class CoachingService {
     });
 
     if (isOnsiteNoUpfront) {
+      const proPlanActive = await this.hasActiveProPlan(service.proId);
       this.notifications
         .createNotification({
           userId: service.proId,
-          title: 'New Onsite Lesson Booked',
-          body: `A player booked "${service.title}" (Pay Onsite · ${booking.bookingCode}) for ${this.formatLessonWhen(start)}.`,
+          title: proPlanActive ? 'New Onsite Lesson Booked' : 'New Lesson Booked · Renew Plan',
+          body: proPlanActive
+            ? `A golfer booked "${service.title}" (Pay Onsite · ${booking.bookingCode}) for ${this.formatLessonWhen(start)}.`
+            : `A golfer booked "${service.title}" for ${this.formatLessonWhen(start)}. Renew your Pro Plan or redeem a coupon to view Golfer's Details.`,
           type: 'TOURNAMENT_UPDATE' as any,
-          data: { type: 'COACHING_BOOKING', bookingId: booking.id, bookingCode: booking.bookingCode },
+          data: {
+            type: 'COACHING_BOOKING',
+            bookingId: booking.id,
+            bookingCode: booking.bookingCode,
+            requiresPlanRenewal: !proPlanActive,
+          },
         })
         .catch(() => {});
       return {
@@ -1613,6 +1622,16 @@ export class CoachingService {
           select: { email: true },
         });
         if (player?.email) {
+          let resolvedCallbackUrl: string | undefined;
+          if (dto.callbackUrl && /^https?:\/\//i.test(dto.callbackUrl.trim())) {
+            try {
+              const cb = new URL(dto.callbackUrl.trim());
+              cb.searchParams.set('bookingId', booking.id);
+              resolvedCallbackUrl = cb.toString();
+            } catch {
+              resolvedCallbackUrl = undefined;
+            }
+          }
           const resp = await fetch('https://api.paystack.co/transaction/initialize', {
             method: 'POST',
             headers: {
@@ -1624,6 +1643,7 @@ export class CoachingService {
               amount: Math.round(totalPaidAmount * 100),
               currency: booking.currency || 'NGN',
               reference: paymentReference,
+              ...(resolvedCallbackUrl ? { callback_url: resolvedCallbackUrl } : {}),
               metadata: {
                 bookingId: booking.id,
                 bookingCode: booking.bookingCode,
@@ -1836,18 +1856,21 @@ export class CoachingService {
       minute: '2-digit',
     });
     try {
+      const proPlanActive = await this.hasActiveProPlan(confirmed.proId);
       await Promise.all([
         this.notifications.createNotification({
           userId: confirmed.proId,
-          title: 'New Lesson Booking',
-          body: `${playerName} booked "${confirmed.service.title}" for ${whenLabel} (${confirmed.bookingCode}).`,
+          title: proPlanActive ? 'New Lesson Booking' : 'New Lesson Booked · Renew Plan',
+          body: proPlanActive
+            ? `${playerName} booked "${confirmed.service.title}" for ${whenLabel} (${confirmed.bookingCode}).`
+            : `A golfer booked "${confirmed.service.title}" for ${whenLabel}. Renew your Pro Plan or redeem a coupon to view Golfer's Details.`,
           type: 'PAYMENT_RECEIVED' as any,
           data: {
             type: 'COACHING_BOOKING',
             bookingId: confirmed.id,
             bookingCode: confirmed.bookingCode,
             serviceTitle: confirmed.service.title,
-            playerName,
+            ...(proPlanActive ? { playerName } : { requiresPlanRenewal: true }),
             scheduledStart: confirmed.scheduledStart,
           },
         }),
@@ -2149,6 +2172,7 @@ export class CoachingService {
 
   async getProDashboard(proId: string) {
     const pro = await this.assertVerifiedPro(proId);
+    await this.autoCompleteElapsedLessons(proId);
     const [services, availability, bookings, payouts, blockedSlots, config] = await Promise.all([
       this.prisma.coachingService.findMany({
         where: { proId },
@@ -3363,6 +3387,7 @@ export class CoachingService {
 
   async getProPayoutsAndTransactions(proId: string) {
     const pro = await this.assertVerifiedPro(proId);
+    await this.autoCompleteElapsedLessons(pro.id);
     const [paidBookings, payouts] = await Promise.all([
       this.prisma.coachingBooking.findMany({
         where: {
@@ -4692,6 +4717,301 @@ export class CoachingService {
       ...result,
       player: targetPlayer,
       emailNotified: Boolean(targetPlayer.email),
+    };
+  }
+
+  private async hasActiveProPlan(proId: string): Promise<boolean> {
+    const row = await this.prisma.user.findUnique({
+      where: { id: proId },
+      select: { proPlanType: true, proPlanExpiresAt: true },
+    });
+    return Boolean(
+      row?.proPlanType &&
+        row?.proPlanExpiresAt &&
+        row.proPlanExpiresAt.getTime() > Date.now(),
+    );
+  }
+
+  /**
+   * 24-hour post-lesson auto-complete safety net:
+   * Automatically marks confirmed paid lessons COMPLETED 24h after scheduledEnd
+   * when there is no cancellation or dispute, releasing earnings to availableBalance.
+   */
+  private async autoCompleteElapsedLessons(proId: string): Promise<void> {
+    const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    await this.prisma.coachingBooking
+      .updateMany({
+        where: {
+          proId,
+          status: CoachingBookingStatus.CONFIRMED,
+          paymentStatus: CoachingPaymentStatus.PAID,
+          disputedAt: null,
+          scheduledEnd: { lt: cutoff },
+        },
+        data: {
+          status: CoachingBookingStatus.COMPLETED,
+          completedAt: new Date(),
+        },
+      })
+      .catch(() => {});
+  }
+
+  // ── SuperAdmin Pro Plan Coupons & Pro Redemption ──
+
+  async listAdminCoupons(actor: any) {
+    if (String(actor?.role || '').toUpperCase() !== 'SUPER_ADMIN') {
+      throw new ForbiddenException('Only Super Admins can manage Pro Plan coupons.');
+    }
+    return this.prisma.proPlanCoupon.findMany({
+      orderBy: { createdAt: 'desc' },
+      include: {
+        redemptions: {
+          orderBy: { redeemedAt: 'desc' },
+          take: 25,
+          include: {
+            pro: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+              },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  async createAdminCoupon(
+    actor: any,
+    dto: {
+      code?: string;
+      validityMonths: number;
+      maxUses?: number;
+      expiresAt?: string | null;
+      note?: string | null;
+    },
+  ) {
+    if (String(actor?.role || '').toUpperCase() !== 'SUPER_ADMIN') {
+      throw new ForbiddenException('Only Super Admins can create Pro Plan coupons.');
+    }
+    const validityMonths = Math.round(Number(dto.validityMonths || 0));
+    if (!Number.isFinite(validityMonths) || validityMonths < 1 || validityMonths > 36) {
+      throw new BadRequestException('Coupon validity must be between 1 and 36 months.');
+    }
+    const maxUses = Math.max(1, Math.min(10000, Math.round(Number(dto.maxUses || 1))));
+    const rawCode = (dto.code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    const code =
+      rawCode ||
+      `OCPRO-${validityMonths}M-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+    if (code.length < 4) {
+      throw new BadRequestException('Coupon code must be at least 4 alphanumeric characters.');
+    }
+
+    const existing = await this.prisma.proPlanCoupon.findUnique({ where: { code } });
+    if (existing) {
+      throw new BadRequestException(`Coupon code "${code}" already exists.`);
+    }
+
+    let expiresAt: Date | null = null;
+    if (dto.expiresAt) {
+      const parsed = new Date(dto.expiresAt);
+      if (isNaN(parsed.getTime())) {
+        throw new BadRequestException('Invalid coupon expiry date.');
+      }
+      expiresAt = parsed;
+    }
+
+    return this.prisma.proPlanCoupon.create({
+      data: {
+        code,
+        validityMonths,
+        maxUses,
+        expiresAt,
+        note: dto.note?.trim() || null,
+        isActive: true,
+        createdById: actor?.id || null,
+      },
+      include: { redemptions: true },
+    });
+  }
+
+  async updateAdminCoupon(
+    actor: any,
+    id: string,
+    dto: {
+      isActive?: boolean;
+      maxUses?: number;
+      expiresAt?: string | null;
+      note?: string | null;
+    },
+  ) {
+    if (String(actor?.role || '').toUpperCase() !== 'SUPER_ADMIN') {
+      throw new ForbiddenException('Only Super Admins can update Pro Plan coupons.');
+    }
+    const existing = await this.prisma.proPlanCoupon.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Coupon not found.');
+
+    const data: any = {};
+    if (typeof dto.isActive === 'boolean') data.isActive = dto.isActive;
+    if (dto.maxUses !== undefined) {
+      const m = Math.max(existing.usedCount || 1, Math.min(10000, Math.round(Number(dto.maxUses))));
+      data.maxUses = m;
+    }
+    if (dto.expiresAt !== undefined) {
+      data.expiresAt = dto.expiresAt ? new Date(dto.expiresAt) : null;
+    }
+    if (dto.note !== undefined) {
+      data.note = dto.note?.trim() || null;
+    }
+
+    return this.prisma.proPlanCoupon.update({
+      where: { id },
+      data,
+      include: {
+        redemptions: {
+          orderBy: { redeemedAt: 'desc' },
+          take: 25,
+          include: {
+            pro: {
+              select: { id: true, firstName: true, lastName: true, email: true },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  async deleteAdminCoupon(actor: any, id: string) {
+    if (String(actor?.role || '').toUpperCase() !== 'SUPER_ADMIN') {
+      throw new ForbiddenException('Only Super Admins can delete Pro Plan coupons.');
+    }
+    const existing = await this.prisma.proPlanCoupon.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Coupon not found.');
+    if (existing.usedCount > 0) {
+      return this.prisma.proPlanCoupon.update({
+        where: { id },
+        data: { isActive: false },
+      });
+    }
+    await this.prisma.proPlanCoupon.delete({ where: { id } });
+    return { deleted: true, id };
+  }
+
+  async redeemProPlanCoupon(proId: string, rawCode: string) {
+    await this.assertVerifiedPro(proId);
+    const code = String(rawCode || '').trim().toUpperCase();
+    if (!code) {
+      throw new BadRequestException('Please enter a coupon code.');
+    }
+
+    const coupon = await this.prisma.proPlanCoupon.findUnique({ where: { code } });
+    if (!coupon || !coupon.isActive) {
+      throw new BadRequestException('Invalid or inactive coupon code.');
+    }
+    const now = new Date();
+    if (coupon.expiresAt && coupon.expiresAt.getTime() < now.getTime()) {
+      throw new BadRequestException('This coupon code has expired.');
+    }
+    if (coupon.usedCount >= coupon.maxUses) {
+      throw new BadRequestException('This coupon code has reached its maximum number of redemptions.');
+    }
+
+    const alreadyRedeemed = await this.prisma.proPlanCouponRedemption.findUnique({
+      where: { couponId_proId: { couponId: coupon.id, proId } },
+    });
+    if (alreadyRedeemed) {
+      throw new BadRequestException('You have already redeemed this coupon code.');
+    }
+
+    const existingUser = await this.prisma.user.findUnique({
+      where: { id: proId },
+      select: { proPlanExpiresAt: true, updatedAt: true },
+    });
+    const baseStart =
+      existingUser?.proPlanExpiresAt && existingUser.proPlanExpiresAt.getTime() > now.getTime()
+        ? existingUser.proPlanExpiresAt
+        : now;
+    const durationDays =
+      coupon.validityMonths === 12
+        ? 365
+        : coupon.validityMonths === 6
+          ? 180
+          : coupon.validityMonths * 30;
+    const periodEnd = new Date(baseStart.getTime() + durationDays * 24 * 60 * 60 * 1000);
+    const planType: 'MONTHLY' | 'MID_YEARLY' | 'YEARLY' =
+      coupon.validityMonths >= 12
+        ? 'YEARLY'
+        : coupon.validityMonths >= 6
+          ? 'MID_YEARLY'
+          : 'MONTHLY';
+    const paymentReference = `COUPON-${coupon.code}-${Date.now().toString(36).toUpperCase()}`;
+
+    const [, , , updatedUser] = await this.prisma.$transaction([
+      this.prisma.proPlanCoupon.update({
+        where: { id: coupon.id },
+        data: { usedCount: { increment: 1 } },
+      }),
+      this.prisma.proPlanCouponRedemption.create({
+        data: {
+          couponId: coupon.id,
+          proId,
+          validityMonths: coupon.validityMonths,
+          periodStart: baseStart,
+          periodEnd,
+        },
+      }),
+      this.prisma.proPlanPayment.create({
+        data: {
+          proId,
+          planType,
+          amount: 0,
+          currency: 'NGN',
+          paymentStatus: CoachingPaymentStatus.PAID,
+          paymentReference,
+          paidAt: now,
+          periodStart: baseStart,
+          periodEnd,
+        },
+      }),
+      this.prisma.user.update({
+        where: { id: proId },
+        data: {
+          proPlanType: planType,
+          proPlanPaidAt: now,
+          proPlanExpiresAt: periodEnd,
+          proPlanAmount: 0,
+          ...(existingUser?.updatedAt ? { updatedAt: existingUser.updatedAt } : {}),
+        },
+        select: {
+          id: true,
+          proPlanType: true,
+          proPlanPaidAt: true,
+          proPlanExpiresAt: true,
+          proPlanAmount: true,
+        },
+      }),
+    ]);
+
+    this.proProfileCache.clear();
+
+    this.notifications
+      .createNotification({
+        userId: proId,
+        title: 'Pro Coaching Plan Activated!',
+        body: `Coupon ${coupon.code} redeemed! Your Pro Plan is active for ${coupon.validityMonths} ${coupon.validityMonths === 1 ? 'month' : 'months'} (valid through ${periodEnd.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}).`,
+        type: 'TOURNAMENT_UPDATE' as any,
+        data: { type: 'PRO_PLAN_COUPON', couponCode: coupon.code, validityMonths: coupon.validityMonths },
+      })
+      .catch(() => {});
+
+    return {
+      pro: updatedUser,
+      hasActivePlan: true,
+      couponCode: coupon.code,
+      validityMonths: coupon.validityMonths,
+      periodEnd,
     };
   }
 }

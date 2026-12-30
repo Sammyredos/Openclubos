@@ -15,17 +15,21 @@ import { toast } from "sonner";
 import {
   BarChart3,
   CheckCircle2,
+  Copy,
   Eye,
   FileSpreadsheet,
   FileText,
   Flag,
   Landmark,
+  Plus,
   RotateCcw,
   Search,
   Settings,
   ShieldCheck,
   ShieldOff,
   Star,
+  Ticket,
+  Trash2,
   Upload,
   Wallet,
   X,
@@ -74,10 +78,19 @@ const PAYOUT_STATUS_OPTIONS = [
   { value: "REJECTED", label: "Rejected" },
 ];
 
-type WorkspaceTab = "pros" | "applications" | "bookings" | "transactions" | "payouts";
+type WorkspaceTab = "pros" | "applications" | "bookings" | "transactions" | "payouts" | "coupons";
 
 export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWorkspaceProps) {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("pros");
+  const [coupons, setCoupons] = useState<any[]>([]);
+  const [showCreateCouponModal, setShowCreateCouponModal] = useState(false);
+  const [couponCodeInput, setCouponCodeInput] = useState("");
+  const [couponMonthsInput, setCouponMonthsInput] = useState("1");
+  const [couponMaxUsesInput, setCouponMaxUsesInput] = useState("1");
+  const [couponExpiresInput, setCouponExpiresInput] = useState("");
+  const [couponNoteInput, setCouponNoteInput] = useState("");
+  const [savingCoupon, setSavingCoupon] = useState(false);
+  const [updatingCouponId, setUpdatingCouponId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [clubFilter, setClubFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -145,13 +158,15 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [overviewRes, payoutsRes, appsRes] = await Promise.all([
+      const [overviewRes, payoutsRes, appsRes, couponsRes] = await Promise.all([
         coachingApi.getAdminOverview(),
         coachingApi.getAdminPayouts().catch(() => null),
         coachingApi.getAdminProApplications().catch(() => ({ items: [], pendingCount: 0 })),
+        isSuperAdmin ? coachingApi.listAdminCoupons().catch(() => []) : Promise.resolve([]),
       ]);
       setData(overviewRes);
       setPayoutData(payoutsRes);
+      if (isSuperAdmin) setCoupons(Array.isArray(couponsRes) ? couponsRes : []);
       if (appsRes) {
         setApplicationsData(appsRes);
       }
@@ -351,6 +366,17 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
     });
   }, [applicationsData, search]);
 
+  const filteredCoupons = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return coupons.filter((c) => {
+      if (!q) return true;
+      return (
+        String(c.code || "").toLowerCase().includes(q) ||
+        String(c.note || "").toLowerCase().includes(q)
+      );
+    });
+  }, [coupons, search]);
+
   const activeList =
     activeTab === "bookings"
       ? filteredBookings
@@ -360,11 +386,14 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
           ? filteredApplications
           : activeTab === "transactions"
             ? filteredTransactions
-            : filteredPayouts;
+            : activeTab === "coupons"
+              ? filteredCoupons
+              : filteredPayouts;
   const totalPages = Math.max(1, Math.ceil(activeList.length / itemsPerPage));
   const safePage = Math.min(currentPage, totalPages);
   const startIdx = (safePage - 1) * itemsPerPage;
   const paginatedBookings = filteredBookings.slice(startIdx, startIdx + itemsPerPage);
+  const paginatedCoupons = filteredCoupons.slice(startIdx, startIdx + itemsPerPage);
   const paginatedPros = filteredPros.slice(startIdx, startIdx + itemsPerPage);
   const paginatedApplications = filteredApplications.slice(startIdx, startIdx + itemsPerPage);
   const paginatedTransactions = filteredTransactions.slice(startIdx, startIdx + itemsPerPage);
@@ -676,9 +705,9 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                   count: applicationsData.pendingCount,
                 },
                 { id: "bookings", label: "Coaching Bookings", count: bookings.length },
-                ...(!isSuperAdmin
-                  ? [{ id: "payouts" as WorkspaceTab, label: "Pro Payouts", count: payouts.length }]
-                  : []),
+                ...(isSuperAdmin
+                  ? [{ id: "coupons" as WorkspaceTab, label: "Pro Coupons", count: coupons.length }]
+                  : [{ id: "payouts" as WorkspaceTab, label: "Pro Payouts", count: payouts.length }]),
               ] as Array<{ id: WorkspaceTab; label: string; count: number }>
             ).map((tab) => {
               const active = activeTab === tab.id;
@@ -746,6 +775,17 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                 Export PDF
               </button>
             </FloatingMenu>
+
+            {isSuperAdmin && activeTab === "coupons" && (
+              <button
+                type="button"
+                onClick={() => setShowCreateCouponModal(true)}
+                className="h-10 px-4 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium shadow-lg shadow-[#009A60]/25 transition-colors flex items-center gap-2 cursor-pointer active:scale-95"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Create Coupon</span>
+              </button>
+            )}
 
             {isSuperAdmin && (
               <button
@@ -1530,6 +1570,161 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                 )}
               </tbody>
             </table>
+          ) : activeTab === "coupons" && isSuperAdmin ? (
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-[#FAFCFB] border-y border-[#E1EFE5] text-[12px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">
+                  <th className="px-6 py-4">Coupon Code</th>
+                  <th className="px-6 py-4">Validity</th>
+                  <th className="px-6 py-4">Redemptions</th>
+                  <th className="px-6 py-4">Claim Deadline</th>
+                  <th className="px-6 py-4">Status</th>
+                  <th className="px-6 py-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E1EFE5]/60">
+                {paginatedCoupons.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-6 py-12 text-center text-sm text-[#64748B]">
+                      No Pro Plan coupons yet. Click <strong>Create Coupon</strong> above to generate one.
+                    </td>
+                  </tr>
+                ) : (
+                  paginatedCoupons.map((c: any) => {
+                    const isExpired = c.expiresAt && new Date(c.expiresAt).getTime() < Date.now();
+                    const isExhausted = Number(c.usedCount || 0) >= Number(c.maxUses || 1);
+                    const statusLabel = !c.isActive
+                      ? "PAUSED"
+                      : isExpired
+                        ? "EXPIRED"
+                        : isExhausted
+                          ? "REDEEMED"
+                          : "ACTIVE";
+                    const statusCls =
+                      statusLabel === "ACTIVE"
+                        ? "bg-[#E8F5ED] text-[#009A60]"
+                        : statusLabel === "REDEEMED"
+                          ? "bg-sky-50 text-sky-700"
+                          : "bg-gray-100 text-[#64748B]";
+                    return (
+                      <tr key={c.id} className="hover:bg-[#F8FBF9] transition-colors">
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-[14px] font-semibold text-[#0F172A] tracking-wide">
+                              {c.code}
+                            </span>
+                            <button
+                              type="button"
+                              title="Copy code"
+                              onClick={() => {
+                                void navigator.clipboard.writeText(c.code);
+                                toast.success(`Copied ${c.code}`);
+                              }}
+                              className="w-7 h-7 rounded-lg border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#64748B] hover:text-[#009A60] inline-flex items-center justify-center cursor-pointer"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                          {c.note && (
+                            <p className="text-[12px] text-[#94A3B8] mt-0.5 truncate max-w-[260px]">
+                              {c.note}
+                            </p>
+                          )}
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#E8F5ED] text-[#009A60] text-[12px] font-semibold">
+                            <Ticket className="w-3.5 h-3.5" />
+                            {c.validityMonths} {c.validityMonths === 1 ? "Month" : "Months"}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-[14px] font-semibold text-[#0F172A]">
+                          {c.usedCount || 0} / {c.maxUses || 1}
+                          {Array.isArray(c.redemptions) && c.redemptions.length > 0 && (
+                            <p className="text-[12px] font-normal text-[#94A3B8] mt-0.5 truncate max-w-[200px]">
+                              Last:{" "}
+                              {`${c.redemptions[0]?.pro?.firstName || ""} ${c.redemptions[0]?.pro?.lastName || ""}`.trim() ||
+                                c.redemptions[0]?.pro?.email}
+                            </p>
+                          )}
+                        </td>
+                        <td className="px-6 py-4 text-[13px] text-[#64748B]">
+                          {c.expiresAt
+                            ? new Date(c.expiresAt).toLocaleDateString("en-US", {
+                                month: "short",
+                                day: "numeric",
+                                year: "numeric",
+                              })
+                            : "No expiry"}
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className={cn("px-2.5 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wide", statusCls)}>
+                            {statusLabel}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={updatingCouponId === c.id}
+                              onClick={async () => {
+                                setUpdatingCouponId(c.id);
+                                try {
+                                  const updated = await coachingApi.updateAdminCoupon(c.id, {
+                                    isActive: !c.isActive,
+                                  });
+                                  setCoupons((prev) =>
+                                    prev.map((row) => (row.id === c.id ? updated : row)),
+                                  );
+                                  toast.success(
+                                    updated.isActive ? "Coupon activated" : "Coupon paused",
+                                  );
+                                } catch (e: any) {
+                                  toast.error(e?.message || "Failed to update coupon");
+                                } finally {
+                                  setUpdatingCouponId(null);
+                                }
+                              }}
+                              className="h-8 px-3 rounded-lg border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#009A60] text-[12px] font-semibold cursor-pointer disabled:opacity-50"
+                            >
+                              {c.isActive ? "Pause" : "Activate"}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={updatingCouponId === c.id}
+                              onClick={async () => {
+                                setUpdatingCouponId(c.id);
+                                try {
+                                  await coachingApi.deleteAdminCoupon(c.id);
+                                  if ((c.usedCount || 0) > 0) {
+                                    setCoupons((prev) =>
+                                      prev.map((row) =>
+                                        row.id === c.id ? { ...row, isActive: false } : row,
+                                      ),
+                                    );
+                                    toast.success("Coupon deactivated (kept for redemption audit)");
+                                  } else {
+                                    setCoupons((prev) => prev.filter((row) => row.id !== c.id));
+                                    toast.success("Coupon deleted");
+                                  }
+                                } catch (e: any) {
+                                  toast.error(e?.message || "Failed to delete coupon");
+                                } finally {
+                                  setUpdatingCouponId(null);
+                                }
+                              }}
+                              title="Delete or deactivate coupon"
+                              className="h-8 w-8 rounded-lg border border-rose-200 bg-rose-50/70 text-rose-600 hover:bg-rose-100 inline-flex items-center justify-center cursor-pointer disabled:opacity-50"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
           ) : null}
         </div>
 
@@ -2074,6 +2269,176 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                 className="h-11 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white"
               >
                 {savingConfig ? "Saving..." : "Save Policy"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Create Pro Plan Coupon Modal (SuperAdmin Only) */}
+      {isSuperAdmin && showCreateCouponModal && (
+        <div
+          className="fixed inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => !savingCoupon && setShowCreateCouponModal(false)}
+        >
+          <div
+            className="w-full max-w-[460px] rounded-3xl bg-white border border-[#E1EFE5] shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 border-b border-[#E1EFE5] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] text-[#009A60] flex items-center justify-center shrink-0">
+                  <Ticket className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-[16px] font-semibold text-[#0F172A]">Create Pro Plan Coupon</h2>
+                  <p className="text-[12px] text-[#94A3B8]">
+                    Grant free Pro Coaching subscription months to verified pros
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCreateCouponModal(false)}
+                className="w-9 h-9 rounded-xl border border-[#E1EFE5] flex items-center justify-center text-[#64748B] hover:text-[#0F172A] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4">
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-[#64748B] mb-2">
+                  Coupon Code (Optional — leave blank to auto-generate)
+                </label>
+                <Input
+                  value={couponCodeInput}
+                  onChange={(e) => setCouponCodeInput(e.target.value.toUpperCase())}
+                  placeholder="e.g. PRO3MONTHS"
+                  className="h-11 rounded-xl border-[#E1EFE5] font-mono uppercase"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-[#64748B] mb-2">
+                  Validity (Months)
+                </label>
+                <div className="grid grid-cols-4 gap-2 mb-2">
+                  {[
+                    { label: "1 mo", value: "1" },
+                    { label: "3 mos", value: "3" },
+                    { label: "6 mos", value: "6" },
+                    { label: "12 mos", value: "12" },
+                  ].map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setCouponMonthsInput(opt.value)}
+                      className={cn(
+                        "h-9 rounded-xl border text-[13px] font-semibold cursor-pointer transition-colors",
+                        couponMonthsInput === opt.value
+                          ? "border-[#009A60] bg-[#E8F5ED] text-[#009A60]"
+                          : "border-[#E1EFE5] bg-white text-[#475569] hover:border-[#009A60]/40",
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                <Input
+                  type="number"
+                  min={1}
+                  max={36}
+                  value={couponMonthsInput}
+                  onChange={(e) => setCouponMonthsInput(e.target.value)}
+                  className="h-11 rounded-xl border-[#E1EFE5]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-[#64748B] mb-2">
+                    Max Redemptions
+                  </label>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={10000}
+                    value={couponMaxUsesInput}
+                    onChange={(e) => setCouponMaxUsesInput(e.target.value)}
+                    className="h-11 rounded-xl border-[#E1EFE5]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-[#64748B] mb-2">
+                    Claim Deadline (Optional)
+                  </label>
+                  <Input
+                    type="date"
+                    value={couponExpiresInput}
+                    onChange={(e) => setCouponExpiresInput(e.target.value)}
+                    className="h-11 rounded-xl border-[#E1EFE5]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-[#64748B] mb-2">
+                  Admin Note (Optional)
+                </label>
+                <Input
+                  value={couponNoteInput}
+                  onChange={(e) => setCouponNoteInput(e.target.value)}
+                  placeholder="e.g. Launch promo for Lagos club pros"
+                  className="h-11 rounded-xl border-[#E1EFE5]"
+                />
+              </div>
+            </div>
+
+            <div className="px-6 py-4 border-t border-[#E1EFE5] bg-[#FAFCFB] grid grid-cols-2 gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowCreateCouponModal(false)}
+                className="h-11 rounded-xl border-[#E1EFE5]"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                disabled={savingCoupon}
+                onClick={async () => {
+                  const months = Math.round(Number(couponMonthsInput || 0));
+                  if (!months || months < 1 || months > 36) {
+                    toast.error("Enter validity between 1 and 36 months.");
+                    return;
+                  }
+                  setSavingCoupon(true);
+                  try {
+                    const created = await coachingApi.createAdminCoupon({
+                      code: couponCodeInput.trim() || undefined,
+                      validityMonths: months,
+                      maxUses: Math.max(1, Math.round(Number(couponMaxUsesInput || 1))),
+                      expiresAt: couponExpiresInput || null,
+                      note: couponNoteInput.trim() || null,
+                    });
+                    setCoupons((prev) => [created, ...prev]);
+                    setShowCreateCouponModal(false);
+                    setCouponCodeInput("");
+                    setCouponMonthsInput("1");
+                    setCouponMaxUsesInput("1");
+                    setCouponExpiresInput("");
+                    setCouponNoteInput("");
+                    toast.success(`Coupon ${created.code} created (${created.validityMonths} mos)!`);
+                  } catch (e: any) {
+                    toast.error(e?.message || "Failed to create coupon");
+                  } finally {
+                    setSavingCoupon(false);
+                  }
+                }}
+                className="h-11 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white"
+              >
+                {savingCoupon ? "Creating..." : "Create Coupon"}
               </Button>
             </div>
           </div>

@@ -32,6 +32,7 @@ import {
   RotateCcw,
   Search,
   Share2,
+  Sparkles,
   Star,
   Trash2,
   Wallet,
@@ -543,7 +544,14 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
   const payoutSubmitLockRef = useRef(false);
   const [showServiceModal, setShowServiceModal] = useState(false);
   const [showEditBioModal, setShowEditBioModal] = useState(false);
+  const [shareSheetData, setShareSheetData] = useState<{
+    title: string;
+    text: string;
+    url: string;
+  } | null>(null);
   const [showUpgradePlanModal, setShowUpgradePlanModal] = useState(false);
+  const [couponCodeInput, setCouponCodeInput] = useState("");
+  const [redeemingCoupon, setRedeemingCoupon] = useState(false);
   // Book-on-behalf-of-player state (Coach Studio)
   const [showBookForPlayerScreen, setShowBookForPlayerScreen] = useState(false);
   const [bfpPlayerMode, setBfpPlayerMode] = useState<"existing" | "new">("existing");
@@ -2542,10 +2550,27 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
 
   // ── SCREEN 4: SELECT DATE & TIME ──
   if (view === "select-time" && selectedService) {
-    const proName = reschedulingBooking
-      ? `${reschedulingBooking.pro?.firstName || ""} ${reschedulingBooking.pro?.lastName || ""}`.trim()
-      : proProfile?.name || "Club Pro";
-    const clubName = reschedulingBooking?.club?.name || proProfile?.club?.name || selectedClub?.name || "";
+    const proName =
+      (reschedulingBooking
+        ? `${reschedulingBooking.pro?.firstName || ""} ${reschedulingBooking.pro?.lastName || ""}`.trim()
+        : "") ||
+      (redeemingPack
+        ? `${redeemingPack.pro?.firstName || ""} ${redeemingPack.pro?.lastName || ""}`.trim()
+        : "") ||
+      proProfile?.name ||
+      `${proProfile?.firstName || ""} ${proProfile?.lastName || ""}`.trim() ||
+      "Club Pro";
+    const clubName =
+      reschedulingBooking?.club?.name ||
+      redeemingPack?.club?.name ||
+      proProfile?.club?.name ||
+      selectedClub?.name ||
+      "";
+    const proPhoto =
+      proProfile?.profilePhoto ||
+      reschedulingBooking?.pro?.profilePhoto ||
+      redeemingPack?.pro?.profilePhoto ||
+      undefined;
 
     return (
       <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full overflow-hidden">
@@ -2553,7 +2578,14 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
           <header className="flex items-center justify-between px-4 pt-5 pb-3">
             <button
               type="button"
-              onClick={() => setView(reschedulingBooking ? "my-lessons" : "pro-profile")}
+              onClick={() => {
+                if (reschedulingBooking || (redeemingPack && !proProfile)) {
+                  setRedeemingPack(null);
+                  setView("my-lessons");
+                } else {
+                  setView("pro-profile");
+                }
+              }}
               className="w-11 h-11 shrink-0 aspect-square rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/15 shadow-2xs grid place-items-center text-[#0f3d2e] active:scale-95 transition-all cursor-pointer"
               aria-label="Back"
             >
@@ -2579,7 +2611,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-9 h-9 rounded-full bg-[#0f3d2e] text-white text-[11px] font-bold grid place-items-center overflow-hidden shrink-0">
                   <SmartImage
-                    src={proProfile?.profilePhoto || reschedulingBooking?.pro?.profilePhoto || undefined}
+                    src={proPhoto}
                     alt={proName}
                     className="w-full h-full object-cover"
                     fallback={<span>{getTwoInitials(proName)}</span>}
@@ -3418,8 +3450,18 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
       if (lessonsRoleFilter === "booked") return !isTeachingBooking(b);
       return true;
     });
-    const upcoming = roleFiltered.filter((b) => b.status === "CONFIRMED");
-    const completed = roleFiltered.filter((b) => b.status !== "CONFIRMED");
+    const upcoming = roleFiltered
+      .filter((b) => b.status === "CONFIRMED")
+      .sort(
+        (a, b) =>
+          new Date(a.scheduledStart).getTime() - new Date(b.scheduledStart).getTime(),
+      );
+    const completed = roleFiltered
+      .filter((b) => b.status !== "CONFIRMED")
+      .sort(
+        (a, b) =>
+          new Date(b.scheduledStart).getTime() - new Date(a.scheduledStart).getTime(),
+      );
     const list = lessonsTab === "upcoming" ? upcoming : completed;
 
     return (
@@ -4450,10 +4492,40 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
       );
     };
 
+    const handleRedeemCoupon = async () => {
+      const code = couponCodeInput.trim().toUpperCase();
+      if (!code) {
+        showToast?.("Enter a coupon code first.", "error", "COUPON REQUIRED");
+        return;
+      }
+      setRedeemingCoupon(true);
+      try {
+        const res = await coachingApi.redeemProPlanCoupon(code, token);
+        setCouponCodeInput("");
+        setShowUpgradePlanModal(false);
+        await loadProDashboard(true);
+        showToast?.(
+          `Coupon ${res.couponCode} applied! Active for ${res.validityMonths} ${res.validityMonths === 1 ? "month" : "months"}.`,
+          "success",
+          "PLAN ACTIVATED",
+        );
+      } catch (e: any) {
+        showToast?.(e?.message || "Invalid or expired coupon code.", "error", "COUPON ERROR");
+      } finally {
+        setRedeemingCoupon(false);
+      }
+    };
+
     // Paywall Gate: Exact UX Pilot Pro Coaching Plan UI (shown exclusively until a Coaching Plan is active)
     if (!loadingProDash && proDashboard && !hasActivePlan) {
       const monthlyEquiv = Math.round(yearlyAmt / 12);
       const midYearlyMonthlyEquiv = Math.round(midYearlyAmt / 6);
+      const waitingProBookings = proBookings
+        .filter((b) => b.status === "CONFIRMED")
+        .sort(
+          (a, b) =>
+            new Date(a.scheduledStart).getTime() - new Date(b.scheduledStart).getTime(),
+        );
       return (
         <div className="flex-1 flex flex-col bg-[#F5F1E6] text-[#0F3D2E] h-full relative overflow-hidden">
           {/* 1. Static Top Navigation */}
@@ -4513,6 +4585,57 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                   Publish lessons, accept Pay in Advance or Pay Onsite bookings, and keep 100% of every session.
                 </p>
               </div>
+
+              {/* Blurred Waiting Bookings Teaser (when golfers booked while Pro Plan expired) */}
+              {waitingProBookings.length > 0 && (
+                <div className="rounded-[20px] border border-[#0F3D2E]/15 bg-[#FFFDF7] p-4 space-y-3 shadow-2xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="w-7 h-7 rounded-lg bg-[#C9F26B] text-[#0F3D2E] grid place-items-center shrink-0">
+                        <Lock className="w-3.5 h-3.5" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[12.5px] font-bold text-[#0F3D2E] truncate">
+                          {waitingProBookings.length}{" "}
+                          {waitingProBookings.length === 1
+                            ? "Upcoming Booking Waiting"
+                            : "Upcoming Bookings Waiting"}
+                        </p>
+                        <p className="text-[11px] text-[#1F6B4F] font-medium leading-snug">
+                          Renew your Pro Plan or redeem a coupon to view Golfer&apos;s Details
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 relative">
+                    {waitingProBookings.slice(0, 3).map((wb) => (
+                      <div
+                        key={wb.id}
+                        aria-hidden="true"
+                        className="rounded-xl bg-[#F5F1E6] border border-[#0F3D2E]/8 px-3 py-2.5 flex items-center justify-between gap-2 select-none pointer-events-none"
+                      >
+                        <div className="min-w-0 space-y-0.5 blur-[5px]">
+                          <p className="text-[12.5px] font-bold text-[#0F3D2E] truncate">
+                            {`${wb.player?.firstName || "Golfer"} ${wb.player?.lastName || "Booking"}`.trim()}
+                          </p>
+                          <p className="text-[11px] text-[#0F3D2E]/65 truncate">
+                            {wb.service?.title || "Golf Coaching"} ·{" "}
+                            {new Date(wb.scheduledStart).toLocaleDateString("en-US", {
+                              weekday: "short",
+                              month: "short",
+                              day: "numeric",
+                            })}
+                          </p>
+                        </div>
+                        <span className="text-[12.5px] font-bold text-[#1F6B4F] blur-[5px] shrink-0">
+                          {formatMoney(wb.grossAmount, wb.currency)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* 4. Plan Selector (Yearly & Monthly Only) */}
               <div role="radiogroup" aria-label="Coaching subscription plans" className="space-y-3">
@@ -4648,6 +4771,40 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                     Flexible 30-day access · Upgrade to Yearly anytime
                   </p>
                 </button>
+              </div>
+
+              {/* Redeem SuperAdmin Coupon Card */}
+              <div className="rounded-[20px] border border-[#0F3D2E]/12 bg-[#FFFDF7] p-4 space-y-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="w-7 h-7 rounded-lg bg-[#C9F26B] text-[#0F3D2E] grid place-items-center shrink-0">
+                    <Sparkles className="w-3.5 h-3.5" />
+                  </span>
+                  <div>
+                    <p className="text-[12px] font-bold text-[#0F3D2E] leading-tight">
+                      Have a Coupon Code?
+                    </p>
+                    <p className="text-[11px] text-[#0F3D2E]/60">
+                      Redeem a SuperAdmin coupon to unlock months free
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={couponCodeInput}
+                    onChange={(e) => setCouponCodeInput(e.target.value.toUpperCase())}
+                    placeholder="Enter coupon code"
+                    className="flex-1 h-10 px-3 rounded-xl bg-white border border-[#0F3D2E]/15 text-[13px] font-mono font-semibold text-[#0F3D2E] placeholder:font-sans placeholder:font-normal placeholder:text-[#0F3D2E]/40 uppercase focus:outline-none focus:border-[#0F3D2E]"
+                  />
+                  <button
+                    type="button"
+                    disabled={redeemingCoupon || !couponCodeInput.trim()}
+                    onClick={() => void handleRedeemCoupon()}
+                    className="h-10 px-4 rounded-xl bg-[#0F3D2E] hover:bg-[#1F6B4F] text-[#C9F26B] text-[12.5px] font-bold shrink-0 cursor-pointer disabled:opacity-45 transition-colors"
+                  >
+                    {redeemingCoupon ? "..." : "Redeem"}
+                  </button>
+                </div>
               </div>
 
               {/* 5. Included Benefits Card */}
@@ -4867,24 +5024,24 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
-                onClick={async () => {
+                onClick={() => {
                   const proIdToShare = proDashboard?.pro?.id || authenticatedPlayer?.id;
                   if (!proIdToShare || typeof window === "undefined") return;
-                  const shareUrl = `${window.location.origin}/coach/${proIdToShare}`;
-                  try {
-                    if (navigator.share) {
-                      await navigator.share({
-                        title: "Book a golf lesson with me on OpenClubOS",
-                        url: shareUrl,
-                      });
-                      return;
-                    }
-                    await navigator.clipboard.writeText(shareUrl);
-                    showToast?.("Public booking link copied!", "success", "LINK COPIED");
-                  } catch {
-                    await navigator.clipboard.writeText(shareUrl).catch(() => null);
-                    showToast?.("Public booking link copied!", "success", "LINK COPIED");
-                  }
+                  const publicOrigin =
+                    window.location.origin.startsWith("http") &&
+                    !window.location.origin.includes("localhost")
+                      ? window.location.origin
+                      : window.location.origin;
+                  const shareUrl = `${publicOrigin}/coach/${proIdToShare}`;
+                  const coachDisplayName =
+                    proDashboard?.pro?.name ||
+                    `${proDashboard?.pro?.firstName || ""} ${proDashboard?.pro?.lastName || ""}`.trim() ||
+                    "me";
+                  setShareSheetData({
+                    title: `Book a golf lesson with ${coachDisplayName} on OpenClub Golf`,
+                    text: `Book a golf coaching lesson online with ${coachDisplayName} on OpenClub Golf:`,
+                    url: shareUrl,
+                  });
                 }}
                 aria-label="Share booking link"
                 title="Share public web booking link"
@@ -5051,9 +5208,9 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               ))}
             </div>
           ) : proTab === "services" ? (
-            <div className="space-y-3">
+            <div className="space-y-1.5">
               {services.length > 0 && (
-                <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#0f3d2e] px-0.5">
+                <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#0f3d2e] px-0.5 pb-0.5">
                   {`YOUR SERVICES · ${services.length}`}
                 </p>
               )}
@@ -5065,17 +5222,14 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                 services.map((svc) => (
                   <div
                     key={svc.id}
-                    className="rounded-[18px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 shadow-2xs space-y-3"
+                    className="rounded-[15px] bg-[#fffdf7] border border-[#0f3d2e]/10 px-3.5 py-2 shadow-2xs space-y-1"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <h3
-                          className="font-serif text-[16px] font-bold text-[#0f3d2e] leading-snug"
-                          style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                        >
+                        <h3 className="font-sans text-[13.5px] font-bold text-[#0f3d2e] leading-tight">
                           {svc.title}
                         </h3>
-                        <p className="text-[12px] text-[#0f3d2e]/55 mt-0.5">
+                        <p className="font-sans text-[11px] text-[#0f3d2e]/55 mt-0.5">
                           {normalizeServiceCategory(svc.category)} · {svc.durationMinutes} min
                         </p>
                       </div>
@@ -5094,10 +5248,10 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                             onConfirm: () => handleToggleServiceActive(svc),
                           });
                         }}
-                        className="inline-flex items-center gap-2 cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-1.5 cursor-pointer shrink-0 pt-0.5"
                       >
                         <span
-                          className={`text-[11px] ${
+                          className={`text-[10.5px] ${
                             svc.isActive
                               ? "font-semibold text-[#1f6b4f]"
                               : "font-medium text-[#0f3d2e]/45"
@@ -5106,23 +5260,20 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                           {svc.isActive ? "Active" : "Paused"}
                         </span>
                         <div
-                          className={`w-10 h-6 rounded-full relative transition-colors ${
+                          className={`w-8 h-[18px] rounded-full relative transition-colors ${
                             svc.isActive ? "bg-[#c9f26b]" : "bg-[#e3ded2]"
                           }`}
                         >
                           <div
-                            className={`absolute top-1 w-4 h-4 rounded-full transition-all ${
-                              svc.isActive ? "left-5 bg-[#0f3d2e]" : "left-1 bg-white"
+                            className={`absolute top-[2px] w-[14px] h-[14px] rounded-full transition-all ${
+                              svc.isActive ? "left-[16px] bg-[#0f3d2e]" : "left-[2px] bg-white"
                             }`}
                           />
                         </div>
                       </button>
                     </div>
-                    <div className="flex items-center justify-between pt-1">
-                      <span
-                        className="font-serif text-[19px] font-bold text-[#0f3d2e]"
-                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                      >
+                    <div className="flex items-center justify-between">
+                      <span className="font-sans text-[13.5px] font-bold text-[#0f3d2e] tabular-nums">
                         {formatMoney(svc.price, svc.currency)}
                       </span>
                       <button
@@ -5144,10 +5295,10 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                           setSvcPaymentMode(svc.paymentMode === "ONSITE" ? "ONSITE" : "ADVANCE");
                           setShowServiceModal(true);
                         }}
-                        className="w-9 h-9 rounded-full bg-[#f5f1e6] grid place-items-center text-[#0f3d2e] cursor-pointer"
+                        className="w-7 h-7 rounded-full bg-[#f5f1e6] grid place-items-center text-[#0f3d2e] cursor-pointer"
                         aria-label="Edit service"
                       >
-                        <Pencil className="w-3.5 h-3.5" />
+                        <Pencil className="w-3 h-3" />
                       </button>
                     </div>
                   </div>
@@ -5702,10 +5853,160 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                     </button>
                   ))}
                 </div>
+
+                {/* Redeem Coupon Option inside Upgrade/Renew Sheet */}
+                <div className="pt-2 border-t border-[#0f3d2e]/10 space-y-2">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f]">
+                    Or Redeem a Coupon Code
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={couponCodeInput}
+                      onChange={(e) => setCouponCodeInput(e.target.value.toUpperCase())}
+                      placeholder="Enter coupon code"
+                      className="flex-1 h-10 px-3 rounded-xl bg-white border border-[#0f3d2e]/15 text-[13px] font-mono font-semibold text-[#0f3d2e] placeholder:font-sans placeholder:font-normal placeholder:text-[#0f3d2e]/40 uppercase focus:outline-none focus:border-[#0f3d2e]"
+                    />
+                    <button
+                      type="button"
+                      disabled={redeemingCoupon || !couponCodeInput.trim()}
+                      onClick={() => void handleRedeemCoupon()}
+                      className="h-10 px-4 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] text-[#c9f26b] text-[12.5px] font-bold shrink-0 cursor-pointer disabled:opacity-45 transition-colors"
+                    >
+                      {redeemingCoupon ? "..." : "Redeem"}
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           );
         })()}
+
+        {/* Share Booking Link Bottom Sheet (Social Platforms + Copy + Native Share) */}
+        {shareSheetData && (
+          <div
+            className="absolute inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150"
+            onClick={() => setShareSheetData(null)}
+          >
+            <div
+              className="w-full rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/10 px-5 pt-3 pb-7 space-y-4 shadow-2xl animate-in slide-in-from-bottom duration-200"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/20 mx-auto" />
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-sans text-[16px] font-bold text-[#0f3d2e]">
+                    Share Booking Link
+                  </h3>
+                  <p className="text-[11.5px] text-[#0f3d2e]/60">
+                    Send your public coaching page directly to golfers
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShareSheetData(null)}
+                  className="w-8 h-8 rounded-full bg-[#f5f1e6] grid place-items-center text-[#0f3d2e] cursor-pointer"
+                  aria-label="Close share sheet"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* URL Preview + Copy */}
+              <div className="flex items-center gap-2 rounded-2xl bg-[#f5f1e6] border border-[#0f3d2e]/10 p-2 pl-3">
+                <span className="text-[11.5px] font-mono text-[#0f3d2e]/80 truncate flex-1">
+                  {shareSheetData.url}
+                </span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(shareSheetData.url).catch(() => null);
+                    showToast?.("Booking link copied!", "success", "LINK COPIED");
+                  }}
+                  className="h-8 px-3 rounded-xl bg-[#0f3d2e] text-white text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  <Copy className="w-3 h-3" />
+                  <span>Copy</span>
+                </button>
+              </div>
+
+              {/* Social Media Platform Grid */}
+              <div className="grid grid-cols-3 gap-2.5">
+                {[
+                  {
+                    label: "WhatsApp",
+                    bg: "bg-[#25D366]/15 text-[#128C7E]",
+                    href: `https://wa.me/?text=${encodeURIComponent(`${shareSheetData.text} ${shareSheetData.url}`)}`,
+                  },
+                  {
+                    label: "X (Twitter)",
+                    bg: "bg-[#0f3d2e]/10 text-[#0f3d2e]",
+                    href: `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareSheetData.text)}&url=${encodeURIComponent(shareSheetData.url)}`,
+                  },
+                  {
+                    label: "Facebook",
+                    bg: "bg-[#1877F2]/15 text-[#1877F2]",
+                    href: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareSheetData.url)}`,
+                  },
+                  {
+                    label: "LinkedIn",
+                    bg: "bg-[#0A66C2]/15 text-[#0A66C2]",
+                    href: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareSheetData.url)}`,
+                  },
+                  {
+                    label: "Telegram",
+                    bg: "bg-[#0088CC]/15 text-[#0088CC]",
+                    href: `https://t.me/share/url?url=${encodeURIComponent(shareSheetData.url)}&text=${encodeURIComponent(shareSheetData.text)}`,
+                  },
+                  {
+                    label: "Email",
+                    bg: "bg-[#c9f26b]/55 text-[#0f3d2e]",
+                    href: `mailto:?subject=${encodeURIComponent(shareSheetData.title)}&body=${encodeURIComponent(`${shareSheetData.text}\n\n${shareSheetData.url}`)}`,
+                  },
+                ].map((item) => (
+                  <a
+                    key={item.label}
+                    href={item.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setShareSheetData(null)}
+                    className="rounded-2xl border border-[#0f3d2e]/10 bg-white hover:bg-[#f5f1e6]/60 py-3 px-2 flex flex-col items-center justify-center gap-1.5 no-underline transition-colors"
+                  >
+                    <span className={`w-9 h-9 rounded-xl grid place-items-center text-[13px] font-bold ${item.bg}`}>
+                      {item.label === "X (Twitter)" ? "𝕏" : item.label.slice(0, 2)}
+                    </span>
+                    <span className="text-[11px] font-semibold text-[#0f3d2e]">
+                      {item.label}
+                    </span>
+                  </a>
+                ))}
+              </div>
+
+              {/* Native Device Share Sheet Button */}
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await nativeShare({
+                    title: shareSheetData.title,
+                    text: shareSheetData.text,
+                    url: shareSheetData.url,
+                    dialogTitle: "Share Booking Link",
+                  });
+                  if (res === "copied") {
+                    showToast?.("Booking link copied!", "success", "LINK COPIED");
+                  } else if (res === "shared") {
+                    showToast?.("Shared!", "success", "SHARED");
+                  }
+                  setShareSheetData(null);
+                }}
+                className="w-full h-11 rounded-full bg-[#c9f26b] hover:bg-[#bdf052] text-[#0f3d2e] text-[12.5px] font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span>More Apps (Device Share)</span>
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Edit Coaching Bio & Specialties Bottom Sheet */}
         {showEditBioModal && (

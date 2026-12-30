@@ -116,8 +116,9 @@ model User {
   playerReviewsWritten   CoachingReview[]  @relation("PlayerReviews")
   proCoachingPacks       CoachingPack[]    @relation("ProPacks")
   playerCoachingPacks    CoachingPack[]    @relation("PlayerPacks")
-  proPayoutRequests      ProPayoutRequest[] @relation("ProPayouts")
-  proPlanPayments        ProPlanPayment[]
+  proPayoutRequests         ProPayoutRequest[]        @relation("ProPayouts")
+  proPlanPayments           ProPlanPayment[]
+  proPlanCouponRedemptions  ProPlanCouponRedemption[]
 
   @@index([clubId])
   @@index([clubId, isVerifiedPro, deletedAt])
@@ -1040,6 +1041,42 @@ model ProPlanPayment {
   pro              User                  @relation(fields: [proId], references: [id], onDelete: Cascade)
 
   @@index([proId, paymentStatus, createdAt])
+}
+
+model ProPlanCoupon {
+  id             String                    @id @default(uuid(7))
+  code           String                    @unique
+  validityMonths Int                       // Number of months granted (e.g. 1, 2, 3, 6, 12)
+  maxUses        Int                       @default(1)
+  usedCount      Int                       @default(0)
+  expiresAt      DateTime?
+  note           String?
+  isActive       Boolean                   @default(true)
+  createdById    String?
+  createdAt      DateTime                  @default(now())
+  updatedAt      DateTime                  @updatedAt
+
+  redemptions    ProPlanCouponRedemption[]
+
+  @@index([isActive, createdAt])
+  @@index([expiresAt])
+}
+
+model ProPlanCouponRedemption {
+  id             String        @id @default(uuid(7))
+  couponId       String
+  proId          String
+  validityMonths Int
+  periodStart    DateTime
+  periodEnd      DateTime
+  redeemedAt     DateTime      @default(now())
+
+  coupon         ProPlanCoupon @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  pro            User          @relation(fields: [proId], references: [id], onDelete: Cascade)
+
+  @@unique([couponId, proId])
+  @@index([proId, redeemedAt])
+  @@index([couponId, redeemedAt])
 }
 
 model CoachingService {

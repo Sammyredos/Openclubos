@@ -173,7 +173,13 @@ export const coachingApi = {
     ),
 
   createBooking: (
-    payload: { serviceId: string; scheduledStart: string; notes?: string; packId?: string },
+    payload: {
+      serviceId: string;
+      scheduledStart: string;
+      notes?: string;
+      packId?: string;
+      callbackUrl?: string;
+    },
     token?: string | null,
   ) =>
     coachingFetch<{
@@ -626,5 +632,52 @@ export const coachingApi = {
     coachingFetch<any>(`/coaching/admin/applications/${applicationId}/review`, {
       method: "PATCH",
       body: JSON.stringify(payload),
+    }),
+
+  // Pro Plan Coupons (SuperAdmin CRUD + Pro Redemption)
+  redeemProPlanCoupon: (code: string, token?: string | null) =>
+    coachingFetch<{
+      pro: any;
+      hasActivePlan: boolean;
+      couponCode: string;
+      validityMonths: number;
+      periodEnd: string;
+    }>(
+      `/coaching/pro/plan/redeem-coupon`,
+      { method: "POST", body: JSON.stringify({ code }) },
+      token,
+    ),
+
+  listAdminCoupons: () => coachingFetch<any[]>(`/coaching/admin/coupons`),
+
+  createAdminCoupon: (payload: {
+    code?: string;
+    validityMonths: number;
+    maxUses?: number;
+    expiresAt?: string | null;
+    note?: string | null;
+  }) =>
+    coachingFetch<any>(`/coaching/admin/coupons`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  updateAdminCoupon: (
+    id: string,
+    payload: {
+      isActive?: boolean;
+      maxUses?: number;
+      expiresAt?: string | null;
+      note?: string | null;
+    },
+  ) =>
+    coachingFetch<any>(`/coaching/admin/coupons/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+
+  deleteAdminCoupon: (id: string) =>
+    coachingFetch<any>(`/coaching/admin/coupons/${id}`, {
+      method: "DELETE",
     }),
 };

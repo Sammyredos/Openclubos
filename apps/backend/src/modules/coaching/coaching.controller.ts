@@ -96,6 +96,7 @@ export class CoachingController {
       scheduledStart: string;
       notes?: string;
       packId?: string;
+      callbackUrl?: string;
     },
   ) {
     return this.coachingService.createBooking(req.user.id, body);
@@ -264,6 +265,15 @@ export class CoachingController {
     @Body() body: { paymentReference: string },
   ) {
     return this.coachingService.verifyProPlanPayment(req.user.id, body?.paymentReference);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('pro/plan/redeem-coupon')
+  redeemProPlanCoupon(
+    @Req() req: any,
+    @Body() body: { code: string },
+  ) {
+    return this.coachingService.redeemProPlanCoupon(req.user.id, body?.code);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -571,5 +581,51 @@ export class CoachingController {
     @Body() body: { status: 'APPROVED' | 'REJECTED'; reviewNotes?: string },
   ) {
     return this.coachingService.reviewAdminProApplication(req.user, id, body);
+  }
+
+  // ── SuperAdmin Pro Plan Coupons ──
+
+  @UseGuards(JwtAuthGuard)
+  @Get('admin/coupons')
+  listAdminCoupons(@Req() req: any) {
+    return this.coachingService.listAdminCoupons(req.user);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('admin/coupons')
+  createAdminCoupon(
+    @Req() req: any,
+    @Body()
+    body: {
+      code?: string;
+      validityMonths: number;
+      maxUses?: number;
+      expiresAt?: string | null;
+      note?: string | null;
+    },
+  ) {
+    return this.coachingService.createAdminCoupon(req.user, body);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('admin/coupons/:id')
+  updateAdminCoupon(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body()
+    body: {
+      isActive?: boolean;
+      maxUses?: number;
+      expiresAt?: string | null;
+      note?: string | null;
+    },
+  ) {
+    return this.coachingService.updateAdminCoupon(req.user, id, body);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete('admin/coupons/:id')
+  deleteAdminCoupon(@Req() req: any, @Param('id') id: string) {
+    return this.coachingService.deleteAdminCoupon(req.user, id);
   }
 }

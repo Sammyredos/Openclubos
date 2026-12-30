@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
+  ArrowLeft,
   ArrowRight,
   Calendar,
   Check,
@@ -17,9 +18,11 @@ import {
   Image as ImageIcon,
   Loader2,
   Lock,
+  LogOut,
   MapPin,
   Search,
   Share2,
+  ShieldCheck,
   Smartphone,
   Star,
   Ticket,
@@ -43,8 +46,13 @@ import {
   buildReceiptPngBlob,
   type ReceiptExportData,
 } from "@/app/mobile-preview/_components/receiptExport";
-import { getAuthToken, loginRequest, registerPlayerRequest } from "@/lib/api/auth";
-import { useAuth } from "@/lib/auth/AuthContext";
+import { loginRequest, registerPlayerRequest } from "@/lib/api/auth";
+import {
+  clearCoachPlayerSession,
+  getCoachPlayerSession,
+  setCoachPlayerSession,
+  type CoachPlayerSession,
+} from "@/lib/auth/coach-player-session";
 import { SmartImage } from "@/components/ui/smart-image";
 import { getCurrencySymbol } from "@/lib/utils";
 
@@ -103,7 +111,7 @@ export default function PublicCoachBookingPage() {
   const params = useParams();
   const searchParams = useSearchParams();
   const proId = String(params?.id || "");
-  const { user } = useAuth();
+  const [playerSession, setPlayerSession] = useState<CoachPlayerSession | null>(null);
 
   const [profile, setProfile] = useState<any | null>(null);
   const [clubsList, setClubsList] = useState<Array<{ id: string; name: string; location?: string }>>([]);
@@ -127,6 +135,7 @@ export default function PublicCoachBookingPage() {
   const [myPacks, setMyPacks] = useState<CoachingPackItem[]>([]);
   const [usePackCredit, setUsePackCredit] = useState(false);
   const [scheduleClash, setScheduleClash] = useState<any | null>(null);
+  const [showShareModal, setShowShareModal] = useState(false);
   const [exportingReceipt, setExportingReceipt] = useState<"pdf" | "png" | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
@@ -137,7 +146,7 @@ export default function PublicCoachBookingPage() {
     paystackAuthorizationUrl: string | null;
   } | null>(null);
   const [verifyingPayment, setVerifyingPayment] = useState(false);
-  const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
+  const signedInEmail = playerSession?.user?.email || null;
 
   // Auth / Registration Modal ("Almost there")
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -153,39 +162,21 @@ export default function PublicCoachBookingPage() {
   const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
-    // Isolate non-player (Admin/Organizer) sessions from public player booking view
-    const role = String((user as any)?.role || "").toUpperCase();
-    if (user?.email && (!role || role === "PLAYER" || role === "MARKER")) {
-      setSignedInEmail(user.email);
-    } else if (typeof window !== "undefined") {
-      try {
-        const raw = localStorage.getItem("oc_user");
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          const r = String(parsed?.role || "").toUpperCase();
-          if (parsed?.email && (!r || r === "PLAYER" || r === "MARKER")) {
-            setSignedInEmail(parsed.email);
-          }
-        }
-      } catch {
-        // ignore
-      }
-    }
-  }, [user]);
+    setPlayerSession(getCoachPlayerSession());
+  }, []);
 
   // Load player's active packs for this coach when signed in
   useEffect(() => {
-    if (!signedInEmail) {
+    const tok = playerSession?.token;
+    if (!tok) {
       setMyPacks([]);
       return;
     }
-    const tok = getAuthToken();
-    if (!tok) return;
     coachingApi
       .getMyPacks(tok)
       .then((list) => setMyPacks(Array.isArray(list) ? list : []))
       .catch(() => setMyPacks([]));
-  }, [signedInEmail]);
+  }, [playerSession?.token]);
 
   // Load public coach profile, unavailable dates & clubs list
   useEffect(() => {
@@ -278,7 +269,7 @@ export default function PublicCoachBookingPage() {
     const ref = searchParams?.get("reference") || searchParams?.get("trxref");
     const bId = searchParams?.get("bookingId");
     if (!ref || !bId) return;
-    const token = getAuthToken();
+    const token = getCoachPlayerSession()?.token;
     if (!token) return;
     setVerifyingPayment(true);
     coachingApi
@@ -368,7 +359,7 @@ export default function PublicCoachBookingPage() {
         toast.error("Please select an available time slot.");
         return;
       }
-      const token = explicitToken ?? (signedInEmail ? getAuthToken() : null);
+      const token = explicitToken ?? playerSession?.token ?? getCoachPlayerSession()?.token ?? null;
       if (!token) {
         setShowAuthModal(true);
         return;
@@ -377,12 +368,17 @@ export default function PublicCoachBookingPage() {
       try {
         const redeemPackId =
           usePackCredit && matchingActivePack ? matchingActivePack.id : undefined;
+        const callbackUrl =
+          typeof window !== "undefined"
+            ? `${window.location.origin}${window.location.pathname}`
+            : undefined;
         const res = await coachingApi.createBooking(
           {
             serviceId: selectedService.id,
             scheduledStart: selectedSlot.startIso,
             notes: notes.trim() || undefined,
             packId: redeemPackId,
+            callbackUrl,
           },
           token,
         );
@@ -407,6 +403,9 @@ export default function PublicCoachBookingPage() {
             paymentReference: res.paymentReference,
             paystackAuthorizationUrl: res.paystackAuthorizationUrl,
           });
+          if (typeof window !== "undefined") {
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }
         }
       } catch (err: any) {
         if (err?.conflict) {
@@ -418,7 +417,7 @@ export default function PublicCoachBookingPage() {
         setSubmitting(false);
       }
     },
-    [selectedService, selectedSlot, notes, signedInEmail, usePackCredit, matchingActivePack],
+    [selectedService, selectedSlot, notes, playerSession?.token, usePackCredit, matchingActivePack],
   );
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
@@ -427,14 +426,15 @@ export default function PublicCoachBookingPage() {
     setAuthBusy(true);
     try {
       let token: string | null = null;
+      let loggedInUser: any = null;
       if (authTab === "login") {
         const res = await loginRequest({
           email: authEmail.trim(),
           password: authPassword,
           clientPlatform: "mobile",
         });
-        token = res.accessToken || getAuthToken();
-        setSignedInEmail(authEmail.trim());
+        token = res.accessToken || null;
+        loggedInUser = res.user;
       } else {
         if (!authFirstName.trim() || !authLastName.trim()) {
           setAuthError("Please enter both your first name and last name.");
@@ -473,15 +473,27 @@ export default function PublicCoachBookingPage() {
             : undefined,
           password: authPassword,
         });
-        token = res.accessToken || getAuthToken();
-        setSignedInEmail(authEmail.trim());
+        token = res.accessToken || null;
+        loggedInUser = res.user || {
+          name: `${authFirstName.trim()} ${authLastName.trim()}`,
+          email: authEmail.trim(),
+          role: "PLAYER",
+        };
       }
-      if (token && typeof window !== "undefined") {
-        localStorage.setItem("token", token);
+      if (!token) {
+        setAuthError("Sign in succeeded, but no session token was returned.");
+        setAuthBusy(false);
+        return;
       }
+      const saved = setCoachPlayerSession(token, loggedInUser, authEmail.trim());
+      setPlayerSession(saved);
       setShowAuthModal(false);
-      toast.success("Signed in! Completing your booking...");
-      await executeBooking(token);
+      if (selectedSlot && selectedService) {
+        toast.success("Signed in! Continuing to checkout...");
+        await executeBooking(token);
+      } else {
+        toast.success(`Signed in as ${saved.user.name}`);
+      }
     } catch (err: any) {
       setAuthError(err?.message || "Authentication failed. Please check your details.");
     } finally {
@@ -491,7 +503,12 @@ export default function PublicCoachBookingPage() {
 
   const handleVerifyPayment = async () => {
     if (!pendingPayment) return;
-    const token = getAuthToken();
+    const token = playerSession?.token ?? getCoachPlayerSession()?.token ?? null;
+    if (!token) {
+      setShowAuthModal(true);
+      toast.error("Please sign in to complete payment.");
+      return;
+    }
     setVerifyingPayment(true);
     try {
       const verified = await coachingApi.verifyBookingPayment(
@@ -565,23 +582,8 @@ export default function PublicCoachBookingPage() {
     }
   };
 
-  const handleShareProfile = async () => {
-    const shareUrl = typeof window !== "undefined" ? window.location.href : "";
-    if (!shareUrl) return;
-    try {
-      if (navigator.share) {
-        await navigator.share({
-          title: `Book ${coachName} · OpenClub Golf`,
-          url: shareUrl,
-        });
-        return;
-      }
-      await navigator.clipboard.writeText(shareUrl);
-      toast.success("Coach profile link copied!");
-    } catch {
-      await navigator.clipboard.writeText(shareUrl).catch(() => null);
-      toast.success("Coach profile link copied!");
-    }
+  const handleShareProfile = () => {
+    setShowShareModal(true);
   };
 
   const pro = profile?.pro || profile || null;
@@ -626,14 +628,44 @@ export default function PublicCoachBookingPage() {
           </Link>
 
           <div className="flex items-center gap-2.5">
-            {signedInEmail && (
-              <Link
-                href="/coach/my-lessons"
-                className="h-9 px-3.5 rounded-[10px] border border-[#E2E8F0] bg-white hover:bg-[#F4FBF7] hover:border-[#009A60]/40 text-[#0F172A] text-[13px] font-semibold inline-flex items-center gap-1.5 no-underline transition-colors"
+            {playerSession ? (
+              <>
+                <Link
+                  href="/coach/my-lessons"
+                  className="h-9 px-3.5 rounded-[10px] border border-[#E2E8F0] bg-white hover:bg-[#F4FBF7] hover:border-[#009A60]/40 text-[#0F172A] text-[13px] font-semibold inline-flex items-center gap-1.5 no-underline transition-colors"
+                >
+                  <Calendar className="w-3.5 h-3.5 text-[#009A60]" />
+                  <span>My Lessons</span>
+                </Link>
+                <button
+                  type="button"
+                  title={`Sign out (${playerSession.user.email})`}
+                  onClick={() => {
+                    clearCoachPlayerSession();
+                    setPlayerSession(null);
+                    setMyPacks([]);
+                    setUsePackCredit(false);
+                    toast.success("Signed out");
+                  }}
+                  className="h-9 px-2.5 rounded-[10px] border border-[#E2E8F0] bg-white hover:bg-rose-50 hover:text-rose-600 text-[#64748B] text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span className="hidden md:inline">Sign out</span>
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthTab("login");
+                  setAuthError(null);
+                  setShowAuthModal(true);
+                }}
+                className="h-9 px-3.5 rounded-[10px] border border-[#E2E8F0] bg-white hover:bg-[#F4FBF7] hover:border-[#009A60]/40 text-[#0F172A] text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
               >
-                <Calendar className="w-3.5 h-3.5 text-[#009A60]" />
-                <span>My Lessons</span>
-              </Link>
+                <User className="w-3.5 h-3.5 text-[#009A60]" />
+                <span>Sign In</span>
+              </button>
             )}
             <button
               type="button"
@@ -790,6 +822,164 @@ export default function PublicCoachBookingPage() {
               >
                 Book another lesson
               </button>
+            </div>
+          </div>
+        ) : pendingPayment ? (
+          /* Dedicated Payment Checkout Screen */
+          <div className="max-w-lg mx-auto my-4 rounded-[20px] bg-white border border-[#E5E7EB] overflow-hidden shadow-xs">
+            <div className="px-6 py-4 bg-[#0F172A] text-white flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="w-9 h-9 rounded-xl bg-[#009A60] flex items-center justify-center shrink-0">
+                  <CreditCard className="w-4 h-4 text-white" />
+                </span>
+                <div>
+                  <h1 className="text-[16px] font-bold leading-tight">Complete Payment</h1>
+                  <p className="text-[11.5px] text-white/70">
+                    Booking Ref: <span className="font-mono font-semibold text-white">{pendingPayment.booking.bookingCode}</span>
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPendingPayment(null)}
+                className="h-8 px-3 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[12px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back</span>
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5">
+              {/* Lesson Summary */}
+              <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-4 space-y-2.5 text-[13.5px]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#64748B]">Coach</span>
+                  <span className="font-semibold text-[#0F172A]">{coachName}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#64748B]">Lesson</span>
+                  <span className="font-semibold text-[#0F172A] text-right">
+                    {selectedService?.title || "Golf Coaching Lesson"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#64748B]">Date &amp; time</span>
+                  <span className="font-semibold text-[#0F172A]">
+                    {new Date(pendingPayment.booking.scheduledStart).toLocaleString("en-US", {
+                      weekday: "short",
+                      day: "numeric",
+                      month: "short",
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#64748B]">Venue</span>
+                  <span className="font-semibold text-[#0F172A]">{clubName}</span>
+                </div>
+              </div>
+
+              {/* Itemized Fee Breakdown */}
+              {(() => {
+                const lessonFee = Number(pendingPayment.booking.grossAmount || 0);
+                const totalPaid = Number(
+                  (pendingPayment.booking as any).totalPaidAmount ?? lessonFee,
+                );
+                const bookingFee = Math.max(0, totalPaid - lessonFee);
+                const curr = pendingPayment.booking.currency || "NGN";
+                return (
+                  <div className="rounded-xl bg-[#F4FBF7] border border-[#009A60]/25 p-4 space-y-2 text-[13.5px]">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#475569]">Lesson fee</span>
+                      <span className="font-semibold text-[#0F172A] tabular-nums">
+                        {formatFee(lessonFee, curr)}
+                      </span>
+                    </div>
+                    {bookingFee > 0 && (
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#475569]">Platform booking fee</span>
+                        <span className="font-semibold text-[#0F172A] tabular-nums">
+                          {formatFee(bookingFee, curr)}
+                        </span>
+                      </div>
+                    )}
+                    <div className="pt-2.5 border-t border-[#009A60]/20 flex items-center justify-between">
+                      <span className="font-bold text-[#0F172A]">Total to pay</span>
+                      <span className="text-[20px] font-bold text-[#009A60] tabular-nums">
+                        {formatFee(totalPaid, curr)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Payment Method Info & CTA */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between text-[12px] text-[#64748B] px-1">
+                  <span className="inline-flex items-center gap-1.5 font-medium">
+                    <ShieldCheck className="w-4 h-4 text-[#009A60]" />
+                    <span>
+                      {pendingPayment.paystackAuthorizationUrl
+                        ? "Card · Bank Transfer · USSD via Paystack"
+                        : "Sandbox Test Checkout (Instant Verification)"}
+                    </span>
+                  </span>
+                </div>
+
+                {pendingPayment.paystackAuthorizationUrl ? (
+                  <a
+                    href={pendingPayment.paystackAuthorizationUrl}
+                    className="w-full h-12 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[15px] font-semibold inline-flex items-center justify-center gap-2 no-underline shadow-sm transition-colors"
+                  >
+                    <Lock className="w-4 h-4" />
+                    <span>
+                      Pay{" "}
+                      {formatFee(
+                        Number(
+                          (pendingPayment.booking as any).totalPaidAmount ??
+                            pendingPayment.booking.grossAmount,
+                        ),
+                        pendingPayment.booking.currency,
+                      )}{" "}
+                      with Paystack
+                    </span>
+                    <ArrowRight className="w-4 h-4" />
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={verifyingPayment}
+                    onClick={() => void handleVerifyPayment()}
+                    className="w-full h-12 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[15px] font-semibold inline-flex items-center justify-center gap-2 shadow-sm cursor-pointer disabled:opacity-60 transition-colors"
+                  >
+                    {verifyingPayment ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Verifying payment...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Lock className="w-4 h-4" />
+                        <span>
+                          Complete Payment ·{" "}
+                          {formatFee(
+                            Number(
+                              (pendingPayment.booking as any).totalPaidAmount ??
+                                pendingPayment.booking.grossAmount,
+                            ),
+                            pendingPayment.booking.currency,
+                          )}
+                        </span>
+                      </>
+                    )}
+                  </button>
+                )}
+
+                <p className="text-center text-[11.5px] text-[#94A3B8]">
+                  Your slot is held while you complete checkout. Receipt will be emailed immediately.
+                </p>
+              </div>
             </div>
           </div>
         ) : (
@@ -1336,87 +1526,48 @@ export default function PublicCoachBookingPage() {
                 </div>
               )}
 
-              {/* Pending Paystack Checkout OR Primary CTA */}
-              {pendingPayment ? (
-                <div className="rounded-xl bg-[#F4FBF7] border border-[#009A60]/35 p-4 space-y-3">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-[#0F172A]">
-                      Complete Payment ({pendingPayment.booking.bookingCode})
+              {/* Primary Booking CTA */}
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  disabled={submitting || !selectedService}
+                  onClick={() => void executeBooking()}
+                  className={`w-full h-12 rounded-xl text-[14.5px] font-semibold inline-flex items-center justify-center gap-2 transition-colors ${
+                    !selectedService
+                      ? "bg-[#E2E8F0] text-[#94A3B8] cursor-not-allowed"
+                      : "bg-[#009A60] hover:bg-[#008754] text-white shadow-sm cursor-pointer disabled:opacity-60"
+                  }`}
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Booking lesson...</span>
+                    </>
+                  ) : !selectedService ? (
+                    <span>No lessons to book</span>
+                  ) : usePackCredit && matchingActivePack ? (
+                    <span>Redeem Credit &amp; Book</span>
+                  ) : isOnsiteService ? (
+                    <span>
+                      Confirm Lesson · {formatFee(selectedService.price, selectedService.currency)}{" "}
+                      (Pay Onsite)
                     </span>
-                    <span className="font-bold text-[#009A60]">
-                      {formatFee(
-                        pendingPayment.booking.grossAmount,
-                        pendingPayment.booking.currency,
-                      )}
-                    </span>
-                  </div>
-                  {pendingPayment.paystackAuthorizationUrl ? (
-                    <a
-                      href={pendingPayment.paystackAuthorizationUrl}
-                      className="w-full h-11 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 no-underline"
-                    >
-                      <Lock className="w-4 h-4" />
-                      <span>Proceed to Paystack</span>
-                    </a>
                   ) : (
-                    <button
-                      type="button"
-                      disabled={verifyingPayment}
-                      onClick={() => void handleVerifyPayment()}
-                      className="w-full h-11 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-                    >
-                      {verifyingPayment ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <CheckCircle2 className="w-4 h-4" />
-                      )}
-                      <span>{verifyingPayment ? "Confirming..." : "Confirm & Pay Now"}</span>
-                    </button>
+                    <span>
+                      Book &amp; Pay · {formatFee(selectedService.price, selectedService.currency)}
+                    </span>
                   )}
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <button
-                    type="button"
-                    disabled={submitting || !selectedService}
-                    onClick={() => void executeBooking()}
-                    className={`w-full h-12 rounded-xl text-[14.5px] font-semibold inline-flex items-center justify-center gap-2 transition-colors ${
-                      !selectedService
-                        ? "bg-[#E2E8F0] text-[#94A3B8] cursor-not-allowed"
-                        : "bg-[#009A60] hover:bg-[#008754] text-white shadow-sm cursor-pointer disabled:opacity-60"
-                    }`}
-                  >
-                    {submitting ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Booking lesson...</span>
-                      </>
-                    ) : !selectedService ? (
-                      <span>No lessons to book</span>
-                    ) : usePackCredit && matchingActivePack ? (
-                      <span>Redeem Credit &amp; Book</span>
-                    ) : isOnsiteService ? (
-                      <span>
-                        Confirm Lesson · {formatFee(selectedService.price, selectedService.currency)}{" "}
-                        (Pay Onsite)
-                      </span>
-                    ) : (
-                      <span>
-                        Book &amp; Pay · {formatFee(selectedService.price, selectedService.currency)}
-                      </span>
-                    )}
-                  </button>
-                  {selectedService && (
-                    <p className="text-center text-[11.5px] text-[#94A3B8]">
-                      {usePackCredit && matchingActivePack
-                        ? "No payment required · 1 credit deducted from your pack"
-                        : isOnsiteService
-                          ? "Confirmed immediately · Pay cash or POS at the club"
-                          : "Secure checkout by Paystack"}
-                    </p>
-                  )}
-                </div>
-              )}
+                </button>
+                {selectedService && (
+                  <p className="text-center text-[11.5px] text-[#94A3B8]">
+                    {usePackCredit && matchingActivePack
+                      ? "No payment required · 1 credit deducted from your pack"
+                      : isOnsiteService
+                        ? "Confirmed immediately · Pay cash or POS at the club"
+                        : "Secure checkout by Paystack"}
+                  </p>
+                )}
+              </div>
             </aside>
           </div>
         )}
@@ -1426,6 +1577,131 @@ export default function PublicCoachBookingPage() {
       <footer className="max-w-[1160px] w-full mx-auto px-4 sm:px-6 py-6 border-t border-[#E5E7EB]/80 mt-6">
         <p className="text-[12px] text-[#94A3B8]">© OpenClub Golf · Powered by OpenClubOS</p>
       </footer>
+
+      {/* Share Coach Profile Modal (Social Platforms + Copy + Native Share) */}
+      {showShareModal && (
+        <div
+          className="fixed inset-0 z-50 bg-[#0F172A]/55 backdrop-blur-[2px] flex items-center justify-center p-4"
+          onClick={() => setShowShareModal(false)}
+        >
+          <div
+            className="w-full max-w-[420px] rounded-[20px] bg-white border border-[#E5E7EB] p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-[18px] font-bold text-[#0F172A]">Share Coach Profile</h2>
+                <p className="text-[12.5px] text-[#64748B] mt-0.5">
+                  Share {coachName}&apos;s booking link on social media or copy it below.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowShareModal(false)}
+                aria-label="Close"
+                className="w-8 h-8 rounded-lg border border-[#E2E8F0] flex items-center justify-center text-[#64748B] hover:text-[#0F172A] cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {(() => {
+              const shareUrl = typeof window !== "undefined" ? window.location.href : "";
+              const shareTitle = `Book a golf lesson with ${coachName} · OpenClub Golf`;
+              const shareText = `Book a golf coaching lesson online with ${coachName} (${clubName}) on OpenClub Golf:`;
+              return (
+                <>
+                  <div className="flex items-center gap-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-2 pl-3">
+                    <span className="text-[12px] font-mono text-[#334155] truncate flex-1">
+                      {shareUrl}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await navigator.clipboard.writeText(shareUrl).catch(() => null);
+                        toast.success("Coach profile link copied!");
+                      }}
+                      className="h-8 px-3 rounded-lg bg-[#009A60] hover:bg-[#008754] text-white text-[12px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Copy</span>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2.5">
+                    {[
+                      {
+                        label: "WhatsApp",
+                        bg: "bg-[#25D366]/15 text-[#128C7E]",
+                        href: `https://wa.me/?text=${encodeURIComponent(`${shareText} ${shareUrl}`)}`,
+                      },
+                      {
+                        label: "X (Twitter)",
+                        bg: "bg-[#0F172A]/10 text-[#0F172A]",
+                        href: `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`,
+                      },
+                      {
+                        label: "Facebook",
+                        bg: "bg-[#1877F2]/15 text-[#1877F2]",
+                        href: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`,
+                      },
+                      {
+                        label: "LinkedIn",
+                        bg: "bg-[#0A66C2]/15 text-[#0A66C2]",
+                        href: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`,
+                      },
+                      {
+                        label: "Telegram",
+                        bg: "bg-[#0088CC]/15 text-[#0088CC]",
+                        href: `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}`,
+                      },
+                      {
+                        label: "Email",
+                        bg: "bg-[#EBF9F1] text-[#008A4B]",
+                        href: `mailto:?subject=${encodeURIComponent(shareTitle)}&body=${encodeURIComponent(`${shareText}\n\n${shareUrl}`)}`,
+                      },
+                    ].map((item) => (
+                      <a
+                        key={item.label}
+                        href={item.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => setShowShareModal(false)}
+                        className="rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F4FBF7] hover:border-[#009A60]/40 py-3 px-2 flex flex-col items-center justify-center gap-1.5 no-underline transition-colors"
+                      >
+                        <span className={`w-9 h-9 rounded-xl grid place-items-center text-[13px] font-bold ${item.bg}`}>
+                          {item.label === "X (Twitter)" ? "𝕏" : item.label.slice(0, 2)}
+                        </span>
+                        <span className="text-[12px] font-semibold text-[#0F172A]">
+                          {item.label}
+                        </span>
+                      </a>
+                    ))}
+                  </div>
+
+                  {typeof navigator !== "undefined" && typeof navigator.share === "function" && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.share({ title: shareTitle, text: shareText, url: shareUrl });
+                          setShowShareModal(false);
+                        } catch {
+                          // user cancelled
+                        }
+                      }}
+                      className="w-full h-10 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#0F172A] text-[13px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <Share2 className="w-3.5 h-3.5 text-[#009A60]" />
+                      <span>More Apps (Device Share)</span>
+                    </button>
+                  )}
+                </>
+              );
+            })()}
+          </div>
+        </div>
+      )}
 
       {/* Schedule Clash Modal */}
       {scheduleClash && (

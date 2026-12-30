@@ -501,6 +501,115 @@ const RAW_PHRASES: Record<string, LangMap> = {
   "student reviews": { fr: "Avis des élèves", es: "Reseñas de alumnos", pt: "Avaliações", ar: "تقييمات الطلاب" },
   "total": { fr: "Total", es: "Total", pt: "Total", ar: "الإجمالي" },
   "final": { fr: "Final", es: "Final", pt: "Final", ar: "نهائي" },
+  // Recent Coaching UI: Book for a Player, Home Club, Share Sheet, Pro Coupons & Blurred Waiting Bookings
+  "no open slots on this date. try another day.": {
+    fr: "Aucun créneau libre à cette date. Essayez un autre jour.",
+    es: "No hay horarios disponibles en esta fecha. Prueba otro día.",
+    pt: "Sem horários disponíveis nesta data. Tente outro dia.",
+    ar: "لا توجد أوقات متاحة في هذا التاريخ. جرّب يوماً آخر.",
+  },
+  "no open slots on this date. pick another day above.": {
+    fr: "Aucun créneau libre à cette date. Choisissez un autre jour ci-dessus.",
+    es: "No hay horarios disponibles en esta fecha. Elige otro día arriba.",
+    pt: "Sem horários disponíveis nesta data. Escolha outro dia acima.",
+    ar: "لا توجد أوقات متاحة في هذا التاريخ. اختر يوماً آخر أعلاه.",
+  },
+  "loading slots...": {
+    fr: "Chargement des créneaux...",
+    es: "Cargando horarios...",
+    pt: "Carregando horários...",
+    ar: "جاري تحميل الأوقات...",
+  },
+  "home club": { fr: "Club d'origine", es: "Club de origen", pt: "Clube de origem", ar: "النادي الرئيسي" },
+  "home golf club *": { fr: "Club de golf *", es: "Club de golf *", pt: "Clube de golfe *", ar: "نادي الغولف *" },
+  "select home golf club": {
+    fr: "Sélectionner le club de golf",
+    es: "Seleccionar club de golf",
+    pt: "Selecionar clube de golfe",
+    ar: "اختر نادي الغولف الرئيسي",
+  },
+  "search golf clubs...": {
+    fr: "Rechercher des clubs de golf...",
+    es: "Buscar clubes de golf...",
+    pt: "Pesquisar clubes de golfe...",
+    ar: "ابحث عن أندية الغولف...",
+  },
+  "none (not a member of a club)": {
+    fr: "Aucun (non membre d'un club)",
+    es: "Ninguno (sin club)",
+    pt: "Nenhum (não é membro)",
+    ar: "لا يوجد (لست عضواً في نادٍ)",
+  },
+  "coaching service": { fr: "Service de coaching", es: "Servicio de coaching", pt: "Serviço de coaching", ar: "خدمة التدريب" },
+  "lesson date": { fr: "Date du cours", es: "Fecha de la clase", pt: "Data da aula", ar: "تاريخ الدرس" },
+  "select lesson date": { fr: "Choisir la date du cours", es: "Seleccionar fecha", pt: "Selecionar data da aula", ar: "اختر تاريخ الدرس" },
+  "choose an upcoming date for this coaching session": {
+    fr: "Choisissez une date à venir pour cette séance",
+    es: "Elige una fecha próxima para esta sesión",
+    pt: "Escolha uma data futura para esta sessão",
+    ar: "اختر تاريخاً قادماً لهذه الجلسة التدريبية",
+  },
+  "available time slots": { fr: "Créneaux disponibles", es: "Horarios disponibles", pt: "Horários disponíveis", ar: "الأوقات المتاحة" },
+  "coach note (optional)": { fr: "Note du coach (facultatif)", es: "Nota del entrenador (opcional)", pt: "Nota do treinador (opcional)", ar: "ملاحظة المدرب (اختياري)" },
+  "e.g. bring driver and 7-iron...": {
+    fr: "ex. Apportez votre driver et fer 7...",
+    es: "ej. Trae tu driver y hierro 7...",
+    pt: "ex. Traga seu driver e ferro 7...",
+    ar: "مثال: أحضر الدرايفر والحديد 7...",
+  },
+  "booking & notifying...": {
+    fr: "Réservation et notification...",
+    es: "Reservando y notificando...",
+    pt: "Agendando e notificando...",
+    ar: "جاري الحجز والإشعار...",
+  },
+  "first name *": { fr: "Prénom *", es: "Nombre *", pt: "Nome *", ar: "الاسم الأول *" },
+  "last name *": { fr: "Nom *", es: "Apellido *", pt: "Sobrenome *", ar: "اسم العائلة *" },
+  "email address *": { fr: "Adresse e-mail *", es: "Correo electrónico *", pt: "E-mail *", ar: "البريد الإلكتروني *" },
+  "phone number *": { fr: "Téléphone *", es: "Teléfono *", pt: "Telefone *", ar: "رقم الهاتف *" },
+  "gender *": { fr: "Genre *", es: "Género *", pt: "Gênero *", ar: "الجنس *" },
+  "select gender": { fr: "Sélectionner le genre", es: "Seleccionar género", pt: "Selecionar gênero", ar: "اختر الجنس" },
+  "share booking link": { fr: "Partager le lien de réservation", es: "Compartir enlace de reserva", pt: "Compartilhar link de agendamento", ar: "مشاركة رابط الحجز" },
+  "send your public coaching page directly to golfers": {
+    fr: "Envoyez votre page publique directement aux golfeurs",
+    es: "Envía tu página pública directamente a los golfistas",
+    pt: "Envie sua página pública diretamente aos golfistas",
+    ar: "أرسل صفحة التدريب العامة مباشرة إلى اللاعبين",
+  },
+  "more apps (device share)": {
+    fr: "Plus d'apps (Partage appareil)",
+    es: "Más apps (Compartir)",
+    pt: "Mais apps (Compartilhar)",
+    ar: "تطبيقات أخرى (مشاركة الجهاز)",
+  },
+  "have a coupon code?": { fr: "Avez-vous un code promo ?", es: "¿Tienes un código de cupón?", pt: "Tem um cupom?", ar: "هل لديك رمز قسيمة؟" },
+  "redeem a superadmin coupon to unlock months free": {
+    fr: "Utilisez un coupon SuperAdmin pour débloquer des mois gratuits",
+    es: "Canjea un cupón de SuperAdmin para obtener meses gratis",
+    pt: "Resgate um cupom do SuperAdmin para ganhar meses grátis",
+    ar: "استخدم قسيمة المشرف العام للحصول على أشهر مجانية",
+  },
+  "enter coupon code": { fr: "Saisir le code promo", es: "Ingresa el código", pt: "Digite o código do cupom", ar: "أدخل رمز القسيمة" },
+  "redeem": { fr: "Utiliser", es: "Canjear", pt: "Resgatar", ar: "تطبيق" },
+  "or redeem a coupon code": { fr: "Ou utiliser un code promo", es: "O canjea un código de cupón", pt: "Ou resgate um cupom", ar: "أو استخدم رمز قسيمة" },
+  "renew your pro plan or redeem a coupon to view golfer's details": {
+    fr: "Renouvelez votre forfait Pro ou utilisez un coupon pour voir les détails du golfeur",
+    es: "Renueva tu Plan Pro o canjea un cupón para ver los detalles del golfista",
+    pt: "Renove seu Plano Pro ou resgate um cupom para ver os detalhes do golfista",
+    ar: "جدّد خطتك الاحترافية أو استخدم قسيمة لعرض تفاصيل اللاعب",
+  },
+  "new lesson booked · renew plan": {
+    fr: "Nouveau cours réservé · Renouveler",
+    es: "Nueva clase reservada · Renovar plan",
+    pt: "Nova aula agendada · Renovar plano",
+    ar: "حجز درس جديد · جدّد خطتك",
+  },
+  "pro coaching plan activated!": {
+    fr: "Forfait Coaching Pro activé !",
+    es: "¡Plan de Coaching Pro activado!",
+    pt: "Plano de Coaching Pro ativado!",
+    ar: "تم تفعيل خطة التدريب الاحترافية!",
+  },
   "today": { fr: "Aujourd'hui", es: "Hoy", pt: "Hoje", ar: "اليوم" },
   "yesterday": { fr: "Hier", es: "Ayer", pt: "Ontem", ar: "أمس" },
   "tomorrow": { fr: "Demain", es: "Mañana", pt: "Amanhã", ar: "غداً" },
@@ -1847,6 +1956,30 @@ function translateDynamicPattern(trimmed: string, lang: Exclude<SupportedLanguag
     if (lang === "es") return `Tu ronda en "${name}" (${code}) se retiró automáticamente tras 2 horas de inactividad.`;
     if (lang === "pt") return `Sua rodada em "${name}" (${code}) foi encerrada automaticamente após 2 horas de inatividade.`;
     if (lang === "ar") return `تم سحب جولتك في "${name}" (${code}) تلقائياً بعد ساعتين من عدم النشاط.`;
+  }
+  const waitingBookingsM = trimmed.match(/^(\d+)\s+upcoming\s+bookings?\s+waiting$/i);
+  if (waitingBookingsM) {
+    const n = Number(waitingBookingsM[1]);
+    if (lang === "fr") return `${n} réservation${n === 1 ? "" : "s"} à venir en attente`;
+    if (lang === "es") return `${n} reserva${n === 1 ? "" : "s"} próxima${n === 1 ? "" : "s"} en espera`;
+    if (lang === "pt") return `${n} agendamento${n === 1 ? "" : "s"} futuro${n === 1 ? "" : "s"} aguardando`;
+    if (lang === "ar") return `${n} ${n === 1 ? "حجز قادم" : "حجوزات قادمة"} بانتظارك`;
+  }
+  const expiredBookNotifM = trimmed.match(/^a golfer booked "([^"]+)" for (.+?)\.\s*renew your pro plan or redeem a coupon to view golfer's details\.?$/i);
+  if (expiredBookNotifM) {
+    const [, svc, when] = expiredBookNotifM;
+    if (lang === "fr") return `Un golfeur a réservé « ${svc} » pour ${when}. Renouvelez votre forfait Pro ou utilisez un coupon pour voir les détails du golfeur.`;
+    if (lang === "es") return `Un golfista reservó "${svc}" para ${when}. Renueva tu Plan Pro o canjea un cupón para ver los detalles del golfista.`;
+    if (lang === "pt") return `Um golfista agendou "${svc}" para ${when}. Renove seu Plano Pro ou resgate um cupom para ver os detalhes do golfista.`;
+    if (lang === "ar") return `حجز لاعب "${svc}" في ${when}. جدّد خطتك الاحترافية أو استخدم قسيمة لعرض تفاصيل اللاعب.`;
+  }
+  const couponAppliedM = trimmed.match(/^coupon ([A-Z0-9_-]+) applied! active for (\d+) months?\.?$/i);
+  if (couponAppliedM) {
+    const [, code, months] = couponAppliedM;
+    if (lang === "fr") return `Coupon ${code} appliqué ! Actif pendant ${months} mois.`;
+    if (lang === "es") return `¡Cupón ${code} aplicado! Activo por ${months} ${Number(months) === 1 ? "mes" : "meses"}.`;
+    if (lang === "pt") return `Cupom ${code} aplicado! Ativo por ${months} ${Number(months) === 1 ? "mês" : "meses"}.`;
+    if (lang === "ar") return `تم تطبيق القسيمة ${code}! نشطة لمدة ${months} ${Number(months) === 1 ? "شهر" : "أشهر"}.`;
   }
   const sessionDoneReviewM = trimmed.match(/^your "([^"]+)" session \(([^)]+)\) is complete\. leave a review or view your coach's notes in my lessons\.?$/i);
   if (sessionDoneReviewM) {

@@ -26,10 +26,12 @@ import {
   type CoachingPackItem,
   type CoachingSlot,
 } from "@/lib/api/coaching";
+import { loginRequest } from "@/lib/api/auth";
 import {
-  getAuthToken,
-  loginRequest,
-} from "@/lib/api/auth";
+  clearCoachPlayerSession,
+  getCoachPlayerSession,
+  setCoachPlayerSession,
+} from "@/lib/auth/coach-player-session";
 import { SmartImage } from "@/components/ui/smart-image";
 import { getCurrencySymbol } from "@/lib/utils";
 import {
@@ -86,30 +88,13 @@ function buildNext21Days(): Array<{ iso: string; dayNum: number; shortLabel: str
 }
 
 function getStoredPlayerSession(): { token: string; name: string; email: string } | null {
-  if (typeof window === "undefined") return null;
-  const token = getAuthToken();
-  if (!token) return null;
-  try {
-    const rawUser = localStorage.getItem("oc_user");
-    if (rawUser) {
-      const parsed = JSON.parse(rawUser);
-      const role = String(parsed?.role || "").toUpperCase();
-      // Strictly isolate admin/organizer cookies from player lesson booking view
-      if (role && role !== "PLAYER" && role !== "MARKER") return null;
-      return {
-        token,
-        name:
-          parsed?.name ||
-          `${parsed?.firstName || ""} ${parsed?.lastName || ""}`.trim() ||
-          parsed?.email ||
-          "Golfer",
-        email: parsed?.email || "",
-      };
-    }
-  } catch {
-    // ignore
-  }
-  return { token, name: "Golfer", email: "" };
+  const s = getCoachPlayerSession();
+  if (!s) return null;
+  return {
+    token: s.token,
+    name: s.user.name,
+    email: s.user.email,
+  };
 }
 
 export default function WebMyLessonsPage() {
@@ -226,19 +211,13 @@ export default function WebMyLessonsPage() {
         password: loginPassword,
         clientPlatform: "mobile",
       });
-      const tok = res.accessToken || getAuthToken();
+      const tok = res.accessToken || null;
       if (!tok) throw new Error("Sign in succeeded, but no session token was returned.");
-      if (typeof window !== "undefined") {
-        localStorage.setItem("token", tok);
-        if (res.user) localStorage.setItem("oc_user", JSON.stringify(res.user));
-      }
+      const saved = setCoachPlayerSession(tok, res.user, loginEmail.trim());
       setSession({
-        token: tok,
-        name:
-          res.user?.name ||
-          `${(res.user as any)?.firstName || ""} ${(res.user as any)?.lastName || ""}`.trim() ||
-          loginEmail.trim(),
-        email: res.user?.email || loginEmail.trim(),
+        token: saved.token,
+        name: saved.user.name,
+        email: saved.user.email,
       });
       toast.success("Signed in!");
     } catch (err: any) {
@@ -371,13 +350,18 @@ export default function WebMyLessonsPage() {
     }
   };
 
-  // Partition bookings into tabs
+  // Partition bookings into tabs (Upcoming sorted soonest-first)
   const upcomingBookings = useMemo(
     () =>
-      bookings.filter((b) => {
-        const st = String(b.status || "").toUpperCase();
-        return st === "CONFIRMED" || st === "PENDING_PAYMENT";
-      }),
+      bookings
+        .filter((b) => {
+          const st = String(b.status || "").toUpperCase();
+          return st === "CONFIRMED" || st === "PENDING_PAYMENT";
+        })
+        .sort(
+          (a, b) =>
+            new Date(a.scheduledStart).getTime() - new Date(b.scheduledStart).getTime(),
+        ),
     [bookings],
   );
   const completedBookings = useMemo(
@@ -724,10 +708,7 @@ export default function WebMyLessonsPage() {
                   title="Sign out"
                   aria-label="Sign out"
                   onClick={() => {
-                    if (typeof window !== "undefined") {
-                      localStorage.removeItem("token");
-                      localStorage.removeItem("oc_user");
-                    }
+                    clearCoachPlayerSession();
                     setSession(null);
                     setBookings([]);
                     setPacks([]);
