@@ -42,6 +42,7 @@ import {
   buildReceiptPngBlob,
   type ReceiptExportData,
 } from "../receiptExport";
+import { ConventionalCalendarModal } from "../ConventionalCalendarModal";
 import {
   coachingApi,
   type CoachingBookingItem,
@@ -574,6 +575,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   });
+  const [showBfpCalendar, setShowBfpCalendar] = useState(false);
   const [bfpSlots, setBfpSlots] = useState<CoachingSlot[]>([]);
   const [bfpLoadingSlots, setBfpLoadingSlots] = useState(false);
   const [bfpSelectedSlot, setBfpSelectedSlot] = useState<CoachingSlot | null>(null);
@@ -6650,12 +6652,25 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                     <label className="block text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f] mb-1.5">
                       Lesson Date
                     </label>
-                    <input
-                      type="date"
-                      value={bfpDate}
-                      onChange={(e) => setBfpDate(e.target.value)}
-                      className="w-full h-11 px-3 rounded-xl bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 text-[13.5px] font-semibold text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
-                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowBfpCalendar(true)}
+                      className="w-full h-11 px-3.5 rounded-xl bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 text-[13.5px] font-semibold text-[#0f3d2e] flex items-center justify-between gap-2 hover:border-[#1f6b4f] transition-colors cursor-pointer"
+                    >
+                      <span className="truncate">
+                        {(() => {
+                          if (!bfpDate || !/^\d{4}-\d{2}-\d{2}$/.test(bfpDate)) return "Select lesson date";
+                          const [yy, mm, dd] = bfpDate.split("-").map(Number);
+                          return new Date(yy, mm - 1, dd).toLocaleDateString("en-US", {
+                            weekday: "short",
+                            month: "short",
+                            day: "numeric",
+                            year: "numeric",
+                          });
+                        })()}
+                      </span>
+                      <Calendar className="w-4 h-4 text-[#1f6b4f] shrink-0" />
+                    </button>
                   </div>
 
                   <div>
@@ -6719,6 +6734,19 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                   <ArrowRight className="w-4 h-4 text-[#c9f26b]" />
                 </button>
               </footer>
+
+              <ConventionalCalendarModal
+                open={showBfpCalendar}
+                valueIso={bfpDate}
+                title="Select Lesson Date"
+                subtitle="Choose an upcoming date for this coaching session"
+                minDate={new Date()}
+                maxDate={new Date(new Date().getFullYear() + 2, 11, 31)}
+                minYear={new Date().getFullYear()}
+                maxYear={new Date().getFullYear() + 2}
+                onSelect={(iso) => setBfpDate(iso)}
+                onClose={() => setShowBfpCalendar(false)}
+              />
             </div>
           );
         })()}

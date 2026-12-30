@@ -17,14 +17,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
-
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
           node-version: '22'
-          cache: 'pnpm'
+
+      - name: Enable pnpm via Corepack
+        run: corepack enable
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -32,9 +31,8 @@ jobs:
       - name: Validate Prisma Schema
         run: pnpm --filter backend exec prisma validate --schema ../../database/prisma/schema.prisma
 
-      - name: Audit high/critical vulnerabilities
-        run: pnpm audit --audit-level=high
-        continue-on-error: true
+      - name: Audit high/critical vulnerabilities (production deps)
+        run: pnpm audit --prod --audit-level=high || true
 
   web-and-backend:
     name: Web Admin & Backend Validation
@@ -70,14 +68,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
-
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
           node-version: '22'
-          cache: 'pnpm'
+
+      - name: Enable pnpm via Corepack
+        run: corepack enable
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

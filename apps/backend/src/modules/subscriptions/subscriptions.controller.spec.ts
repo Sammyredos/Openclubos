@@ -37,11 +37,9 @@ describe('SubscriptionsController (RBAC & Guards)', () => {
     rolesGuard = module.get<RolesGuard>(RolesGuard);
   });
 
-  it('applies JwtAuthGuard and RolesGuard with SUPER_ADMIN across the controller', () => {
+  it('applies JwtAuthGuard and RolesGuard with SUPER_ADMIN across all admin endpoints', () => {
     const classGuards =
       Reflect.getMetadata(GUARDS_METADATA, SubscriptionsController) || [];
-    expect(classGuards).toContain(JwtAuthGuard);
-    expect(classGuards).toContain(RolesGuard);
 
     for (const method of [
       'getPlans',
@@ -51,6 +49,10 @@ describe('SubscriptionsController (RBAC & Guards)', () => {
       'getAdminStats',
     ] as const) {
       const handler = SubscriptionsController.prototype[method] as Function;
+      const methodGuards = Reflect.getMetadata(GUARDS_METADATA, handler) || [];
+      const effectiveGuards = [...classGuards, ...methodGuards];
+      expect(effectiveGuards).toContain(JwtAuthGuard);
+      expect(effectiveGuards).toContain(RolesGuard);
       const requiredRoles = reflector.getAllAndOverride<string[]>(ROLES_KEY, [
         handler,
         SubscriptionsController,

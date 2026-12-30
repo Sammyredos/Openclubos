@@ -8,6 +8,7 @@ interface ConventionalCalendarModalProps {
   valueIso: string; // "YYYY-MM-DD" or ""
   title?: string;
   subtitle?: string;
+  minDate?: Date;
   maxDate?: Date;
   minYear?: number;
   maxYear?: number;
@@ -29,6 +30,7 @@ export function ConventionalCalendarModal({
   valueIso,
   title = "Select Date of Birth",
   subtitle = "Choose year, month, and day",
+  minDate,
   maxDate,
   minYear,
   maxYear,
@@ -37,6 +39,9 @@ export function ConventionalCalendarModal({
 }: ConventionalCalendarModalProps) {
   const today = new Date();
   const effectiveMax = maxDate ?? today;
+  const effectiveMin = minDate
+    ? new Date(minDate.getFullYear(), minDate.getMonth(), minDate.getDate())
+    : null;
   const parsedInitial = (() => {
     if (valueIso && /^\d{4}-\d{2}-\d{2}$/.test(valueIso)) {
       const [yy, mm, dd] = valueIso.split("-").map(Number);
@@ -178,14 +183,16 @@ export function ConventionalCalendarModal({
           {cells.map((day, idx) => {
             if (day === null) return <div key={`empty-${idx}`} className="h-10" />;
             const cellDate = new Date(y, m, day);
-            const isFuture = cellDate.getTime() > effectiveMax.getTime();
+            const isOutOfRange =
+              cellDate.getTime() > effectiveMax.getTime() ||
+              (effectiveMin !== null && cellDate.getTime() < effectiveMin.getTime());
             const iso = `${y}-${String(m + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
             const isSelected = valueIso === iso;
             return (
               <button
                 key={iso}
                 type="button"
-                disabled={isFuture}
+                disabled={isOutOfRange}
                 onClick={() => {
                   onSelect(iso);
                   onClose();
@@ -193,7 +200,7 @@ export function ConventionalCalendarModal({
                 className={`h-10 rounded-xl text-[13.5px] font-semibold transition-all ${
                   isSelected
                     ? "bg-[#0f3d2e] text-[#c9f26b] shadow-xs"
-                    : isFuture
+                    : isOutOfRange
                       ? "text-slate-300 cursor-not-allowed"
                       : "text-[#0f3d2e] hover:bg-[#f5f1e6] cursor-pointer"
                 }`}

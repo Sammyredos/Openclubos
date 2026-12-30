@@ -125,6 +125,7 @@ describe('WithdrawalsController (Tenant & Role Scoping)', () => {
     expect(mockWithdrawalsService.resolveAccount).toHaveBeenCalledWith(
       { accountNumber: '0123456789', bankCode: '058' },
       'club-A',
+      { role: UserRole.CLUB_ADMIN, userId: 'admin-a' },
     );
   });
 });
