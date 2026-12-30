@@ -207,6 +207,7 @@ export class CoachingController {
       bufferMinutes?: number;
       maxPlayers?: number;
       sessionCount?: number;
+      packValidityDays?: number | null;
       price: number;
       currency?: string;
       paymentMode?: 'ADVANCE' | 'ONSITE';
@@ -229,6 +230,7 @@ export class CoachingController {
       bufferMinutes?: number;
       maxPlayers?: number;
       sessionCount?: number;
+      packValidityDays?: number | null;
       price?: number;
       paymentMode?: 'ADVANCE' | 'ONSITE';
       isActive?: boolean;

@@ -1051,9 +1051,10 @@ model CoachingService {
   category        String            @default("SWING")
   durationMinutes Int               @default(60)
   bufferMinutes   Int               @default(0)
-  maxPlayers      Int               @default(1)
-  sessionCount    Int               @default(1)
-  price           Float
+  maxPlayers       Int               @default(1)
+  sessionCount     Int               @default(1)
+  packValidityDays Int?              // Only used when sessionCount > 1 (null = No expiry)
+  price            Float
   currency        String            @default("NGN")
   paymentMode     String            @default("ADVANCE") // "ADVANCE" | "ONSITE"
   isActive        Boolean           @default(true)

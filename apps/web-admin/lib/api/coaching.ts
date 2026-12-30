@@ -76,6 +76,7 @@ export interface CoachingServiceItem {
   bufferMinutes?: number;
   maxPlayers?: number;
   sessionCount?: number;
+  packValidityDays?: number | null;
   price: number;
   currency: string;
   paymentMode?: "ADVANCE" | "ONSITE";
@@ -345,6 +346,7 @@ export const coachingApi = {
       bufferMinutes?: number;
       maxPlayers?: number;
       sessionCount?: number;
+      packValidityDays?: number | null;
       price: number;
       currency?: string;
       paymentMode?: "ADVANCE" | "ONSITE";
@@ -367,6 +369,7 @@ export const coachingApi = {
       bufferMinutes: number;
       maxPlayers: number;
       sessionCount: number;
+      packValidityDays: number | null;
       price: number;
       paymentMode: "ADVANCE" | "ONSITE";
       isActive: boolean;

@@ -115,15 +115,18 @@ export async function handleAuthFailure(res: Response) {
   window.location.href = url.toString();
 }
 
-export async function loginRequest(payload: LoginPayload): Promise<LoginResponse> {
+export async function loginRequest(
+  payload: LoginPayload & { clientPlatform?: 'web' | 'mobile' },
+): Promise<LoginResponse> {
+  const platform = payload.clientPlatform || 'web';
   const res = await fetch(`${API_BASE}/auth/login`, {
     method: 'POST',
     credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
-      'x-client-platform': 'web',
+      'x-client-platform': platform,
     },
-    body: JSON.stringify({ ...payload, clientPlatform: 'web' }),
+    body: JSON.stringify({ ...payload, clientPlatform: platform }),
   });
 
   if (!res.ok) {

@@ -448,6 +448,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
   const [slots, setSlots] = useState<CoachingSlot[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState<CoachingSlot | null>(null);
+  const [proProfileTab, setProProfileTab] = useState<"services" | "reviews">("services");
 
   // Reschedule mode
   const [reschedulingBooking, setReschedulingBooking] = useState<CoachingBookingItem | null>(null);
@@ -617,6 +618,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
   const [svcBufferMinutes, setSvcBufferMinutes] = useState("0");
   const [svcMaxPlayers, setSvcMaxPlayers] = useState("1");
   const [svcSessionCount, setSvcSessionCount] = useState("1");
+  const [svcPackValidityDays, setSvcPackValidityDays] = useState<number | null>(90);
   const [svcPrice, setSvcPrice] = useState("45,000");
   const [svcPaymentMode, setSvcPaymentMode] = useState<"ADVANCE" | "ONSITE">("ADVANCE");
   const [subscribingPlan, setSubscribingPlan] = useState<"MONTHLY" | "MID_YEARLY" | "YEARLY" | null>(null);
@@ -820,6 +822,37 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
     setSelectedSlot(null);
     setSlots([]);
     setLoadingSlots(true);
+
+    // Auto-detect an active, non-expired pack for this service when booking directly via Book a Pro
+    if (!rescheduleTarget && !redeemingPack) {
+      const matchExisting = myPacks.find(
+        (p) =>
+          p.serviceId === service.id &&
+          p.proId === proId &&
+          !p.isExpired &&
+          p.totalSessions - p.usedSessions > 0,
+      );
+      if (matchExisting) {
+        setRedeemingPack(matchExisting);
+      } else if (token) {
+        coachingApi
+          .getMyPacks(token)
+          .then((list) => {
+            if (!Array.isArray(list)) return;
+            cachedMyPacks = list;
+            setMyPacks(list);
+            const found = list.find(
+              (p) =>
+                p.serviceId === service.id &&
+                p.proId === proId &&
+                !p.isExpired &&
+                p.totalSessions - p.usedSessions > 0,
+            );
+            if (found) setRedeemingPack(found);
+          })
+          .catch(() => null);
+      }
+    }
 
     if (cachedUnavailable) {
       const disabledSet = new Set(cachedUnavailable);
@@ -1265,6 +1298,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             bufferMinutes: Number(svcBufferMinutes || 0),
             maxPlayers: Number(svcMaxPlayers || 1),
             sessionCount: Number(svcSessionCount || 1),
+            packValidityDays: Number(svcSessionCount || 1) > 1 ? svcPackValidityDays : null,
             price: parsedPrice,
             paymentMode: svcPaymentMode,
           },
@@ -1281,6 +1315,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             bufferMinutes: Number(svcBufferMinutes || 0),
             maxPlayers: Number(svcMaxPlayers || 1),
             sessionCount: Number(svcSessionCount || 1),
+            packValidityDays: Number(svcSessionCount || 1) > 1 ? svcPackValidityDays : null,
             price: parsedPrice,
             paymentMode: svcPaymentMode,
           },
@@ -1584,8 +1619,10 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
 
   const isOnsiteService = selectedService?.paymentMode === "ONSITE";
   const lessonFee = Number(selectedService?.price ?? 0);
-  const platformFee = Math.max(0, Math.round(Number((proProfile?.platformConfig as any)?.flatBookingFee ?? 500)));
-  const totalDue = isOnsiteService ? platformFee : lessonFee + platformFee;
+  const platformFee = isOnsiteService
+    ? 0
+    : Math.max(0, Math.round(Number((proProfile?.platformConfig as any)?.flatBookingFee ?? 500)));
+  const totalDue = isOnsiteService ? 0 : lessonFee + platformFee;
 
   // ── SCREEN 6: LESSON CONFIRMED RECEIPT ──
   if (view === "confirmed" && confirmedBooking) {
@@ -2441,11 +2478,24 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             {bookingCheckoutStep === "review" ? (
               <button
                 type="button"
-                disabled={!agreedBookingTerms}
-                onClick={() => setBookingCheckoutStep("method")}
+                disabled={!agreedBookingTerms || paying}
+                onClick={() => {
+                  // Pay Onsite or ₦0 lessons skip Payment Method & Details and confirm immediately
+                  if (isOnsiteService || totalDue <= 0) {
+                    void handleConfirmAndPay();
+                  } else {
+                    setBookingCheckoutStep("method");
+                  }
+                }}
                 className="w-full h-13 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] disabled:opacity-50 text-white font-semibold text-[14.5px] flex items-center justify-center gap-2 cursor-pointer transition-all shadow-lg shadow-[#0f3d2e]/15"
               >
-                <span>Continue to Payment</span>
+                <span>
+                  {isOnsiteService
+                    ? "Confirm Lesson (Pay Onsite)"
+                    : totalDue <= 0
+                      ? "Confirm Lesson"
+                      : "Continue to Payment"}
+                </span>
                 <ArrowRight className="w-4 h-4 text-[#c9f26b]" />
               </button>
             ) : bookingCheckoutStep === "method" ? (
@@ -2914,11 +2964,53 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               </div>
             )}
 
-            {/* Services Offered */}
+            {/* 2-Way Segmented Tabs: Services Offered | Student Reviews */}
+            <div className="flex rounded-xl bg-[#e8e4d8] border border-[#0f3d2e]/12 p-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => setProProfileTab("services")}
+                className={`flex-1 py-2 rounded-lg text-[12.5px] inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  proProfileTab === "services"
+                    ? "bg-[#0f3d2e] text-white font-semibold shadow-xs"
+                    : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
+                }`}
+              >
+                <span>Services Offered</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
+                    proProfileTab === "services"
+                      ? "bg-[#c9f26b] text-[#0f3d2e]"
+                      : "bg-[#f5f1e6] text-[#0f3d2e]"
+                  }`}
+                >
+                  {Array.isArray(proProfile.services) ? proProfile.services.length : 0}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setProProfileTab("reviews")}
+                className={`flex-1 py-2 rounded-lg text-[12.5px] inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  proProfileTab === "reviews"
+                    ? "bg-[#0f3d2e] text-white font-semibold shadow-xs"
+                    : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
+                }`}
+              >
+                <span>Student Reviews</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
+                    proProfileTab === "reviews"
+                      ? "bg-[#c9f26b] text-[#0f3d2e]"
+                      : "bg-[#f5f1e6] text-[#0f3d2e]"
+                  }`}
+                >
+                  {proProfile.reviewCount || (Array.isArray(proProfile.reviews) ? proProfile.reviews.length : 0)}
+                </span>
+              </button>
+            </div>
+
+            {proProfileTab === "services" ? (
+            /* Services Offered */
             <div className="space-y-3">
-              <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] block px-1">
-                SERVICES OFFERED
-              </span>
               {Array.isArray(proProfile.services) && proProfile.services.length > 0 ? (
                 proProfile.services.map((svc: CoachingServiceItem) => (
                   <div
@@ -2934,6 +3026,11 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                           {(svc.sessionCount ?? 1) > 1 && (
                             <span className="inline-block px-2 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[10px] font-bold">
                               {svc.sessionCount}-Session Pack
+                              {svc.packValidityDays === null
+                                ? " · No expiry"
+                                : svc.packValidityDays
+                                  ? ` · Use within ${svc.packValidityDays === 180 ? "6 months" : svc.packValidityDays === 365 ? "1 year" : `${svc.packValidityDays} days`}`
+                                  : ""}
                             </span>
                           )}
                           {(svc.maxPlayers ?? 1) > 1 && (
@@ -2998,14 +3095,11 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                 </div>
               )}
             </div>
-
-            {/* Verified Student Reviews */}
-            {Array.isArray(proProfile.reviews) && proProfile.reviews.length > 0 && (
-              <div className="space-y-2.5">
-                <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] block px-1">
-                  STUDENT REVIEWS ({proProfile.reviewCount})
-                </span>
-                {proProfile.reviews.slice(0, 5).map((rev: any) => (
+            ) : (
+            /* Verified Student Reviews */
+            <div className="space-y-2.5">
+              {Array.isArray(proProfile.reviews) && proProfile.reviews.length > 0 ? (
+                proProfile.reviews.map((rev: any) => (
                   <div
                     key={rev.id}
                     className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 space-y-1.5"
@@ -3025,8 +3119,13 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       </p>
                     )}
                   </div>
-                ))}
-              </div>
+                ))
+              ) : (
+                <div className="rounded-2xl bg-[#fffdf7] border border-dashed border-[#0f3d2e]/15 p-6 text-center text-[13px] text-[#0f3d2e]/60">
+                  No verified student reviews yet.
+                </div>
+              )}
+            </div>
             )}
           </div>
         )}
@@ -4638,6 +4737,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               setSvcBufferMinutes("0");
               setSvcMaxPlayers("1");
               setSvcSessionCount("1");
+              setSvcPackValidityDays(90);
               setSvcPrice("45,000");
               setSvcPaymentMode("ADVANCE");
               setShowServiceModal(true);
@@ -5035,6 +5135,9 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                           setSvcBufferMinutes(String(svc.bufferMinutes ?? 0));
                           setSvcMaxPlayers(String(svc.maxPlayers ?? 1));
                           setSvcSessionCount(String(svc.sessionCount ?? 1));
+                          setSvcPackValidityDays(
+                            svc.packValidityDays === undefined ? 180 : svc.packValidityDays,
+                          );
                           setSvcPrice(formatCommaAmount(svc.price));
                           setSvcPaymentMode(svc.paymentMode === "ONSITE" ? "ONSITE" : "ADVANCE");
                           setShowServiceModal(true);
@@ -6174,12 +6277,27 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               showToast?.("Select a player from the list or switch to New Golfer.", "error", "SELECT PLAYER");
               return;
             }
-            if (
-              bfpPlayerMode === "new" &&
-              (!bfpNewFirstName.trim() || !bfpNewLastName.trim() || !bfpNewEmail.includes("@"))
-            ) {
-              showToast?.("Enter first name, last name, and a valid email.", "error", "MISSING PLAYER INFO");
-              return;
+            if (bfpPlayerMode === "new") {
+              if (!bfpNewFirstName.trim() || !bfpNewLastName.trim()) {
+                showToast?.("Enter the golfer's first name and last name.", "error", "MISSING NAME");
+                return;
+              }
+              if (!bfpNewEmail.trim() || !bfpNewEmail.includes("@")) {
+                showToast?.("Enter a valid email address.", "error", "INVALID EMAIL");
+                return;
+              }
+              if (!bfpNewPhone.trim()) {
+                showToast?.("Enter the golfer's phone number.", "error", "MISSING PHONE");
+                return;
+              }
+              if (!bfpNewGender) {
+                showToast?.("Select the golfer's gender.", "error", "MISSING GENDER");
+                return;
+              }
+              if (!bfpNewClub.trim()) {
+                showToast?.("Select the golfer's home golf club (or None).", "error", "MISSING CLUB");
+                return;
+              }
             }
             setBfpSubmitting(true);
             try {
@@ -6326,49 +6444,77 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       )}
                     </div>
                   ) : (
-                    <div className="space-y-2.5">
+                    <div className="space-y-3">
                       <div className="grid grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f] mb-1">
+                            First Name *
+                          </label>
+                          <input
+                            type="text"
+                            value={bfpNewFirstName}
+                            onChange={(e) => setBfpNewFirstName(e.target.value)}
+                            placeholder="e.g. Ada"
+                            className="w-full h-10 px-3 rounded-xl bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 text-[13px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f] mb-1">
+                            Last Name *
+                          </label>
+                          <input
+                            type="text"
+                            value={bfpNewLastName}
+                            onChange={(e) => setBfpNewLastName(e.target.value)}
+                            placeholder="e.g. Obi"
+                            className="w-full h-10 px-3 rounded-xl bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 text-[13px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f] mb-1">
+                          Email Address *
+                        </label>
                         <input
-                          type="text"
-                          value={bfpNewFirstName}
-                          onChange={(e) => setBfpNewFirstName(e.target.value)}
-                          placeholder="First name"
-                          className="w-full h-10 px-3 rounded-xl bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 text-[13px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
-                        />
-                        <input
-                          type="text"
-                          value={bfpNewLastName}
-                          onChange={(e) => setBfpNewLastName(e.target.value)}
-                          placeholder="Last name"
+                          type="email"
+                          value={bfpNewEmail}
+                          onChange={(e) => setBfpNewEmail(e.target.value)}
+                          placeholder="golfer@example.com"
                           className="w-full h-10 px-3 rounded-xl bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 text-[13px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
                         />
                       </div>
-                      <input
-                        type="email"
-                        value={bfpNewEmail}
-                        onChange={(e) => setBfpNewEmail(e.target.value)}
-                        placeholder="Email address"
-                        className="w-full h-10 px-3 rounded-xl bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 text-[13px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
-                      />
                       <div className="grid grid-cols-2 gap-2.5">
-                        <input
-                          type="tel"
-                          value={bfpNewPhone}
-                          onChange={(e) => setBfpNewPhone(e.target.value)}
-                          placeholder="Phone number"
-                          className="w-full h-10 px-3 rounded-xl bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 text-[13px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
-                        />
-                        <select
-                          value={bfpNewGender}
-                          onChange={(e) => setBfpNewGender(e.target.value as "" | "MALE" | "FEMALE")}
-                          className="w-full h-10 px-3 rounded-xl bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 text-[13px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
-                        >
-                          <option value="">Gender</option>
-                          <option value="MALE">Male</option>
-                          <option value="FEMALE">Female</option>
-                        </select>
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f] mb-1">
+                            Phone Number *
+                          </label>
+                          <input
+                            type="tel"
+                            value={bfpNewPhone}
+                            onChange={(e) => setBfpNewPhone(e.target.value)}
+                            placeholder="0803 123 4567"
+                            className="w-full h-10 px-3 rounded-xl bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 text-[13px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f] mb-1">
+                            Gender *
+                          </label>
+                          <select
+                            value={bfpNewGender}
+                            onChange={(e) => setBfpNewGender(e.target.value as "" | "MALE" | "FEMALE")}
+                            className="w-full h-10 px-3 rounded-xl bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 text-[13px] text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
+                          >
+                            <option value="">Select gender</option>
+                            <option value="MALE">Male</option>
+                            <option value="FEMALE">Female</option>
+                          </select>
+                        </div>
                       </div>
                       <div className="relative">
+                        <label className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f] mb-1">
+                          Home Golf Club *
+                        </label>
                         <button
                           type="button"
                           onClick={() => {
@@ -6474,6 +6620,9 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                           </div>
                         )}
                       </div>
+                      <p className="text-[11px] text-[#1f6b4f] bg-[#f5f1e6] border border-[#0f3d2e]/10 rounded-xl px-3 py-2 leading-snug">
+                        A 1-click <strong>Set Password &amp; Claim Account</strong> link (valid 7 days) will be emailed to this golfer with their booking pass.
+                      </p>
                     </div>
                   )}
                 </section>
@@ -6900,6 +7049,46 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       </span>
                     </div>
                   </div>
+
+                  {/* Pack Expiry Selector — Shown ONLY when Lessons >= 2 (Multi-Lesson Pack) */}
+                  {parsedLessonsNum > 1 && (
+                    <div className="mt-3.5 pt-3.5 border-t border-[#0f3d2e]/10 space-y-2 animate-in fade-in duration-150">
+                      <label className="block text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f]">
+                        Pack Expiry — Time to Finish All Lessons
+                      </label>
+                      <p className="text-[11.5px] text-[#0f3d2e]/65 leading-snug">
+                        Choose how long a golfer has to use all {parsedLessonsNum} lessons after their first booking. Protects your rates and keeps students consistent.
+                      </p>
+                      <div className="grid grid-cols-3 gap-1.5 pt-0.5">
+                        {(
+                          [
+                            { label: "30 days", value: 30 },
+                            { label: "60 days", value: 60 },
+                            { label: "90 days", value: 90 },
+                            { label: "6 months", value: 180 },
+                            { label: "1 year", value: 365 },
+                            { label: "No expiry", value: null },
+                          ] as const
+                        ).map((opt) => {
+                          const active = svcPackValidityDays === opt.value;
+                          return (
+                            <button
+                              key={opt.label}
+                              type="button"
+                              onClick={() => setSvcPackValidityDays(opt.value)}
+                              className={`h-8 rounded-full text-[11.5px] font-bold transition-all cursor-pointer flex items-center justify-center ${
+                                active
+                                  ? "bg-[#0f3d2e] text-white shadow-xs"
+                                  : "bg-[#f5f1e6] text-[#0f3d2e] border border-[#0f3d2e]/12 hover:border-[#1f6b4f]"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </section>
 
                 {/* Card 4 — Payment Method */}

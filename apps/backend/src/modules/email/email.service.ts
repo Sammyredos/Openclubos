@@ -1716,6 +1716,7 @@ export class EmailService {
     amountFormatted: string;
     paymentStatusLabel: string;
     paystackUrl?: string | null;
+    claimAccountUrl?: string | null;
     notes?: string | null;
   }) {
     const frontendUrl = (
@@ -1726,7 +1727,19 @@ export class EmailService {
 
     const ctaHtml = params.paystackUrl
       ? this.button('Complete Payment Now', params.paystackUrl, '#009A60')
-      : this.button('View in My Lessons', `${frontendUrl}/mobile-preview`, '#009A60');
+      : !params.claimAccountUrl
+        ? this.button('View in My Lessons', `${frontendUrl}/mobile-preview`, '#009A60')
+        : '';
+
+    const claimAccountHtml = params.claimAccountUrl
+      ? `
+      <div style="margin: 22px 0; padding: 18px 20px; background-color: #f5faf6; border: 1px solid #d1fae5; border-radius: 12px;">
+        <p style="margin: 0 0 6px; color: #065f46; font-size: 14px; font-weight: 700;">Claim Your Openclub Golf Account</p>
+        <p style="margin: 0 0 14px; color: #475569; font-size: 13px; line-height: 1.5;">Your coach set up your golfer profile so you can manage your lessons, reschedule anytime, and track your handicap. Set your password below (link valid for 7 days).</p>
+        ${this.button('Set Password & Claim Account', params.claimAccountUrl, '#0f3d2e')}
+      </div>
+      `
+      : '';
 
     const html = this.wrap(
       'Golf Lesson Booked for You',
@@ -1762,6 +1775,7 @@ export class EmailService {
       </table>
       ${params.notes ? this.p(`<strong>Coach Note:</strong> ${params.notes}`) : ''}
       ${ctaHtml}
+      ${claimAccountHtml}
       ${this.p(`Need to reschedule? Sign in to Openclub Golf with your email address anytime.`)}
       `,
       '#065f46, #047857',

@@ -19,6 +19,7 @@ import {
   UserRole,
 } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import * as crypto from 'crypto';
 import { PrismaService } from '../../common/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { EmailService } from '../email/email.service';
@@ -1524,13 +1525,14 @@ export class CoachingService {
       String((service as any).paymentMode || 'ADVANCE').toUpperCase() === 'ONSITE'
         ? 'ONSITE'
         : 'ADVANCE';
-    // 0% commission taken from Pros; optional flat player booking/slot-lock fee configured by Super Admin
+    // 0% commission taken from Pros; Pay Onsite collects ₦0 online and confirms immediately
     const platformFeePercent = 0;
-    const platformFeeAmount = Math.max(0, Math.round(Number((config as any).flatBookingFee ?? 500)));
-    const isOnsiteNoUpfront = paymentMode === 'ONSITE' && platformFeeAmount <= 0;
+    const configuredFlatFee = Math.max(0, Math.round(Number((config as any).flatBookingFee ?? 500)));
+    const platformFeeAmount = paymentMode === 'ONSITE' ? 0 : configuredFlatFee;
+    const isOnsiteNoUpfront = paymentMode === 'ONSITE';
     const totalPaidAmount =
       paymentMode === 'ONSITE'
-        ? platformFeeAmount
+        ? 0
         : grossAmount + platformFeeAmount;
     // For Onsite lessons, player pays the Pro directly at the club (0 online escrow)
     const proNetAmount = paymentMode === 'ONSITE' ? 0 : grossAmount;
@@ -1795,6 +1797,14 @@ export class CoachingService {
     // If this service is a multi-session lesson pack (e.g. 5-Lesson Series), mint the CoachingPack
     // with 1 session already used for this initial booking and (sessionCount - 1) credits remaining.
     if ((confirmed.service?.sessionCount || 1) > 1 && !confirmed.packId) {
+      const rawValidity = (confirmed.service as any)?.packValidityDays;
+      const expiresAt =
+        rawValidity === null
+          ? null
+          : new Date(
+              Date.now() +
+                Math.max(1, Number(rawValidity ?? 180)) * 24 * 60 * 60 * 1000,
+            );
       const pack = await this.prisma.coachingPack.create({
         data: {
           serviceId: confirmed.serviceId,
@@ -1803,7 +1813,7 @@ export class CoachingService {
           clubId: confirmed.clubId,
           totalSessions: confirmed.service.sessionCount,
           usedSessions: 1,
-          expiresAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000), // 6 months validity
+          expiresAt,
         },
       });
       await this.prisma.coachingBooking.update({
@@ -2492,6 +2502,7 @@ export class CoachingService {
       bufferMinutes?: number;
       maxPlayers?: number;
       sessionCount?: number;
+      packValidityDays?: number | null;
       price: number;
       currency?: string;
       paymentMode?: 'ADVANCE' | 'ONSITE';
@@ -2511,6 +2522,15 @@ export class CoachingService {
     const bufferMinutes = Math.max(0, Math.min(60, Math.round(Number(dto.bufferMinutes ?? 0))));
     const maxPlayers = Math.max(1, Math.min(20, Math.round(Number(dto.maxPlayers ?? 1))));
     const sessionCount = Math.max(1, Math.min(20, Math.round(Number(dto.sessionCount ?? 1))));
+    // Expiry applies strictly to multi-lesson packs (sessionCount > 1); null = No expiry
+    const packValidityDays =
+      sessionCount > 1
+        ? dto.packValidityDays === null
+          ? null
+          : dto.packValidityDays !== undefined
+            ? Math.max(7, Math.min(730, Math.round(Number(dto.packValidityDays))))
+            : 180
+        : null;
     const paymentMode =
       String(dto.paymentMode || 'ADVANCE').toUpperCase() === 'ONSITE' ? 'ONSITE' : 'ADVANCE';
 
@@ -2525,6 +2545,7 @@ export class CoachingService {
         bufferMinutes,
         maxPlayers,
         sessionCount,
+        packValidityDays,
         price,
         currency: (dto.currency || 'NGN').toUpperCase(),
         paymentMode,
@@ -2546,6 +2567,7 @@ export class CoachingService {
       bufferMinutes?: number;
       maxPlayers?: number;
       sessionCount?: number;
+      packValidityDays?: number | null;
       price?: number;
       paymentMode?: 'ADVANCE' | 'ONSITE';
       isActive?: boolean;
@@ -2556,6 +2578,20 @@ export class CoachingService {
       where: { id: serviceId, proId },
     });
     if (!existing) throw new NotFoundException('Service not found.');
+
+    const nextSessionCount =
+      dto.sessionCount !== undefined
+        ? Math.max(1, Math.min(20, Math.round(Number(dto.sessionCount))))
+        : existing.sessionCount;
+
+    const nextPackValidityDays =
+      nextSessionCount <= 1
+        ? null
+        : dto.packValidityDays !== undefined
+          ? dto.packValidityDays === null
+            ? null
+            : Math.max(7, Math.min(730, Math.round(Number(dto.packValidityDays))))
+          : (existing as any).packValidityDays ?? 180;
 
     const updated = await this.prisma.coachingService.update({
       where: { id: serviceId },
@@ -2576,8 +2612,9 @@ export class CoachingService {
         ...(dto.maxPlayers !== undefined
           ? { maxPlayers: Math.max(1, Math.min(20, Math.round(Number(dto.maxPlayers)))) }
           : {}),
-        ...(dto.sessionCount !== undefined
-          ? { sessionCount: Math.max(1, Math.min(20, Math.round(Number(dto.sessionCount)))) }
+        ...(dto.sessionCount !== undefined ? { sessionCount: nextSessionCount } : {}),
+        ...(dto.sessionCount !== undefined || dto.packValidityDays !== undefined
+          ? { packValidityDays: nextPackValidityDays }
           : {}),
         ...(dto.price !== undefined
           ? { price: Math.max(1, Number(dto.price)) }
@@ -2644,7 +2681,11 @@ export class CoachingService {
     await this.assertVerifiedPro(proId);
     const booking = await this.prisma.coachingBooking.findFirst({
       where: { id: bookingId, proId },
-      include: { service: { select: { title: true } } },
+      include: {
+        service: {
+          select: { title: true, sessionCount: true, packValidityDays: true },
+        },
+      },
     });
     if (!booking) throw new NotFoundException('Booking not found.');
     if (booking.status !== CoachingBookingStatus.CONFIRMED) {
@@ -2664,11 +2705,48 @@ export class CoachingService {
         ...(coachNotes !== undefined ? { coachNotes: coachNotes.trim() || null } : {}),
       },
     });
+
+    // Pay Onsite Multi-Lesson Pack: mint the CoachingPack once Session #1 is completed/paid onsite
+    let unlockedPackRemaining = 0;
+    if (
+      (booking.service?.sessionCount || 1) > 1 &&
+      !booking.packId &&
+      String((booking as any).paymentMode || '').toUpperCase() === 'ONSITE'
+    ) {
+      const rawValidity = (booking.service as any)?.packValidityDays;
+      const expiresAt =
+        rawValidity === null
+          ? null
+          : new Date(
+              Date.now() +
+                Math.max(1, Number(rawValidity ?? 180)) * 24 * 60 * 60 * 1000,
+            );
+      const pack = await this.prisma.coachingPack.create({
+        data: {
+          serviceId: booking.serviceId,
+          proId: booking.proId,
+          playerId: booking.playerId,
+          clubId: booking.clubId,
+          totalSessions: booking.service!.sessionCount,
+          usedSessions: 1,
+          expiresAt,
+        },
+      });
+      await this.prisma.coachingBooking.update({
+        where: { id: booking.id },
+        data: { packId: pack.id },
+      });
+      unlockedPackRemaining = Math.max(0, pack.totalSessions - 1);
+    }
+
     this.notifications
       .createNotification({
         userId: booking.playerId,
         title: 'Lesson Completed',
-        body: `Your "${booking.service?.title || 'Coaching'}" session (${booking.bookingCode}) is complete. Leave a review or view your coach's notes in My Lessons.`,
+        body:
+          unlockedPackRemaining > 0
+            ? `Your "${booking.service?.title || 'Coaching'}" session (${booking.bookingCode}) is complete! Your ${unlockedPackRemaining} remaining pack ${unlockedPackRemaining === 1 ? 'credit is' : 'credits are'} now active in My Lessons.`
+            : `Your "${booking.service?.title || 'Coaching'}" session (${booking.bookingCode}) is complete. Leave a review or view your coach's notes in My Lessons.`,
         type: 'TOURNAMENT_UPDATE' as any,
         data: { type: 'COACHING_BOOKING', bookingId: booking.id, bookingCode: booking.bookingCode },
       })
@@ -4452,6 +4530,8 @@ export class CoachingService {
       email: string;
     } | null = null;
 
+    let claimAccountUrl: string | null = null;
+
     if (dto.playerId) {
       targetPlayer = await this.prisma.user.findUnique({
         where: { id: dto.playerId },
@@ -4464,8 +4544,20 @@ export class CoachingService {
       const email = String(dto.newPlayer.email || '').trim().toLowerCase();
       const firstName = String(dto.newPlayer.firstName || '').trim();
       const lastName = String(dto.newPlayer.lastName || '').trim();
+      const phone = String(dto.newPlayer.phone || '').trim();
+      const genderRaw = dto.newPlayer.gender;
+      const homeClubRaw = String(dto.newPlayer.homeClub || '').trim();
       if (!email || !email.includes('@') || !firstName || !lastName) {
         throw new BadRequestException('First name, last name, and valid email are required.');
+      }
+      if (!phone) {
+        throw new BadRequestException('Phone number is required for new golfers.');
+      }
+      if (genderRaw !== 'MALE' && genderRaw !== 'FEMALE') {
+        throw new BadRequestException('Gender is required for new golfers.');
+      }
+      if (!homeClubRaw) {
+        throw new BadRequestException('Home golf club (or "None") is required for new golfers.');
       }
 
       const existing = await this.prisma.user.findFirst({
@@ -4477,31 +4569,43 @@ export class CoachingService {
         targetPlayer = existing;
       } else {
         let resolvedClubId: string | null = pro.clubId || service.clubId || null;
-        if (dto.newPlayer.homeClub && dto.newPlayer.homeClub.trim().toLowerCase() !== 'none') {
+        if (homeClubRaw.toLowerCase() !== 'none') {
           const matchedClub = await this.prisma.club.findFirst({
-            where: { name: { equals: dto.newPlayer.homeClub.trim(), mode: 'insensitive' } },
+            where: { name: { equals: homeClubRaw, mode: 'insensitive' } },
             select: { id: true },
           });
           if (matchedClub) resolvedClubId = matchedClub.id;
+        } else {
+          resolvedClubId = null;
         }
         const tempPasswordHash = await bcrypt.hash(
           `OpenClub@${Math.random().toString(36).slice(-8)}`,
           10,
         );
+        const rawClaimToken = crypto.randomBytes(32).toString('hex');
+        const claimTokenHash = crypto
+          .createHash('sha256')
+          .update(rawClaimToken)
+          .digest('hex');
+        const claimExpires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+        const frontendUrl = (
+          process.env.FRONTEND_URL ||
+          process.env.NEXT_PUBLIC_APP_URL ||
+          'http://localhost:3000'
+        ).replace(/\/+$/, '');
+        claimAccountUrl = `${frontendUrl}/reset-password?token=${rawClaimToken}`;
+
         targetPlayer = await this.prisma.user.create({
           data: {
             email,
             firstName,
             lastName,
-            phone: dto.newPlayer.phone?.trim() || null,
-            gender:
-              dto.newPlayer.gender === 'MALE'
-                ? Gender.MALE
-                : dto.newPlayer.gender === 'FEMALE'
-                  ? Gender.FEMALE
-                  : null,
+            phone,
+            gender: genderRaw === 'MALE' ? Gender.MALE : Gender.FEMALE,
             clubId: resolvedClubId,
             password: tempPasswordHash,
+            passwordResetToken: claimTokenHash,
+            passwordResetExpires: claimExpires,
             role: UserRole.PLAYER,
             emailVerified: true,
           },
@@ -4578,6 +4682,7 @@ export class CoachingService {
           amountFormatted,
           paymentStatusLabel,
           paystackUrl: result.paystackAuthorizationUrl,
+          claimAccountUrl,
           notes: dto.notes?.trim() || null,
         })
         .catch(() => {});

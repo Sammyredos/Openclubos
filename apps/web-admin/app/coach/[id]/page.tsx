@@ -5,13 +5,16 @@ import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowRight,
+  Calendar,
   Check,
   CheckCircle2,
   ChevronDown,
   Clock,
   Copy,
   CreditCard,
+  FileDown,
   Flag,
+  Image as ImageIcon,
   Loader2,
   Lock,
   MapPin,
@@ -19,6 +22,7 @@ import {
   Share2,
   Smartphone,
   Star,
+  Ticket,
   User,
   UserX,
   Users,
@@ -30,9 +34,15 @@ import {
   coachingApi,
   type CoachingBookingItem,
   type CoachingClubItem,
+  type CoachingPackItem,
   type CoachingServiceItem,
   type CoachingSlot,
 } from "@/lib/api/coaching";
+import {
+  buildReceiptPdfBlob,
+  buildReceiptPngBlob,
+  type ReceiptExportData,
+} from "@/app/mobile-preview/_components/receiptExport";
 import { getAuthToken, loginRequest, registerPlayerRequest } from "@/lib/api/auth";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { SmartImage } from "@/components/ui/smart-image";
@@ -111,6 +121,13 @@ export default function PublicCoachBookingPage() {
   const [selectedSlot, setSelectedSlot] = useState<CoachingSlot | null>(null);
   const [notes, setNotes] = useState("");
   const [showAllReviews, setShowAllReviews] = useState(false);
+  const [profileSectionTab, setProfileSectionTab] = useState<"services" | "reviews">("services");
+
+  // Multi-lesson pack redemption + clash modal + receipt export
+  const [myPacks, setMyPacks] = useState<CoachingPackItem[]>([]);
+  const [usePackCredit, setUsePackCredit] = useState(false);
+  const [scheduleClash, setScheduleClash] = useState<any | null>(null);
+  const [exportingReceipt, setExportingReceipt] = useState<"pdf" | "png" | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [confirmedBooking, setConfirmedBooking] = useState<CoachingBookingItem | null>(null);
@@ -136,8 +153,39 @@ export default function PublicCoachBookingPage() {
   const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (user?.email) setSignedInEmail(user.email);
-  }, [user?.email]);
+    // Isolate non-player (Admin/Organizer) sessions from public player booking view
+    const role = String((user as any)?.role || "").toUpperCase();
+    if (user?.email && (!role || role === "PLAYER" || role === "MARKER")) {
+      setSignedInEmail(user.email);
+    } else if (typeof window !== "undefined") {
+      try {
+        const raw = localStorage.getItem("oc_user");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const r = String(parsed?.role || "").toUpperCase();
+          if (parsed?.email && (!r || r === "PLAYER" || r === "MARKER")) {
+            setSignedInEmail(parsed.email);
+          }
+        }
+      } catch {
+        // ignore
+      }
+    }
+  }, [user]);
+
+  // Load player's active packs for this coach when signed in
+  useEffect(() => {
+    if (!signedInEmail) {
+      setMyPacks([]);
+      return;
+    }
+    const tok = getAuthToken();
+    if (!tok) return;
+    coachingApi
+      .getMyPacks(tok)
+      .then((list) => setMyPacks(Array.isArray(list) ? list : []))
+      .catch(() => setMyPacks([]));
+  }, [signedInEmail]);
 
   // Load public coach profile, unavailable dates & clubs list
   useEffect(() => {
@@ -200,7 +248,12 @@ export default function PublicCoachBookingPage() {
         const activeSvcs: CoachingServiceItem[] = Array.isArray(prof?.services)
           ? prof.services.filter((s: CoachingServiceItem) => s.isActive !== false)
           : [];
-        if (activeSvcs.length > 0) {
+        const queryServiceId = searchParams?.get("serviceId");
+        const queryPackId = searchParams?.get("packId");
+        if (queryServiceId && activeSvcs.some((s) => s.id === queryServiceId)) {
+          setSelectedServiceId(queryServiceId);
+          if (queryPackId) setUsePackCredit(true);
+        } else if (activeSvcs.length > 0) {
           setSelectedServiceId(activeSvcs[0].id);
         }
         const firstOpen = calendar.days.find((d) => !unavailSet.has(d.iso));
@@ -251,6 +304,27 @@ export default function PublicCoachBookingPage() {
     [activeServices, selectedServiceId],
   );
 
+  const matchingActivePack = useMemo(() => {
+    if (!selectedService) return null;
+    return (
+      myPacks.find(
+        (p) =>
+          p.serviceId === selectedService.id &&
+          p.proId === proId &&
+          !p.isExpired &&
+          p.totalSessions - p.usedSessions > 0,
+      ) || null
+    );
+  }, [myPacks, selectedService, proId]);
+
+  useEffect(() => {
+    if (!matchingActivePack) {
+      setUsePackCredit(false);
+    } else if (searchParams?.get("packId") === matchingActivePack.id) {
+      setUsePackCredit(true);
+    }
+  }, [matchingActivePack, searchParams]);
+
   const selectedDateCell = useMemo(
     () => calendar.days.find((d) => d.iso === selectedDate) || calendar.days[0],
     [calendar.days, selectedDate],
@@ -294,29 +368,39 @@ export default function PublicCoachBookingPage() {
         toast.error("Please select an available time slot.");
         return;
       }
-      const token = explicitToken ?? getAuthToken();
+      const token = explicitToken ?? (signedInEmail ? getAuthToken() : null);
       if (!token) {
         setShowAuthModal(true);
         return;
       }
       setSubmitting(true);
       try {
+        const redeemPackId =
+          usePackCredit && matchingActivePack ? matchingActivePack.id : undefined;
         const res = await coachingApi.createBooking(
           {
             serviceId: selectedService.id,
             scheduledStart: selectedSlot.startIso,
             notes: notes.trim() || undefined,
+            packId: redeemPackId,
           },
           token,
         );
 
+        // Pay Onsite, Pack Redemption, or ₦0 lessons confirm immediately without payment method step
         if (
           selectedService.paymentMode === "ONSITE" ||
+          Number(selectedService.price || 0) <= 0 ||
           res.booking?.status === "CONFIRMED" ||
-          res.redeemedFromPack
+          res.redeemedFromPack ||
+          Boolean(redeemPackId)
         ) {
           setConfirmedBooking(res.booking);
-          toast.success("Your golf lesson is confirmed!");
+          toast.success(
+            res.redeemedFromPack
+              ? "Pack credit redeemed — your lesson is confirmed!"
+              : "Your golf lesson is confirmed!",
+          );
         } else {
           setPendingPayment({
             booking: res.booking,
@@ -325,12 +409,16 @@ export default function PublicCoachBookingPage() {
           });
         }
       } catch (err: any) {
-        toast.error(err?.message || "That slot was just taken or could not be booked.");
+        if (err?.conflict) {
+          setScheduleClash(err.conflict);
+        } else {
+          toast.error(err?.message || "That slot was just taken or could not be booked.");
+        }
       } finally {
         setSubmitting(false);
       }
     },
-    [selectedService, selectedSlot, notes],
+    [selectedService, selectedSlot, notes, signedInEmail, usePackCredit, matchingActivePack],
   );
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
@@ -343,6 +431,7 @@ export default function PublicCoachBookingPage() {
         const res = await loginRequest({
           email: authEmail.trim(),
           password: authPassword,
+          clientPlatform: "mobile",
         });
         token = res.accessToken || getAuthToken();
         setSignedInEmail(authEmail.trim());
@@ -420,6 +509,62 @@ export default function PublicCoachBookingPage() {
     }
   };
 
+  const handleDownloadConfirmedReceipt = async (format: "pdf" | "png") => {
+    if (!confirmedBooking) return;
+    setExportingReceipt(format);
+    try {
+      const dt = new Date(confirmedBooking.scheduledStart);
+      const data: ReceiptExportData = {
+        reference: confirmedBooking.bookingCode,
+        tournamentName: `${selectedService?.title || "Golf Coaching Lesson"} · Pro ${coachName}`,
+        dateDisplay: dt.toLocaleString("en-US", {
+          weekday: "short",
+          day: "numeric",
+          month: "short",
+          hour: "numeric",
+          minute: "2-digit",
+        }),
+        venueDisplay: clubName,
+        playerName: signedInEmail || "Golfer",
+        playerEmail: signedInEmail || "",
+        division: selectedService?.category || "Pro Coaching",
+        handicap: formatDuration(confirmedBooking.durationMinutes),
+        amountDisplay: confirmedBooking.packId
+          ? "1 Pack Credit"
+          : formatFee(confirmedBooking.grossAmount, confirmedBooking.currency),
+        entryTypeDisplay: confirmedBooking.packId
+          ? "Lesson Pack Redemption"
+          : isOnsiteService
+            ? "Pay Onsite (Club)"
+            : "Paid Online (Paystack)",
+        timestamp: new Date().toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        }),
+        statusLabel: "REGISTERED",
+        isFree: Boolean(confirmedBooking.packId || confirmedBooking.grossAmount <= 0),
+      };
+      const blob =
+        format === "pdf"
+          ? await buildReceiptPdfBlob(data)
+          : await buildReceiptPngBlob(data);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${confirmedBooking.bookingCode}-receipt.${format}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success(`Receipt ${format.toUpperCase()} downloaded!`);
+    } catch {
+      toast.error("Could not generate receipt.");
+    } finally {
+      setExportingReceipt(null);
+    }
+  };
+
   const handleShareProfile = async () => {
     const shareUrl = typeof window !== "undefined" ? window.location.href : "";
     if (!shareUrl) return;
@@ -481,6 +626,15 @@ export default function PublicCoachBookingPage() {
           </Link>
 
           <div className="flex items-center gap-2.5">
+            {signedInEmail && (
+              <Link
+                href="/coach/my-lessons"
+                className="h-9 px-3.5 rounded-[10px] border border-[#E2E8F0] bg-white hover:bg-[#F4FBF7] hover:border-[#009A60]/40 text-[#0F172A] text-[13px] font-semibold inline-flex items-center gap-1.5 no-underline transition-colors"
+              >
+                <Calendar className="w-3.5 h-3.5 text-[#009A60]" />
+                <span>My Lessons</span>
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => void handleShareProfile()}
@@ -596,9 +750,31 @@ export default function PublicCoachBookingPage() {
               </div>
             </div>
 
+            {/* Receipt Download Actions */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={exportingReceipt === "pdf"}
+                onClick={() => void handleDownloadConfirmedReceipt("pdf")}
+                className="h-10 rounded-xl border border-[#E2E8F0] bg-[#F4F8F6] hover:bg-[#EBF9F1] text-[#009A60] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <FileDown className="w-3.5 h-3.5" />
+                <span>Download PDF</span>
+              </button>
+              <button
+                type="button"
+                disabled={exportingReceipt === "png"}
+                onClick={() => void handleDownloadConfirmedReceipt("png")}
+                className="h-10 rounded-xl border border-[#E2E8F0] bg-[#F4F8F6] hover:bg-[#EBF9F1] text-[#009A60] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <ImageIcon className="w-3.5 h-3.5" />
+                <span>Save PNG</span>
+              </button>
+            </div>
+
             <div className="flex flex-col sm:flex-row gap-2.5">
               <Link
-                href="/mobile-preview"
+                href="/coach/my-lessons"
                 className="flex-1 h-11 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 no-underline"
               >
                 <span>View in My Lessons</span>
@@ -690,9 +866,10 @@ export default function PublicCoachBookingPage() {
                       </div>
                     ) : null}
                     {avgRating !== null && reviewCount > 0 ? (
-                      <a
-                        href="#reviews"
-                        className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]/70 px-4 py-2.5 no-underline hover:border-[#009A60]/40 transition-colors"
+                      <button
+                        type="button"
+                        onClick={() => setProfileSectionTab("reviews")}
+                        className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]/70 px-4 py-2.5 text-left hover:border-[#009A60]/40 transition-colors cursor-pointer"
                       >
                         <span className="flex items-center gap-1 text-[15px] font-bold text-[#0F172A] leading-tight">
                           <Star className="w-4 h-4 fill-[#F59E0B] text-[#F59E0B]" />
@@ -701,7 +878,7 @@ export default function PublicCoachBookingPage() {
                         <span className="block text-[12px] text-[#64748B] mt-0.5">
                           {reviewCount} verified {reviewCount === 1 ? "review" : "reviews"}
                         </span>
-                      </a>
+                      </button>
                     ) : null}
                   </div>
 
@@ -726,7 +903,49 @@ export default function PublicCoachBookingPage() {
                 </div>
               </section>
 
-              {/* Section 1: Choose a lesson (2×2 Grid) */}
+              {/* Segmented Tabs: Services Offered | Student Reviews */}
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 p-1 rounded-2xl bg-white border border-[#E5E7EB]">
+                  <button
+                    type="button"
+                    onClick={() => setProfileSectionTab("services")}
+                    className={`h-10 rounded-xl text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                      profileSectionTab === "services"
+                        ? "bg-[#009A60] text-white shadow-xs"
+                        : "text-[#475569] hover:text-[#0F172A]"
+                    }`}
+                  >
+                    <span>Services Offered</span>
+                    <span
+                      className={`text-[12px] font-bold ${
+                        profileSectionTab === "services" ? "text-white/85" : "text-[#94A3B8]"
+                      }`}
+                    >
+                      {activeServices.length}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setProfileSectionTab("reviews")}
+                    className={`h-10 rounded-xl text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                      profileSectionTab === "reviews"
+                        ? "bg-[#009A60] text-white shadow-xs"
+                        : "text-[#475569] hover:text-[#0F172A]"
+                    }`}
+                  >
+                    <span>Student Reviews</span>
+                    <span
+                      className={`text-[12px] font-bold ${
+                        profileSectionTab === "reviews" ? "text-white/85" : "text-[#94A3B8]"
+                      }`}
+                    >
+                      {reviewCount}
+                    </span>
+                  </button>
+                </div>
+
+              {profileSectionTab === "services" ? (
+              /* Section 1: Choose a lesson (2×2 Grid) */
               <section className="space-y-3.5">
                 <h2 className="text-[18px] font-bold text-[#0F172A]">1. Choose a lesson</h2>
 
@@ -813,6 +1032,11 @@ export default function PublicCoachBookingPage() {
                               {isPack ? (
                                 <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#FEF3C7] text-[11px] font-semibold text-[#B45309]">
                                   {svc.sessionCount}-Lesson Pack
+                                  {svc.packValidityDays === null
+                                    ? " · No expiry"
+                                    : svc.packValidityDays
+                                      ? ` · Use within ${svc.packValidityDays === 180 ? "6 months" : svc.packValidityDays === 365 ? "1 year" : `${svc.packValidityDays} days`}`
+                                      : ""}
                                 </span>
                               ) : (
                                 <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F1F5F9] text-[11px] font-medium text-[#475569]">
@@ -847,66 +1071,78 @@ export default function PublicCoachBookingPage() {
                   </div>
                 )}
               </section>
-
-              {/* Verified Golfer Reviews (2×2 Grid) */}
-              {reviews.length > 0 && (
-                <section id="reviews" className="space-y-3.5 scroll-mt-24">
-                  <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-[18px] font-bold text-[#0F172A]">
-                      Verified golfer reviews
-                    </h2>
-                    {avgRating !== null && (
-                      <span className="inline-flex items-center gap-1 text-[13px] font-medium text-[#64748B]">
-                        <Star className="w-3.5 h-3.5 fill-[#F59E0B] text-[#F59E0B]" />
-                        <strong className="text-[#0F172A]">{avgRating.toFixed(1)}</strong> ·{" "}
-                        {reviewCount} {reviewCount === 1 ? "review" : "reviews"}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    {visibleReviews.map((rev: any) => (
-                      <div
-                        key={rev.id}
-                        className="rounded-[14px] bg-white border border-[#E5E7EB] p-4 space-y-2"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[13.5px] font-bold text-[#0F172A] truncate">
-                            {rev.playerName || "Verified Golfer"}
-                          </span>
-                          <span className="inline-flex items-center gap-0.5 shrink-0">
-                            {Array.from({ length: 5 }).map((_, i) => (
-                              <Star
-                                key={i}
-                                className={`w-3.5 h-3.5 ${
-                                  i < Number(rev.rating || 0)
-                                    ? "fill-[#F59E0B] text-[#F59E0B]"
-                                    : "text-[#CBD5E1]"
-                                }`}
-                              />
-                            ))}
-                          </span>
-                        </div>
-                        {rev.comment && (
-                          <p className="text-[13px] text-[#475569] leading-relaxed">
-                            {rev.comment}
-                          </p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-
-                  {reviews.length > 4 && (
-                    <button
-                      type="button"
-                      onClick={() => setShowAllReviews((prev) => !prev)}
-                      className="w-full h-10 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[13.5px] font-semibold text-[#0F172A] cursor-pointer transition-colors"
-                    >
-                      {showAllReviews ? "Show fewer reviews" : "Show more reviews"}
-                    </button>
+              ) : (
+              /* Verified Golfer Reviews Tab */
+              <section id="reviews" className="space-y-3.5 scroll-mt-24">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-[18px] font-bold text-[#0F172A]">
+                    Verified golfer reviews
+                  </h2>
+                  {avgRating !== null && reviewCount > 0 && (
+                    <span className="inline-flex items-center gap-1 text-[13px] font-medium text-[#64748B]">
+                      <Star className="w-3.5 h-3.5 fill-[#F59E0B] text-[#F59E0B]" />
+                      <strong className="text-[#0F172A]">{avgRating.toFixed(1)}</strong> ·{" "}
+                      {reviewCount} {reviewCount === 1 ? "review" : "reviews"}
+                    </span>
                   )}
-                </section>
+                </div>
+
+                {reviews.length === 0 ? (
+                  <div className="rounded-[16px] bg-white border border-dashed border-[#CBD5E1] p-10 text-center space-y-1.5">
+                    <Star className="w-6 h-6 text-[#CBD5E1] mx-auto" />
+                    <h3 className="text-[15px] font-semibold text-[#0F172A]">No reviews yet</h3>
+                    <p className="text-[13px] text-[#64748B]">
+                      Be the first golfer to complete a lesson and leave a verified review.
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      {visibleReviews.map((rev: any) => (
+                        <div
+                          key={rev.id}
+                          className="rounded-[14px] bg-white border border-[#E5E7EB] p-4 space-y-2"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[13.5px] font-bold text-[#0F172A] truncate">
+                              {rev.playerName || "Verified Golfer"}
+                            </span>
+                            <span className="inline-flex items-center gap-0.5 shrink-0">
+                              {Array.from({ length: 5 }).map((_, i) => (
+                                <Star
+                                  key={i}
+                                  className={`w-3.5 h-3.5 ${
+                                    i < Number(rev.rating || 0)
+                                      ? "fill-[#F59E0B] text-[#F59E0B]"
+                                      : "text-[#CBD5E1]"
+                                  }`}
+                                />
+                              ))}
+                            </span>
+                          </div>
+                          {rev.comment && (
+                            <p className="text-[13px] text-[#475569] leading-relaxed">
+                              {rev.comment}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+
+                    {reviews.length > 4 && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAllReviews((prev) => !prev)}
+                        className="w-full h-10 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[13.5px] font-semibold text-[#0F172A] cursor-pointer transition-colors"
+                      >
+                        {showAllReviews ? "Show fewer reviews" : "Show more reviews"}
+                      </button>
+                    )}
+                  </>
+                )}
+              </section>
               )}
+              </div>
             </div>
 
             {/* RIGHT COLUMN (~36%): Sticky Booking Panel */}
@@ -1022,6 +1258,43 @@ export default function PublicCoachBookingPage() {
                 />
               </div>
 
+              {/* Redeem Active Lesson Pack Credit Toggle */}
+              {matchingActivePack && (
+                <button
+                  type="button"
+                  onClick={() => setUsePackCredit((v) => !v)}
+                  className={`w-full rounded-xl border p-3.5 text-left flex items-center justify-between gap-3 transition-all cursor-pointer ${
+                    usePackCredit
+                      ? "border-[#009A60] bg-[#EBF9F1]"
+                      : "border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#009A60]/40"
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-8 h-8 rounded-lg bg-[#009A60] text-white flex items-center justify-center shrink-0">
+                      <Ticket className="w-4 h-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <span className="block text-[12.5px] font-bold text-[#0F172A] truncate">
+                        Use 1 Pack Credit
+                      </span>
+                      <span className="block text-[11px] text-[#008A4B] font-medium">
+                        {matchingActivePack.totalSessions - matchingActivePack.usedSessions} of{" "}
+                        {matchingActivePack.totalSessions} lessons remaining
+                      </span>
+                    </div>
+                  </div>
+                  <span
+                    className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
+                      usePackCredit
+                        ? "bg-[#009A60] text-white"
+                        : "border border-[#CBD5E1] bg-white"
+                    }`}
+                  >
+                    {usePackCredit && <Check className="w-3 h-3 stroke-[3]" />}
+                  </span>
+                </button>
+              )}
+
               {/* Booking Summary Card */}
               <div className="rounded-xl bg-[#F4F8F6] border border-[#E2E8F0] p-4 space-y-2 text-[13px]">
                 <div className="flex items-center justify-between gap-2">
@@ -1045,9 +1318,11 @@ export default function PublicCoachBookingPage() {
                 <div className="pt-2 border-t border-[#E2E8F0] flex items-center justify-between gap-2">
                   <span className="text-[#64748B] font-medium">Fee</span>
                   <span className="text-[16px] font-bold text-[#009A60] tabular-nums">
-                    {selectedService
-                      ? formatFee(selectedService.price, selectedService.currency)
-                      : "—"}
+                    {usePackCredit && matchingActivePack
+                      ? "₦0 (1 Pack Credit)"
+                      : selectedService
+                        ? formatFee(selectedService.price, selectedService.currency)
+                        : "—"}
                   </span>
                 </div>
               </div>
@@ -1118,10 +1393,12 @@ export default function PublicCoachBookingPage() {
                       </>
                     ) : !selectedService ? (
                       <span>No lessons to book</span>
+                    ) : usePackCredit && matchingActivePack ? (
+                      <span>Redeem Credit &amp; Book</span>
                     ) : isOnsiteService ? (
                       <span>
-                        Book Lesson · {formatFee(selectedService.price, selectedService.currency)}{" "}
-                        (Onsite)
+                        Confirm Lesson · {formatFee(selectedService.price, selectedService.currency)}{" "}
+                        (Pay Onsite)
                       </span>
                     ) : (
                       <span>
@@ -1131,9 +1408,11 @@ export default function PublicCoachBookingPage() {
                   </button>
                   {selectedService && (
                     <p className="text-center text-[11.5px] text-[#94A3B8]">
-                      {isOnsiteService
-                        ? "Pay by cash or POS at the club"
-                        : "Secure checkout by Paystack"}
+                      {usePackCredit && matchingActivePack
+                        ? "No payment required · 1 credit deducted from your pack"
+                        : isOnsiteService
+                          ? "Confirmed immediately · Pay cash or POS at the club"
+                          : "Secure checkout by Paystack"}
                     </p>
                   )}
                 </div>
@@ -1147,6 +1426,47 @@ export default function PublicCoachBookingPage() {
       <footer className="max-w-[1160px] w-full mx-auto px-4 sm:px-6 py-6 border-t border-[#E5E7EB]/80 mt-6">
         <p className="text-[12px] text-[#94A3B8]">© OpenClub Golf · Powered by OpenClubOS</p>
       </footer>
+
+      {/* Schedule Clash Modal */}
+      {scheduleClash && (
+        <div
+          className="fixed inset-0 z-50 bg-[#0F172A]/55 backdrop-blur-[2px] flex items-center justify-center p-4"
+          onClick={() => setScheduleClash(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-[20px] bg-white border border-[#E5E7EB] p-6 shadow-2xl space-y-4 text-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
+              <Calendar className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="text-lg font-bold text-[#0F172A]">Schedule Clash Detected</h3>
+              <p className="text-sm text-[#64748B] mt-1">
+                {scheduleClash.message ||
+                  "You already have a registered tournament or coaching lesson overlapping this date."}
+              </p>
+            </div>
+            {scheduleClash.title && (
+              <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 text-left">
+                <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#009A60]">
+                  {scheduleClash.conflictType === "TOURNAMENT"
+                    ? "Registered Tournament"
+                    : "Booked Lesson"}
+                </span>
+                <p className="text-sm font-bold text-[#0F172A] mt-0.5">{scheduleClash.title}</p>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => setScheduleClash(null)}
+              className="w-full h-11 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-sm font-semibold cursor-pointer"
+            >
+              Pick another date
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Auth / Registration Modal ("Almost there" — UX Pilot) */}
       {showAuthModal && (
