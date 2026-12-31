@@ -4117,7 +4117,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   className="font-serif text-[28px] font-bold text-white leading-tight"
                   style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                 >
-                  Normal Game
+                  Solo Game
                 </h2>
                 <p className="text-[13px] text-white/80 leading-relaxed mt-1.5">
                   Play a solo or friendly practice round at any golf course. Choose Full 18, Front
@@ -4235,7 +4235,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 key={idx}
                 type="button"
                 onClick={() => scrollToModeCard(idx as 0 | 1)}
-                aria-label={idx === 0 ? "Normal Game" : "Group Game"}
+                aria-label={idx === 0 ? "Solo Game" : "Group Game"}
                 className={`h-2 rounded-full transition-all cursor-pointer ${activeCardIdx === idx
                   ? "w-7 bg-[#0f3d2e]"
                   : "w-2 bg-[#0f3d2e]/25 hover:bg-[#0f3d2e]/45"

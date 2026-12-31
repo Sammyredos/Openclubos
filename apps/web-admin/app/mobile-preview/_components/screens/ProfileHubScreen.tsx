@@ -201,6 +201,13 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
     }
   }, [targetScreen, authenticatedPlayer]);
 
+  // Reset any open profile sub-page when navigating away from Profile Hub
+  useEffect(() => {
+    if (targetScreen !== "profile-hub" && activeSubPage !== null) {
+      setActiveSubPage(null);
+    }
+  }, [targetScreen, activeSubPage]);
+
   if (targetScreen !== "profile-hub") return null;
 
   const displayName =

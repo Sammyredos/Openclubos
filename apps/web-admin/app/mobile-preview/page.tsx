@@ -288,6 +288,10 @@ const HandicapTrackerScreen = dynamic(
   () => import("./_components/screens/HandicapTrackerScreen").then((m) => m.HandicapTrackerScreen),
   { loading: () => <DynamicScreenFallback /> },
 );
+const TournamentMarkerScreen = dynamic(
+  () => import("./_components/screens/TournamentMarkerScreen").then((m) => m.TournamentMarkerScreen),
+  { loading: () => <DynamicScreenFallback /> },
+);
 const RichShareSheet = dynamic(() =>
   import("./_components/RichShareSheet").then((m) => m.RichShareSheet),
 );
@@ -307,7 +311,7 @@ export default function MobilePreviewPage() {
   const urlScreen = searchParams?.get("screen") as ScreenId | null;
 
   const validScreens: ScreenId[] = useMemo(() => [
-    "splash", "landing", "scoring", "play-golf", "attestation", "hub", "my-rounds", "leaderboard", "handicap-tracker", "pro-coaching",
+    "splash", "landing", "scoring", "play-golf", "tournament-marker", "attestation", "hub", "my-rounds", "leaderboard", "handicap-tracker", "pro-coaching",
     "login", "verify", "register", "forgot-password",
     "reset-password", "player-scorecard", "player-profile", "profile-hub", "saved-tournaments", "add-friends", "sync-contacts",
     "notifications", "tournaments", "tournament-filter", "tournament-details", "checkout-summary", "my-friends", "chat",
@@ -351,6 +355,7 @@ export default function MobilePreviewPage() {
     id: string;
     preferLobby?: boolean;
   } | null>(null);
+  const [pendingMarkerCode, setPendingMarkerCode] = useState<string | null>(null);
   const [pendingCoachingView, setPendingCoachingView] = useState<"my-lessons" | "my-coaching" | null>(null);
   const [scheduleClash, setScheduleClash] = useState<ScheduleClashInfo | null>(null);
   const [attachClubSearch, setAttachClubSearch] = useState("");
@@ -749,6 +754,7 @@ export default function MobilePreviewPage() {
         const params = new URLSearchParams(window.location.search);
         const s = params.get("screen") as ScreenId | null;
         if (s && validScreens.includes(s) && lastSyncedScreenRef.current !== s) {
+          closeAllTransientOverlays();
           lastSyncedScreenRef.current = s;
           setActiveScreen(s);
           const parentTab = resolveBottomNavTab(s);
@@ -864,6 +870,41 @@ export default function MobilePreviewPage() {
     return () => window.clearTimeout(timer);
   }, [activeScreen]);
 
+  // Close every transient bottom sheet, modal, and drawer whenever navigating between screens
+  const closeAllTransientOverlays = () => {
+    setEligibilityModal(null);
+    setPaymentSheetTournament(null);
+    setScheduleClash(null);
+    setRichSharePayload(null);
+    setShowScorecardModal(false);
+    setShowAttestModal(false);
+    setShowNotificationsModal(false);
+    setShowFriendRequestsModal(false);
+    setShowQrCodeModal(false);
+    setShowContactsModal(false);
+    setShowMenuDrawer(false);
+    setShowFeaturedTournamentInfoModal(false);
+    setShowTournamentFilterModal(false);
+    setShowUserSettingsModal(false);
+    setShowE2eeModal(false);
+    setShowActivePlayersModal(false);
+    setShowForfeitModal(false);
+    setUnfriendCandidate(null);
+    setBlockCandidate(null);
+    setFriendActionUser(null);
+    setReportCandidate(null);
+    setShowBookingsModal(false);
+    setShowHandicapTrackerModal(false);
+    setShowClassificationModal(false);
+    setShowClubSuggestions(false);
+    setShowDobCalendar(false);
+    setShowClubModal(false);
+    setShowCountryModal(false);
+    setShowStateModal(false);
+    setShowCityModal(false);
+    setVirtualKeyboard(null);
+  };
+
   const switchScreen = (screen: ScreenId, options?: { skipHistory?: boolean }) => {
     if (screen === "landing") {
       const hasToken = typeof window !== "undefined" && (getInMemoryMobileToken());
@@ -873,6 +914,9 @@ export default function MobilePreviewPage() {
       }
     }
     const prevScreen = activeScreen;
+    if (prevScreen !== screen) {
+      closeAllTransientOverlays();
+    }
     if (
       !options?.skipHistory &&
       prevScreen &&
@@ -7592,7 +7636,8 @@ export default function MobilePreviewPage() {
         activeScreen === "register" ||
         activeScreen === "forgot-password" ||
         activeScreen === "reset-password" ||
-        activeScreen === "verify");
+        activeScreen === "verify" ||
+        activeScreen === "tournament-marker");
     if (isAuthOnlyScreen) return;
 
     fetchTournamentsFromDatabase(false);
@@ -10551,6 +10596,12 @@ export default function MobilePreviewPage() {
       setIsPlayGolfScorecardOpen,
       pendingPlayGolfTarget,
       setPendingPlayGolfTarget,
+      pendingMarkerCode,
+      setPendingMarkerCode,
+      openTournamentMarker: (code?: string | null) => {
+        if (code) setPendingMarkerCode(code);
+        switchScreen("tournament-marker");
+      },
       openPlayGolfSession: (target: { kind: "mini" | "casual"; id: string; preferLobby?: boolean }) => {
         setPendingPlayGolfTarget(target);
         switchScreen("play-golf");
@@ -10663,6 +10714,7 @@ export default function MobilePreviewPage() {
         {targetScreen === "my-rounds" && <MyRoundsScreen ctx={screenCtx} />}
         {targetScreen === "pro-coaching" && <ProCoachingScreen ctx={screenCtx} />}
         {targetScreen === "play-golf" && <PlayGolfScreen ctx={screenCtx} />}
+        {targetScreen === "tournament-marker" && <TournamentMarkerScreen ctx={screenCtx} />}
         {targetScreen === "tournaments" && <TournamentsScreen ctx={screenCtx} />}
         {targetScreen === "tournament-filter" && <TournamentFilterScreen ctx={screenCtx} />}
         {targetScreen === "tournament-details" && <TournamentDetailsScreen ctx={screenCtx} />}
@@ -10766,6 +10818,7 @@ export default function MobilePreviewPage() {
         {isNetworkOffline && targetScreen !== "offline" && targetScreen !== "splash" && (() => {
           const isActivelyScoring =
             targetScreen === "scoring" ||
+            targetScreen === "tournament-marker" ||
             (targetScreen === "play-golf" && isPlayGolfScorecardOpen);
 
           if (isActivelyScoring) {
@@ -11362,6 +11415,7 @@ export default function MobilePreviewPage() {
                 "verify",
                 "forgot-password",
                 "reset-password",
+                "tournament-marker",
                 "offline",
                 "not-found",
                 "error-state",

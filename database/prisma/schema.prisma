@@ -119,6 +119,7 @@ model User {
   proPayoutRequests         ProPayoutRequest[]        @relation("ProPayouts")
   proPlanPayments           ProPlanPayment[]
   proPlanCouponRedemptions  ProPlanCouponRedemption[]
+  markerGroups              Group[]                   @relation("GroupMarker")
 
   @@index([clubId])
   @@index([clubId, isVerifiedPro, deletedAt])
@@ -512,13 +513,27 @@ model Group {
   startTime DateTime?
   day       Int       @default(1)
 
+  // Official Flight Marker Mode fields
+  markerCode                String?   @unique
+  markerUserId              String?
+  markerName                String?
+  markerPhone               String?
+  markerStatus              String    @default("UNASSIGNED") // UNASSIGNED | ASSIGNED | ACTIVE | ATTESTED
+  markerLastActiveAt        DateTime?
+  markerAttestedAt          DateTime?
+  markerSignature           String?
+  markerPlayerVerifications Json?
+
   // Relations
-  tournament   Tournament @relation(fields: [tournamentId], references: [id])
+  tournament   Tournament    @relation(fields: [tournamentId], references: [id])
   tournamentId String
+  markerUser   User?         @relation("GroupMarker", fields: [markerUserId], references: [id], onDelete: SetNull)
   scores       Score[]
   players      GroupPlayer[]
 
   @@index([tournamentId, day])
+  @@index([tournamentId, day, markerStatus])
+  @@index([markerUserId])
 }
 
 model GroupPlayer {
@@ -535,10 +550,13 @@ model GroupPlayer {
 
 model Score {
   id         String   @id @default(uuid(7))
-  strokes    Int
-  putts      Int?
-  points     Int? // Stableford points
-  recordedAt DateTime @default(now())
+  strokes        Int
+  putts          Int?
+  points         Int? // Stableford points
+  fairway        String? // LEFT | HIT | RIGHT
+  penaltyStrokes Int? // 1 | 2
+  holeStatus     String? // OK | WD | NR
+  recordedAt     DateTime @default(now())
 
   status      ScoreStatus @default(ENTERED)
   markerId    String?

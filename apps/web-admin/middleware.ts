@@ -111,6 +111,7 @@ export function middleware(request: NextRequest) {
           const allowedRoutes = [
             '/organizer-admin/dashboard',
             '/organizer-admin/tournaments',
+            '/organizer-admin/markers',
             '/organizer-admin/registrations',
             '/organizer-admin/scoring',
             '/organizer-admin/leaderboard',

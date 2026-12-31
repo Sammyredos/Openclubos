@@ -25,6 +25,7 @@ import {
   ArrowRightOnRectangleIcon as LogOut,
   AcademicCapIcon as AcademicCap,
   MegaphoneIcon as Megaphone,
+  ClipboardDocumentCheckIcon as ClipboardCheck,
 } from "@heroicons/react/24/solid";
 import { getClub } from "@/lib/api/clubs";
 import { Icons } from "@/components/ui/icons";
@@ -113,6 +114,7 @@ const SUPER_ADMIN_SECTIONS: SidebarSection[] = [
           { name: "Golf Courses", href: "/super-admin/golf-courses" },
         ],
       },
+      { name: "Markers", href: "/super-admin/markers", icon: ClipboardCheck },
       { name: "Pro Coaching", href: "/super-admin/coaching", icon: AcademicCap },
       {
         name: "Users",
@@ -177,6 +179,7 @@ const CLUB_ADMIN_SECTIONS: SidebarSection[] = [
           { name: "Leaderboard", href: "/organizer-admin/leaderboard" },
         ],
       },
+      { name: "Markers", href: "/organizer-admin/markers", icon: ClipboardCheck },
       { name: "Club Players", href: "/organizer-admin/club-players", icon: Users },
       { name: "Administrators", href: "/organizer-admin/users", icon: User },
       { name: "Spotlight Ads", href: "/organizer-admin/spotlight-ads", icon: Megaphone },

@@ -3097,6 +3097,21 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
     const groups = await this.prisma.group.findMany({
       where: { tournamentId, day },
       include: {
+        markerUser: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            phone: true,
+          },
+        },
+        scores: {
+          select: {
+            userId: true,
+            hole: { select: { number: true } },
+          },
+        },
         players: {
           include: {
             registration: {
@@ -3142,6 +3157,30 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
     return {
       groups: groups.map((g) => {
         const groupedAt = getTimestampFromUuidV7(g.id);
+        const playerCount = g.players.length;
+        const holeCounts = new Map<number, number>();
+        let maxHoleNum = 0;
+        for (const sc of g.scores || []) {
+          const hn = sc.hole?.number ?? 0;
+          if (hn > 0) {
+            holeCounts.set(hn, (holeCounts.get(hn) || 0) + 1);
+            if (hn > maxHoleNum) maxHoleNum = hn;
+          }
+        }
+        const holesScoredCount =
+          playerCount > 0
+            ? Array.from(holeCounts.values()).filter((cnt) => cnt >= playerCount).length
+            : holeCounts.size;
+        const currentHole =
+          holesScoredCount >= 18
+            ? 18
+            : Math.min(18, Math.max(1, maxHoleNum > 0 ? maxHoleNum : holesScoredCount + 1));
+        const resolvedMarkerName =
+          g.markerName ||
+          (g.markerUser
+            ? `${g.markerUser.firstName || ''} ${g.markerUser.lastName || ''}`.trim()
+            : null);
+
         return {
           id: g.id,
           name: g.name,
@@ -3149,6 +3188,15 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
           startTime: g.startTime ? g.startTime.toISOString() : null,
           createdAt: groupedAt,
           groupedAt: groupedAt,
+          markerCode: g.markerCode || null,
+          markerUserId: g.markerUserId || null,
+          markerName: resolvedMarkerName,
+          markerPhone: g.markerPhone || g.markerUser?.phone || null,
+          markerStatus: g.markerStatus || 'UNASSIGNED',
+          markerLastActiveAt: g.markerLastActiveAt ? g.markerLastActiveAt.toISOString() : null,
+          markerAttestedAt: g.markerAttestedAt ? g.markerAttestedAt.toISOString() : null,
+          holesScoredCount,
+          currentHole,
           registrations: g.players.map((p) => ({
             id: p.registration.id,
             paymentStatus: p.registration.paymentStatus,
@@ -4029,5 +4077,895 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
       where: { userId, tournamentId },
     });
     return { bookmarked: false, tournamentId };
+  }
+
+  // =========================================================================
+  // OFFICIAL TOURNAMENT FLIGHT MARKER MODE
+  // =========================================================================
+
+  private normalizeMarkerCode(raw: string): string {
+    const cleaned = String(raw || '')
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '');
+    if (!cleaned) return '';
+    if (cleaned.startsWith('MKR') && cleaned.length > 3) {
+      return `MKR-${cleaned.slice(3, 7)}`;
+    }
+    return `MKR-${cleaned.slice(0, 4)}`;
+  }
+
+  private async generateUniqueMarkerCode(): Promise<string> {
+    const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+    for (let attempt = 0; attempt < 25; attempt++) {
+      let suffix = '';
+      for (let i = 0; i < 4; i++) {
+        suffix += chars[Math.floor(Math.random() * chars.length)];
+      }
+      const code = `MKR-${suffix}`;
+      const existing = await this.prisma.group.findFirst({
+        where: { markerCode: code },
+        select: { id: true },
+      });
+      if (!existing) return code;
+    }
+    return `MKR-${String(Date.now()).slice(-4)}`;
+  }
+
+  async getMarkerCandidates(
+    tournamentId: string,
+    search?: string,
+    actor?: TournamentActor,
+  ) {
+    await this.assertTournamentOwnershipById(tournamentId, actor);
+    const tournament = await this.prisma.tournament.findUnique({
+      where: { id: tournamentId },
+      select: { clubId: true },
+    });
+    const q = String(search || '').trim();
+    const where: any = {
+      deletedAt: null,
+      ...(actor?.role !== UserRole.SUPER_ADMIN && tournament?.clubId
+        ? { clubId: tournament.clubId }
+        : {}),
+      ...(q
+        ? {
+            OR: [
+              { firstName: { contains: q, mode: 'insensitive' } },
+              { lastName: { contains: q, mode: 'insensitive' } },
+              { email: { contains: q, mode: 'insensitive' } },
+              { phone: { contains: q, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    };
+
+    const users = await this.prisma.user.findMany({
+      where,
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        phone: true,
+        role: true,
+        profilePhoto: true,
+        handicap: true,
+      },
+      orderBy: [{ role: 'asc' }, { firstName: 'asc' }],
+      take: 40,
+    });
+
+    return users.map((u) => ({
+      id: u.id,
+      firstName: u.firstName,
+      lastName: u.lastName,
+      fullName: `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email,
+      email: u.email,
+      phone: u.phone,
+      role: u.role,
+      roleLabel:
+        u.role === UserRole.MARKER
+          ? 'Club Marker'
+          : u.role === UserRole.CLUB_ADMIN || u.role === UserRole.STAFF
+            ? 'Club Staff · Marker'
+            : 'Member · Marker',
+      profilePhoto: u.profilePhoto,
+      handicap: u.handicap,
+    }));
+  }
+
+  async generateGroupMarkerCode(
+    tournamentId: string,
+    groupId: string,
+    regenerate: boolean,
+    actor?: TournamentActor,
+  ) {
+    await this.assertTournamentOwnershipById(tournamentId, actor);
+    const group = await this.prisma.group.findFirst({
+      where: { id: groupId, tournamentId },
+    });
+    if (!group) throw new NotFoundException('Flight not found');
+
+    if (group.markerCode && !regenerate) {
+      return {
+        groupId: group.id,
+        markerCode: group.markerCode,
+        markerStatus: group.markerStatus,
+      };
+    }
+
+    const code = await this.generateUniqueMarkerCode();
+    const updated = await this.prisma.group.update({
+      where: { id: group.id },
+      data: {
+        markerCode: code,
+        markerStatus:
+          group.markerStatus === 'ATTESTED'
+            ? 'ATTESTED'
+            : group.markerStatus === 'ACTIVE'
+              ? 'ACTIVE'
+              : 'ASSIGNED',
+      },
+    });
+    this.leaderboardGateway?.broadcastGroupingsUpdate(tournamentId, group.day);
+    return {
+      groupId: updated.id,
+      markerCode: updated.markerCode,
+      markerStatus: updated.markerStatus,
+    };
+  }
+
+  async assignRegisteredMarker(
+    tournamentId: string,
+    groupId: string,
+    markerUserId: string,
+    actor?: TournamentActor,
+  ) {
+    await this.assertTournamentOwnershipById(tournamentId, actor);
+    if (!markerUserId) throw new BadRequestException('Marker user ID is required');
+
+    const [group, markerUser, tournament] = await Promise.all([
+      this.prisma.group.findFirst({ where: { id: groupId, tournamentId } }),
+      this.prisma.user.findUnique({
+        where: { id: markerUserId },
+        select: { id: true, firstName: true, lastName: true, email: true, phone: true },
+      }),
+      this.prisma.tournament.findUnique({
+        where: { id: tournamentId },
+        select: { name: true },
+      }),
+    ]);
+
+    if (!group) throw new NotFoundException('Flight not found');
+    if (!markerUser) throw new NotFoundException('Marker user not found');
+
+    const code = group.markerCode || (await this.generateUniqueMarkerCode());
+    const fullName =
+      `${markerUser.firstName || ''} ${markerUser.lastName || ''}`.trim() ||
+      markerUser.email;
+
+    const updated = await this.prisma.group.update({
+      where: { id: group.id },
+      data: {
+        markerCode: code,
+        markerUserId: markerUser.id,
+        markerName: fullName,
+        markerPhone: markerUser.phone || null,
+        markerStatus: group.markerStatus === 'ATTESTED' ? 'ATTESTED' : 'ASSIGNED',
+      },
+    });
+
+    // Notify assigned marker so they see it immediately
+    try {
+      await this.prisma.notification.create({
+        data: {
+          userId: markerUser.id,
+          type: 'TOURNAMENT_UPDATE',
+          title: 'Official Marker Duty Assigned',
+          body: `You have been assigned as Official Marker for ${group.name || 'Flight'} (Round ${group.day}) at ${tournament?.name || 'Tournament'}. Code: ${code}`,
+          data: {
+            tournamentId,
+            groupId: group.id,
+            markerCode: code,
+            day: group.day,
+          },
+        },
+      });
+    } catch {
+      // Non-fatal notification failure
+    }
+
+    this.leaderboardGateway?.broadcastGroupingsUpdate(tournamentId, group.day);
+    return {
+      groupId: updated.id,
+      markerCode: updated.markerCode,
+      markerUserId: updated.markerUserId,
+      markerName: updated.markerName,
+      markerPhone: updated.markerPhone,
+      markerStatus: updated.markerStatus,
+    };
+  }
+
+  async revokeGroupMarker(
+    tournamentId: string,
+    groupId: string,
+    mode: string,
+    actor?: TournamentActor,
+  ) {
+    await this.assertTournamentOwnershipById(tournamentId, actor);
+    const group = await this.prisma.group.findFirst({
+      where: { id: groupId, tournamentId },
+    });
+    if (!group) throw new NotFoundException('Flight not found');
+
+    const data: any =
+      mode === 'code-only'
+        ? { markerCode: null }
+        : {
+            markerCode: null,
+            markerUserId: null,
+            markerName: null,
+            markerPhone: null,
+            markerStatus: group.markerStatus === 'ATTESTED' ? 'ATTESTED' : 'UNASSIGNED',
+            markerLastActiveAt: null,
+          };
+
+    const updated = await this.prisma.group.update({
+      where: { id: group.id },
+      data,
+    });
+    this.leaderboardGateway?.broadcastGroupingsUpdate(tournamentId, group.day);
+    return {
+      groupId: updated.id,
+      markerCode: updated.markerCode,
+      markerStatus: updated.markerStatus,
+    };
+  }
+
+  async autoGenerateMissingMarkerCodes(
+    tournamentId: string,
+    day: number,
+    actor?: TournamentActor,
+  ) {
+    await this.assertTournamentOwnershipById(tournamentId, actor);
+    const missing = await this.prisma.group.findMany({
+      where: {
+        tournamentId,
+        day: day || 1,
+        markerCode: null,
+      },
+      select: { id: true, markerStatus: true },
+    });
+
+    let generatedCount = 0;
+    for (const g of missing) {
+      const code = await this.generateUniqueMarkerCode();
+      await this.prisma.group.update({
+        where: { id: g.id },
+        data: { markerCode: code },
+      });
+      generatedCount++;
+    }
+
+    if (generatedCount > 0) {
+      this.leaderboardGateway?.broadcastGroupingsUpdate(tournamentId, day || 1);
+    }
+
+    const updated = await this.getGroupings(tournamentId, day || 1);
+    return {
+      generatedCount,
+      ...updated,
+    };
+  }
+
+  async getMarkerDirectory(
+    actor: TournamentActor,
+    search?: string,
+    clubId?: string,
+  ) {
+    const resolvedClubId =
+      actor?.role === UserRole.SUPER_ADMIN ? clubId || undefined : actor?.clubId || undefined;
+    const q = String(search || '').trim();
+
+    const users = await this.prisma.user.findMany({
+      where: {
+        deletedAt: null,
+        ...(resolvedClubId ? { clubId: resolvedClubId } : {}),
+        OR: [
+          { role: UserRole.MARKER },
+          { markerGroups: { some: {} } },
+        ],
+        ...(q
+          ? {
+              AND: [
+                {
+                  OR: [
+                    { firstName: { contains: q, mode: 'insensitive' } },
+                    { lastName: { contains: q, mode: 'insensitive' } },
+                    { email: { contains: q, mode: 'insensitive' } },
+                    { phone: { contains: q, mode: 'insensitive' } },
+                  ],
+                },
+              ],
+            }
+          : {}),
+      },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        phone: true,
+        role: true,
+        profilePhoto: true,
+        markerGroups: {
+          select: {
+            id: true,
+            markerStatus: true,
+            markerAttestedAt: true,
+          },
+        },
+      },
+      orderBy: [{ role: 'asc' }, { firstName: 'asc' }],
+      take: 60,
+    });
+
+    return users.map((u) => {
+      const total = u.markerGroups.length;
+      const attested = u.markerGroups.filter((g) => g.markerStatus === 'ATTESTED').length;
+      const activeOnCourse = u.markerGroups.some((g) => g.markerStatus === 'ACTIVE');
+      const attestationRate = total > 0 ? Math.round((attested / total) * 100) : 100;
+      const fullName = `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email;
+
+      return {
+        id: u.id,
+        firstName: u.firstName,
+        lastName: u.lastName,
+        fullName,
+        email: u.email,
+        phone: u.phone,
+        role: u.role,
+        roleLabel:
+          u.role === UserRole.MARKER
+            ? 'Official Club Marker'
+            : u.role === UserRole.CLUB_ADMIN || u.role === UserRole.STAFF
+              ? 'Committee'
+              : 'Member Volunteer',
+        availability: activeOnCourse ? 'On Course' : 'Available',
+        flightsMarked: total,
+        attestedFlights: attested,
+        attestationRate,
+        profilePhoto: u.profilePhoto,
+      };
+    });
+  }
+
+  async addClubMarker(
+    dto: {
+      userId?: string;
+      firstName?: string;
+      lastName?: string;
+      email?: string;
+      phone?: string;
+      clubId?: string;
+    },
+    actor: TournamentActor,
+  ) {
+    const resolvedClubId =
+      actor?.role === UserRole.SUPER_ADMIN
+        ? dto.clubId || actor?.clubId || null
+        : actor?.clubId || null;
+
+    if (dto.userId) {
+      const existing = await this.prisma.user.findUnique({
+        where: { id: dto.userId },
+        select: { id: true, role: true, clubId: true },
+      });
+      if (!existing) throw new NotFoundException('User not found');
+      if (
+        actor?.role !== UserRole.SUPER_ADMIN &&
+        resolvedClubId &&
+        existing.clubId &&
+        existing.clubId !== resolvedClubId
+      ) {
+        throw new ForbiddenException('You can only manage markers in your own club');
+      }
+      if (existing.role === UserRole.PLAYER) {
+        await this.prisma.user.update({
+          where: { id: existing.id },
+          data: { role: UserRole.MARKER },
+        });
+      }
+      return { id: existing.id, promoted: true };
+    }
+
+    const email = String(dto.email || '').trim().toLowerCase();
+    const firstName = String(dto.firstName || '').trim();
+    const lastName = String(dto.lastName || '').trim();
+    if (!email || !firstName) {
+      throw new BadRequestException('First name and email are required to add a club marker.');
+    }
+
+    const byEmail = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true, role: true },
+    });
+    if (byEmail) {
+      await this.prisma.user.update({
+        where: { id: byEmail.id },
+        data: {
+          ...(byEmail.role === UserRole.PLAYER ? { role: UserRole.MARKER } : {}),
+          ...(dto.phone ? { phone: dto.phone.trim() } : {}),
+        },
+      });
+      return { id: byEmail.id, promoted: true };
+    }
+
+    const created = await this.prisma.user.create({
+      data: {
+        email,
+        firstName,
+        lastName: lastName || '',
+        phone: dto.phone?.trim() || null,
+        password: '',
+        role: UserRole.MARKER,
+        clubId: resolvedClubId,
+      },
+      select: { id: true },
+    });
+    return { id: created.id, created: true };
+  }
+
+  async removeClubMarker(userId: string, actor: TournamentActor) {
+    const existing = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, role: true, clubId: true },
+    });
+    if (!existing) throw new NotFoundException('Marker not found');
+    if (
+      actor?.role !== UserRole.SUPER_ADMIN &&
+      actor?.clubId &&
+      existing.clubId &&
+      existing.clubId !== actor.clubId
+    ) {
+      throw new ForbiddenException('You can only manage markers in your own club');
+    }
+
+    if (existing.role === UserRole.MARKER) {
+      await this.prisma.user.update({
+        where: { id: existing.id },
+        data: { role: UserRole.PLAYER },
+      });
+    }
+    return { id: existing.id, removed: true };
+  }
+
+  async getMyMarkerAssignments(userId: string) {
+    const groups = await this.prisma.group.findMany({
+      where: {
+        markerUserId: userId,
+        markerCode: { not: null },
+        tournament: {
+          deletedAt: null,
+          status: { in: ['REGISTRATION_OPEN', 'ONGOING', 'COMPLETED'] },
+        },
+      },
+      include: {
+        tournament: {
+          select: {
+            id: true,
+            name: true,
+            startDate: true,
+            status: true,
+            format: true,
+            course: { select: { name: true } },
+          },
+        },
+        players: { select: { id: true } },
+        scores: { select: { hole: { select: { number: true } } } },
+      },
+      orderBy: [{ startTime: 'asc' }],
+      take: 10,
+    });
+
+    return groups.map((g) => {
+      const holeNums = new Set<number>();
+      for (const s of g.scores) {
+        if (s.hole?.number) holeNums.add(s.hole.number);
+      }
+      return {
+        groupId: g.id,
+        flightName: g.name || 'Flight',
+        day: g.day,
+        startTime: g.startTime ? g.startTime.toISOString() : null,
+        markerCode: g.markerCode,
+        markerStatus: g.markerStatus,
+        playerCount: g.players.length,
+        holesScoredCount: holeNums.size,
+        tournamentId: g.tournament.id,
+        tournamentName: g.tournament.name,
+        tournamentStatus: g.tournament.status,
+        courseName: g.tournament.course?.name || '',
+      };
+    });
+  }
+
+  private async buildMarkerSessionPayload(groupId: string) {
+    const group = await this.prisma.group.findUnique({
+      where: { id: groupId },
+      include: {
+        tournament: {
+          include: {
+            course: {
+              include: {
+                holes: { orderBy: { number: 'asc' } },
+                teeBoxes: { orderBy: { name: 'asc' } },
+              },
+            },
+            club: { select: { id: true, name: true } },
+          },
+        },
+        players: {
+          include: {
+            registration: {
+              include: {
+                user: {
+                  select: {
+                    id: true,
+                    firstName: true,
+                    lastName: true,
+                    email: true,
+                    handicap: true,
+                    gender: true,
+                    profilePhoto: true,
+                    classification: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+        scores: {
+          include: {
+            hole: { select: { id: true, number: true, par: true, index: true } },
+          },
+        },
+      },
+    });
+
+    if (!group) throw new NotFoundException('Flight not found');
+
+    const holes = (group.tournament.course?.holes || []).map((h) => ({
+      id: h.id,
+      holeNumber: h.number,
+      par: h.par,
+      strokeIndex: h.index ?? h.number,
+      yardage: h.distance ?? 380,
+    }));
+
+    const coursePar = holes.reduce((acc, h) => acc + (h.par || 4), 0) || 72;
+    const defaultTee = group.tournament.course?.teeBoxes?.[0]?.name || 'Championship Tees';
+
+    const players = group.players.map((gp) => {
+      const u = gp.registration.user;
+      const fullName = `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email;
+      const genderLabel =
+        u.gender === 'FEMALE' ? "Women's" : u.gender === 'MALE' ? "Men's" : 'Open';
+      const hcp = typeof u.handicap === 'number' ? u.handicap : 0;
+      const division =
+        hcp <= 12 ? `${genderLabel} Cat 1` : hcp <= 20 ? `${genderLabel} Cat 2` : `${genderLabel} Cat 3`;
+      return {
+        registrationId: gp.registrationId,
+        userId: u.id,
+        fullName,
+        firstName: u.firstName || '',
+        lastName: u.lastName || '',
+        handicap: hcp,
+        division,
+        profilePhoto: u.profilePhoto || null,
+      };
+    });
+
+    const scores = group.scores.map((s) => ({
+      id: s.id,
+      userId: s.userId,
+      holeId: s.holeId,
+      holeNumber: s.hole.number,
+      strokes: s.strokes,
+      putts: s.putts ?? null,
+      points: s.points ?? null,
+      fairway: s.fairway ?? null,
+      penaltyStrokes: s.penaltyStrokes ?? null,
+      holeStatus: s.holeStatus ?? null,
+      status: s.status,
+    }));
+
+    return {
+      group: {
+        id: group.id,
+        name: group.name || 'Flight',
+        day: group.day,
+        startTime: group.startTime ? group.startTime.toISOString() : null,
+        markerCode: group.markerCode,
+        markerName: group.markerName || '',
+        markerPhone: group.markerPhone || '',
+        markerStatus: group.markerStatus,
+        markerLastActiveAt: group.markerLastActiveAt ? group.markerLastActiveAt.toISOString() : null,
+        markerAttestedAt: group.markerAttestedAt ? group.markerAttestedAt.toISOString() : null,
+        markerSignature: group.markerSignature || null,
+        markerPlayerVerifications: (group.markerPlayerVerifications as Record<string, boolean>) || {},
+      },
+      tournament: {
+        id: group.tournament.id,
+        name: group.tournament.name,
+        format: group.tournament.format || 'STROKE_PLAY',
+        scoringType: group.tournament.scoringType || 'BOTH',
+        status: group.tournament.status,
+        courseName: group.tournament.course?.name || group.tournament.club?.name || 'Golf Course',
+        teeName: defaultTee,
+        coursePar,
+      },
+      holes,
+      players,
+      scores,
+    };
+  }
+
+  async joinMarkerFlight(
+    dto: { code: string; markerName?: string; markerPhone?: string },
+    actor?: any,
+  ) {
+    const normalized = this.normalizeMarkerCode(dto.code);
+    if (!normalized || normalized.length < 7) {
+      throw new BadRequestException('Please enter a valid 6-character Flight Marker Code (e.g. MKR-4829).');
+    }
+
+    const group = await this.prisma.group.findFirst({
+      where: {
+        markerCode: { equals: normalized, mode: 'insensitive' },
+      },
+      select: {
+        id: true,
+        tournamentId: true,
+        day: true,
+        markerStatus: true,
+        markerName: true,
+        markerPhone: true,
+        markerUserId: true,
+      },
+    });
+
+    if (!group) {
+      throw new NotFoundException(
+        `No active flight found for marker code "${normalized}". Please check with the Starter's Tent.`,
+      );
+    }
+
+    const actorName = actor
+      ? `${actor.firstName || ''} ${actor.lastName || ''}`.trim()
+      : '';
+    const resolvedName =
+      String(dto.markerName || '').trim() || group.markerName || actorName || 'Official Marker';
+    const resolvedPhone = String(dto.markerPhone || '').trim() || group.markerPhone || null;
+
+    await this.prisma.group.update({
+      where: { id: group.id },
+      data: {
+        markerName: resolvedName,
+        markerPhone: resolvedPhone,
+        markerUserId: group.markerUserId || actor?.id || null,
+        markerStatus: group.markerStatus === 'ATTESTED' ? 'ATTESTED' : 'ACTIVE',
+        markerLastActiveAt: new Date(),
+      },
+    });
+
+    this.leaderboardGateway?.broadcastGroupingsUpdate(group.tournamentId, group.day);
+    return this.buildMarkerSessionPayload(group.id);
+  }
+
+  async getMarkerSession(code: string) {
+    const normalized = this.normalizeMarkerCode(code);
+    const group = await this.prisma.group.findFirst({
+      where: { markerCode: { equals: normalized, mode: 'insensitive' } },
+      select: { id: true },
+    });
+    if (!group) throw new NotFoundException('Flight marker session not found');
+    return this.buildMarkerSessionPayload(group.id);
+  }
+
+  async submitMarkerHoleScore(
+    code: string,
+    dto: {
+      userId: string;
+      holeId: string;
+      strokes: number;
+      putts?: number | null;
+      fairway?: string | null;
+      penaltyStrokes?: number | null;
+      holeStatus?: string | null;
+    },
+    actor?: any,
+  ) {
+    const normalized = this.normalizeMarkerCode(code);
+    const group = await this.prisma.group.findFirst({
+      where: { markerCode: { equals: normalized, mode: 'insensitive' } },
+      include: {
+        players: {
+          include: { registration: { select: { userId: true } } },
+        },
+        tournament: { select: { id: true, format: true } },
+      },
+    });
+
+    if (!group) throw new NotFoundException('Invalid flight marker code');
+    if (group.markerStatus === 'ATTESTED') {
+      throw new ForbiddenException('This flight has already been attested and locked.');
+    }
+
+    const playerIds = new Set(group.players.map((p) => p.registration.userId));
+    if (!playerIds.has(dto.userId)) {
+      throw new BadRequestException('Selected player does not belong to this flight.');
+    }
+
+    const hole = await this.prisma.hole.findUnique({
+      where: { id: dto.holeId },
+      select: { id: true, par: true, number: true },
+    });
+    if (!hole) throw new NotFoundException('Hole not found');
+
+    const safeStrokes = Math.max(1, Math.min(30, Math.round(Number(dto.strokes) || hole.par)));
+    const safePutts =
+      dto.putts != null && !Number.isNaN(Number(dto.putts))
+        ? Math.max(0, Math.min(10, Math.round(Number(dto.putts))))
+        : null;
+    const safePenalty =
+      dto.penaltyStrokes != null && !Number.isNaN(Number(dto.penaltyStrokes))
+        ? Math.max(0, Math.min(6, Math.round(Number(dto.penaltyStrokes))))
+        : null;
+
+    const score = await this.prisma.score.upsert({
+      where: {
+        userId_holeId_groupId: {
+          userId: dto.userId,
+          holeId: dto.holeId,
+          groupId: group.id,
+        },
+      },
+      create: {
+        userId: dto.userId,
+        holeId: dto.holeId,
+        groupId: group.id,
+        strokes: safeStrokes,
+        putts: safePutts,
+        fairway: dto.fairway || null,
+        penaltyStrokes: safePenalty,
+        holeStatus: dto.holeStatus || null,
+        markerId: actor?.id || group.markerUserId || null,
+        status: 'ENTERED',
+      },
+      update: {
+        strokes: safeStrokes,
+        putts: safePutts,
+        fairway: dto.fairway ?? null,
+        penaltyStrokes: safePenalty,
+        holeStatus: dto.holeStatus ?? null,
+        markerId: actor?.id || group.markerUserId || null,
+        recordedAt: new Date(),
+      },
+    });
+
+    await this.prisma.group.update({
+      where: { id: group.id },
+      data: {
+        markerStatus: 'ACTIVE',
+        markerLastActiveAt: new Date(),
+      },
+    });
+
+    await this.cacheService.del(`leaderboard:${group.tournamentId}`);
+    this.leaderboardGateway?.broadcastGroupingsUpdate(group.tournamentId, group.day);
+
+    return {
+      id: score.id,
+      userId: score.userId,
+      holeId: score.holeId,
+      holeNumber: hole.number,
+      strokes: score.strokes,
+      putts: score.putts,
+      fairway: score.fairway,
+      penaltyStrokes: score.penaltyStrokes,
+      holeStatus: score.holeStatus,
+      status: score.status,
+    };
+  }
+
+  async attestMarkerFlight(
+    code: string,
+    dto: {
+      markerName?: string;
+      signature: string;
+      playerVerifications: Record<string, boolean>;
+      certified: boolean;
+    },
+    actor?: any,
+  ) {
+    const normalized = this.normalizeMarkerCode(code);
+    const group = await this.prisma.group.findFirst({
+      where: { markerCode: { equals: normalized, mode: 'insensitive' } },
+      include: {
+        tournament: {
+          include: {
+            course: { include: { holes: { select: { id: true, number: true } } } },
+          },
+        },
+        players: {
+          include: {
+            registration: {
+              include: { user: { select: { id: true, firstName: true, lastName: true } } },
+            },
+          },
+        },
+        scores: { select: { userId: true, holeId: true, holeStatus: true } },
+      },
+    });
+
+    if (!group) throw new NotFoundException('Invalid flight marker code');
+    if (!dto.certified) {
+      throw new BadRequestException('You must certify the scores under R&A / USGA Rules of Golf.');
+    }
+    if (!String(dto.signature || '').trim()) {
+      throw new BadRequestException('Digital marker signature is required.');
+    }
+
+    const totalHoles = group.tournament.course?.holes?.length || 18;
+    const scoreMap = new Map<string, Set<string>>();
+    const wdUsers = new Set<string>();
+    for (const sc of group.scores) {
+      if (sc.holeStatus === 'WD' || sc.holeStatus === 'NR') {
+        wdUsers.add(sc.userId);
+      }
+      if (!scoreMap.has(sc.userId)) scoreMap.set(sc.userId, new Set());
+      scoreMap.get(sc.userId)!.add(sc.holeId);
+    }
+
+    for (const p of group.players) {
+      const uid = p.registration.user.id;
+      if (!dto.playerVerifications?.[uid]) {
+        const name = `${p.registration.user.firstName || ''} ${p.registration.user.lastName || ''}`.trim();
+        throw new BadRequestException(`Please confirm player verification for ${name || 'all players'}.`);
+      }
+      if (!wdUsers.has(uid) && (scoreMap.get(uid)?.size || 0) < totalHoles) {
+        const name = `${p.registration.user.firstName || ''} ${p.registration.user.lastName || ''}`.trim();
+        throw new BadRequestException(`All ${totalHoles} holes must be scored for ${name || 'each player'} before locking.`);
+      }
+    }
+
+    const now = new Date();
+    await this.prisma.$transaction([
+      this.prisma.score.updateMany({
+        where: { groupId: group.id },
+        data: {
+          status: 'LOCKED',
+          confirmedAt: now,
+          markerId: actor?.id || group.markerUserId || undefined,
+        },
+      }),
+      this.prisma.group.update({
+        where: { id: group.id },
+        data: {
+          markerName: String(dto.markerName || '').trim() || group.markerName || 'Official Marker',
+          markerStatus: 'ATTESTED',
+          markerAttestedAt: now,
+          markerLastActiveAt: now,
+          markerSignature: String(dto.signature).trim(),
+          markerPlayerVerifications: dto.playerVerifications as any,
+        },
+      }),
+    ]);
+
+    await this.cacheService.del(`leaderboard:${group.tournamentId}`);
+    this.leaderboardGateway?.broadcastGroupingsUpdate(group.tournamentId, group.day);
+
+    return this.buildMarkerSessionPayload(group.id);
   }
 }

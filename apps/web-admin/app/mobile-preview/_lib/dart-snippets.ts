@@ -1188,4 +1188,9 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
       summary: "Swipeable Play Golf mode picker (Normal Game & Group Game up to 10 players with shareable join code), Course Selection with Golf Club logos, Full 18 / Front 9 / Back 9 Round Setup, Live Lobby, Hole-by-Hole Scorecard, and Group Leaderboard.",
       snippet: `// PlayGolfScreen — Normal Game & Group Game (Max 10 Players)`,
     },
+    "tournament-marker": {
+      path: "apps/web-admin/app/mobile-preview/_components/screens/TournamentMarkerScreen.tsx",
+      summary: "Official Tournament Marker Mode: Marker Entry (6-char Flight Code / QR Scanner), Marker Flight Overview, Hole-by-Hole Multi-Player Scoring with Hole Details (Putts, Fairway, Penalty, WD/NR), and Digital Marker Attestation.",
+      snippet: `// TournamentMarkerScreen — Official Flight Marker Scoring & Attestation`,
+    },
 };

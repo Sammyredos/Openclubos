@@ -292,6 +292,15 @@ export interface GroupingItem {
   name: string;
   day?: number;
   startTime: string | null;
+  markerCode?: string | null;
+  markerUserId?: string | null;
+  markerName?: string | null;
+  markerPhone?: string | null;
+  markerStatus?: 'UNASSIGNED' | 'ASSIGNED' | 'ACTIVE' | 'ATTESTED' | string;
+  markerLastActiveAt?: string | null;
+  markerAttestedAt?: string | null;
+  holesScoredCount?: number;
+  currentHole?: number;
   registrations: GroupingPlayer[];
 }
 
@@ -429,6 +438,349 @@ export async function publishGroupingsWhatsApp(tournamentId: string, day: number
     throw new Error(errorData.message || 'Failed to publish groupings via WhatsApp');
   }
 
+  return res.json();
+}
+
+// ==========================================
+// OFFICIAL FLIGHT MARKER MODE API
+// ==========================================
+
+export interface MarkerCandidate {
+  id: string;
+  firstName: string | null;
+  lastName: string | null;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  role: string;
+  roleLabel: string;
+  profilePhoto: string | null;
+  handicap: number | null;
+}
+
+export interface MarkerAssignmentSummary {
+  groupId: string;
+  flightName: string;
+  day: number;
+  startTime: string | null;
+  markerCode: string | null;
+  markerStatus: string;
+  playerCount: number;
+  holesScoredCount: number;
+  tournamentId: string;
+  tournamentName: string;
+  tournamentStatus: string;
+  courseName: string;
+}
+
+export interface MarkerSessionPlayer {
+  registrationId: string;
+  userId: string;
+  fullName: string;
+  firstName: string;
+  lastName: string;
+  handicap: number;
+  division: string;
+  profilePhoto: string | null;
+}
+
+export interface MarkerSessionHole {
+  id: string;
+  holeNumber: number;
+  par: number;
+  strokeIndex: number;
+  yardage: number;
+}
+
+export interface MarkerSessionScore {
+  id: string;
+  userId: string;
+  holeId: string;
+  holeNumber: number;
+  strokes: number;
+  putts: number | null;
+  points: number | null;
+  fairway: string | null;
+  penaltyStrokes: number | null;
+  holeStatus: string | null;
+  status: string;
+}
+
+export interface MarkerSessionPayload {
+  group: {
+    id: string;
+    name: string;
+    day: number;
+    startTime: string | null;
+    markerCode: string | null;
+    markerName: string;
+    markerPhone: string;
+    markerStatus: string;
+    markerLastActiveAt: string | null;
+    markerAttestedAt: string | null;
+    markerSignature: string | null;
+    markerPlayerVerifications: Record<string, boolean>;
+  };
+  tournament: {
+    id: string;
+    name: string;
+    format: string;
+    scoringType: string;
+    status: string;
+    courseName: string;
+    teeName: string;
+    coursePar: number;
+  };
+  holes: MarkerSessionHole[];
+  players: MarkerSessionPlayer[];
+  scores: MarkerSessionScore[];
+}
+
+export async function getMarkerCandidates(
+  tournamentId: string,
+  search?: string,
+): Promise<MarkerCandidate[]> {
+  const sp = new URLSearchParams();
+  if (search && search.trim()) sp.set('search', search.trim());
+  const qs = sp.toString();
+  const res = await authedFetch(
+    `/tournaments/${tournamentId}/markers/candidates${qs ? `?${qs}` : ''}`,
+    { method: 'GET' },
+  );
+  if (!res.ok) return [];
+  return res.json();
+}
+
+export async function generateGroupMarkerCode(
+  tournamentId: string,
+  groupId: string,
+  regenerate: boolean = false,
+): Promise<{ groupId: string; markerCode: string; markerStatus: string }> {
+  const res = await authedFetch(`/tournaments/${tournamentId}/groupings/${groupId}/marker/code`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ regenerate }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => null);
+    throw new Error(err?.message || 'Failed to generate marker code');
+  }
+  return res.json();
+}
+
+export async function assignRegisteredMarker(
+  tournamentId: string,
+  groupId: string,
+  markerUserId: string,
+): Promise<{
+  groupId: string;
+  markerCode: string;
+  markerUserId: string;
+  markerName: string;
+  markerPhone: string | null;
+  markerStatus: string;
+}> {
+  const res = await authedFetch(`/tournaments/${tournamentId}/groupings/${groupId}/marker/assign`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ markerUserId }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => null);
+    throw new Error(err?.message || 'Failed to assign marker');
+  }
+  return res.json();
+}
+
+export async function revokeGroupMarker(
+  tournamentId: string,
+  groupId: string,
+  mode: 'all' | 'code-only' = 'all',
+): Promise<{ groupId: string; markerCode: string | null; markerStatus: string }> {
+  const res = await authedFetch(`/tournaments/${tournamentId}/groupings/${groupId}/marker?mode=${mode}`, {
+    method: 'DELETE',
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => null);
+    throw new Error(err?.message || 'Failed to revoke marker');
+  }
+  return res.json();
+}
+
+export interface MarkerDirectoryItem {
+  id: string;
+  firstName: string | null;
+  lastName: string | null;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  role: string;
+  roleLabel: string;
+  availability: 'Available' | 'On Course' | string;
+  flightsMarked: number;
+  attestedFlights: number;
+  attestationRate: number;
+  profilePhoto: string | null;
+}
+
+export async function autoGenerateMissingMarkerCodes(
+  tournamentId: string,
+  day: number = 1,
+): Promise<GroupingData & { generatedCount: number }> {
+  const res = await authedFetch(`/tournaments/${tournamentId}/markers/auto-generate-codes`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ day }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => null);
+    throw new Error(err?.message || 'Failed to auto-generate marker codes');
+  }
+  return res.json();
+}
+
+export async function getMarkerDirectory(
+  search?: string,
+  clubId?: string,
+): Promise<MarkerDirectoryItem[]> {
+  const sp = new URLSearchParams();
+  if (search && search.trim()) sp.set('search', search.trim());
+  if (clubId) sp.set('clubId', clubId);
+  const qs = sp.toString();
+  const res = await authedFetch(`/tournaments/markers/directory${qs ? `?${qs}` : ''}`, {
+    method: 'GET',
+  });
+  if (!res.ok) return [];
+  return res.json();
+}
+
+export async function addClubMarker(payload: {
+  userId?: string;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  phone?: string;
+  clubId?: string;
+}): Promise<{ id: string }> {
+  const res = await authedFetch(`/tournaments/markers/directory`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => null);
+    throw new Error(err?.message || 'Failed to add club marker');
+  }
+  return res.json();
+}
+
+export async function removeClubMarker(userId: string): Promise<{ id: string; removed: boolean }> {
+  const res = await authedFetch(`/tournaments/markers/directory/${userId}`, {
+    method: 'DELETE',
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => null);
+    throw new Error(err?.message || 'Failed to remove club marker');
+  }
+  return res.json();
+}
+
+export async function getMyMarkerAssignments(token?: string | null): Promise<MarkerAssignmentSummary[]> {
+  const auth = token || getAuthToken();
+  if (!auth) return [];
+  const res = await fetch(`${API_BASE}/tournaments/markers/my-assignments`, {
+    headers: { Authorization: `Bearer ${auth}` },
+    cache: 'no-store',
+  }).catch(() => null);
+  if (!res || !res.ok) return [];
+  return res.json();
+}
+
+export async function joinMarkerFlight(
+  payload: { code: string; markerName?: string; markerPhone?: string },
+  token?: string | null,
+): Promise<MarkerSessionPayload> {
+  const auth = token || getAuthToken();
+  const res = await fetch(`${API_BASE}/tournaments/markers/join`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(auth ? { Authorization: `Bearer ${auth}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => null);
+    throw new Error(err?.message || 'Could not join flight. Check your marker code.');
+  }
+  return res.json();
+}
+
+export async function getMarkerSession(code: string, token?: string | null): Promise<MarkerSessionPayload> {
+  const auth = token || getAuthToken();
+  const res = await fetch(`${API_BASE}/tournaments/markers/session/${encodeURIComponent(code)}`, {
+    headers: auth ? { Authorization: `Bearer ${auth}` } : undefined,
+    cache: 'no-store',
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => null);
+    throw new Error(err?.message || 'Failed to load flight marker session');
+  }
+  return res.json();
+}
+
+export async function submitMarkerHoleScore(
+  code: string,
+  payload: {
+    userId: string;
+    holeId: string;
+    strokes: number;
+    putts?: number | null;
+    fairway?: string | null;
+    penaltyStrokes?: number | null;
+    holeStatus?: string | null;
+  },
+  token?: string | null,
+): Promise<MarkerSessionScore> {
+  const auth = token || getAuthToken();
+  const res = await fetch(`${API_BASE}/tournaments/markers/session/${encodeURIComponent(code)}/score`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(auth ? { Authorization: `Bearer ${auth}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => null);
+    throw new Error(err?.message || 'Failed to save hole score');
+  }
+  return res.json();
+}
+
+export async function attestMarkerFlight(
+  code: string,
+  payload: {
+    markerName?: string;
+    signature: string;
+    playerVerifications: Record<string, boolean>;
+    certified: boolean;
+  },
+  token?: string | null,
+): Promise<MarkerSessionPayload> {
+  const auth = token || getAuthToken();
+  const res = await fetch(`${API_BASE}/tournaments/markers/session/${encodeURIComponent(code)}/attest`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(auth ? { Authorization: `Bearer ${auth}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => null);
+    throw new Error(err?.message || 'Failed to attest flight scores');
+  }
   return res.json();
 }
 

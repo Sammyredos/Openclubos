@@ -169,6 +169,10 @@ import {
   recordSpotlightImpression,
   type SpotlightAdItem,
 } from "@/lib/api/spotlight-ads";
+import {
+  getMyMarkerAssignments,
+  type MarkerAssignmentSummary,
+} from "@/lib/api/tournaments";
 import { usePreferredCurrency } from "../../_lib/currency";
 
 
@@ -212,7 +216,31 @@ export function HubScreen({ ctx }: { ctx: any }) {
     currentLocation,
     currentHandicap,
     getInMemoryMobileToken,
+    openTournamentMarker,
   } = ctx;
+
+  const [markerAssignments, setMarkerAssignments] = useState<MarkerAssignmentSummary[]>([]);
+
+  useEffect(() => {
+    const token = getInMemoryMobileToken?.();
+    if (!token || !authenticatedPlayer?.id) {
+      setMarkerAssignments([]);
+      return;
+    }
+    let active = true;
+    getMyMarkerAssignments(token)
+      .then((list) => {
+        if (active) {
+          setMarkerAssignments(
+            (list || []).filter((a) => String(a.markerStatus).toUpperCase() !== "ATTESTED"),
+          );
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [authenticatedPlayer?.id]);
 
   // Friends ("Golf companions") card on Hub always opens My Friends directly
   // so users never get unexpectedly redirected to Add Friends.
@@ -745,6 +773,40 @@ export function HubScreen({ ctx }: { ctx: any }) {
                 </button>
               </div>
             </div>
+
+            {/* --- 2.2 OFFICIAL MARKER DUTY CARD (Only when assigned to a tournament flight) --- */}
+            {markerAssignments.length > 0 && (
+              <div className="px-4 pt-4">
+                {markerAssignments.slice(0, 1).map((duty) => (
+                  <button
+                    key={duty.groupId}
+                    type="button"
+                    onClick={() => openTournamentMarker?.(duty.markerCode)}
+                    className="w-full text-left rounded-[22px] bg-[#0f3d2e] p-4 text-white shadow-[0_10px_24px_rgba(15,61,46,0.18)] border border-[#c9f26b]/25 active:scale-[0.99] transition-transform cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[10px] font-extrabold uppercase tracking-wider">
+                        MARKER DUTY · ROUND {duty.day}
+                      </span>
+                      <span className="text-[11px] font-bold text-[#c9f26b] tabular-nums">
+                        {duty.markerCode}
+                      </span>
+                    </div>
+                    <p className="text-[15.5px] font-bold text-white mt-2.5 leading-snug truncate">
+                      {duty.flightName} · {duty.tournamentName}
+                    </p>
+                    <div className="mt-2 flex items-center justify-between text-[12px] text-white/75">
+                      <span>
+                        {duty.playerCount} players · {duty.holesScoredCount}/18 holes scored
+                      </span>
+                      <span className="font-bold text-[#c9f26b]">
+                        {duty.holesScoredCount > 0 ? "Resume →" : "Start Scoring →"}
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
 
             {/* --- 2.5 PLAYING NOW — ON THE COURSE (NO "See all" / "View more" link) --- */}
             <div className="w-full px-4 pt-6 pb-3">

@@ -275,28 +275,35 @@ export function FlightsTab({ ctx }: { ctx: any }) {
             {/* Row 1: Day Switcher (Left) + Players Per Tee Flight & Start-Time/Interval (Extreme Right) */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="inline-flex items-center bg-[#F4F7F5] border border-[#E1EFE5] p-1 rounded-xl gap-1 overflow-x-auto max-w-full">
-                {Array.from({ length: totalDays }, (_, i) => i + 1).map((d) => {
+                {Array.from({ length: totalDays }, (_, i) => i + 1).map((d, idx) => {
                   const isActive = selectedDay === d;
                   const locked = Boolean(selectedTournament?.lockedGroupingsDays?.includes(d));
                   const dateLabel = getSelectedDayDateFormatted?.(d);
                   return (
-                    <button
-                      key={d}
-                      type="button"
-                      onClick={() => setSelectedDay(d)}
-                      className={cn(
-                        "px-3 py-1.5 rounded-lg text-[13.5px] transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap",
-                        isActive
-                          ? "bg-white text-[#009A60] font-semibold shadow-xs"
-                          : "text-[#64748B] hover:text-[#0F172A] font-medium",
+                    <React.Fragment key={d}>
+                      {idx > 0 && (
+                        <span
+                          aria-hidden="true"
+                          className="w-px h-4 bg-[#CBD5E1]/80 shrink-0"
+                        />
                       )}
-                    >
-                      {locked && <Lock className="w-3.5 h-3.5 text-[#94A3B8]" />}
-                      <span>
-                        Day {d}
-                        {dateLabel ? ` · ${dateLabel}` : ""}
-                      </span>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDay(d)}
+                        className={cn(
+                          "px-3 py-1.5 rounded-lg text-[13.5px] transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap",
+                          isActive
+                            ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                            : "text-[#64748B] hover:text-[#0F172A] font-medium",
+                        )}
+                      >
+                        {locked && <Lock className="w-3.5 h-3.5 text-[#94A3B8]" />}
+                        <span>
+                          Day {d}
+                          {dateLabel ? ` · ${dateLabel}` : ""}
+                        </span>
+                      </button>
+                    </React.Fragment>
                   );
                 })}
               </div>
@@ -467,8 +474,8 @@ export function FlightsTab({ ctx }: { ctx: any }) {
               </div>
             </div>
 
-            {/* Row 2: Action Buttons Pushed to the Extreme Right with Proper Spacing & Divider */}
-            <div className="mt-4 pt-4 border-t border-[#E1EFE5]/80 flex flex-wrap items-center justify-end gap-2.5">
+            {/* Row 2: Action Buttons Starting from Left with Proper Spacing & Divider */}
+            <div className="mt-4 pt-4 border-t border-[#E1EFE5]/80 flex flex-wrap items-center justify-start gap-2.5">
               {!isCompletedOrganizer && (
                 <>
                   <button
@@ -595,13 +602,14 @@ export function FlightsTab({ ctx }: { ctx: any }) {
                     aria-label="More flight actions"
                     onClick={(e) => setOverflowAnchorEl(e.currentTarget)}
                     className={cn(
-                      "w-10 h-10 rounded-xl bg-white border flex items-center justify-center text-[#475569] hover:text-[#0F172A] shadow-2xs transition-colors cursor-pointer",
+                      "h-10 px-3.5 rounded-xl bg-white border inline-flex items-center justify-center gap-2 text-[14px] font-medium text-[#0F172A] shadow-2xs transition-colors cursor-pointer whitespace-nowrap",
                       overflowAnchorEl
                         ? "border-[#009A60] text-[#009A60]"
                         : "border-[#E1EFE5] hover:bg-[#F8FBF9]",
                     )}
                   >
-                    <MoreHorizontal className="w-4 h-4" />
+                    <MoreHorizontal className="w-4 h-4 text-[#64748B]" />
+                    <span>More</span>
                   </button>
                   <FloatingMenu
                     open={overflowAnchorEl != null}

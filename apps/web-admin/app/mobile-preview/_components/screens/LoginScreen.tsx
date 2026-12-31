@@ -176,7 +176,7 @@ export function LoginScreen({ ctx }: { ctx: any }) {
         </div>
 
         {/* Sign In Primary Button */}
-        <div className="pt-1">
+        <div className="pt-1 space-y-3">
           <button
             type="button"
             disabled={!canSubmit}
@@ -203,6 +203,16 @@ export function LoginScreen({ ctx }: { ctx: any }) {
                 <ArrowRightIcon className="w-4 h-4 text-[#c9f26b]" />
               </>
             )}
+          </button>
+
+          {/* Starter's Tent Quick Entry for Official Tournament Markers */}
+          <button
+            type="button"
+            onClick={() => switchScreen("tournament-marker")}
+            className="w-full h-11 rounded-full bg-[#fffdf7] hover:bg-[#f0ede4] border border-[#0f3d2e]/15 text-[#0f3d2e] text-[12.5px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          >
+            <span className="w-2 h-2 rounded-full bg-[#c9f26b] ring-2 ring-[#0f3d2e]/20" />
+            <span>Tournament Marker? Enter Flight Code / Scan QR</span>
           </button>
         </div>
       </div>

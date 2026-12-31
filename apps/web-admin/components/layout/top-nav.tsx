@@ -425,6 +425,14 @@ export function TopNav() {
     if (pathname === "/super-admin/coaching" || pathname.startsWith("/super-admin/coaching/")) {
       return { segments: [adminRoot, { label: "PRO COACHING" }], pageTitle: "Pro Coaching" };
     }
+    if (
+      pathname === "/super-admin/markers" ||
+      pathname.startsWith("/super-admin/markers/") ||
+      pathname === "/organizer-admin/markers" ||
+      pathname.startsWith("/organizer-admin/markers/")
+    ) {
+      return { segments: [adminRoot, { label: "MARKERS" }], pageTitle: "Tournament Markers" };
+    }
     if (pathname === "/organizer-admin/club-players" || pathname.startsWith("/organizer-admin/club-players/")) {
       return { segments: [adminRoot, { label: "CLUB PLAYERS" }], pageTitle: "Club Players" };
     }

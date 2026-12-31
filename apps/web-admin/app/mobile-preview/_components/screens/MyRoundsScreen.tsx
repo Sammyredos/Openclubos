@@ -1444,7 +1444,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                       No completed rounds yet
                     </h2>
                     <p className="text-[13.5px] text-[#0f3d2e]/65 mt-2 max-w-[260px] mx-auto leading-relaxed">
-                      Once you finish a tournament, normal game, or group game, your scorecards will appear here.
+                      Once you finish a tournament, solo game, or group game, your scorecards will appear here.
                     </p>
                   </div>
                 );

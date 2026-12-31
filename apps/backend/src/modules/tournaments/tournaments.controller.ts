@@ -201,6 +201,188 @@ export class TournamentsController {
     return this.tournamentsService.getMyBookmarks(req.user.id);
   }
 
+  @Get('markers/my-assignments')
+  @UseGuards(JwtAuthGuard)
+  @SkipClubGuard()
+  async getMyMarkerAssignments(@Request() req: any) {
+    return this.tournamentsService.getMyMarkerAssignments(req.user.id);
+  }
+
+  @Get('markers/directory')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN)
+  async getMarkerDirectory(
+    @Request() req: any,
+    @Query('search') search?: string,
+    @Query('clubId') clubId?: string,
+  ) {
+    return this.tournamentsService.getMarkerDirectory(req.user, search, clubId);
+  }
+
+  @Post('markers/directory')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN)
+  async addClubMarker(
+    @Request() req: any,
+    @Body()
+    dto: {
+      userId?: string;
+      firstName?: string;
+      lastName?: string;
+      email?: string;
+      phone?: string;
+      clubId?: string;
+    },
+  ) {
+    return this.tournamentsService.addClubMarker(dto, req.user);
+  }
+
+  @Delete('markers/directory/:userId')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN)
+  async removeClubMarker(
+    @Request() req: any,
+    @Param('userId') userId: string,
+  ) {
+    return this.tournamentsService.removeClubMarker(userId, req.user);
+  }
+
+  @Post(':id/markers/auto-generate-codes')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN)
+  async autoGenerateMissingMarkerCodes(
+    @Request() req: any,
+    @Param('id') id: string,
+    @Body('day') day?: number,
+  ) {
+    return this.tournamentsService.autoGenerateMissingMarkerCodes(
+      id,
+      day ? Number(day) : 1,
+      req.user,
+    );
+  }
+
+  @Post('markers/join')
+  @SkipClubGuard()
+  @UseGuards(OptionalJwtAuthGuard)
+  async joinMarkerFlight(
+    @Request() req: any,
+    @Body()
+    dto: {
+      code: string;
+      markerName?: string;
+      markerPhone?: string;
+    },
+  ) {
+    return this.tournamentsService.joinMarkerFlight(dto, req.user);
+  }
+
+  @Get('markers/session/:code')
+  @SkipClubGuard()
+  @UseGuards(OptionalJwtAuthGuard)
+  async getMarkerSession(@Param('code') code: string) {
+    return this.tournamentsService.getMarkerSession(code);
+  }
+
+  @Post('markers/session/:code/score')
+  @SkipClubGuard()
+  @UseGuards(OptionalJwtAuthGuard)
+  async submitMarkerHoleScore(
+    @Request() req: any,
+    @Param('code') code: string,
+    @Body()
+    dto: {
+      userId: string;
+      holeId: string;
+      strokes: number;
+      putts?: number | null;
+      fairway?: string | null;
+      penaltyStrokes?: number | null;
+      holeStatus?: string | null;
+    },
+  ) {
+    return this.tournamentsService.submitMarkerHoleScore(code, dto, req.user);
+  }
+
+  @Post('markers/session/:code/attest')
+  @SkipClubGuard()
+  @UseGuards(OptionalJwtAuthGuard)
+  async attestMarkerFlight(
+    @Request() req: any,
+    @Param('code') code: string,
+    @Body()
+    dto: {
+      markerName?: string;
+      signature: string;
+      playerVerifications: Record<string, boolean>;
+      certified: boolean;
+    },
+  ) {
+    return this.tournamentsService.attestMarkerFlight(code, dto, req.user);
+  }
+
+  @Get(':id/markers/candidates')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN)
+  async getMarkerCandidates(
+    @Request() req: any,
+    @Param('id') id: string,
+    @Query('search') search?: string,
+  ) {
+    return this.tournamentsService.getMarkerCandidates(id, search, req.user);
+  }
+
+  @Post(':id/groupings/:groupId/marker/code')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN)
+  async generateGroupMarkerCode(
+    @Request() req: any,
+    @Param('id') id: string,
+    @Param('groupId') groupId: string,
+    @Body('regenerate') regenerate?: boolean,
+  ) {
+    return this.tournamentsService.generateGroupMarkerCode(
+      id,
+      groupId,
+      Boolean(regenerate),
+      req.user,
+    );
+  }
+
+  @Post(':id/groupings/:groupId/marker/assign')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN)
+  async assignRegisteredMarker(
+    @Request() req: any,
+    @Param('id') id: string,
+    @Param('groupId') groupId: string,
+    @Body('markerUserId') markerUserId: string,
+  ) {
+    return this.tournamentsService.assignRegisteredMarker(
+      id,
+      groupId,
+      markerUserId,
+      req.user,
+    );
+  }
+
+  @Delete(':id/groupings/:groupId/marker')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN)
+  async revokeGroupMarker(
+    @Request() req: any,
+    @Param('id') id: string,
+    @Param('groupId') groupId: string,
+    @Query('mode') mode?: string,
+  ) {
+    return this.tournamentsService.revokeGroupMarker(
+      id,
+      groupId,
+      mode || 'all',
+      req.user,
+    );
+  }
+
   @Post(':id/bookmark')
   @UseGuards(JwtAuthGuard)
   @SkipClubGuard()
