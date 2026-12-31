@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef } from "react";
 import { useMobileI18n, type SupportedLanguageCode } from "../_lib/i18n";
+import { EXTRA_MOBILE_PHRASES } from "./MobileAutoTranslatorExtra";
 
 type LangMap = { fr: string; es: string; pt: string; ar: string };
 
@@ -15,6 +16,7 @@ type LangMap = { fr: string; es: string; pt: string; ar: string };
  * variants all translate cleanly while preserving dynamic user data (names, clubs, scores).
  */
 const RAW_PHRASES: Record<string, LangMap> = {
+  ...EXTRA_MOBILE_PHRASES,
   // ── Splash & Onboarding ──
   "your club. your game. live.": {
     fr: "Votre club. Votre jeu. En direct.",

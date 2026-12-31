@@ -5279,7 +5279,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       <div className="min-w-0">
                         <TranslatableText
                           text={svc.title}
-                          className="font-sans text-[13.5px] font-medium text-[#0f3d2e] leading-tight"
+                          className="font-sans text-[13.5px] font-bold text-[#0f3d2e] leading-tight"
                         />
                         <p className="font-sans text-[11px] text-[#0f3d2e]/55 mt-0.5">
                           {normalizeServiceCategory(svc.category)} · {svc.durationMinutes} min

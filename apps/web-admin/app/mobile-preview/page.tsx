@@ -10169,8 +10169,54 @@ export default function MobilePreviewPage() {
             avatar: nextPhoto,
             profilePhoto: nextPhoto,
             handicap: updated.handicap !== undefined ? updated.handicap : prev?.handicap,
+            preferredTees:
+              updated.preferredTees !== undefined ? updated.preferredTees : (prev as any)?.preferredTees,
+            favouriteFormat:
+              updated.favouriteFormat !== undefined ? updated.favouriteFormat : (prev as any)?.favouriteFormat,
+            defaultHolesMode:
+              updated.defaultHolesMode !== undefined ? updated.defaultHolesMode : (prev as any)?.defaultHolesMode,
+            distanceUnit:
+              updated.distanceUnit !== undefined ? updated.distanceUnit : (prev as any)?.distanceUnit,
+            preferredCurrency:
+              updated.preferredCurrency !== undefined
+                ? updated.preferredCurrency
+                : (prev as any)?.preferredCurrency,
+            preferredLanguage:
+              updated.preferredLanguage !== undefined
+                ? updated.preferredLanguage
+                : (prev as any)?.preferredLanguage,
+            liveScorecardVisibility:
+              updated.liveScorecardVisibility !== undefined
+                ? updated.liveScorecardVisibility
+                : (prev as any)?.liveScorecardVisibility,
+            allowFriendRequests:
+              typeof updated.allowFriendRequests === "boolean"
+                ? updated.allowFriendRequests
+                : (prev as any)?.allowFriendRequests,
+            showHandicapOnProfile:
+              typeof updated.showHandicapOnProfile === "boolean"
+                ? updated.showHandicapOnProfile
+                : (prev as any)?.showHandicapOnProfile,
+            notifyTournaments:
+              typeof updated.notifyTournaments === "boolean"
+                ? updated.notifyTournaments
+                : (prev as any)?.notifyTournaments,
+            notifySocial:
+              typeof updated.notifySocial === "boolean"
+                ? updated.notifySocial
+                : (prev as any)?.notifySocial,
+            notifyMiniTours:
+              typeof updated.notifyMiniTours === "boolean"
+                ? updated.notifyMiniTours
+                : (prev as any)?.notifyMiniTours,
           };
         });
+        if (updated.preferredLanguage) {
+          setActiveLanguage(updated.preferredLanguage);
+        }
+        if (updated.preferredCurrency) {
+          setActivePreferredCurrency(updated.preferredCurrency);
+        }
       },
       scorecardViewSection,
       setScorecardViewSection,
